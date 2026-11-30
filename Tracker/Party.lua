@@ -388,6 +388,9 @@ local function SetShape(texture, shape, edge)
 	end
 end
 
+-- Shared with Tracker.lua's "untracked" chip, which uses the same pill.
+P.SetShape = SetShape
+
 local function TextWidth(text)
 	if not measure then
 		local frame = CreateFrame("Frame", nil, UIParent)

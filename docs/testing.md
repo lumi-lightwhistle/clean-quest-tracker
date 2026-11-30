@@ -4,7 +4,7 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -78,6 +78,17 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Turn-in:** hand a quest in. It leaves the list; the others keep their order; a zone left empty disappears.
 - [ ] **Accepting and tracking:** a new quest appears on top of its zone; untracking and re-tracking by hand after a
       few seconds puts it on top again.
+- [ ] **Untracked quests:** turn on Show untracked quests (Quests page, then off and on from the Quests bar's
+      right-click menu). Quests the game isn't tracking appear under their zones with a crossed-out eye on the round
+      icon (the same size as the normal icon, no dots showing through) and a small blue "untracked" chip on the right,
+      with quest icons on or off; finished ones keep the "?" but still have the chip.
+      They start below the tracked quests in each zone, and tracking the existing ones doesn't move. Hovering one
+      explains it; right-clicking offers Track quest, which turns it into a normal quest in the same place. With 25
+      tracked, Track quest is greyed out. Clicking an untracked quest's icon to focus it shows the game's focused look.
+      Fold a zone header in the quest log: check whether its untracked quests stay (the game may hide them). Turning
+      the switch off removes them; /reload keeps the setting. The new icon needs a full game restart, not /reload.
+- [ ] **Quests bar menu:** right-click the bar. The ticks for Show untracked quests and Lock position and size are
+      right, Settings opens the window, and left-click still folds the list.
 - [ ] **Real travel:** ride from one zone into the next. Your new zone moves to the top once, on arrival.
 - [ ] **Caves and buildings:** walk into a mine or building in your zone. Nothing re-sorts.
 - [ ] **Loading screens:** hearth or enter a dungeon and leave it. The list settles on the right zone after the

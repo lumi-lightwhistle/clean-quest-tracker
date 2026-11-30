@@ -3,24 +3,38 @@
 local _, Q = ...
 local T = Q.Tracker
 
--- A compact fingerprint of what the list shows: each watched quest, whether it's complete, and every objective's
--- count. The watchdog compares it with the last redraw to catch progress that arrived without a usable event.
+-- A compact fingerprint of what the list shows: each watched quest (and, with Show untracked quests on, every quest
+-- in the log), whether it's complete, and every objective's count. The watchdog compares it with the last redraw to
+-- catch progress that arrived without a usable event.
 local signatureParts = {}
+local function AddQuest(questID)
+	signatureParts[#signatureParts + 1] = questID
+	signatureParts[#signatureParts + 1] = C_QuestLog.IsComplete(questID) and 1 or 0
+	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+		signatureParts[#signatureParts + 1] = objective.numFulfilled or 0
+		signatureParts[#signatureParts + 1] = objective.finished and 1 or 0
+	end
+	-- Party members on the quest, so a share accepted far away still shows once their log syncs.
+	signatureParts[#signatureParts + 1] = Q.Party.Count(questID)
+end
 function T.Signature()
 	wipe(signatureParts)
 	local ok = pcall(function()
+		local seen = {}
 		for index = 1, C_QuestLog.GetNumQuestWatches() do
 			local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(index)
 			if questID then
-				signatureParts[#signatureParts + 1] = questID
-				signatureParts[#signatureParts + 1] = C_QuestLog.IsComplete(questID) and 1 or 0
-				for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-					signatureParts[#signatureParts + 1] = objective.numFulfilled or 0
-					signatureParts[#signatureParts + 1] = objective.finished and 1 or 0
-				end
-				-- Party members on the quest, so a share accepted far away still shows once their log syncs.
-				signatureParts[#signatureParts + 1] = Q.Party.Count(questID)
+				seen[questID] = true
+				AddQuest(questID)
 			end
+		end
+		if Q.db.showUntracked then
+			signatureParts[#signatureParts + 1] = "u"
+			T.EachLogQuest(function(questID)
+				if not seen[questID] then
+					AddQuest(questID)
+				end
+			end)
 		end
 		signatureParts[#signatureParts + 1] = C_QuestLog.GetNumQuestLogEntries()
 		-- Focus mode folds every quest but the focused one, so a change of focus changes the list.

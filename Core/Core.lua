@@ -22,6 +22,7 @@ Q.defaults = {
 	difficulty = true,
 	foldComplete = true,
 	completeOrder = "none", -- where finished quests sit within their zone: "none" (tracked order), "top" or "bottom"
+	showUntracked = false, -- also list quests in the log that the game isn't tracking, marked with a crossed-out eye
 	hideBlizzard = true,
 	-- party
 	party = true,

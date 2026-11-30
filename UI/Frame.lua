@@ -368,12 +368,35 @@ function F.ShowControls(show)
 	ShowControls(show)
 end
 
+-- Right-click the Quests bar: Show untracked quests (also on the Quests page), the lock, and the settings window.
+local function OpenHeaderMenu(owner)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle("Clean Quest Tracker")
+		root:CreateCheckbox("Show untracked quests", function()
+			return Q.db.showUntracked
+		end, function()
+			Q.Tracker.SetShowUntracked(not Q.db.showUntracked)
+		end)
+		root:CreateCheckbox("Lock position and size", function()
+			return Q.db.locked
+		end, function()
+			Q.SetLocked(not Q.db.locked)
+		end)
+		root:CreateButton("Settings", function()
+			Q.Options.Toggle()
+		end)
+	end)
+end
+
 local function CreateHeader()
 	header = CreateFrame("Button", nil, host)
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(HEADER_HEIGHT)
-	header:RegisterForClicks("LeftButtonUp")
+	header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
 	local art = header:CreateTexture(nil, "BACKGROUND")
 	if HasAtlas("UI-QuestTracker-Secondary-Objective-Header") then
@@ -498,7 +521,12 @@ local function CreateHeader()
 		ShowControls(true)
 	end)
 	header:SetScript("OnLeave", HeaderLeave)
-	header:SetScript("OnClick", function()
+	-- Left-click folds the list; right-click opens a small menu with the quick switches.
+	header:SetScript("OnClick", function(self, mouseButton)
+		if mouseButton == "RightButton" then
+			OpenHeaderMenu(self)
+			return
+		end
 		F.SetMinimized(not Q.db.minimized)
 	end)
 	for _, side in ipairs({ "guardLeft", "guardRight" }) do

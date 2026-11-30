@@ -130,6 +130,9 @@ O.PAGES = {
 				{ "toggle", k = "grouping", hl = "group", label = "Group quests by zone", note = "Click a zone heading to fold it" },
 				{ "toggle", k = "currentFirst", hl = "first", label = "Show my current zone first", note = "Re-sorts as you travel", enabledBy = "grouping", needs = NEEDS_ZONES },
 			} },
+			{ "Untracked quests", ("The game tracks %d quests at most"):format(Q.Tracker.MAX_WATCHES), {
+				{ "toggle", k = "showUntracked", hl = "untracked", label = "Show untracked quests", note = "Also lists quests the game isn't tracking, with a crossed-out eye and a blue \"untracked\" chip. Right-click the Quests bar to switch it." },
+			} },
 			{ "Finished quests", "Position is within each zone, or the whole list without zones", {
 				{ "choice", k = "completeOrder", hl = "done", rebuild = true, label = "Position", note = "None keeps the order you tracked them in; Top or Bottom moves quests you can hand in", options = { { "none", "None" }, { "top", "Top" }, { "bottom", "Bottom" } } },
 				{ "toggle", k = "foldComplete", hl = "done", rebuild = true, label = "Collapse finished quests to their title", note = "They turn green with (Complete) after the name" },

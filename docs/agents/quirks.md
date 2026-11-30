@@ -44,7 +44,8 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. Exception: the border
   flourish and crest (`Media/BorderCorner*`, `BorderCrest*`) are coloured per finish by `tools/border.py`, since each
   holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are the Moonglow
-  stars (`BackdropStars`: two colours, so not tinted; tiled with REPEAT, so a power-of-two 128px).
+  stars (`BackdropStars`: two colours, so not tinted; tiled with REPEAT, so a power-of-two 128px), and the untracked
+  quest icon (`Untracked`, drawn by `tools/untracked_icon.py`: navy, blue and pale, laid over the quest focus icon).
 - Round shapes use circle masks or nine-slice. Overlapping see-through pieces stack visibly, so use solid premixed
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
