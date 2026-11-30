@@ -110,6 +110,10 @@ end
 function SHADERS.done(block, index)
 	return (not block.qcZone and block.qcComplete) and Around(index, block.HeaderText) or 0
 end
+-- Quests shown by Show untracked quests.
+function SHADERS.untracked(block, index)
+	return (not block.qcZone and block.qcUntracked) and Around(index, block, 1) or 0
+end
 function SHADERS.zfs(block, index)
 	return block.qcZone and Around(index, block.HeaderText) or 0
 end

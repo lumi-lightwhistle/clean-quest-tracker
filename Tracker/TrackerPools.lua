@@ -76,6 +76,37 @@ local function PoiScale()
 	return T.PoiSize() / POI_NATIVE_SIZE
 end
 
+-- Show untracked quests: a quest the game isn't tracking wears a crossed-out eye (Media/Untracked, drawn by
+-- tools/untracked_icon.py) over the icon's own art. Finished ones keep the game's "?", since that says "hand it in";
+-- their "untracked" chip still marks them, and so does the focused one, so the game's focused look shows. The eye's
+-- disc is sized to the button itself: its 20-unit frame is the visible ring (measured in game; the ring art is drawn in
+-- larger 32-unit textures with a margin), so the eye follows the Quest focus icon size setting with it.
+local UNTRACKED_ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\Untracked"
+local UNTRACKED_DISC = 0.94 -- the disc's share of the texture's width (DISC_R * 2 in tools/untracked_icon.py)
+
+local function DressUntracked(block, button)
+	local untracked = block.qcUntracked and not block.poiIsComplete and not block.poiIsSuperTracked and true or false
+	if untracked and not button.qcEye then
+		-- On a child frame above the button's own: the icon's dots sit on a child frame of the template, which draws
+		-- over any texture of the button itself, whatever its layer. The frame takes no mouse, so clicks reach the icon.
+		local holder = CreateFrame("Frame", nil, button)
+		holder:SetAllPoints()
+		holder:SetFrameLevel(button:GetFrameLevel() + 10)
+		local eye = holder:CreateTexture(nil, "OVERLAY")
+		eye:SetTexture(UNTRACKED_ICON)
+		eye:SetPoint("CENTER")
+		holder.eye = eye
+		button.qcEye = holder
+	end
+	if button.qcEye then
+		if untracked then
+			local size = (button:GetWidth() or 20) / UNTRACKED_DISC
+			button.qcEye.eye:SetSize(size, size)
+		end
+		button.qcEye:SetShown(untracked)
+	end
+end
+
 local function BlockGetPOIButton(self, style)
 	local button = self.poiButton
 	if not button then
@@ -91,6 +122,7 @@ local function BlockGetPOIButton(self, style)
 	button:SetStyle(style)
 	button:SetSelected(self.poiIsSuperTracked)
 	button:UpdateButtonStyle()
+	DressUntracked(self, button)
 	button:Show()
 	return button
 end

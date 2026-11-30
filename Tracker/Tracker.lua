@@ -53,6 +53,16 @@ function T.ToggleFocusMode()
 	T.MarkDirty()
 end
 
+-- Show untracked quests from the Quests bar's right-click menu (the settings row sets the same key and redraws the
+-- same way): every quest in the log, or only tracked ones.
+function T.SetShowUntracked(on)
+	Q.db.showUntracked = on and true or false
+	T.MarkDirty(true)
+	if Q.Options and Q.Options.Refresh then
+		Q.Options.Refresh()
+	end
+end
+
 -- The icon's width in pixels: the setting, whole and never tiny. The one place that reads it.
 function T.PoiSize()
 	local size = tonumber(Q.db and Q.db.poiSize) or Q.defaults.poiSize
@@ -138,7 +148,7 @@ function T.ShareQuest(questID)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Watched quests, grouped by quest-log zone
+-- Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone
 ------------------------------------------------------------------------------------------------------------------------
 local function ReadZones()
 	local zones, header = {}, nil
@@ -165,11 +175,29 @@ local function Displayable(questID, info)
 	return not info.isTask and not info.isBounty
 end
 
+-- The most quests the game tracks at once (25 on this client).
+T.MAX_WATCHES = (Constants and Constants.QuestWatchConsts and Constants.QuestWatchConsts.MAX_QUEST_WATCHES)
+	or MAX_WATCHABLE_QUESTS or 25
+
+-- Calls fn(questID, logIndex, info) for each quest in the log the tracker could show, in log order. Collect and the
+-- watchdog's signature (TrackerWatch.lua) both walk the log for Show untracked quests with this.
+function T.EachLogQuest(fn)
+	for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(logIndex)
+		local questID = info and not info.isHidden and info.questID
+		if questID and questID > 0 and Displayable(questID, info) then
+			fn(questID, logIndex, info)
+		end
+	end
+end
+
 -- Tracked order. The game's watch list is the source (on this client a newly tracked quest goes to the front, so the
 -- newest sits on top), but the game can drop a quest from it and add it straight back at the front (as a quest
 -- completes), which would jump it to the top of its zone. So each quest keeps the place it had: a quest back within
 -- RETURN_GRACE seconds keeps its old place. A quest new to the list goes right after the quest before it in the watch
--- list, or above everything when it is first. Places are saved per character, so a /reload doesn't undo them.
+-- list, or above everything when it is first. An untracked quest (Show untracked quests) new to the list goes below
+-- everything instead, so turning the switch on never shuffles the tracked quests; tracking one later keeps its place.
+-- Places are saved per character, so a /reload doesn't undo them.
 local RETURN_GRACE = 3
 local goneAt = {}
 local sessionRanks = {}
@@ -213,7 +241,13 @@ local function Rank(list)
 	for index, quest in ipairs(list) do
 		if not rank[quest.id] then
 			local before = list[index - 1] and rank[list[index - 1].id]
-			if before then
+			if quest.untracked then
+				local highest
+				for _, value in pairs(rank) do
+					highest = math.max(highest or value, value)
+				end
+				rank[quest.id] = (highest or 0) + 1
+			elseif before then
 				-- Halfway to the next place up, so it lands right after `before`.
 				local nextUp
 				for _, value in pairs(rank) do
@@ -253,34 +287,49 @@ local function Rank(list)
 	end
 end
 
--- One record per watched quest. The zone comes from the quest log; when a header is folded in the log the last zone
--- seen for that quest is used, so folding the log never moves quests into "Other Quests".
+-- One record per watched quest (and, with Show untracked quests on, per untracked one). The zone comes from the quest
+-- log; when a header is folded in the log the last zone seen for that quest is used, so folding the log never moves
+-- quests into "Other Quests".
+-- With Show untracked quests on (Quests page, or right-click the Quests bar), every other quest the log lists follows,
+-- marked `untracked`, in log order: the game tracks T.MAX_WATCHES at most, so this is how the rest can be seen.
 local function Collect()
 	local db = Q.db
 	local zones = ReadZones()
 	local list, seen = {}, {}
+	local function Add(questID, logIndex, info, untracked)
+		if not Displayable(questID, info) then
+			return
+		end
+		local zone = zones[questID]
+		if zone then
+			db.zoneOf[questID] = zone
+		else
+			zone = db.zoneOf[questID] or OTHER_ZONE
+		end
+		list[#list + 1] = {
+			id = questID,
+			logIndex = logIndex,
+			info = info,
+			zone = zone,
+			complete = C_QuestLog.IsComplete(questID) and true or false,
+			untracked = untracked,
+		}
+	end
 	for watchIndex = 1, C_QuestLog.GetNumQuestWatches() do
 		local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(watchIndex)
 		if questID and not seen[questID] then
 			seen[questID] = true
 			local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-			local info = logIndex and C_QuestLog.GetInfo(logIndex)
-			if Displayable(questID, info) then
-				local zone = zones[questID]
-				if zone then
-					db.zoneOf[questID] = zone
-				else
-					zone = db.zoneOf[questID] or OTHER_ZONE
-				end
-				list[#list + 1] = {
-					id = questID,
-					logIndex = logIndex,
-					info = info,
-					zone = zone,
-					complete = C_QuestLog.IsComplete(questID) and true or false,
-				}
-			end
+			Add(questID, logIndex, logIndex and C_QuestLog.GetInfo(logIndex), false)
 		end
+	end
+	if db.showUntracked then
+		T.EachLogQuest(function(questID, logIndex, info)
+			if not seen[questID] then
+				seen[questID] = true
+				Add(questID, logIndex, info, true)
+			end
+		end)
 	end
 	for questID in pairs(db.zoneOf) do
 		if not C_QuestLog.GetLogIndexForQuestID(questID) then
@@ -357,6 +406,120 @@ T._internal = {
 	sessionRanks = sessionRanks,
 	OTHER_ZONE = OTHER_ZONE,
 }
+
+------------------------------------------------------------------------------------------------------------------------
+-- The "untracked" chip (Show untracked quests)
+------------------------------------------------------------------------------------------------------------------------
+-- The blue of the chip and its tooltip line (tools/untracked_icon.py draws the icon in the same blue).
+T.UNTRACKED_COLOR = { r = 0x74 / 255, g = 0xc4 / 255, b = 0xff / 255 }
+local CHIP_TEXT = "untracked"
+-- The chip is as tall as Spoken's play button and sits level with it. Its border is four solid lines, each a whole
+-- number of screen pixels thick and placed on whole pixels, so it is equally sharp on every side. (A border drawn from
+-- an image is one texel thick, which at most UI scales is not a whole number of pixels, so one side always looked
+-- softer than another; measured in game.) The corner pixels are left out, which softens the corners.
+local CHIP_HEIGHT = SPOKEN_SIZE
+local CHIP_FONT = 9
+local CHIP_PAD = 5 -- clear space either side of the text
+local CHIP_GAP = 4 -- between the chip and whatever sits right of it
+local CHIP_TEXT_Y = 0 -- the label's vertical nudge: none needed (measured in game: equal clear rows above and below)
+local CHIP_EDGES = { "top", "bottom", "left", "right" }
+
+-- A small blue chip in the right-hand column, beside the party badge. Frames take no mouse, so hovering it still shows
+-- the quest's tooltip.
+local function Chip(block)
+	local chip = block.qcChip
+	if not chip then
+		chip = CreateFrame("Frame", nil, block)
+		local blue = T.UNTRACKED_COLOR
+		-- Fill and lines never overlap, so the see-through fill doesn't darken where they would meet.
+		chip.fill = chip:CreateTexture(nil, "BACKGROUND")
+		chip.fill:SetColorTexture(blue.r, blue.g, blue.b, 0.16)
+		for _, side in ipairs(CHIP_EDGES) do
+			chip[side] = chip:CreateTexture(nil, "BORDER")
+			chip[side]:SetColorTexture(blue.r, blue.g, blue.b, 0.7)
+		end
+		chip.label = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		chip.label:SetTextColor(blue.r, blue.g, blue.b)
+		Q.Font(chip.label, CHIP_FONT)
+		chip.label:SetText(CHIP_TEXT)
+		-- The measured width includes the space after the last letter, so one unit less keeps the side gaps at CHIP_PAD.
+		chip.qcWidth = math.ceil(chip.label:GetStringWidth() or 0) + CHIP_PAD * 2 - 1
+		block.qcChip = chip
+	end
+	return chip
+end
+
+-- Room the chip takes in the right-hand column, gap included.
+local function ChipRoom(block)
+	return Chip(block).qcWidth + CHIP_GAP
+end
+
+-- Screen pixels per unit of `frame`. At most UI scales a unit is not a whole number of pixels.
+local function PixelsPerUnit(frame)
+	local _, height = GetPhysicalScreenSize()
+	return (height or 768) / 768 * frame:GetEffectiveScale()
+end
+
+-- Rounds a length or a screen position in `frame`'s units to whole screen pixels (at least one, for a length).
+local function SnapToPixels(frame, value, isLength)
+	local perUnit = PixelsPerUnit(frame)
+	local pixels = math.floor(value * perUnit + 0.5)
+	if isLength then
+		pixels = math.max(1, pixels)
+	end
+	return pixels / perUnit
+end
+
+-- Lays the fill and the four border lines inside the chip, `t` units thick, leaving the corner squares out.
+local function DrawChipEdges(chip, t)
+	local top, bottom, left, right = chip.top, chip.bottom, chip.left, chip.right
+	for _, side in ipairs(CHIP_EDGES) do
+		chip[side]:ClearAllPoints()
+	end
+	top:SetPoint("TOPLEFT", t, 0)
+	top:SetPoint("TOPRIGHT", -t, 0)
+	top:SetHeight(t)
+	bottom:SetPoint("BOTTOMLEFT", t, 0)
+	bottom:SetPoint("BOTTOMRIGHT", -t, 0)
+	bottom:SetHeight(t)
+	left:SetPoint("TOPLEFT", 0, -t)
+	left:SetPoint("BOTTOMLEFT", 0, t)
+	left:SetWidth(t)
+	right:SetPoint("TOPRIGHT", 0, -t)
+	right:SetPoint("BOTTOMRIGHT", 0, t)
+	right:SetWidth(t)
+	chip.fill:ClearAllPoints()
+	chip.fill:SetPoint("TOPLEFT", t, -t)
+	chip.fill:SetPoint("BOTTOMRIGHT", -t, t)
+end
+
+-- Shows the chip `offsetX` in from the block's right edge, level with Spoken's button (TrackerSpoken.lua); nil hides it.
+-- Its four edges are put on whole screen pixels so the border is equally sharp all round.
+local function PlaceChip(block, offsetX)
+	if not offsetX then
+		if block.qcChip then
+			block.qcChip:Hide()
+		end
+		return
+	end
+	local chip = Chip(block)
+	local x, y = offsetX - CHIP_GAP, -1
+	local right, top = block:GetRight(), block:GetTop()
+	if right and top then
+		x = SnapToPixels(chip, right + x) - right
+		y = SnapToPixels(chip, top + y) - top
+	end
+	chip:SetSize(SnapToPixels(chip, chip.qcWidth, true), SnapToPixels(chip, CHIP_HEIGHT, true))
+	DrawChipEdges(chip, SnapToPixels(chip, 1, true))
+	-- One screen pixel right of centre: measured in game, that leaves equal clear space either side of the letters and
+	-- their shadow (8 and 9 pixels when centred).
+	chip.label:ClearAllPoints()
+	chip.label:SetPoint("CENTER", 1 / PixelsPerUnit(chip), CHIP_TEXT_Y)
+	chip:SetFrameLevel(block:GetFrameLevel() + 3)
+	chip:ClearAllPoints()
+	chip:SetPoint("TOPRIGHT", block, "TOPRIGHT", x, y)
+	chip:Show()
+end
 
 -- Finished titles use the player's completion colour. For active quests, use the difficulty that Forever's quest
 -- log assigns to this quest ID. The numeric quest level is only for the optional prefix.
@@ -472,7 +635,21 @@ local function OpenQuestMenu(block)
 				T.ShareQuest(questID)
 			end)
 		end
-		if not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch() then
+		if block.qcUntracked then
+			-- Shown by Show untracked quests: offer to track it instead. The game refuses silently once it tracks its
+			-- maximum, so the entry says so and is greyed out then.
+			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
+			local label = TRACK_QUEST or "Track quest"
+			if full then
+				label = ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+			end
+			local track = root:CreateButton(label, function()
+				C_QuestLog.AddQuestWatch(questID)
+			end)
+			if full and track and track.SetEnabled then
+				track:SetEnabled(false)
+			end
+		elseif not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch() then
 			root:CreateButton(OBJECTIVES_STOP_TRACKING or "Stop tracking", function()
 				C_QuestLog.RemoveQuestWatch(questID)
 			end)
@@ -638,6 +815,17 @@ function M:OnBlockHeaderEnter(block)
 		GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
 		GameTooltip:SetQuestPartyProgress(block.id)
 	end
+	-- Untracked quests say why they're here (below the party lines when in a group).
+	if block.qcUntracked then
+		local blue = T.UNTRACKED_COLOR
+		if not GameTooltip:IsOwned(block) then
+			GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
+			GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(block.id) or "")
+		end
+		GameTooltip:AddLine("Untracked", blue.r, blue.g, blue.b)
+		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end
 end
 
 function M:OnBlockHeaderLeave(block)
@@ -664,6 +852,10 @@ function M:OnFreeBlock(block)
 	end
 	block.qcItemIndex = nil
 	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup = nil, nil, nil, nil
+	block.qcUntracked = nil
+	if block.qcChip then
+		block.qcChip:Hide()
+	end
 	T.HideSearchMarks(block)
 	T.StopMotion(block)
 	if block.qcChevron then
@@ -792,6 +984,13 @@ function M:QCQuest(quest, grouped)
 		badgeX = -right
 		right = right + Q.Party.BadgeWidth() + 2
 	end
+	-- Read by the quest icon (TrackerPools.lua), the right-click menu and the tooltip. Its chip sits left of the rest.
+	block.qcUntracked = quest.untracked or nil
+	local chipX
+	if quest.untracked then
+		chipX = -right
+		right = right + ChipRoom(block)
+	end
 	if right > 0 then
 		block:AdjustRightEdgeOffset(-right)
 	end
@@ -863,6 +1062,7 @@ function M:QCQuest(quest, grouped)
 		return false
 	end
 	Q.Party.Attach(block, members, partySize, badgeX)
+	PlaceChip(block, chipX)
 	if spokenX then
 		T.DressSpoken(block, spokenX)
 	elseif block.qcSpoken then
