@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.15](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.14...v0.8.15) (2026-11-30)
+
+
+### ✨ New
+
+* Right-click the Quests bar for a quick menu with Show untracked quests, Lock position and size, and Settings ([11312eb](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/11312eb9916f65863f1c8a9740c78ca6ee786f6c))
+* Show untracked quests lists every quest in your log, not just the 25 the game tracks ([11312eb](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/11312eb9916f65863f1c8a9740c78ca6ee786f6c))
+
 ## [0.8.14](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.13...v0.8.14) (2026-11-23)
 
 
