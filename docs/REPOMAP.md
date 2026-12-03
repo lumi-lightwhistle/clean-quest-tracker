@@ -55,11 +55,11 @@ private frame pools for the quest list (see Tracker.lua).
 
 - **(top)** L1: Pools.Acquire L18, Pools.Release L35, BlockGetLine L40, BlockFreeLine L59, PoiScale L75, BlockGetPOIButton L79, FirstLineHeight L101, BlockAddPOIButton L113, BlockReleasePOIButton L130, T.PatchBlock L139
 
-## Tracker/TrackerIcons.lua (324 lines)
+## Tracker/TrackerIcons.lua (326 lines)
 
 the quest focus icon's styles (Quests page > Quest focus icons, the style cards) and the blue icon that untracked quests wear in every style.
 
-- **(top)** L1: T.PoiStyle L26, RGB L53, Shade L60, Tint L69, Crisp L84, SetSquare L92, Atlas L98, Cell L106, T.NewDot L116, T.PaintDot L124, Art.Draw L138, Art.SetHover L197, T.NewPoiArt L202, HidePart L229, RestorePart L238, SetNativeShown L245, Reapply L262, Prepare L268, T.DressPoi L297
+- **(top)** L1: T.PoiStyle L26, RGB L53, Shade L62, Tint L71, Crisp L86, SetSquare L94, Atlas L100, Cell L108, T.NewDot L118, T.PaintDot L126, Art.Draw L140, Art.SetHover L199, T.NewPoiArt L204, HidePart L231, RestorePart L240, SetNativeShown L247, Reapply L264, Prepare L270, T.DressPoi L299
 
 ## Tracker/TrackerItems.lua (243 lines)
 
@@ -92,13 +92,13 @@ quest search. What counts as a match, the colour codes put around matched letter
 
 - **(top)** L1: T.SearchActive L19, T.SetSearch L24, T.Matches L35, T.QuestName L43, T.QuestMatches L53, Probe L85, Wait L108, T.MarkSearch L156, Segments L182, Close L186, Strip L229, Place L243, T.HideSearchMarks L280, T.ApplySearchMarks L288
 
-## Tracker/TrackerWatch.lua (164 lines)
+## Tracker/TrackerWatch.lua (165 lines)
 
 progress safety nets, so the list is always up to date.
 
-- **(top)** L1: Add L19, AddQuest L23, AddUntracked L42, Build L48, T.TakeSignature L76, T.SignatureChanged L87, T.StartWatching L123
+- **(top)** L1: Add L20, AddQuest L24, AddUntracked L43, Build L49, T.TakeSignature L77, T.SignatureChanged L88, T.StartWatching L124
 
-## UI/Frame.lua (865 lines)
+## UI/Frame.lua (942 lines)
 
 The tracker frame: header, scrolling quest area, auto height, and unlocked move/resize. Position is stored in UIParent units from the nearest top corner, so it survives UI scale and resolution changes. With auto height the frame grows to fit the quests up...
 
@@ -106,19 +106,18 @@ The tracker frame: header, scrolling quest area, auto height, and unlocked move/
 - **Position** L68: ApplyPosition L73, ConvertLegacyPosition L81, F.SavePosition L97
 - **Scrolling** L116: ScrollRange L119, ScrollTo L124, GlideStep L144, F.Scroll L148, UpdateScroll L160
 - **Height** L169: FinishRoll L175, SetHostHeight L186, F.Layout L206, F.SetContent L245, F.SetMinimized L252
-- **Header** L277: PlaceGuards L284, ShowControls L308, HeaderLeave L324, HeaderButton L330, F.HeaderButton L363, F.ShowControls L367, OpenHeaderMenu L372, CreateHeader L394, lock.keepVisible L445, Grouped L451, focus.keepVisible L470, ExpandTip L475, FocusTip L500, target.available L512, target.keepVisible L515, F.SetHighlight L550, F.UpdateZoneTools L582, F.UpdateHeader L593
-- **Unlocked mode: move strip, resize grip, outline** L624: StopGestures L627, F.UpdateReadout L645, CreateUnlockControls L651, F.PlaceGrip L725
-- **Build and apply** L746: F.Create L749, F.Apply L830, F.OnCombatEnded L860
+- **Header** L277: PlaceGuards L284, ShowControls L308, HeaderLeave L324, HeaderButton L330, F.HeaderButton L363, F.ShowControls L367, OpenHeaderMenu L372, CreateHeader L394, lock.keepVisible L445, Grouped L451, focus.keepVisible L470, ExpandTip L475, FocusTip L500, target.available L512, target.keepVisible L515, F.SetHighlight L550, F.UpdateZoneTools L582, F.UpdateHeader L593, StopGestures L640, F.UpdateReadout L658, CreateUnlockControls L664, F.PlaceGrip L752, PlaceUnlocked L800
+- **Build and apply** L828: F.Create L831, F.Apply L912, F.OnCombatEnded L937
 
-## UI/FrameBorder.lua (615 lines)
+## UI/FrameBorder.lua (703 lines)
 
 the frame's backdrop. The dark panel behind the list (square or with rounded corners, padded out from the list, plain or in a background theme), and the optional bronze border with its corner flourishes and the crest on the header. Everything here is drawn...
 
 - **(top)** L1: F.Framed L20
 - **The look: line weights, finishes and the layers of the line** L24: Hex L73, Byte L74, Layers L82
 - **Drawing helpers** L92: Place L106, HideAll L117, Mirror L127, SetRing L139, Shade L149, PanelColor L162, FillPanel L170, PaintExtras L180, StarsTexture L200, GlowTexture L209, Metal L219
-- **Building the pieces** L235: RingTexture L238, Plain L245, F.CreateBackdrop L251, PaintPanel L283, Run L319, PaintLine L349, PaintOrnaments L395, StripColor L434, Lift L436, F.CreateSearchStrip L442, Piece L443, LayoutStrip L457, F.SetSearchStrip L511, F.SearchStripAlpha L526, F.LayoutBackdrop L531, Setting L555, F.PaintBackdrop L562
-- **Theme samples for the settings window's cards** L600: F.ThemeSample L606
+- **Building the pieces** L235: RingTexture L238, Plain L245, F.CreateBackdrop L251, PaintPanel L283, Run L319, PaintLine L349, PaintOrnaments L395, StripColor L434, Lift L436, F.CreateSearchStrip L442, Piece L443, LayoutStrip L457, F.SetSearchStrip L511, F.SearchStripAlpha L526, F.LayoutBackdrop L531, Setting L555, F.PaintBackdrop L562, F.BackdropReach L606, F.SetRingTexture L612, F.RoundedBox L621, box:Paint L632, box:SetShown L675
+- **Theme samples for the settings window's cards** L688: F.ThemeSample L694
 
 ## UI/FrameSearch.lua (392 lines)
 

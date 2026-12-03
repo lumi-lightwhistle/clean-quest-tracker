@@ -53,7 +53,9 @@ local POI_RING = 20 -- the game's visible ring, in the button's units, if its wi
 local function RGB(hex)
 	return { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
 end
-local LIT = { top = RGB("ffffc4"), bottom = RGB("f2dd64") } -- the game's focused (lit) cream
+-- The focused (lit) centre: the game's cream and gold (ffffc4 to f2dd64), toned down a little, less bright and less
+-- saturated, so it is easier on the eyes; the ring, glyphs and glow keep the game's colours.
+local LIT = { top = RGB("f4ecc6"), bottom = RGB("d9c27a") }
 local MINIMAP_FILL = { top = RGB("1c1612"), bottom = RGB("050403") } -- the minimap buttons' black centre
 
 -- A top-to-bottom shade; plain vertex colour where gradients aren't available (as Party.lua's badges do).

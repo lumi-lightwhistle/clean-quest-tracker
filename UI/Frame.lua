@@ -622,8 +622,21 @@ function F.UpdateHeader()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Unlocked mode: move strip, resize grip, outline
+-- Unlocked mode: move strip, resize grip, outline. With Background or Border on, the strip floats just above the panel,
+-- as wide as it with the border's line, its corners rounded like the panel's (up to STRIP_RADIUS; square for a square
+-- panel), and the grip is bronze ridges following the panel's corner arc, inside it; the outline is left out (the panel
+-- already shows the frame's size). Without either, the strip sits
+-- just above the frame, square, with the outline round the frame and the chat window's grip.
 ------------------------------------------------------------------------------------------------------------------------
+local STRIP_HEIGHT = 24
+local STRIP_FLOAT = 4 -- the gap between the floating strip and the panel's (or border's) outer edge
+local STRIP_RADIUS = 6 -- the floating strip's corners, at most
+local STRIP_FILL = { 0.11, 0.08, 0.035, 0.92 }
+local STRIP_EDGE = { EDGE.r, EDGE.g, EDGE.b, 0.55 }
+local RIDGES = { 0.65, 0.45 } -- each ridge's radius, as a share of the panel's corner radius
+local RIDGE_MIN = 4 -- a ridge smaller than this (in units) is left out: too small to draw cleanly
+local GRIP_HIT = 16 -- the grip's click area, at least, either way
+local RIDGE_ALPHA, RIDGE_HOVER = 0.85, 1
 local function StopGestures()
 	if moving or sizing then
 		host:StopMovingOrSizing()
@@ -650,18 +663,20 @@ end
 
 local function CreateUnlockControls()
 	strip = CreateFrame("Button", nil, host)
-	strip:SetPoint("BOTTOMLEFT", host, "TOPLEFT", -4, 6)
-	strip:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 4, 6)
-	strip:SetHeight(24)
+	strip:SetHeight(STRIP_HEIGHT)
 	strip:SetFrameLevel(host:GetFrameLevel() + 20)
+	-- Square, for an unframed tracker: a fill with a line along its bottom.
 	local fill = strip:CreateTexture(nil, "BACKGROUND")
 	fill:SetAllPoints()
-	fill:SetColorTexture(0.11, 0.08, 0.035, 0.92)
+	fill:SetColorTexture(STRIP_FILL[1], STRIP_FILL[2], STRIP_FILL[3], STRIP_FILL[4])
 	local line = strip:CreateTexture(nil, "BORDER")
 	line:SetPoint("BOTTOMLEFT")
 	line:SetPoint("BOTTOMRIGHT")
 	line:SetHeight(1)
 	line:SetColorTexture(EDGE.r, EDGE.g, EDGE.b, 0.8)
+	strip.flat, strip.line = fill, line
+	-- Rounded, floating above a framed tracker (FrameBorder.lua).
+	strip.box = F.RoundedBox(strip)
 	local label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("LEFT", 8, 0)
 	label:SetText("Clean Quest Tracker: drag to move")
@@ -669,6 +684,7 @@ local function CreateUnlockControls()
 	size:SetPoint("RIGHT", -8, 0)
 	strip.size = size
 	strip:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	strip.highlight = strip:GetHighlightTexture()
 	strip:SetScript("OnMouseDown", function(_, mouseButton)
 		if mouseButton == "LeftButton" and not InCombatLockdown() then
 			moving = true
@@ -684,12 +700,23 @@ local function CreateUnlockControls()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	-- The ridges for a framed tracker: quarter rings round the panel's corner (placed by F.PlaceGrip).
+	grip.ridges = {}
+	for index = 1, #RIDGES do
+		grip.ridges[index] = grip:CreateTexture(nil, "ARTWORK")
+	end
 	grip:SetScript("OnEnter", function(self)
+		for _, ridge in ipairs(self.ridges) do
+			ridge:SetAlpha(RIDGE_HOVER)
+		end
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Drag to set the width and maximum height")
 		GameTooltip:Show()
 	end)
-	grip:SetScript("OnLeave", function()
+	grip:SetScript("OnLeave", function(self)
+		for _, ridge in ipairs(self.ridges) do
+			ridge:SetAlpha(RIDGE_ALPHA)
+		end
 		GameTooltip:Hide()
 	end)
 	grip:SetScript("OnMouseDown", function(self, mouseButton)
@@ -729,18 +756,73 @@ function F.PlaceGrip()
 	local right = (Q.db.point or ""):find("RIGHT") ~= nil
 	grip.corner = right and "BOTTOMLEFT" or "BOTTOMRIGHT"
 	grip:ClearAllPoints()
-	grip:SetPoint(grip.corner, host, grip.corner, right and -2 or 2, -2)
-	local texture = grip:GetNormalTexture()
+	local framed = F.Framed()
+	if framed then
+		-- Ridges: quarter rings round the centre of the panel's corner arc, inside it (square corners: round the point
+		-- 10 units in, as for the default corners). The button covers them, in the panel's corner.
+		local _, radius, pad = F.BackdropReach()
+		local arc = radius > 0 and radius or 10
+		local centre = arc - pad -- the arc's centre, in from the frame's corner each way (negative: outside it)
+		local side = right and -1 or 1 -- outward, across: the grip is on the left when the frame is anchored right
+		grip:SetSize(math.max(arc, GRIP_HIT), math.max(arc, GRIP_HIT))
+		grip:SetPoint(grip.corner, host, grip.corner, side * (pad - 1), -(pad - 1))
+		for index, ridge in ipairs(grip.ridges) do
+			local size = arc * RIDGES[index]
+			F.SetRingTexture(ridge, right and 3 or 4, (size - 1) / size)
+			ridge:SetVertexColor(EDGE.r, EDGE.g, EDGE.b)
+			-- Placed again after a resize, with the mouse still on the grip.
+			ridge:SetAlpha(grip:IsMouseOver() and RIDGE_HOVER or RIDGE_ALPHA)
+			ridge:SetSize(size, size)
+			ridge:ClearAllPoints()
+			-- A ring's centre is its texture's inner corner: top-right for the bottom-left ring.
+			ridge:SetPoint(right and "TOPRIGHT" or "TOPLEFT", host, grip.corner, -side * centre, centre)
+			ridge:SetShown(size >= RIDGE_MIN)
+		end
+	else
+		grip:SetSize(16, 16)
+		grip:SetPoint(grip.corner, host, grip.corner, right and -2 or 2, -2)
+		for _, ridge in ipairs(grip.ridges) do
+			ridge:Hide()
+		end
+	end
+	-- The chat window's grip, mirrored for the left corner; see-through while the ridges show.
 	local coords = right and { 1, 0, 0, 1 } or { 0, 1, 0, 1 }
 	for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
 		local tex = grip[getter](grip)
 		if tex then
 			tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+			tex:SetAlpha(framed and 0 or 1)
 		end
 	end
-	if texture then
-		texture:SetAlpha(1)
+end
+
+-- Places the strip and shows the outline for the frame as it is now (framed or not); F.Apply calls it.
+local function PlaceUnlocked(unlocked)
+	local framed = F.Framed()
+	local reach, radius = F.BackdropReach()
+	strip:ClearAllPoints()
+	strip.box:SetShown(framed) -- before Paint, which hides the corners of a square box
+	if framed then
+		local lift = reach + STRIP_FLOAT
+		strip:SetPoint("BOTTOMLEFT", host, "TOPLEFT", -reach, lift)
+		strip:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", reach, lift)
+		strip.box:Paint(math.min(STRIP_RADIUS, radius), STRIP_FILL, STRIP_EDGE)
+		strip.highlight:ClearAllPoints()
+		strip.highlight:SetPoint("TOPLEFT", 2, -2)
+		strip.highlight:SetPoint("BOTTOMRIGHT", -2, 2)
+	else
+		strip:SetPoint("BOTTOMLEFT", host, "TOPLEFT", -4, 6)
+		strip:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 4, 6)
+		strip.highlight:SetAllPoints()
 	end
+	strip.flat:SetShown(not framed)
+	strip.line:SetShown(not framed)
+	strip:SetShown(unlocked)
+	grip:SetShown(unlocked)
+	for _, edge in ipairs(unlockEdges) do
+		edge:SetShown(unlocked and not framed)
+	end
+	F.PlaceGrip()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -847,12 +929,7 @@ function F.Apply()
 	-- full size is visible while moving and resizing.
 	local darkness = db.backdrop and db.opacity or 0
 	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
-	strip:SetShown(unlocked)
-	grip:SetShown(unlocked)
-	for _, edge in ipairs(unlockEdges) do
-		edge:SetShown(unlocked)
-	end
-	F.PlaceGrip()
+	PlaceUnlocked(unlocked)
 	F.UpdateHeader()
 	F.Layout()
 end
