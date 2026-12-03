@@ -19,13 +19,15 @@ local _, Q = ...
 local T = {}
 Q.Tracker = T
 
--- ITEM_GAP clears the item's border art, which draws a few pixels outside the button.
-local ITEM_SIZE, ITEM_GAP = 26, 7
+-- The item's border art draws a few pixels outside the button: ITEM_GAP clears it on the left, and ITEM_INSET keeps it
+-- inside the list on the right, where the scroll area would clip it.
+local ITEM_SIZE, ITEM_GAP, ITEM_INSET = 26, 7, 3
 local SPOKEN_SIZE, SPOKEN_GAP = 14, 4
 local ZONE_OFFSET_X = 18 -- room for the zone chevron
 local UNGROUPED_OFFSET_X = 6 -- where quest titles start (before the indent) when quests aren't grouped by zone
 -- Shared with the files beside this one.
 T.ITEM_SIZE, T.SPOKEN_SIZE, T.ZONE_OFFSET_X, T.UNGROUPED_OFFSET_X = ITEM_SIZE, SPOKEN_SIZE, ZONE_OFFSET_X, UNGROUPED_OFFSET_X
+T.ITEM_INSET = ITEM_INSET
 local ZONE_TEMPLATE = "ObjectiveTrackerBlockTemplate"
 T.ZONE_TEMPLATE = ZONE_TEMPLATE
 local OTHER_ZONE = OTHER and (OTHER .. " " .. (QUESTS_LABEL or "Quests")) or "Other Quests"
@@ -1149,7 +1151,7 @@ function M:QCQuest(quest, grouped)
 	local hasItem = T.QuestShowsItem(logIndex, isComplete)
 	block.qcItemIndex = hasItem and logIndex or nil
 	if hasItem then
-		right = right + ITEM_SIZE + ITEM_GAP
+		right = right + ITEM_INSET + ITEM_SIZE + ITEM_GAP
 		spare = ITEM_GAP
 	end
 	local members, partySize = Q.Party.Members(questID)
