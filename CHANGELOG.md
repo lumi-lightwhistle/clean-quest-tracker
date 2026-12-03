@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.16](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.15...v0.8.16) (2026-12-03)
+
+
+### ✨ New
+
+* Quest focus icon styles, an untracked quest marker, aligned party badges, a tidier unlocked frame, and far less memory use ([#53](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/53)) ([05e2025](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/05e202567b6bd9e085b40da3bed575cbb4764a1e))
+
 ## [0.8.15](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.14...v0.8.15) (2026-11-30)
 
 
