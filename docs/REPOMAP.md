@@ -28,18 +28,18 @@ Party badge: how many other members of your party have each quest, who they are,
 - **Tooltip** L440: RecolorNames L446, Listed L470, ObjectiveNames L493, AddMemberProgress L512, CanShare L551, ShowTooltip L555
 - **Badge** L596: OnClick L599, Build L613, Paint L634, Create L716, P.CreatePreview L733, preview:ShowStyle L736, P.Attach L742, P.Detach L760, HookQuestie L779, Changed L785
 
-## Tracker/Tracker.lua (1518 lines)
+## Tracker/Tracker.lua (1520 lines)
 
 The quest list: Clean Quest Tracker's own objective tracker module, built from Blizzard's module and block templates. The module is a private instance. Its methods are overridden on this instance only; Blizzard's QuestObjectiveTracker and...
 
-- **(top)** L1: T.PoiShown L41, T.FocusModeOn L46, T.ToggleFocusMode L51, T.SetShowUntracked L58, T.PoiSize L67, T.PoiRoom L73, T.PoiMinRow L85
-- **Small helpers** L96: Hex L100, Lighten L110, Darken L118, T.DimTitle L124, T.LinkQuest L129, T.ShareQuest L151
-- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L160: ReadZones L165, Displayable L181, T.EachLogQuest L198, Ranks L220, Rank L231, Collect L309, Add L313, SortFinished L359, Group L371
-- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L424: T.MarkerStyle L440, Chip L467, ColourChip L514, MarkerDot L530, MarkerEye L542, MarkerRoom L567, HideMarkers L579, PixelsPerUnit L588, SnapToPixels L594, DrawChip L607, PlaceChip L638, PlaceMarker L663, T.Title L700
-- **Lines and progress bars** L729: AddLine L735, MarkBarsUnused L742, HideUnusedBars L748, AddBar L758
-- **Quest menu (right-click), matching Blizzard's entries** L780: OpenQuestMenu L783
-- **Module overrides (this instance only)** L841: M:InitModule L846, M:CanUpdate L851, M:GetContextMenuParent L855, M:AcquireFrame L860, M:FreeBlock L869, M:FreeUnusedTimerBars L877, M:FreeUnusedProgressBars L886, M:FreeUnusedRightEdgeFrames L898, M:BeginLayout L910, M:OnEvent L934, M:OnBlockHeaderClick L953, M:OnBlockHeaderEnter L980, M:OnBlockHeaderLeave L1007, M:OnFreeBlock L1018, M:QCObjectives L1043, M:QCQuest L1125, M:LayoutContents L1259
-- **Public** L1332: T.QuestOffset L1338, T.IsDirty L1346, T.MarkDirty L1351, T.Update L1362, T.Rebuild L1405, T.OnCombatEnded L1420, WantNativeHidden L1433, T.ApplyNativeVisibility L1437, T.Create L1470, container:IsCollapsed L1474, container:ForceExpand L1477, container:MarkDirty L1482
+- **(top)** L1: T.PoiShown L43, T.FocusModeOn L48, T.ToggleFocusMode L53, T.SetShowUntracked L60, T.PoiSize L69, T.PoiRoom L75, T.PoiMinRow L87
+- **Small helpers** L98: Hex L102, Lighten L112, Darken L120, T.DimTitle L126, T.LinkQuest L131, T.ShareQuest L153
+- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L162: ReadZones L167, Displayable L183, T.EachLogQuest L200, Ranks L222, Rank L233, Collect L311, Add L315, SortFinished L361, Group L373
+- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L426: T.MarkerStyle L442, Chip L469, ColourChip L516, MarkerDot L532, MarkerEye L544, MarkerRoom L569, HideMarkers L581, PixelsPerUnit L590, SnapToPixels L596, DrawChip L609, PlaceChip L640, PlaceMarker L665, T.Title L702
+- **Lines and progress bars** L731: AddLine L737, MarkBarsUnused L744, HideUnusedBars L750, AddBar L760
+- **Quest menu (right-click), matching Blizzard's entries** L782: OpenQuestMenu L785
+- **Module overrides (this instance only)** L843: M:InitModule L848, M:CanUpdate L853, M:GetContextMenuParent L857, M:AcquireFrame L862, M:FreeBlock L871, M:FreeUnusedTimerBars L879, M:FreeUnusedProgressBars L888, M:FreeUnusedRightEdgeFrames L900, M:BeginLayout L912, M:OnEvent L936, M:OnBlockHeaderClick L955, M:OnBlockHeaderEnter L982, M:OnBlockHeaderLeave L1009, M:OnFreeBlock L1020, M:QCObjectives L1045, M:QCQuest L1127, M:LayoutContents L1261
+- **Public** L1334: T.QuestOffset L1340, T.IsDirty L1348, T.MarkDirty L1353, T.Update L1364, T.Rebuild L1407, T.OnCombatEnded L1422, WantNativeHidden L1435, T.ApplyNativeVisibility L1439, T.Create L1472, container:IsCollapsed L1476, container:ForceExpand L1479, container:MarkDirty L1484
 
 ## Tracker/TrackerZones.lua (328 lines)
 
