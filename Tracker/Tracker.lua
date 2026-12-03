@@ -462,7 +462,7 @@ local PILL = "Interface\\AddOns\\CleanQuestTracker\\Media\\PoiPill"
 local PILL_HOLE = PILL .. "Hole"
 local PILL_HOLE_SHARE = 0.75 -- the hole's width in PoiPillHole (PILL_HOLE in tools/poi_icons.py)
 
--- Outline: a small chip in the right-hand column, beside the party badge. Frames take no mouse, so hovering it still
+-- Outline: a small chip in the right-hand column, left of the party badge. Frames take no mouse, so hovering it still
 -- shows the quest's tooltip.
 local function Chip(block)
 	local chip = block.qcChip
@@ -1120,8 +1120,8 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 	return completing
 end
 
--- Adapted from Blizzard's QuestObjectiveTrackerMixin:UpdateSingle. The right-hand column (item button, Spoken's play
--- button and the party badge) is reserved before any text is set, so titles wrap clear of it.
+-- Adapted from Blizzard's QuestObjectiveTrackerMixin:UpdateSingle. The right-hand column (item button, party badge,
+-- untracked marker and Spoken's play button) is reserved before any text is set, so titles wrap clear of it.
 function M:QCQuest(quest, grouped)
 	local db = Q.db
 	local questID, logIndex, info = quest.id, quest.logIndex, quest.info
@@ -1141,30 +1141,40 @@ function M:QCQuest(quest, grouped)
 	self:AnchorBlock(block)
 	MarkBarsUnused(block)
 
+	-- The right-hand column, from the edge inward, most wanted first: the quest item, the party badge, the untracked
+	-- marker, then Spoken's play button. Spoken shows only on quests its voice packs cover, so it goes last: its
+	-- coming and going never moves the badges, which line up on every quest without an item.
 	local right = 0
+	local spare = 0 -- the clear space already left of the last piece placed (each piece's own gap)
 	local hasItem = T.QuestShowsItem(logIndex, isComplete)
 	block.qcItemIndex = hasItem and logIndex or nil
 	if hasItem then
 		right = right + ITEM_SIZE + ITEM_GAP
-	end
-	local spokenX
-	if T.SpokenShows(questID) then
-		spokenX = -right
-		right = right + SPOKEN_SIZE + SPOKEN_GAP
+		spare = ITEM_GAP
 	end
 	local members, partySize = Q.Party.Members(questID)
 	local badgeX
 	if members then
 		badgeX = -right
 		right = right + Q.Party.BadgeWidth() + 2
+		spare = 2
 	end
-	-- Read by the quest icon (TrackerIcons.lua), the right-click menu and the tooltip. Its marker sits left of the rest.
+	-- Read by the quest icon (TrackerIcons.lua), the right-click menu and the tooltip.
 	block.qcUntracked = quest.untracked or nil
 	local markerStyle = quest.untracked and T.MarkerStyle() or nil
 	local chipX
 	if markerStyle and markerStyle ~= "dim" then
 		chipX = -right
 		right = right + MarkerRoom(block, markerStyle)
+		spare = 0 -- the marker's gap is on its right
+	end
+	local spokenX
+	if T.SpokenShows(questID) then
+		if right > 0 then
+			right = right + math.max(0, SPOKEN_GAP - spare) -- at least SPOKEN_GAP from whatever is right of it
+		end
+		spokenX = -right
+		right = right + SPOKEN_SIZE + SPOKEN_GAP
 	end
 	if right > 0 then
 		block:AdjustRightEdgeOffset(-right)

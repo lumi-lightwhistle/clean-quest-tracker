@@ -28,7 +28,7 @@ Party badge: how many other members of your party have each quest, who they are,
 - **Tooltip** L440: RecolorNames L446, Listed L470, ObjectiveNames L493, AddMemberProgress L512, CanShare L551, ShowTooltip L555
 - **Badge** L596: OnClick L599, Build L613, Paint L634, Create L716, P.CreatePreview L733, preview:ShowStyle L736, P.Attach L742, P.Detach L760, HookQuestie L779, Changed L785
 
-## Tracker/Tracker.lua (1508 lines)
+## Tracker/Tracker.lua (1518 lines)
 
 The quest list: Clean Quest Tracker's own objective tracker module, built from Blizzard's module and block templates. The module is a private instance. Its methods are overridden on this instance only; Blizzard's QuestObjectiveTracker and...
 
@@ -38,8 +38,8 @@ The quest list: Clean Quest Tracker's own objective tracker module, built from B
 - **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L424: T.MarkerStyle L440, Chip L467, ColourChip L514, MarkerDot L530, MarkerEye L542, MarkerRoom L567, HideMarkers L579, PixelsPerUnit L588, SnapToPixels L594, DrawChip L607, PlaceChip L638, PlaceMarker L663, T.Title L700
 - **Lines and progress bars** L729: AddLine L735, MarkBarsUnused L742, HideUnusedBars L748, AddBar L758
 - **Quest menu (right-click), matching Blizzard's entries** L780: OpenQuestMenu L783
-- **Module overrides (this instance only)** L841: M:InitModule L846, M:CanUpdate L851, M:GetContextMenuParent L855, M:AcquireFrame L860, M:FreeBlock L869, M:FreeUnusedTimerBars L877, M:FreeUnusedProgressBars L886, M:FreeUnusedRightEdgeFrames L898, M:BeginLayout L910, M:OnEvent L934, M:OnBlockHeaderClick L953, M:OnBlockHeaderEnter L980, M:OnBlockHeaderLeave L1007, M:OnFreeBlock L1018, M:QCObjectives L1043, M:QCQuest L1125, M:LayoutContents L1249
-- **Public** L1322: T.QuestOffset L1328, T.IsDirty L1336, T.MarkDirty L1341, T.Update L1352, T.Rebuild L1395, T.OnCombatEnded L1410, WantNativeHidden L1423, T.ApplyNativeVisibility L1427, T.Create L1460, container:IsCollapsed L1464, container:ForceExpand L1467, container:MarkDirty L1472
+- **Module overrides (this instance only)** L841: M:InitModule L846, M:CanUpdate L851, M:GetContextMenuParent L855, M:AcquireFrame L860, M:FreeBlock L869, M:FreeUnusedTimerBars L877, M:FreeUnusedProgressBars L886, M:FreeUnusedRightEdgeFrames L898, M:BeginLayout L910, M:OnEvent L934, M:OnBlockHeaderClick L953, M:OnBlockHeaderEnter L980, M:OnBlockHeaderLeave L1007, M:OnFreeBlock L1018, M:QCObjectives L1043, M:QCQuest L1125, M:LayoutContents L1259
+- **Public** L1332: T.QuestOffset L1338, T.IsDirty L1346, T.MarkDirty L1351, T.Update L1362, T.Rebuild L1405, T.OnCombatEnded L1420, WantNativeHidden L1433, T.ApplyNativeVisibility L1437, T.Create L1470, container:IsCollapsed L1474, container:ForceExpand L1477, container:MarkDirty L1482
 
 ## Tracker/TrackerZones.lua (328 lines)
 
