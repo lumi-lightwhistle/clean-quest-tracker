@@ -6,41 +6,100 @@ local T = Q.Tracker
 -- A compact fingerprint of what the list shows: each watched quest (and, with Show untracked quests on, every quest
 -- in the log), whether it's complete, and every objective's count. The watchdog compares it with the last redraw to
 -- catch progress that arrived without a usable event.
-local signatureParts = {}
+--
+-- It runs every second, so it makes no throwaway tables: C_QuestLog.GetInfo and GetQuestObjectives build a fresh
+-- table per call (about 80 KB a second with a full log, which showed as tens of MB in the add-on memory list). The
+-- quest ID and objective calls used here return plain values (in a group, the party fallbacks in Party.lua may still
+-- build a small table when the game hides who has a quest). The untracked walk takes every quest ID in the log,
+-- including ones the list skips; an extra ID only means an extra redraw when that quest changes.
+local signatureParts, seen = {}, {}
+local GetQuestIDForLogIndex = C_QuestLog.GetQuestIDForLogIndex
+local GetNumQuestObjectives = C_QuestLog.GetNumQuestObjectives
+local GetQuestObjectiveInfo = GetQuestObjectiveInfo
+
+local function Add(value)
+	signatureParts[#signatureParts + 1] = value
+end
+
 local function AddQuest(questID)
-	signatureParts[#signatureParts + 1] = questID
-	signatureParts[#signatureParts + 1] = C_QuestLog.IsComplete(questID) and 1 or 0
-	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-		signatureParts[#signatureParts + 1] = objective.numFulfilled or 0
-		signatureParts[#signatureParts + 1] = objective.finished and 1 or 0
+	Add(questID)
+	Add(C_QuestLog.IsComplete(questID) and 1 or 0)
+	if GetNumQuestObjectives and GetQuestObjectiveInfo then
+		for index = 1, GetNumQuestObjectives(questID) or 0 do
+			local _, _, finished, fulfilled = GetQuestObjectiveInfo(questID, index, false)
+			Add(fulfilled or 0)
+			Add(finished and 1 or 0)
+		end
+	else
+		for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+			Add(objective.numFulfilled or 0)
+			Add(objective.finished and 1 or 0)
+		end
 	end
 	-- Party members on the quest, so a share accepted far away still shows once their log syncs.
-	signatureParts[#signatureParts + 1] = Q.Party.Count(questID)
+	Add(Q.Party.Count(questID))
 end
-function T.Signature()
-	wipe(signatureParts)
-	local ok = pcall(function()
-		local seen = {}
-		for index = 1, C_QuestLog.GetNumQuestWatches() do
-			local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(index)
-			if questID then
-				seen[questID] = true
-				AddQuest(questID)
-			end
+
+local function AddUntracked(questID)
+	if not seen[questID] then
+		AddQuest(questID)
+	end
+end
+
+local function Build()
+	for index = 1, C_QuestLog.GetNumQuestWatches() do
+		local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(index)
+		if questID then
+			seen[questID] = true
+			AddQuest(questID)
 		end
-		if Q.db.showUntracked then
-			signatureParts[#signatureParts + 1] = "u"
-			T.EachLogQuest(function(questID)
-				if not seen[questID] then
-					AddQuest(questID)
+	end
+	if Q.db.showUntracked then
+		Add("u")
+		if GetQuestIDForLogIndex then
+			for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
+				local questID = GetQuestIDForLogIndex(logIndex)
+				if questID and questID > 0 then -- headers are 0
+					AddUntracked(questID)
 				end
-			end)
+			end
+		else
+			T.EachLogQuest(AddUntracked)
 		end
-		signatureParts[#signatureParts + 1] = C_QuestLog.GetNumQuestLogEntries()
-		-- Focus mode folds every quest but the focused one, so a change of focus changes the list.
-		signatureParts[#signatureParts + 1] = T.FocusModeOn() and C_SuperTrack.GetSuperTrackedQuestID() or 0
-	end)
-	return ok and table.concat(signatureParts, ",") or nil
+	end
+	Add(C_QuestLog.GetNumQuestLogEntries())
+	-- Focus mode folds every quest but the focused one, so a change of focus changes the list.
+	Add(T.FocusModeOn() and C_SuperTrack.GetSuperTrackedQuestID() or 0)
+end
+
+-- Remembers the fingerprint of what was just drawn (the end of T.Update).
+local drawn, drawnOk = {}, false
+function T.TakeSignature()
+	wipe(signatureParts)
+	wipe(seen)
+	drawnOk = pcall(Build)
+	wipe(drawn)
+	for index = 1, #signatureParts do
+		drawn[index] = signatureParts[index]
+	end
+end
+
+-- True when the quests' progress differs from what was last drawn. Compares value by value, so it builds no string.
+function T.SignatureChanged()
+	wipe(signatureParts)
+	wipe(seen)
+	if not pcall(Build) then
+		return false
+	end
+	if not drawnOk or #signatureParts ~= #drawn then
+		return true
+	end
+	for index = 1, #drawn do
+		if signatureParts[index] ~= drawn[index] then
+			return true
+		end
+	end
+	return false
 end
 -- Progress safety nets, as ForeverCore and EllesmereUI's trackers use.
 --
@@ -58,7 +117,7 @@ local WATCH_EVENTS = {
 	"QUEST_TURNED_IN",
 	"BAG_UPDATE_DELAYED",
 	"CVAR_UPDATE", -- the quest map icon setting changes how much room titles get
-	"SUPER_TRACKING_CHANGED", -- clicking a quest's round icon; focus mode folds the other quests
+	"SUPER_TRACKING_CHANGED", -- clicking a quest's icon; focus mode folds the other quests
 }
 local FOLLOW_UP = { QUEST_WATCH_UPDATE = true, BAG_UPDATE_DELAYED = true, UNIT_QUEST_LOG_CHANGED = true }
 
@@ -98,8 +157,7 @@ function T.StartWatching()
 			if T.IsDirty() or InCombatLockdown() or not Q.Active() then
 				return
 			end
-			local signature = T.Signature()
-			if signature and signature ~= T.drawnSignature then
+			if T.SignatureChanged() then
 				T.MarkDirty()
 			end
 		end)

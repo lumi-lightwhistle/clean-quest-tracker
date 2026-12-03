@@ -227,7 +227,10 @@ function P.Members(questID)
 	return members, size
 end
 
--- How many other members have the quest, without building member records. For the once-a-second watchdog.
+-- How many other members have the quest, without building member records. For the once-a-second watchdog, so it
+-- reuses one cache table and the unit names rather than making new ones for every quest each second.
+local PARTY_UNITS = { "party1", "party2", "party3", "party4" }
+local countCache = {}
 function P.Count(questID)
 	if P.fake then
 		return P.fake
@@ -236,9 +239,10 @@ function P.Count(questID)
 		return 0
 	end
 	local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-	local cache, count = {}, 0
+	wipe(countCache)
+	local cache, count = countCache, 0
 	for index = 1, GetNumSubgroupMembers() do
-		local unit = "party" .. index
+		local unit = PARTY_UNITS[index] or ("party" .. index)
 		if UnitExists(unit) and Check(unit, questID, logIndex, cache) then
 			count = count + 1
 		end
@@ -336,7 +340,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Badge styles. All but Plain draw the count in a small container, so it can't be mistaken for the zone's quest
 -- count. The containers are rounded images, nine-sliced so their corners keep their shape at any width. Every style
--- takes the Party badge colour from the Colours page, a lighter shade once the whole party has the quest.
+-- takes the Party badge colour from the Colours page, the same however many members share the quest.
 ------------------------------------------------------------------------------------------------------------------------
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local HEIGHT = 18
@@ -387,9 +391,6 @@ local function SetShape(texture, shape, edge)
 		texture:SetColorTexture(1, 1, 1, 1)
 	end
 end
-
--- Shared with Tracker.lua's "untracked" chip, which uses the same pill.
-P.SetShape = SetShape
 
 local function TextWidth(text)
 	if not measure then
@@ -629,12 +630,10 @@ local function Build(badge)
 	badge.label = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 end
 
--- Draws a badge for `count` of `size` party members in a style.
-local function Paint(badge, count, size, style)
+-- Draws a badge for `count` party members in a style. It looks the same whatever the count: only the number changes.
+local function Paint(badge, count, style)
 	local textMode = Q.db.partyStyle == "text"
-	local full = count >= size
-	local base = Q.Color("colorBadge")
-	local tint = full and base.reverse or base
+	local tint = Q.Color("colorBadge")
 	local fill, edge, block, rim, icon, label = badge.fill, badge.edge, badge.block, badge.rim, badge.icon, badge.label
 
 	Q.Font(label, LabelSize())
@@ -657,18 +656,14 @@ local function Paint(badge, count, size, style)
 		fill:Show()
 	end
 	if style == "pill" then
-		fill:SetVertexColor(tint.r, tint.g, tint.b, full and 0.32 or 0.18)
+		fill:SetVertexColor(tint.r, tint.g, tint.b, 0.18)
 		SetShape(edge, "pill", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, full and 0.95 or 0.6)
+		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.6)
 		edge:Show()
 	elseif style == "chip" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.82)
 		SetShape(edge, "round", true)
-		if full then
-			edge:SetVertexColor(tint.r, tint.g, tint.b, 0.75)
-		else
-			edge:SetVertexColor(1, 1, 1, 0.14)
-		end
+		edge:SetVertexColor(1, 1, 1, 0.14)
 		edge:Show()
 	elseif style == "solid" then
 		-- A gentle top-to-bottom shade; plain vertex colour where gradients aren't available.
@@ -682,9 +677,9 @@ local function Paint(badge, count, size, style)
 	elseif style == "rim" then
 		fill:SetVertexColor(0.078, 0.063, 0.051, 0.9)
 		SetShape(edge, "round", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, full and 0.7 or 0.35)
+		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.35)
 		edge:Show()
-		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, full and 1 or 0.75)
+		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, 0.75)
 		rim:Show()
 	elseif style == "split" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.85)
@@ -738,8 +733,8 @@ end
 function P.CreatePreview(parent)
 	local preview = CreateFrame("Frame", nil, parent)
 	Build(preview)
-	function preview:ShowStyle(style, wholeParty)
-		Paint(self, wholeParty and 4 or 1, 4, style)
+	function preview:ShowStyle(style)
+		Paint(self, 1, style)
 	end
 	return preview
 end
@@ -752,7 +747,7 @@ function P.Attach(block, members, size, offsetX)
 	local badge = block.qcBadge or Create(block)
 	local count = #members
 	badge.questID, badge.members, badge.size = block.id, members, size
-	Paint(badge, count, size, CurrentStyle())
+	Paint(badge, count, CurrentStyle())
 	badge:SetFrameLevel(block:GetFrameLevel() + 3)
 	badge:ClearAllPoints()
 	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX, 2)

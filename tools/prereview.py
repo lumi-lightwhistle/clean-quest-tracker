@@ -26,6 +26,10 @@ STALE = {
     "POI_ROOM ": "replaced by T.PoiRoom()",
     "bandRim": "the bar's teal rim was removed",
     "box.rim": "the search box's own rim was removed",
+    "UNTRACKED_COLOR": "replaced by the colorUntracked setting (Q.Color)",
+    "DressUntracked": "replaced by T.DressPoi in Tracker/TrackerIcons.lua",
+    "qcEye": "the crossed-out eye over the icon was replaced by the blue icon (TrackerIcons.lua)",
+    "lighter once": "the party badge no longer changes colour with how many members share the quest",
 }
 # Lua that is not part of the add-on: tools, the offline tests and the in-game self-test add-on. Not in the .toc, and
 # the settings they name don't count as read.

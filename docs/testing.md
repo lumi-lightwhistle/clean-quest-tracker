@@ -4,7 +4,7 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -79,14 +79,26 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Accepting and tracking:** a new quest appears on top of its zone; untracking and re-tracking by hand after a
       few seconds puts it on top again.
 - [ ] **Untracked quests:** turn on Show untracked quests (Quests page, then off and on from the Quests bar's
-      right-click menu). Quests the game isn't tracking appear under their zones with a crossed-out eye on the round
-      icon (the same size as the normal icon, no dots showing through) and a small blue "untracked" chip on the right,
-      with quest icons on or off; finished ones keep the "?" but still have the chip.
+      right-click menu). Quests the game isn't tracking appear under their zones with a blue quest icon (blue with a "?"
+      when finished; the normal focused look plus a small blue dot when focused) in every icon style, and a marker on
+      the right in the chosen style (Chip, Dot, Eye button; Dimmed title darkens the title instead). Switching
+      the marker off removes it; the Untracked marker and Untracked icon cards (Colours page) recolour the marker and the icon.
       They start below the tracked quests in each zone, and tracking the existing ones doesn't move. Hovering one
       explains it; right-clicking offers Track quest, which turns it into a normal quest in the same place. With 25
       tracked, Track quest is greyed out. Clicking an untracked quest's icon to focus it shows the game's focused look.
       Fold a zone header in the quest log: check whether its untracked quests stay (the game may hide them). Turning
-      the switch off removes them; /reload keeps the setting. The new icon needs a full game restart, not /reload.
+      the switch off removes them; /reload keeps the setting.
+- [ ] **Quest icon styles:** try each style card under Quest focus icons (Quests page) on in-progress, finished,
+      focused and untracked quests. Blizzard's original is the game's own icon; Clean and Glyph only use our own ring, dots
+      and "?" (shaped like the game's); an untracked quest's icon is the same art in blue (a focused one keeps the
+      lit look plus a small blue ring-and-dot). Switch Blizzard's original, Clean,
+      Blizzard's original on existing rows: nothing of the other style is left behind. Look closely at each style at the
+      smallest and largest icon size: the art is sharp, centred in its ring, the ring's thin dark edge even all
+      round, and nothing cut off. Each icon still focuses its quest on
+      click, shows its hover light, and fades with its row: fold a zone, minimise and restore, a new quest fading
+      in, focus mode. Change the icon size slider. In combat with a quest item button showing, nothing errors.
+      Hovering the Untracked marker settings shades only the marker (or the title, for Dimmed title), not the
+      whole quest. The Chip marker is a pill with the same thin outline round its ends as along its sides.
 - [ ] **Quests bar menu:** right-click the bar. The ticks for Show untracked quests and Lock position and size are
       right, Settings opens the window, and left-click still folds the list.
 - [ ] **Real travel:** ride from one zone into the next. Your new zone moves to the top once, on arrival.
@@ -97,7 +109,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **/reload and relog:** quest order and folds are the same afterwards, per character.
 - [ ] **Combat with a quest item button showing:** pull a mob while a quest with a usable item is listed. No errors;
       the list holds still and catches up when combat ends; the item button works in combat.
-- [ ] **Party:** in a group, the party badges show the right counts and update as members progress.
+- [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge keeps the
+      same colour whether one member or the whole party has the quest, in every badge style.
 - [ ] **Animations:** quests glide, zones fade and fold smoothly at each animation speed; nothing flickers.
 - [ ] **Edit Mode taint:** open and close Edit Mode, then use a quest item and the world map. No "blocked action" or
       taint errors (turn on Lua errors with `/console scriptErrors 1`).
