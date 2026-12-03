@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.17](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.16...v0.8.17) (2026-12-03)
+
+
+### 🐛 Fixed
+
+* Quest item buttons are no longer cut off at the tracker's right edge ([#55](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/55)) ([1dd4616](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/1dd4616dd5c875cd54425af11b5814c077ab077a))
+
 ## [0.8.16](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.15...v0.8.16) (2026-12-03)
 
 
