@@ -17,6 +17,7 @@ Tracker\Party.lua
 Tracker\Tracker.lua
 Tracker\TrackerZones.lua
 Tracker\TrackerPools.lua
+Tracker\TrackerIcons.lua
 Tracker\TrackerItems.lua
 Tracker\TrackerSpoken.lua
 Tracker\TrackerMotion.lua

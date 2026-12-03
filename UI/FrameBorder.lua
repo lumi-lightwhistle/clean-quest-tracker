@@ -579,7 +579,7 @@ function F.PaintBackdrop(darkness)
 	look.layers = Layers(weight)
 	-- Clamp to the screen by the panel and line, not the bare frame, so neither is cut off at a screen edge. Frame.lua
 	-- calls this only when the frame may move (no quest item button on screen in combat; see Locked() there).
-	local reach = look.pad + (look.border and weight / 2 + 2 or 0)
+	local reach = look.pad + (look.border and weight / 2 + 2 or 0) -- the line's seat (weight / 2 + 1.5) and a margin
 	if host.qcReach ~= reach then
 		host.qcReach = reach
 		host:SetClampRectInsets(-reach, reach, reach, -reach)
@@ -595,6 +595,94 @@ function F.PaintBackdrop(darkness)
 	end
 	crest:SetTexture(MEDIA .. "BorderCrest" .. finish.file)
 	F.LayoutBackdrop()
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- For the unlocked controls (Frame.lua): where the panel and border end, the corner radius, and rounded shapes drawn
+-- from the same quarter-ring art
+------------------------------------------------------------------------------------------------------------------------
+-- How far the panel and the border's line reach outside the frame (to the outer edge of the line's dark seat, the widest
+-- of its layers: see Layers), the panel's corner radius (0 for square), and its padding (how far the panel alone reaches).
+function F.BackdropReach()
+	return look.pad + (look.border and (look.weight + 3) / 2 or 0), look.radius, look.pad
+end
+
+-- Draws `texture` as the quarter ring of `corner` (1 top-left .. 4 bottom-right) whose inner radius is `ratio` of its
+-- outer one; 0 fills the quarter.
+function F.SetRingTexture(texture, corner, ratio)
+	texture:SetTexture(RING.file)
+	SetRing(texture, corner, ratio)
+end
+
+-- A box with rounded corners on `frame`, filling it: a fill and a 1-unit outline. Unlike the panel (PaintPanel), which is
+-- placed by number each time the frame changes size, every piece is anchored to the frame, so the box follows its size
+-- by itself. box:Paint(radius, fill, edge) colours it ({ r, g, b, a } each); radius 0 draws it square.
+local CORNER_POINTS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+function F.RoundedBox(frame)
+	local box = { fill = {}, edge = {} }
+	for corner = 1, 4 do
+		box.fill[corner] = frame:CreateTexture(nil, "BACKGROUND")
+		box.edge[corner] = frame:CreateTexture(nil, "BORDER")
+	end
+	box.middle, box.left, box.right = frame:CreateTexture(nil, "BACKGROUND"), frame:CreateTexture(nil, "BACKGROUND"),
+		frame:CreateTexture(nil, "BACKGROUND")
+	box.top, box.bottom = frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER")
+	box.sideL, box.sideR = frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER")
+
+	function box:Paint(radius, fill, edge)
+		local r = radius > 0 and math.max(1, radius) or 0
+		for corner = 1, 4 do
+			self.fill[corner]:SetShown(r > 0)
+			self.edge[corner]:SetShown(r > 0)
+			local point = CORNER_POINTS[corner]
+			for _, texture in ipairs({ self.fill[corner], self.edge[corner] }) do
+				texture:ClearAllPoints()
+				texture:SetPoint(point, frame, point)
+				texture:SetSize(r, r)
+			end
+			F.SetRingTexture(self.fill[corner], corner, 0)
+			F.SetRingTexture(self.edge[corner], corner, (r - 1) / r)
+			self.fill[corner]:SetVertexColor(fill[1], fill[2], fill[3], fill[4])
+			self.edge[corner]:SetVertexColor(edge[1], edge[2], edge[3], edge[4])
+		end
+		-- Each run is anchored at both ends along one edge and given its thickness (nil: it stretches across).
+		local function Span(texture, from, fromX, fromY, to, toX, toY, color, width, height)
+			texture:ClearAllPoints()
+			texture:SetPoint(from, frame, from, fromX, fromY)
+			texture:SetPoint(to, frame, to, toX, toY)
+			if width then
+				texture:SetWidth(width)
+			end
+			if height then
+				texture:SetHeight(height)
+			end
+			texture:SetColorTexture(color[1], color[2], color[3], color[4])
+		end
+		-- The fill: a middle column the full height, and the sides between the corners. The outline: straight runs
+		-- between the corners, 1 unit thick, drawn over the fill's edge.
+		Span(self.middle, "TOPLEFT", r, 0, "BOTTOMRIGHT", -r, 0, fill)
+		Span(self.left, "TOPLEFT", 0, -r, "BOTTOMLEFT", 0, r, fill, r)
+		Span(self.right, "TOPRIGHT", 0, -r, "BOTTOMRIGHT", 0, r, fill, r)
+		Span(self.top, "TOPLEFT", r, 0, "TOPRIGHT", -r, 0, edge, nil, 1)
+		Span(self.bottom, "BOTTOMLEFT", r, 0, "BOTTOMRIGHT", -r, 0, edge, nil, 1)
+		local side = r > 0 and r or 1 -- square: the sides run between the top and bottom lines
+		Span(self.sideL, "TOPLEFT", 0, -side, "BOTTOMLEFT", 0, side, edge, 1)
+		Span(self.sideR, "TOPRIGHT", 0, -side, "BOTTOMRIGHT", 0, side, edge, 1)
+		self.left:SetShown(r > 0)
+		self.right:SetShown(r > 0)
+	end
+	-- Shows or hides every piece (Paint again after showing: a square box leaves its corner pieces hidden).
+	function box:SetShown(shown)
+		for _, list in ipairs({ self.fill, self.edge }) do
+			for _, texture in ipairs(list) do
+				texture:SetShown(shown)
+			end
+		end
+		for _, key in ipairs({ "middle", "left", "right", "top", "bottom", "sideL", "sideR" }) do
+			self[key]:SetShown(shown)
+		end
+	end
+	return box
 end
 
 ------------------------------------------------------------------------------------------------------------------------

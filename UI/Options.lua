@@ -896,17 +896,94 @@ local function Presets(page)
 	controls[#controls + 1] = row
 end
 
--- Badge style picker: one card per style, each with a real badge drawn by Party.lua on a dark strip, so the choice
--- shows exactly what the tracker will draw (including Text mode and the Party badge colour).
-local function BadgeStyles(page)
+-- A style picker: one card per style, each with a real sample drawn by the tracker's own code on a dark strip, so the
+-- choice shows what the tracker will draw (in the player's colours; the Blizzard's original card is the game's own
+-- art). `spec[1]` picks the entry below (the style list, the saved style read back as the tracker reads it, and the
+-- sample); the row's `k` is the setting it saves, `rebuild` and `hl` as for other rows.
+local PICKERS = {
+	badges = {
+		styles = function()
+			return Q.Party.STYLES
+		end,
+		current = function()
+			return Q.db.badgeStyle or Q.defaults.badgeStyle
+		end,
+		sample = function(card)
+			return Q.Party.CreatePreview(card)
+		end,
+	},
+	-- Quest focus icons: in progress, finished, focused and untracked, side by side.
+	poiStyles = {
+		styles = function()
+			return Q.Tracker.POI_STYLES
+		end,
+		current = function()
+			return Q.Tracker.PoiStyle()
+		end,
+		sample = function(card)
+			local sample = CreateFrame("Frame", nil, card)
+			local size, gap = 18, 12
+			local states = {
+				{},
+				{ complete = true },
+				{ focused = true },
+				{ untracked = true },
+			}
+			sample:SetSize(#states * size + (#states - 1) * gap, size)
+			local arts = {}
+			for index in ipairs(states) do
+				local slot = CreateFrame("Frame", nil, sample)
+				slot:SetSize(size, size)
+				slot:SetPoint("LEFT", (index - 1) * (size + gap), 0)
+				arts[index] = Q.Tracker.NewPoiArt(slot)
+			end
+			function sample:ShowStyle(style)
+				for index, state in ipairs(states) do
+					arts[index]:Draw(style, state, size)
+					arts[index]:Show()
+				end
+			end
+			return sample
+		end,
+	},
+	-- Untracked marker: a quest title with the marker beside it, drawn by the tracker's own marker code.
+	markerStyles = {
+		styles = function()
+			return Q.Tracker.MARKER_STYLES
+		end,
+		current = function()
+			return Q.Tracker.MarkerStyle(true)
+		end,
+		sample = function(card, width)
+			local sample = CreateFrame("Frame", nil, card)
+			sample:SetSize(width - 24, Q.Tracker.SPOKEN_SIZE + 2)
+			local title = Text(sample, "GameFontNormal", 13, 1)
+			title:SetPoint("LEFT", 0, 0)
+			title:SetText("A quest")
+			function sample:ShowStyle(style)
+				local color = Q.Color("colorTitle")
+				if style == "dim" then
+					color = Q.Tracker.DimTitle(color)
+				end
+				title:SetTextColor(color.r, color.g, color.b, 1)
+				Q.Tracker.PlaceMarker(sample, style ~= "dim" and 0 or nil, style)
+			end
+			return sample
+		end,
+	},
+}
+
+local function StylePicker(page, spec)
+	local picker = PICKERS[spec[1]]
+	local styles = picker.styles()
 	local columns, gap, height = 3, 10, 92
 	local width = (PAGE_WIDTH - gap * (columns - 1)) / columns
-	local rows = math.ceil(#Q.Party.STYLES / columns)
+	local rows = math.ceil(#styles / columns)
 	local holder = CreateFrame("Frame", nil, page)
 	holder:SetPoint("TOPLEFT", 0, page.y)
 	holder:SetSize(PAGE_WIDTH, rows * height + (rows - 1) * gap)
 	local cards = {}
-	for index, style in ipairs(Q.Party.STYLES) do
+	for index, style in ipairs(styles) do
 		local column, line = (index - 1) % columns, math.floor((index - 1) / columns)
 		local card = CreateFrame("Button", nil, holder)
 		card:SetSize(width, height)
@@ -917,7 +994,7 @@ local function BadgeStyles(page)
 		stage:SetPoint("TOPLEFT", 1, -1)
 		stage:SetPoint("TOPRIGHT", -1, -1)
 		stage:SetHeight(38)
-		card.preview = Q.Party.CreatePreview(card)
+		card.preview = picker.sample(card, width)
 		card.preview:SetPoint("CENTER", stage, "CENTER")
 		card.name = Text(card, "GameFontHighlight", 13, TEXT)
 		card.name:SetPoint("TOPLEFT", 12, -48)
@@ -927,12 +1004,12 @@ local function BadgeStyles(page)
 		card.note:SetWidth(width - 24)
 		card.note:SetText(style.note)
 		card:SetScript("OnClick", function()
-			Q.db.badgeStyle = style.key
-			Changed("badgeStyle")
+			Q.db[spec.k] = style.key
+			Changed(spec.k, spec.rebuild)
 		end)
 		card:SetScript("OnEnter", function()
-			Q.Tracker.SetHighlight("party")
-			if Q.db.badgeStyle ~= style.key then
+			Q.Tracker.SetHighlight(spec.hl)
+			if picker.current() ~= style.key then
 				Recolor(card.edges, C.accent, 0.35)
 			end
 		end)
@@ -945,23 +1022,24 @@ local function BadgeStyles(page)
 	end
 	page.y = page.y - holder:GetHeight()
 	local row = { hover = holder }
-	-- Hovering the picker while it is greyed out (no party badge) still shades where the badges would go.
+	-- Hovering the picker while it is greyed out still shades the part of the tracker it would change, where it shows.
 	function row.Enter()
-		Q.Tracker.SetHighlight("party")
+		Q.Tracker.SetHighlight(spec.hl)
 	end
 	function row.Leave()
 		Q.Tracker.SetHighlight(nil)
 	end
 	function row:Refresh()
+		local current = picker.current()
 		for _, card in ipairs(cards) do
-			local selected = (Q.db.badgeStyle or "pill") == card.key
+			local selected = current == card.key
 			Recolor(card.edges, selected and C.accent or C.white, selected and 0.75 or 0.08)
 			if selected then
 				card.name:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
 			else
 				card.name:SetTextColor(1, 1, 1, TEXT)
 			end
-			card.preview:ShowStyle(card.key, false)
+			card.preview:ShowStyle(card.key)
 		end
 	end
 	controls[#controls + 1] = row
@@ -1229,7 +1307,9 @@ local BUILD = {
 	colour = Colour,
 	card = ColourCard,
 	presets = Presets,
-	badges = BadgeStyles,
+	badges = StylePicker,
+	poiStyles = StylePicker,
+	markerStyles = StylePicker,
 	inset = Inset,
 	notice = Notice,
 	themes = Themes,

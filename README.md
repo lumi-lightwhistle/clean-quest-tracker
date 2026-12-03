@@ -86,7 +86,7 @@ Bars fill as you collect items and defeat enemies. Finished quests turn green an
 &nbsp;<br>
 **Yours to arrange**
 
-Comfortable or Compact spacing, your own colours, six party badge styles, an optional dark panel with padding and rounded corners, and a bronze border with corner flourishes and a crest. Unlock the frame to move and resize it. Animation is Snappy, Smooth or off.<br>
+Comfortable or Compact spacing, your own colours, three quest icon styles, six party badge styles, an optional dark panel with padding and rounded corners, and a bronze border with corner flourishes and a crest. Unlock the frame to move and resize it. Animation is Snappy, Smooth or off.<br>
 &nbsp;
 
 </td>
@@ -120,7 +120,8 @@ Shift-click a quest to link it in chat. Right-click it for the quest menu, inclu
 Quests bar for a quick menu: Show untracked quests, Lock position and size, and Settings.
 
 The game tracks 25 quests at most. Turn on Show untracked quests (Quests page, or right-click the Quests bar) to list
-the rest of your log too, each with a crossed-out eye and a small blue "untracked" chip. Right-click one to track it.
+the rest of your log too. Their quest icon turns blue, and a small marker beside the title (a chip, a dot, an eye button
+or a dimmed title; your choice) marks them too. Right-click one to track it.
 
 <br clear="right">
 

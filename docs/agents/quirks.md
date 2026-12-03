@@ -44,8 +44,36 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. Exception: the border
   flourish and crest (`Media/BorderCorner*`, `BorderCrest*`) are coloured per finish by `tools/border.py`, since each
   holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are the Moonglow
-  stars (`BackdropStars`: two colours, so not tinted; tiled with REPEAT, so a power-of-two 128px), and the untracked
-  quest icon (`Untracked`, drawn by `tools/untracked_icon.py`: navy, blue and pale, laid over the quest focus icon).
+  stars (`BackdropStars`: two colours, so not tinted; tiled with REPEAT, so a power-of-two 128px).
+- **Quest icon art.** The Blizzard's original style (`game`) is the game's own icon (atlas names read from the POI button template in game:
+  disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
+  lit icon; "?" `UI-QuestIcon-TurnIn-Normal`; glows `UI-QuestPoi-OuterGlow` and `-InnerGlow`). Measured on the
+  template: button 20 units (the visible ring), disc and glyph art 32, glow 64. The game's own dots sit a little high
+  in their disc, and its 32-texel art was too coarse to be sharp in our styles, so Clean (`button`) and Glyph only use
+  our own art (`Media/PoiIcons`, four cells: ring, dots, focused dots, "?"), drawn from exact shapes by
+  `tools/poi_icons.py` in the same 32-unit square and centred to a fraction of a texel. Its "?" is traced from the
+  game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
+  game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
+  dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
+  `SetDesaturated(true)` and the Untracked icon colour. The untracked dot (a ring with a dot in it), the chip's round
+  ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
+  rejected a black-edged dot and then a light-rimmed one.
+- **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
+  switched back to an atlas showed a blank crop. Reset the coordinates first (`Atlas` in `Tracker/TrackerIcons.lua`).
+- **Small art is soft unless pixel-snapped.** This client doesn't snap textures to the screen's pixel grid
+  (`IsSnappingToPixelGrid()` is false on the POI button's art), and a unit is rarely a whole number of pixels, so a
+  32-texel atlas drawn at an in-between size or place looks blurred, with a faint fringe on one side. Our icon art,
+  dots and chip are sized in whole screen pixels (`T.SnapToPixels`) and use `SetSnapToPixelGrid(true)` with
+  `SetTexelSnappingBias(0)` (a bias of 1 snaps texels too, which looks blocky). Textures have no mipmaps, so draw
+  them at no less than about half their texel size (PoiDot is 24 texels for a 16-pixel dot on a 4K screen), or edges go jagged.
+- **A thin outline round a curve** stays one pixel at any size only as a disc with a disc-shaped hole masked out of
+  it (the chip's ends: `PoiPill` masked by `PoiPillHole`, whose solid edges reach the texture's border so `CLAMP`
+  keeps everything outside the hole visible). A ring drawn into one texture thins or thickens with the UI scale.
+- **Hiding the game's POI art** on our own pooled buttons: set alpha 0 on each of the button's regions and child
+  frames (not the button itself, and no `SetIgnoreParentAlpha`), so our art, a child frame, still fades with its row
+  and the list. Redone after every restyle, hover, press and add animation, and set both ways on every redraw since
+  the pool reuses buttons. Each part's own alpha is saved and given back, and a button never hidden is never touched,
+  so the default Blizzard's original style is exactly the game's. Never touch the shared POI mixin.
 - Round shapes use circle masks or nine-slice. Overlapping see-through pieces stack visibly, so use solid premixed
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow

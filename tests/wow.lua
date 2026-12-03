@@ -10,6 +10,8 @@
 -- WOW.maps         [mapID] = { mapType, name, parentMapID }
 -- WOW.player       { name, realm }
 -- WOW.secret       [value] = true makes issecretvalue(value) true, as a restricted client would
+-- WOW.objectives   [questID] = { { fulfilled, required, finished }, ... }, read by GetQuestObjectiveInfo
+-- WOW.superTracked the focused quest's ID (0 for none)
 -- WOW.Fire(event, ...) sends an event to every stub frame that registered it.
 -- WOW.RunTimers()  runs every C_Timer.After callback that is due (and any they add that are due), earliest first.
 --                  C_Timer.NewTicker never fires.
@@ -33,11 +35,14 @@ WOW = {
 	timers = {},
 	printed = {},
 	secret = {}, -- [value] = true: issecretvalue(value) says it can't be read
+	objectives = {}, -- [questID] = { { fulfilled, required, finished }, ... }
+	superTracked = 0, -- the focused quest
 }
 
 function WOW.Reset()
 	WOW.watches, WOW.log, WOW.complete, WOW.zone, WOW.maps = {}, {}, {}, {}, {}
 	WOW.timers, WOW.secret, WOW.printed = {}, {}, {}
+	WOW.objectives, WOW.superTracked = {}, 0
 end
 
 function WOW.Advance(seconds)
@@ -237,6 +242,24 @@ function C_QuestLog.IsComplete(questID)
 end
 function C_QuestLog.GetTitleForQuestID(questID)
 	return "Quest " .. tostring(questID)
+end
+function C_QuestLog.GetQuestIDForLogIndex(index)
+	local entry = WOW.log[index]
+	return entry and (entry.questID or 0) or nil -- headers are 0
+end
+function C_QuestLog.GetNumQuestObjectives(questID)
+	return #(WOW.objectives[questID] or {})
+end
+function GetQuestObjectiveInfo(questID, index)
+	local objective = (WOW.objectives[questID] or {})[index]
+	if objective then
+		return "Objective " .. index, "monster", objective[3] or false, objective[1], objective[2]
+	end
+end
+
+C_SuperTrack = {}
+function C_SuperTrack.GetSuperTrackedQuestID()
+	return WOW.superTracked
 end
 
 ------------------------------------------------------------------------------------------------------------------------

@@ -22,7 +22,10 @@ Q.defaults = {
 	difficulty = true,
 	foldComplete = true,
 	completeOrder = "none", -- where finished quests sit within their zone: "none" (tracked order), "top" or "bottom"
-	showUntracked = false, -- also list quests in the log that the game isn't tracking, marked with a crossed-out eye
+	showUntracked = false, -- also list quests in the log that the game isn't tracking; their quest icon turns blue
+	untrackedMarker = true, -- while showUntracked is on: also mark untracked quests by their title
+	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
+	poiStyle = "game", -- the quest focus icon's look: "game", "button" or "glyph" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -38,7 +41,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
-	poiSize = 24, -- width of the round quest icon left of each title (shown only with the game's quest map icons on)
+	poiSize = 24, -- width of the quest icon left of each title (shown only with the game's quest map icons on)
 	-- bars
 	bars = true,
 	barHeight = 3,
@@ -75,6 +78,8 @@ Q.defaults = {
 	colorDone = "1aff1a",
 	colorBar = "1f9eff",
 	colorBadge = "d9b86e",
+	colorUntracked = "74c4ff", -- the untracked marker beside the title, and the tooltip's "Untracked" line
+	colorUntrackedIcon = "74c4ff", -- the untracked quest icon (the game's art greyed and tinted) and its dot when focused
 	boldZones = false,
 	-- search (the search text itself is never saved; it starts empty each session)
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"

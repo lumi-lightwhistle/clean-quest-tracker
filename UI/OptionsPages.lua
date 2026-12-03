@@ -1,10 +1,11 @@
 -- Clean Quest Tracker: what each page of the settings window holds. Options.lua draws the window and the controls;
 -- this file only lists them. Each page is a name, a short note, and groups of rows: { label, side note, rows }.
--- A row's first entry picks the control (toggle, slider, choice, colour, card, presets, badges, themes, inset, notice;
--- `card` is a colour as a card, two to a line, on the Colours page); `k` is the setting it changes and `hl` the part
+-- A row's first entry picks the control (toggle, slider, choice, colour, card, presets, badges, poiStyles, markerStyles,
+-- themes, inset, notice; `card` is a colour as a card, two to a line, on the Colours page; badges, poiStyles and
+-- markerStyles are style pickers, cards drawn by the tracker's own code); `k` is the setting it changes and `hl` the part
 -- of the tracker shaded while it's hovered (the General page's rows shade nothing: they change the whole frame).
 -- Other row options:
---   rebuild      redraw the whole list after a change (toggle, slider, choice)
+--   rebuild      redraw the whole list after a change (toggle, slider, choice, the style pickers)
 --   min max step format   a slider's range, step and how its value is written
 --   options      a choice's { value, label } pairs
 --   get, set     a toggle that mirrors something that isn't a saved setting here (the game's questPOI)
@@ -79,10 +80,11 @@ local NEEDS_ZONES = "Turn on Group quests by zone (Quests page) to use this"
 local NEEDS_BARS = "Turn on Show progress bars (Quests page) to use this"
 local NEEDS_PARTY = "Turn on Show how many party members share each quest (Party page) to use this"
 local NEEDS_ICONS = "Turn on Show quest focus icons (Quests page) to use this"
+local NEEDS_UNTRACKED = "Turn on Show untracked quests (Quests page) to use this"
 local NEEDS_FRAME = "Turn on Background or Border to use this"
 local NEEDS_BORDER = "Turn on Border to use this"
 
-local COLOUR_KEYS = { "colorZone", "colorCount", "colorTitle", "colorObjective", "colorDone", "colorBar", "colorBadge" }
+local COLOUR_KEYS = { "colorZone", "colorCount", "colorTitle", "colorObjective", "colorDone", "colorBar", "colorBadge", "colorUntracked", "colorUntrackedIcon" }
 
 O.PAGES = {
 	{
@@ -131,7 +133,11 @@ O.PAGES = {
 				{ "toggle", k = "currentFirst", hl = "first", label = "Show my current zone first", note = "Re-sorts as you travel", enabledBy = "grouping", needs = NEEDS_ZONES },
 			} },
 			{ "Untracked quests", ("The game tracks %d quests at most"):format(Q.Tracker.MAX_WATCHES), {
-				{ "toggle", k = "showUntracked", hl = "untracked", label = "Show untracked quests", note = "Also lists quests the game isn't tracking, with a crossed-out eye and a blue \"untracked\" chip. Right-click the Quests bar to switch it." },
+				{ "toggle", k = "showUntracked", hl = "untracked", label = "Show untracked quests", note = "Also lists quests the game isn't tracking. With quest icons on, their icon turns blue. Right-click the Quests bar to switch it." },
+				{ "toggle", k = "untrackedMarker", hl = "untrackedMarker", rebuild = true, label = "Untracked marker", note = "Marks each untracked quest at its title, in the style below: a chip, a dot, an eye, or a dimmed title", enabledBy = "showUntracked", needs = NEEDS_UNTRACKED },
+				{ "markerStyles", k = "markerStyle", rebuild = true, hl = "untrackedMarker", enabledWhen = function()
+					return Q.db.showUntracked and Q.db.untrackedMarker
+				end, needs = "Turn on Show untracked quests and Untracked marker to use this" },
 			} },
 			{ "Finished quests", "Position is within each zone, or the whole list without zones", {
 				{ "choice", k = "completeOrder", hl = "done", rebuild = true, label = "Position", note = "None keeps the order you tracked them in; Top or Bottom moves quests you can hand in", options = { { "none", "None" }, { "top", "Top" }, { "bottom", "Bottom" } } },
@@ -141,8 +147,9 @@ O.PAGES = {
 				{ "toggle", k = "levels", hl = "lvl", label = "Show quest level", note = "The [37] in front of each title" },
 				{ "toggle", k = "difficulty", hl = "diff", label = "Colour titles by difficulty", note = "Unfinished quests use the quest log's colours. Off: one colour you pick on the Colours page." },
 			} },
-			{ "Quest focus icons", "The round icon beside each quest; click it to focus that quest", {
+			{ "Quest focus icons", "The icon beside each quest; click it to focus that quest.", {
 				{ "toggle", get = IconsOn, set = SetIcons, hl = "poi", rebuild = true, label = "Show quest focus icons", note = "The game's own quest icon setting, so the world map follows it too" },
+				{ "poiStyles", k = "poiStyle", rebuild = true, hl = "poi", enabledWhen = IconsOn, needs = NEEDS_ICONS },
 			} },
 			{ "Progress bars", nil, {
 				{ "toggle", k = "bars", hl = "bars", label = "Show progress bars", note = "A bar appears under an objective once it has some progress" },
@@ -196,7 +203,13 @@ O.PAGES = {
 			end } },
 			{ "Bars and badges", nil, {
 				{ "card", k = "colorBar", hl = "bars", label = "Progress bars", note = "The fill under counted objectives", enabledBy = "bars", needs = NEEDS_BARS },
-				{ "card", k = "colorBadge", hl = "party", label = "Party badge", note = "The person icon; lighter once the whole party has the quest", enabledBy = "party", needs = NEEDS_PARTY },
+				{ "card", k = "colorBadge", hl = "party", label = "Party badge", note = "The person icon and its container", enabledBy = "party", needs = NEEDS_PARTY },
+			} },
+			{ "Untracked quests", nil, {
+				{ "card", k = "colorUntracked", hl = "untrackedMarker", label = "Untracked marker", note = "The chip, dot or eye at the title, and the tooltip's Untracked line", enabledBy = "showUntracked", needs = NEEDS_UNTRACKED },
+				{ "card", k = "colorUntrackedIcon", hl = "untrackedPoi", label = "Untracked icon", note = "The quest icon of quests the game isn't tracking (blue by default), and its dot when focused", enabledWhen = function()
+					return Q.db.showUntracked and IconsOn()
+				end, needs = "Turn on Show untracked quests and Show quest focus icons (Quests page) to use this" },
 			} },
 		},
 	},
@@ -210,7 +223,7 @@ O.PAGES = {
 				{ "toggle", k = "partyShare", hl = "party", label = "Click the badge to share the quest", note = "Shares with members who don't have it yet", enabledBy = "party", needs = NEEDS_PARTY },
 			} },
 			{ "Badge style", "Sets it apart from the zone's quest count", {
-				{ "badges", enabledBy = "party", needs = NEEDS_PARTY },
+				{ "badges", k = "badgeStyle", hl = "party", enabledBy = "party", needs = NEEDS_PARTY },
 			} },
 			{ "", nil, {
 				{ "inset", parts = {
@@ -269,7 +282,7 @@ O.PAGES = {
 			{ "Quest focus", nil, {
 				{ "toggle", k = "superFocus", hl = "target", icon = TARGET_ICON, onEnable = function()
 					Q.db.focusQuest = false -- starts unlit each time, so the list never folds before the button is clicked
-				end, label = "Super focus mode", note = "Adds a target button to the Quests bar. Click it to turn focus mode on or off. While on, every quest except the one you focus (its round icon, or Focus in its right-click menu) folds down to its title" },
+				end, label = "Super focus mode", note = "Adds a target button to the Quests bar. Click it to turn focus mode on or off. While on, every quest except the one you focus (its quest icon, or Focus in its right-click menu) folds down to its title" },
 			} },
 			{ "Experimental", "Try-outs", {
 				{ "notice", lead = "A playground for features that may come later.", text = "They may change, or go away, between versions." },

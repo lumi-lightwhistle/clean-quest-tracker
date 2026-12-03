@@ -102,13 +102,29 @@ end
 function SHADERS.zcount(block, index)
 	return (block.qcZone and block.qcCount and block.qcCount:IsShown()) and Around(index, block.qcCount, 2) or 0
 end
--- The round quest icon beside each title.
+-- The quest icon beside each title.
 function SHADERS.poi(block, index)
 	local button = block.poiButton
 	return (not block.qcZone and button and button:IsShown()) and Around(index, button, 1) or 0
 end
 function SHADERS.done(block, index)
 	return (not block.qcZone and block.qcComplete) and Around(index, block.HeaderText) or 0
+end
+-- The icon of quests shown by Show untracked quests (the Untracked icon colour).
+function SHADERS.untrackedPoi(block, index)
+	local button = block.poiButton
+	return (not block.qcZone and block.qcUntracked and button and button:IsShown()) and Around(index, button, 1) or 0
+end
+-- The untracked marker beside a title (or the title itself, for Dimmed title); with the marker off, the title.
+function SHADERS.untrackedMarker(block, index)
+	if block.qcZone or not block.qcUntracked then
+		return 0
+	end
+	local marker = block.qcMarker
+	if marker and marker:IsShown() then
+		return Around(index, marker, marker == block.HeaderText and 2 or 1)
+	end
+	return Around(index, block.HeaderText)
 end
 -- Quests shown by Show untracked quests.
 function SHADERS.untracked(block, index)
