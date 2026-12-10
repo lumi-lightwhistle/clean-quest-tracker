@@ -98,7 +98,7 @@ Comfortable or Compact spacing, your own colours, three quest icon styles, six p
 &nbsp;<br>
 **Behaves like the original**
 
-Quest item buttons, map pins and the right-click menu work as they do in Blizzard's tracker, and shift-click links a quest in chat even with the chat box closed. The add-on never modifies Blizzard's tracker code.<br>
+Quest item buttons, map pins and the right-click menu work as they do in Blizzard's tracker, and shift-click links a quest in chat even with the chat box closed. With the game's gamepad interface on, the menus and the Abandon question use the add-on's own popup (D-pad, A and B work), Show on map opens the quest's zone, and shift-click needs the chat box open. The add-on never modifies Blizzard's tracker code.<br>
 &nbsp;
 
 </td>

@@ -76,11 +76,22 @@ local function PoiScale()
 	return T.PoiSize() / POI_NATIVE_SIZE
 end
 
+-- The POI button's own GetQuestClassification reads the quest through Blizzard's shared quest cache (QuestCache:Get),
+-- which then keeps an entry this add-on created; the map and the quest log read that entry later and run tainted
+-- (GitHub #57). The cached quest's own method is just this call, so the icons come out the same. Set in every mode.
+local function PoiQuestClassification(self)
+	local questID = self:GetQuestID()
+	return questID and C_QuestInfoSystem.GetQuestClassification(questID) or nil
+end
+
 local function BlockGetPOIButton(self, style)
 	local button = self.poiButton
 	if not button then
 		poiPool = poiPool or CreateFramePool("BUTTON", nil, "ObjectiveTrackerPOIButtonTemplate")
 		button = poiPool:Acquire()
+		if C_QuestInfoSystem and C_QuestInfoSystem.GetQuestClassification then
+			button.GetQuestClassification = PoiQuestClassification
+		end
 		button:SetParent(self)
 		button:SetQuestID(self.poiQuestID)
 		self.poiButton = button

@@ -127,7 +127,8 @@ function T.DimTitle(color)
 	return Darken(color, TITLE_DIM)
 end
 
--- Puts the quest's link in chat: into the chat box if it's open, otherwise opens it with the link ready to send.
+-- Puts the quest's link in chat: into the chat box if it's open, otherwise opens it with the link ready to send. With
+-- the gamepad UI on it only fills a box that is already open: opening chat from here taints the gamepad UI.
 function T.LinkQuest(questID)
 	local link = GetQuestLink and GetQuestLink(questID)
 	if not link then
@@ -141,6 +142,9 @@ function T.LinkQuest(questID)
 		if insert and insert(link) then
 			return true
 		end
+	end
+	if Q.GamepadUI() then
+		return false
 	end
 	local open = (util and util.OpenChat) or ChatFrame_OpenChat
 	if open then
@@ -156,6 +160,21 @@ function T.ShareQuest(questID)
 	elseif C_QuestLog.SetSelectedQuest and QuestLogPushQuest then
 		C_QuestLog.SetSelectedQuest(questID)
 		QuestLogPushQuest()
+	end
+end
+
+-- Opens the map at the quest. With the gamepad UI on, the map's own gamepad setup would run from this add-on and taint
+-- it, so the quest is selected and the client is asked to open the map on its zone: the map then opens itself, clean.
+-- That route can't open the details page, and the map doesn't open in combat.
+function T.ShowOnMap(questID)
+	if not Q.GamepadUI() then
+		QuestMapFrame_OpenToQuestDetails(questID)
+		return
+	end
+	if C_Map.OpenWorldMap and not InCombatLockdown() then
+		C_QuestLog.SetSelectedQuest(questID)
+		local mapID = GetQuestUiMapID and GetQuestUiMapID(questID)
+		C_Map.OpenWorldMap(mapID and mapID > 0 and mapID or nil)
 	end
 end
 
@@ -780,14 +799,174 @@ local function AddBar(block, line, key, done, total)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Quest menu (right-click), matching Blizzard's entries
+-- Quest menu (right-click), matching Blizzard's entries, and abandoning
 ------------------------------------------------------------------------------------------------------------------------
-local function OpenQuestMenu(block)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+-- Abandoning with the gamepad UI on. Blizzard's confirmation shown from add-on code taints the gamepad UI, and its Yes
+-- button only calls C_QuestLog.AbandonQuest, which add-ons may call. So the add-on asks in its own popup (Frame.lua),
+-- naming the items that will be destroyed as Blizzard does, and then runs the same steps. Blizzard's own confirmation,
+-- if open (from the quest log), is never touched: staging a quest would change what it abandons.
+local function StockAbandonShown()
+	if StaticPopup_Visible then
+		return (StaticPopup_Visible("ABANDON_QUEST") or StaticPopup_Visible("ABANDON_QUEST_WITH_ITEMS")) and true or false
+	end
+	return false
+end
+
+-- Whether the quest can be abandoned from here now.
+local function Abandonable(questID)
+	if InCombatLockdown() or StockAbandonShown() or not C_QuestLog.IsOnQuest(questID) then
+		return false
+	end
+	return not (C_QuestLog.CanAbandonQuest and not C_QuestLog.CanAbandonQuest(questID))
+end
+
+-- Runs fn with the quest selected in the log, then puts the selection back, even if fn errors. Returns pcall's results.
+local function WithSelected(questID, fn)
+	local old = C_QuestLog.GetSelectedQuest()
+	C_QuestLog.SetSelectedQuest(questID)
+	local ok, a, b, c = pcall(fn)
+	C_QuestLog.SetSelectedQuest(old or 0)
+	return ok, a, b, c
+end
+
+-- The items abandoning the staged quest would destroy, as names for the question: item IDs (newer clients) or names. An
+-- ID whose name isn't loaded yet is asked for and shown as "...". Also returns those IDs, and a key built from the items
+-- that changes when they do.
+local function AbandonItems()
+	local list = C_QuestLog.GetAbandonQuestItems and C_QuestLog.GetAbandonQuestItems()
+	local items, keys, missing = {}, {}, {}
+	if type(list) == "string" and list ~= "" then
+		items[1], keys[1] = list, list
+	elseif type(list) == "table" then
+		for _, item in ipairs(list) do
+			local name = item
+			if type(item) == "number" then
+				name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(item)
+				if not name then
+					missing[#missing + 1] = item
+					if C_Item and C_Item.RequestLoadItemDataByID then
+						C_Item.RequestLoadItemDataByID(item)
+					end
+				end
+			end
+			items[#items + 1] = name or "..."
+			keys[#keys + 1] = tostring(item)
+		end
+	end
+	table.sort(keys)
+	return items, missing, table.concat(keys, "\n")
+end
+
+local function AllNamed(itemIDs)
+	if not (C_Item and C_Item.GetItemNameByID) then
+		return false
+	end
+	for _, itemID in ipairs(itemIDs) do
+		if not C_Item.GetItemNameByID(itemID) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Stages the quest (as Blizzard does before asking) and reads its items. Nothing when the game staged another quest.
+local function StageAbandon(questID)
+	local ok, items, missing, key = WithSelected(questID, function()
+		C_QuestLog.SetAbandonQuest()
+		if C_QuestLog.GetAbandonQuest() == questID then
+			return AbandonItems()
+		end
+	end)
+	if ok and items then
+		return items, missing, key
+	end
+end
+
+local function AbandonText(title, items)
+	if #items > 0 and ABANDON_QUEST_CONFIRM_WITH_ITEMS then
+		local ok, text = pcall(string.format, ABANDON_QUEST_CONFIRM_WITH_ITEMS, title, table.concat(items, ", "))
+		if ok then
+			return text
+		end
+	end
+	return (ABANDON_QUEST_CONFIRM or 'Abandon "%s"?'):format(title)
+end
+
+local NAME_WAIT, NAME_TRIES = 0.3, 10 -- item names still loading: look again every 0.3 s, for 3 s at most
+
+function T.AbandonQuest(questID, owner)
+	if not Q.GamepadUI() then
+		if QuestMapQuestOptions_AbandonQuest then
+			QuestMapQuestOptions_AbandonQuest(questID)
+		end
 		return
 	end
+	if not Abandonable(questID) then
+		return
+	end
+	local items, missing, key = StageAbandon(questID)
+	if not items then
+		return
+	end
+	-- Abandon only what the player was shown: the same items, each named. A name that never loads (the wait below runs
+	-- out) doesn't block it for good.
+	local settled = #missing == 0
+	local title = C_QuestLog.GetTitleForQuestID(questID) or ""
+	local asking = Q.Frame.Confirm(owner, AbandonText(title, items), ABANDON_QUEST_ABBREV or "Abandon", function()
+		-- Checked again: the quest, Blizzard's own confirmation and the items can all change while the popup is open.
+		if not Abandonable(questID) then
+			return
+		end
+		local ok, result = WithSelected(questID, function()
+			C_QuestLog.SetAbandonQuest()
+			if C_QuestLog.GetAbandonQuest() ~= questID then
+				return "other"
+			end
+			local _, _, keyNow = AbandonItems()
+			if not settled or keyNow ~= key then
+				return "changed"
+			end
+			C_QuestLog.AbandonQuest()
+			return "done"
+		end)
+		if not ok then
+			local report = geterrorhandler and geterrorhandler()
+			if report then
+				report(result)
+			end
+		elseif result == "changed" then
+			-- Ask again, naming what would be destroyed now.
+			T.AbandonQuest(questID, owner)
+		elseif result == "done" and PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST then
+			PlaySound(SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST)
+		end
+	end)
+	if not asking or settled then
+		return
+	end
+	-- Item names still loading: ask again once they have all arrived (the question is rebuilt only then, so the gamepad
+	-- cursor isn't moved meanwhile).
+	local tries = 0
+	local function Wait()
+		if not Q.Frame.PopupShowing(asking) then
+			return
+		end
+		if AllNamed(missing) then
+			T.AbandonQuest(questID, owner)
+		elseif tries < NAME_TRIES then
+			tries = tries + 1
+			C_Timer.After(NAME_WAIT, Wait)
+		else
+			settled = true
+		end
+	end
+	C_Timer.After(NAME_WAIT, Wait)
+end
+
+local function OpenQuestMenu(block)
 	local questID = block.id
-	MenuUtil.CreateContextMenu(block, function(_, root)
+	local gamepad = Q.GamepadUI()
+	Q.Frame.OpenMenu(block, function(_, root)
 		root:CreateTitle(C_QuestLog.GetTitleForQuestID(questID) or "")
 		if C_SuperTrack.GetSuperTrackedQuestID() ~= questID then
 			root:CreateButton(SUPER_TRACK_QUEST or "Focus", function()
@@ -798,15 +977,18 @@ local function OpenQuestMenu(block)
 				C_SuperTrack.SetSuperTrackedQuestID(0)
 			end)
 		end
-		root:CreateButton(OBJECTIVES_VIEW_IN_QUESTLOG or "Open quest details", function()
-			if QuestUtil and QuestUtil.OpenQuestDetails then
-				QuestUtil.OpenQuestDetails(questID)
-			else
-				QuestMapFrame_OpenToQuestDetails(questID)
-			end
-		end)
+		-- With the gamepad UI on there is no clean way to open the details page itself (T.ShowOnMap).
+		if not gamepad then
+			root:CreateButton(OBJECTIVES_VIEW_IN_QUESTLOG or "Open quest details", function()
+				if QuestUtil and QuestUtil.OpenQuestDetails then
+					QuestUtil.OpenQuestDetails(questID)
+				else
+					QuestMapFrame_OpenToQuestDetails(questID)
+				end
+			end)
+		end
 		root:CreateButton(OBJECTIVES_SHOW_QUEST_MAP or "Show on map", function()
-			QuestMapFrame_OpenToQuestDetails(questID)
+			T.ShowOnMap(questID)
 		end)
 		if IsInGroup() and C_QuestLog.IsPushableQuest(questID) then
 			root:CreateButton(SHARE_QUEST or "Share quest", function()
@@ -832,13 +1014,18 @@ local function OpenQuestMenu(block)
 				C_QuestLog.RemoveQuestWatch(questID)
 			end)
 		end
-		if QuestMapQuestOptions_AbandonQuest then
-			root:CreateButton(ABANDON_QUEST_ABBREV or "Abandon", function()
-				QuestMapQuestOptions_AbandonQuest(questID)
+		if gamepad or QuestMapQuestOptions_AbandonQuest then
+			local abandon = root:CreateButton(ABANDON_QUEST_ABBREV or "Abandon", function()
+				T.AbandonQuest(questID, block)
 			end)
+			-- Blizzard's own entry checks this when clicked; the add-on's question greys the entry out instead.
+			if gamepad and C_QuestLog.CanAbandonQuest and not C_QuestLog.CanAbandonQuest(questID) and abandon then
+				abandon:SetEnabled(false)
+			end
 		end
 	end)
 end
+T._internal.OpenQuestMenu = OpenQuestMenu
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Module overrides (this instance only)
@@ -962,9 +1149,12 @@ function M:OnBlockHeaderClick(block, mouseButton)
 	end
 	local questID = block.id
 	-- Shift-click links the quest in chat, opening the chat box if it isn't already. (Blizzard's tracker only links
-	-- when the box is open and otherwise untracks the quest; "Stop tracking" stays in the right-click menu.)
-	if mouseButton ~= "RightButton" and IsModifiedClick("CHATLINK") and T.LinkQuest(questID) then
-		return
+	-- when the box is open and otherwise untracks the quest; "Stop tracking" stays in the right-click menu.) With the
+	-- gamepad UI on, a closed chat box stays closed and the click does nothing else (T.LinkQuest).
+	if mouseButton ~= "RightButton" and IsModifiedClick("CHATLINK") then
+		if T.LinkQuest(questID) or Q.GamepadUI() then
+			return
+		end
 	end
 	if mouseButton == "RightButton" then
 		OpenQuestMenu(block)
@@ -974,7 +1164,7 @@ function M:OnBlockHeaderClick(block, mouseButton)
 		if info and info.isAutoComplete and C_QuestLog.IsComplete(questID) and ShowQuestComplete then
 			ShowQuestComplete(questID)
 		else
-			QuestMapFrame_OpenToQuestDetails(questID)
+			T.ShowOnMap(questID)
 		end
 	end
 end

@@ -132,6 +132,18 @@ function Q.Readable(value)
 	return value ~= nil
 end
 
+-- WoW Forever's gamepad interface is on (a controller as the interface style). Its Blizzard code keeps shared focus and
+-- button-binding state; Blizzard menus, dialogs, chat or the map opened from add-on code leave that state tainted, and the
+-- game then blocks the gamepad interface's own actions (GitHub #57). Those few places take a clean route while this is
+-- true. Changing the interface style reloads the UI, so asking at click time is enough.
+function Q.GamepadUI()
+	if not (InputUtil and InputUtil.IsGamepadUIEnabled and GamepadMode and GamepadMode.FrameControlsManager) then
+		return false
+	end
+	local ok, on = pcall(InputUtil.IsGamepadUIEnabled)
+	return ok and on == true
+end
+
 -- Paints a texture with a gradient in one colour, from one opacity to another. Falls back to the average opacity if
 -- the client refuses the gradient call.
 function Q.Fade(texture, orientation, color, fromAlpha, toAlpha)

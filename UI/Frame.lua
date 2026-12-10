@@ -1,4 +1,5 @@
--- The tracker frame: header, scrolling quest area, auto height, and unlocked move/resize.
+-- The tracker frame: header, scrolling quest area, auto height, unlocked move/resize, and the right-click menus (the
+-- add-on's own popup with the gamepad UI on).
 --
 -- Position is stored in UIParent units from the nearest top corner, so it survives UI scale and resolution changes.
 -- With auto height the frame grows to fit the quests up to the maximum height, and never past the bottom of the
@@ -275,6 +276,283 @@ function F.SetMinimized(minimized)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Menus: Blizzard's own with the gamepad UI off, the add-on's popup with it on (GitHub #57)
+------------------------------------------------------------------------------------------------------------------------
+-- With the gamepad UI on, Blizzard's menu code run from here leaves the gamepad UI's shared focus and button bindings
+-- tainted, so the same entries are drawn in the add-on's own popup. The popup reaches the gamepad UI only through
+-- FrameControlsManager:HandlePopupShown and HandlePopupHide, which leave that state clean: the D-pad moves between rows,
+-- A chooses one, and B presses the popup's close button. Not shown in combat (the game refuses those calls then);
+-- combat closes it.
+local POPUP_PAD = 10 -- inside the border
+local POPUP_ROW = 20
+local ROW_INSET = 6 -- text from the row's edges
+local POPUP_MIN, POPUP_MAX = 150, 280 -- width
+local POPUP_GAP = 4 -- between the popup and what it opened from
+local POPUP_CLOSE = 22 -- the close button, and the room the title leaves for it
+local CHECK_SIZE = 16
+
+local popup, popupOwner, popupTold
+
+local function FrameControls()
+	return GamepadMode and GamepadMode.FrameControlsManager
+end
+
+function F.ClosePopup()
+	if popup and popup:IsShown() then
+		popup:Hide()
+	end
+end
+
+-- The calls the menu generators make (OpenHeaderMenu, Tracker.lua's quest menu), recorded as rows: CreateTitle,
+-- CreateButton, CreateCheckbox (each element takes SetEnabled) and CreateDivider (ignored). Nothing else: a generator
+-- calling more (submenus, radio buttons, SetTooltip) errors with the gamepad UI on.
+local function Recorder()
+	local rows, titles, root = {}, {}, {}
+	local function Element(row)
+		return {
+			SetEnabled = function(_, enabled)
+				row.enabled = enabled and true or false
+			end,
+		}
+	end
+	function root:CreateTitle(text)
+		titles[#titles + 1] = text
+	end
+	function root:CreateButton(text, onClick)
+		local row = { text = text, onClick = onClick, enabled = true }
+		rows[#rows + 1] = row
+		return Element(row)
+	end
+	function root:CreateCheckbox(text, isSelected, setSelected)
+		local row = { text = text, isSelected = isSelected, onClick = setSelected, enabled = true }
+		rows[#rows + 1] = row
+		return Element(row)
+	end
+	function root:CreateDivider() end
+	return root, rows, titles
+end
+
+-- Check boxes use the classic drop-down menu's own art: a tick, or an empty box.
+local function PaintRow(button)
+	local row = button.row
+	button:SetEnabled(row.enabled)
+	button.text:SetFontObject(row.enabled and GameFontHighlightSmall or GameFontDisableSmall)
+	if row.isSelected then
+		local checked = row.isSelected() and true or false
+		button.check:SetTexCoord(checked and 0 or 0.5, checked and 0.5 or 1, 0, 0.5)
+		button.check:Show()
+	else
+		button.check:Hide()
+	end
+end
+
+-- A check box row keeps the popup open and repaints, as in Blizzard's menus; any other row closes the popup first, then
+-- runs.
+local function RowClick(button)
+	local row = button.row
+	if not (row and row.enabled) then
+		return
+	end
+	if row.isSelected then
+		if row.onClick then
+			row.onClick()
+		end
+		-- Unless the click opened something else in the popup.
+		if button.row == row then
+			PaintRow(button)
+		end
+		return
+	end
+	F.ClosePopup()
+	if row.onClick then
+		row.onClick()
+	end
+end
+
+local function Row(index)
+	local button = popup.rows[index]
+	if button then
+		return button
+	end
+	button = CreateFrame("Button", nil, popup)
+	button:SetHeight(POPUP_ROW)
+	button:RegisterForClicks("LeftButtonUp")
+	button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	button.check = button:CreateTexture(nil, "ARTWORK")
+	button.check:SetTexture("Interface\\Common\\UI-DropDownRadioChecks")
+	button.check:SetSize(CHECK_SIZE, CHECK_SIZE)
+	button.check:SetPoint("LEFT", 2, 0)
+	button.text = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	button.text:SetJustifyH("LEFT")
+	button.text:SetWordWrap(false)
+	button:SetScript("OnClick", RowClick)
+	popup.rows[index] = button
+	return button
+end
+
+local function BuildPopup()
+	popup = CreateFrame("Frame", "CleanQuestTrackerPopup", UIParent, "TooltipBackdropTemplate")
+	-- Above the settings window and the bar preview (DIALOG), as Blizzard's drop-down lists are.
+	popup:SetFrameStrata("FULLSCREEN_DIALOG")
+	popup:SetClampedToScreen(true)
+	popup:EnableMouse(true)
+	popup:Hide()
+	popup.rows = {}
+	popup.title = popup:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	popup.title:SetJustifyH("LEFT")
+	popup.title:SetPoint("TOPLEFT", POPUP_PAD, -POPUP_PAD)
+	-- The gamepad cursor starts on the popup's first child: made before the close button, the first row is that child
+	-- (from the close button, down skips to the third row).
+	Row(1)
+	-- The gamepad UI's B presses a popup's CloseButton.
+	local close = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
+	close:SetSize(POPUP_CLOSE, POPUP_CLOSE)
+	close:SetPoint("TOPRIGHT", 1, 1)
+	close:SetScript("OnClick", F.ClosePopup)
+	popup.CloseButton = close
+	popup:SetScript("OnHide", function(self)
+		-- Hidden with UIParent (Alt+Z, a cinematic): close it for good, so it doesn't come back unknown to the gamepad UI.
+		if self:IsShown() then
+			self:Hide()
+		end
+		self:UnregisterAllEvents()
+		self:EnableKeyboard(false)
+		popupOwner = nil
+		if popupTold then
+			popupTold = false
+			local manager = FrameControls()
+			if manager and manager.HandlePopupHide then
+				manager:HandlePopupHide(self)
+			end
+		end
+	end)
+	-- A click anywhere else closes it, as Blizzard's menus do; so does combat.
+	popup:SetScript("OnEvent", function(self, event)
+		if event ~= "GLOBAL_MOUSE_DOWN" or not self:IsMouseOver() then
+			F.ClosePopup()
+		end
+	end)
+	-- Esc closes it; every other key goes on to the game (ShowPopup turns that on).
+	popup:SetScript("OnKeyDown", function(self, key)
+		if key == "ESCAPE" then
+			if not InCombatLockdown() then
+				self:SetPropagateKeyboardInput(false)
+			end
+			F.ClosePopup()
+		end
+	end)
+	-- The quest it was opened on can leave the list (turned in, untracked, its zone folded).
+	popup:SetScript("OnUpdate", function()
+		if popupOwner and not popupOwner:IsVisible() then
+			F.ClosePopup()
+		end
+	end)
+end
+
+-- Beside what it was opened from, on the side with more room.
+local function AnchorPopup(owner)
+	popup:ClearAllPoints()
+	local x, mid = owner:GetCenter(), UIParent:GetCenter()
+	if x and mid and x * owner:GetEffectiveScale() < mid * UIParent:GetEffectiveScale() then
+		popup:SetPoint("TOPLEFT", owner, "TOPRIGHT", POPUP_GAP, 0)
+	else
+		popup:SetPoint("TOPRIGHT", owner, "TOPLEFT", -POPUP_GAP, 0)
+	end
+end
+
+local function ShowPopup(owner, titles, rows)
+	if InCombatLockdown() then
+		return false
+	end
+	if not popup then
+		BuildPopup()
+	end
+	-- One already open (another quest's) is handed back to the gamepad UI first.
+	F.ClosePopup()
+	local width = POPUP_MIN
+	for index, row in ipairs(rows) do
+		local button = Row(index)
+		button.row = row
+		local room = row.isSelected and (CHECK_SIZE + ROW_INSET) or ROW_INSET
+		button.text:ClearAllPoints()
+		button.text:SetPoint("LEFT", room, 0)
+		button.text:SetPoint("RIGHT", -ROW_INSET, 0)
+		button.text:SetText(row.text or "")
+		width = math.max(width, (button.text:GetUnboundedStringWidth() or 0) + room + ROW_INSET + POPUP_PAD)
+		PaintRow(button)
+	end
+	local title = table.concat(titles, "\n")
+	popup.title:SetText(title)
+	local titleWidth = (popup.title:GetUnboundedStringWidth() or 0) + POPUP_PAD * 2 + POPUP_CLOSE
+	width = math.min(math.ceil(math.max(width, titleWidth)), POPUP_MAX)
+	-- A long title (a quest name, a confirmation) wraps inside the popup.
+	popup.title:SetWidth(width - POPUP_PAD * 2 - POPUP_CLOSE)
+	local y = POPUP_PAD
+	if title ~= "" then
+		y = y + (popup.title:GetStringHeight() or 0) + 6
+	end
+	-- With no title (a quest name not loaded yet), the first row still clears the close button.
+	y = math.max(y, POPUP_CLOSE)
+	for index, button in ipairs(popup.rows) do
+		if index <= #rows then
+			button:ClearAllPoints()
+			button:SetPoint("TOPLEFT", POPUP_PAD / 2, -y)
+			button:SetPoint("TOPRIGHT", -POPUP_PAD / 2, -y)
+			button:Show()
+			y = y + POPUP_ROW
+		else
+			button.row = nil
+			button:Hide()
+		end
+	end
+	popup:SetSize(width, y + POPUP_PAD)
+	AnchorPopup(owner)
+	popupOwner = owner
+	popup.current = rows
+	popup:Show()
+	pcall(popup.RegisterEvent, popup, "GLOBAL_MOUSE_DOWN")
+	popup:RegisterEvent("PLAYER_REGEN_DISABLED")
+	popup:EnableKeyboard(true)
+	popup:SetPropagateKeyboardInput(true)
+	local manager = FrameControls()
+	if manager and manager.HandlePopupShown then
+		manager:HandlePopupShown(popup)
+		popupTold = true
+	end
+	return true
+end
+
+-- Opens a right-click menu that generator(owner, root) fills with MenuUtil's calls (the ones Recorder lists). Drawn as
+-- the add-on's popup, it returns the rows and titles it recorded (the offline tests read them).
+function F.OpenMenu(owner, generator)
+	if Q.GamepadUI() then
+		local root, rows, titles = Recorder()
+		generator(owner, root)
+		ShowPopup(owner, titles, rows)
+		return rows, titles
+	end
+	if MenuUtil and MenuUtil.CreateContextMenu then
+		MenuUtil.CreateContextMenu(owner, generator)
+	end
+end
+
+-- A question in the same popup, for the gamepad UI only (Blizzard's dialogs taint it the same way as its menus). Cancel
+-- comes first, so the gamepad cursor starts on it and a stray A press changes nothing. Returns a handle for
+-- F.PopupShowing, or nil when it couldn't open (combat).
+function F.Confirm(owner, text, acceptLabel, onAccept)
+	local rows = {
+		{ text = CANCEL or "Cancel", enabled = true },
+		{ text = acceptLabel, onClick = onAccept, enabled = true },
+	}
+	return ShowPopup(owner, { text }, rows) and rows or nil
+end
+
+-- Whether the popup still shows what F.Confirm returned the handle for.
+function F.PopupShowing(handle)
+	return handle ~= nil and popup ~= nil and popup:IsShown() and popup.current == handle
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- Header
 ------------------------------------------------------------------------------------------------------------------------
 -- Click guards: a click-eating band under each group of header icons that takes a near miss and does nothing, so a
@@ -370,10 +648,7 @@ end
 
 -- Right-click the Quests bar: Show untracked quests (also on the Quests page), the lock, and the settings window.
 local function OpenHeaderMenu(owner)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		return
-	end
-	MenuUtil.CreateContextMenu(owner, function(_, root)
+	F.OpenMenu(owner, function(_, root)
 		root:CreateTitle("Clean Quest Tracker")
 		root:CreateCheckbox("Show untracked quests", function()
 			return Q.db.showUntracked

@@ -28,6 +28,24 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   reason can't re-sort zones. Caves and buildings can report their own zone name; the zone-level map (climbing
   `C_Map` parents) still names the outer zone.
 
+## Gamepad UI (GitHub #57)
+- **With WoW Forever's gamepad interface on, Blizzard's menus, dialogs, map and chat opened from add-on code taint
+  it**, and the game then blocks the gamepad interface's own actions ("blocked from an action", "Interface action
+  failed because of an AddOn"). Seen in game 2026-12: `MenuUtil.CreateContextMenu`, `StaticPopup_Show` (through
+  `QuestMapQuestOptions_AbandonQuest`), `QuestMapFrame_OpenToQuestDetails` and `ToggleWorldMap`,
+  `ChatFrameUtil.OpenChat`, and the POI button's own `GetQuestClassification` (`QuestCache:Get` keeps an entry the
+  add-on created). While `Q.GamepadUI()` is true, go through `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and
+  `T.LinkQuest`; POI buttons override `GetQuestClassification` per instance in every mode.
+- **Clean routes:** `GamepadMode.FrameControlsManager:HandlePopupShown(frame)` and `HandlePopupHide(frame)` (the D-pad
+  moves between the frame's buttons, A clicks, B presses its `CloseButton`; the cursor starts on the frame's first
+  child, so create the first row before the close button), and `C_QuestLog.SetSelectedQuest` then
+  `C_Map.OpenWorldMap(mapID)` (the map opens on the zone with the quest selected; it can't open the details page, and
+  not in combat).
+- **Testing it:** the interface style is the CVar `InputDeviceInterfaceStyle` (1 gamepad, 0 keyboard); changing it
+  reloads the UI. A taint check: `issecurevariable` over the string keys of `GamepadMode.FrameControlsManager` and
+  `GamepadSharedUtility.InputBindingManager` (numeric keys always report secure). `/run` lines over 255 characters
+  fail silently.
+
 ## Secrets and party data
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in
   `pcall`.
