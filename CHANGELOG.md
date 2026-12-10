@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.16...v0.9.0) (2026-12-10)
+
+
+### ✨ New
+
+* Gamepad mode support: the tracker's menus, map and Abandon no longer block the controller interface ([#58](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/58)) ([30aea49](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/30aea49645b96912a92b7a60bb0a4234099ad502))
+
+
+### 🐛 Fixed
+
+* Quest item buttons are no longer cut off at the tracker's right edge ([#55](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/55)) ([1dd4616](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/1dd4616dd5c875cd54425af11b5814c077ab077a))
+
 ## [0.8.16](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.15...v0.8.16) (2026-12-03)
 
 
