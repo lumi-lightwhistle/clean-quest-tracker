@@ -5,14 +5,14 @@ Read this first, then open only the lines you need. `L123` is the line a section
 names with a dot or colon (`F.Layout`) are shared with other files, bare names are local to the file.
 Load order is the `.toc` order below.
 
-## Core/Core.lua (617 lines)
+## Core/Core.lua (629 lines)
 
 core namespace, saved settings, migration, compatibility and events. Design rule for the whole add-on: Blizzard's objective tracker is never modified. Clean Quest Tracker draws its own quest list from Blizzard's templates (Tracker.lua) inside its own frame...
 
-- **(top)** L1: Print L109, Q.Debounce L116, Q.Readable L128, Q.Fade L137, Q.HasAtlas L147, Q.Font L154, ParseHex L179, Q.Color L190, Motion.Duration L222, Motion.On L229, EaseOut L233, Motion.Tween L264, Motion.Target L279, Motion.Stop L285, Motion.Finish L290
-- **Compatibility: another add-on that replaces the quest tracker owns it. Clean Quest Tracker steps aside rather than fight.** L301: FindOwner L309, Q.Active L323
-- **Saved settings** L327: MigrateFrom05 L332, MigrateFrom06 L354, Migrate L377, LoadSettings L423, Q.ApplyPreset L467, Q.UpdatePresetName L480, Q.ResetSettings L498, Q.Apply L509, Q.Refresh L522, Q.SetLocked L528
-- **Startup** L536: Start L539
+- **(top)** L1: Print L109, Q.Debounce L116, Q.Readable L128, Q.GamepadUI L139, Q.Fade L149, Q.HasAtlas L159, Q.Font L166, ParseHex L191, Q.Color L202, Motion.Duration L234, Motion.On L241, EaseOut L245, Motion.Tween L276, Motion.Target L291, Motion.Stop L297, Motion.Finish L302
+- **Compatibility: another add-on that replaces the quest tracker owns it. Clean Quest Tracker steps aside rather than fight.** L313: FindOwner L321, Q.Active L335
+- **Saved settings** L339: MigrateFrom05 L344, MigrateFrom06 L366, Migrate L389, LoadSettings L435, Q.ApplyPreset L479, Q.UpdatePresetName L492, Q.ResetSettings L510, Q.Apply L521, Q.Refresh L534, Q.SetLocked L540
+- **Startup** L548: Start L551
 
 ## Tracker/Progress.lua (194 lines)
 
@@ -28,18 +28,18 @@ Party badge: how many other members of your party have each quest, who they are,
 - **Tooltip** L440: RecolorNames L446, Listed L470, ObjectiveNames L493, AddMemberProgress L512, CanShare L551, ShowTooltip L555
 - **Badge** L596: OnClick L599, Build L613, Paint L634, Create L716, P.CreatePreview L733, preview:ShowStyle L736, P.Attach L742, P.Detach L760, HookQuestie L779, Changed L785
 
-## Tracker/Tracker.lua (1520 lines)
+## Tracker/Tracker.lua (1710 lines)
 
 The quest list: Clean Quest Tracker's own objective tracker module, built from Blizzard's module and block templates. The module is a private instance. Its methods are overridden on this instance only; Blizzard's QuestObjectiveTracker and...
 
 - **(top)** L1: T.PoiShown L43, T.FocusModeOn L48, T.ToggleFocusMode L53, T.SetShowUntracked L60, T.PoiSize L69, T.PoiRoom L75, T.PoiMinRow L87
-- **Small helpers** L98: Hex L102, Lighten L112, Darken L120, T.DimTitle L126, T.LinkQuest L131, T.ShareQuest L153
-- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L162: ReadZones L167, Displayable L183, T.EachLogQuest L200, Ranks L222, Rank L233, Collect L311, Add L315, SortFinished L361, Group L373
-- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L426: T.MarkerStyle L442, Chip L469, ColourChip L516, MarkerDot L532, MarkerEye L544, MarkerRoom L569, HideMarkers L581, PixelsPerUnit L590, SnapToPixels L596, DrawChip L609, PlaceChip L640, PlaceMarker L665, T.Title L702
-- **Lines and progress bars** L731: AddLine L737, MarkBarsUnused L744, HideUnusedBars L750, AddBar L760
-- **Quest menu (right-click), matching Blizzard's entries** L782: OpenQuestMenu L785
-- **Module overrides (this instance only)** L843: M:InitModule L848, M:CanUpdate L853, M:GetContextMenuParent L857, M:AcquireFrame L862, M:FreeBlock L871, M:FreeUnusedTimerBars L879, M:FreeUnusedProgressBars L888, M:FreeUnusedRightEdgeFrames L900, M:BeginLayout L912, M:OnEvent L936, M:OnBlockHeaderClick L955, M:OnBlockHeaderEnter L982, M:OnBlockHeaderLeave L1009, M:OnFreeBlock L1020, M:QCObjectives L1045, M:QCQuest L1127, M:LayoutContents L1261
-- **Public** L1334: T.QuestOffset L1340, T.IsDirty L1348, T.MarkDirty L1353, T.Update L1364, T.Rebuild L1407, T.OnCombatEnded L1422, WantNativeHidden L1435, T.ApplyNativeVisibility L1439, T.Create L1472, container:IsCollapsed L1476, container:ForceExpand L1479, container:MarkDirty L1484
+- **Small helpers** L98: Hex L102, Lighten L112, Darken L120, T.DimTitle L126, T.LinkQuest L132, T.ShareQuest L157, T.ShowOnMap L169
+- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L181: ReadZones L186, Displayable L202, T.EachLogQuest L219, Ranks L241, Rank L252, Collect L330, Add L334, SortFinished L380, Group L392
+- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L445: T.MarkerStyle L461, Chip L488, ColourChip L535, MarkerDot L551, MarkerEye L563, MarkerRoom L588, HideMarkers L600, PixelsPerUnit L609, SnapToPixels L615, DrawChip L628, PlaceChip L659, PlaceMarker L684, T.Title L721
+- **Lines and progress bars** L750: AddLine L756, MarkBarsUnused L763, HideUnusedBars L769, AddBar L779
+- **Quest menu (right-click), matching Blizzard's entries, and abandoning** L801: StockAbandonShown L808, Abandonable L816, WithSelected L824, AbandonItems L835, AllNamed L860, StageAbandon L873, AbandonText L885, T.AbandonQuest L897, Wait L950, OpenQuestMenu L966
+- **Module overrides (this instance only)** L1030: M:InitModule L1035, M:CanUpdate L1040, M:GetContextMenuParent L1044, M:AcquireFrame L1049, M:FreeBlock L1058, M:FreeUnusedTimerBars L1066, M:FreeUnusedProgressBars L1075, M:FreeUnusedRightEdgeFrames L1087, M:BeginLayout L1099, M:OnEvent L1123, M:OnBlockHeaderClick L1142, M:OnBlockHeaderEnter L1172, M:OnBlockHeaderLeave L1199, M:OnFreeBlock L1210, M:QCObjectives L1235, M:QCQuest L1317, M:LayoutContents L1451
+- **Public** L1524: T.QuestOffset L1530, T.IsDirty L1538, T.MarkDirty L1543, T.Update L1554, T.Rebuild L1597, T.OnCombatEnded L1612, WantNativeHidden L1625, T.ApplyNativeVisibility L1629, T.Create L1662, container:IsCollapsed L1666, container:ForceExpand L1669, container:MarkDirty L1674
 
 ## Tracker/TrackerZones.lua (328 lines)
 
@@ -49,11 +49,11 @@ zone heading rows (arrow, name, quest count and the line under it), which zone y
 - **Where you are** L123: Name L131, ZoneMapName L138, T.ReadWhere L165, T.CurrentZone L186
 - **Zone tools: fold one zone, focus the current zone, expand or collapse all** L200: TurnZoneArrow L203, T.ToggleZone L216, Apply L222, T.FocusCurrentZone L238, T.ToggleFocus L245, T.AllExpanded L280, T.ToggleAll L290, T.OnZoneChanged L318
 
-## Tracker/TrackerPools.lua (151 lines)
+## Tracker/TrackerPools.lua (162 lines)
 
 private frame pools for the quest list (see Tracker.lua).
 
-- **(top)** L1: Pools.Acquire L18, Pools.Release L35, BlockGetLine L40, BlockFreeLine L59, PoiScale L75, BlockGetPOIButton L79, FirstLineHeight L101, BlockAddPOIButton L113, BlockReleasePOIButton L130, T.PatchBlock L139
+- **(top)** L1: Pools.Acquire L18, Pools.Release L35, BlockGetLine L40, BlockFreeLine L59, PoiScale L75, PoiQuestClassification L82, BlockGetPOIButton L87, FirstLineHeight L112, BlockAddPOIButton L124, BlockReleasePOIButton L141, T.PatchBlock L150
 
 ## Tracker/TrackerIcons.lua (326 lines)
 
@@ -98,16 +98,17 @@ progress safety nets, so the list is always up to date.
 
 - **(top)** L1: Add L20, AddQuest L24, AddUntracked L43, Build L49, T.TakeSignature L77, T.SignatureChanged L88, T.StartWatching L124
 
-## UI/Frame.lua (942 lines)
+## UI/Frame.lua (1217 lines)
 
-The tracker frame: header, scrolling quest area, auto height, and unlocked move/resize. Position is stored in UIParent units from the nearest top corner, so it survives UI scale and resolution changes. With auto height the frame grows to fit the quests up...
+The tracker frame: header, scrolling quest area, auto height, unlocked move/resize, and the right-click menus (the add-on's own popup with the gamepad UI on). Position is stored in UIParent units from the nearest top corner, so it survives UI scale and...
 
-- **(top)** L1: Clamp L33, Locked L38, F.ExtraRight L44, MinWidth L48, F.TooltipAnchor L52, F.IsExpanded L57, F.ViewBounds L61
-- **Position** L68: ApplyPosition L73, ConvertLegacyPosition L81, F.SavePosition L97
-- **Scrolling** L116: ScrollRange L119, ScrollTo L124, GlideStep L144, F.Scroll L148, UpdateScroll L160
-- **Height** L169: FinishRoll L175, SetHostHeight L186, F.Layout L206, F.SetContent L245, F.SetMinimized L252
-- **Header** L277: PlaceGuards L284, ShowControls L308, HeaderLeave L324, HeaderButton L330, F.HeaderButton L363, F.ShowControls L367, OpenHeaderMenu L372, CreateHeader L394, lock.keepVisible L445, Grouped L451, focus.keepVisible L470, ExpandTip L475, FocusTip L500, target.available L512, target.keepVisible L515, F.SetHighlight L550, F.UpdateZoneTools L582, F.UpdateHeader L593, StopGestures L640, F.UpdateReadout L658, CreateUnlockControls L664, F.PlaceGrip L752, PlaceUnlocked L800
-- **Build and apply** L828: F.Create L831, F.Apply L912, F.OnCombatEnded L937
+- **(top)** L1: Clamp L34, Locked L39, F.ExtraRight L45, MinWidth L49, F.TooltipAnchor L53, F.IsExpanded L58, F.ViewBounds L62
+- **Position** L69: ApplyPosition L74, ConvertLegacyPosition L82, F.SavePosition L98
+- **Scrolling** L117: ScrollRange L120, ScrollTo L125, GlideStep L145, F.Scroll L149, UpdateScroll L161
+- **Height** L170: FinishRoll L176, SetHostHeight L187, F.Layout L207, F.SetContent L246, F.SetMinimized L253
+- **Menus: Blizzard's own with the gamepad UI off, the add-on's popup with it on (GitHub #57)** L278: FrameControls L296, F.ClosePopup L300, Recorder L309, Element L311, root:CreateTitle L318, root:CreateButton L321, root:CreateCheckbox L326, root:CreateDivider L331, PaintRow L336, RowClick L351, Row L372, BuildPopup L393, AnchorPopup L453, ShowPopup L463, F.OpenMenu L527, F.Confirm L542, F.PopupShowing L551
+- **Header** L555: PlaceGuards L562, ShowControls L586, HeaderLeave L602, HeaderButton L608, F.HeaderButton L641, F.ShowControls L645, OpenHeaderMenu L650, CreateHeader L669, lock.keepVisible L720, Grouped L726, focus.keepVisible L745, ExpandTip L750, FocusTip L775, target.available L787, target.keepVisible L790, F.SetHighlight L825, F.UpdateZoneTools L857, F.UpdateHeader L868, StopGestures L915, F.UpdateReadout L933, CreateUnlockControls L939, F.PlaceGrip L1027, PlaceUnlocked L1075
+- **Build and apply** L1103: F.Create L1106, F.Apply L1187, F.OnCombatEnded L1212
 
 ## UI/FrameBorder.lua (703 lines)
 

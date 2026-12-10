@@ -36,6 +36,7 @@ That copies the add-on into the AddOns folder you name. Edits need `/reload`; ne
 - The offline tests must pass (CI runs them on every pull request). Run them yourself with `python tools/runtests.py`; it needs Lua 5.1 or `pip install lupa`. [`docs/testing.md`](../docs/testing.md) says which changes also need a new test and an in-game `/cqttest` run, and explains the three test layers, how to install the self-test add-on and the manual checklist.
 - If you use Claude Code, the skills in `.claude/skills/` do the rest: `pre-commit-review` runs independent reviewer agents over your change before you commit, and `changelog` drafts the pull request title and release notes. A hook (`tools/commit_gate.py`, on the Bash and PowerShell tools) stops `git commit` while the mechanical checks fail.
 - Never modify Blizzard's own objective tracker (its methods, pools or templates). It causes taint errors. The add-on draws its own list and hides Blizzard's with a secure state driver.
+- With the game's gamepad interface on, never open Blizzard's menus, dialogs, map or chat from add-on code: it blocks the gamepad interface. Use `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and `T.LinkQuest` (see `docs/agents/quirks.md`).
 - Quest item buttons are secure: do not move layout while they are on screen in combat.
 - Say in the pull request how you tested it in game.
 

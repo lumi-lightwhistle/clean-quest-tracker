@@ -4,7 +4,7 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -16,6 +16,8 @@ Three layers. Each catches what the one before it can't.
   update an offline test for the new behaviour, run `/cqttest` in game, and walk the matching lines of the checklist.
 - **Layout, frames, animations, quest item buttons, party badges, settings window:** the checklist lines for what you
   touched. `/cqttest` is worth a run if the change touches the list's redraw.
+- **Menus, the abandon question, Show on map, shift-click, or any call into Blizzard's menu, dialog, map or chat
+  code:** update `tests/test_gamepad.lua` and walk the Gamepad UI line of the checklist.
 - **Docs, tools or CI only:** layer 1 only.
 
 Say in the PR which layers ran.
@@ -41,8 +43,8 @@ Adding a test: write `check("X1 what should hold", condition, detail_shown_on_fa
 (add a new file to `SUITES` in `tests/run.lua`). Set up the game's side through the `WOW` table (`WOW.watches`,
 `WOW.log`, `WOW.zone`, `WOW.maps`, `WOW.Advance(seconds)`); see the top of `tests/wow.lua`. Put back any setting you
 change, since suites share one loaded add-on. The tests call the add-on's own functions, never a copy: file-local
-ones are reached through `Q.Tracker._internal` (end of the "Watched quests" section of `Tracker/Tracker.lua`), and a
-new one a test needs goes there too. Nothing in the add-on reads that table. Before
+ones are reached through `Q.Tracker._internal` (end of the "Watched quests" section of `Tracker/Tracker.lua`; one
+defined further down is added right after its definition), and a new one a test needs goes there too. Nothing in the add-on reads that table. Before
 trusting a new test, break the code it covers on purpose and see it fail.
 
 ## 2. In-game self-test
@@ -101,6 +103,13 @@ Walk the lines that match the change. Note in the PR which ones you did.
       whole quest. The Chip marker is a pill with the same thin outline round its ends as along its sides.
 - [ ] **Quests bar menu:** right-click the bar. The ticks for Show untracked quests and Lock position and size are
       right, Settings opens the window, and left-click still folds the list.
+- [ ] **Gamepad UI** (#57): turn on the gamepad interface (`/run SetCVar("InputDeviceInterfaceStyle", 1)` reloads the
+      UI; 0 turns it back off). Right-click a quest and the Quests bar: the add-on's popup opens beside it with the
+      cursor on the first entry; the D-pad moves, A picks, B closes; ticks toggle without closing; no Open quest
+      details entry. Show on map and a left-click open the map on the quest's zone. Abandon asks with Cancel first,
+      naming any items; Cancel and B abandon nothing. Shift-click with chat shut does nothing; with chat open it adds
+      the link. Afterwards, use the gamepad interface's own menus, map and quest log: no "blocked from an action" or
+      "Interface action failed" message. With the gamepad interface off, Blizzard's own menus as before.
 - [ ] **Real travel:** ride from one zone into the next. Your new zone moves to the top once, on arrival.
 - [ ] **Caves and buildings:** walk into a mine or building in your zone. Nothing re-sorts.
 - [ ] **Loading screens:** hearth or enter a dungeon and leave it. The list settles on the right zone after the

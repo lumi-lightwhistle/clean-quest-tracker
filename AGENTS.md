@@ -37,6 +37,8 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
 - **Add a Lua file without listing it in the `.toc`** with its folder (`Tracker\X.lua`). New files need a full game
   restart to load; edits need only `/reload`.
 - **Change what a saved value means without bumping `Q.SCHEMA`** and adding a migration in `Core/Core.lua`.
+- **Open Blizzard's menus, dialogs, map or chat from add-on code while `Q.GamepadUI()` is true:** it taints the
+  gamepad interface (#57). Go through `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and `T.LinkQuest`.
 
 ## Shape of the add-on
 - Root is the add-on: `CleanQuestTracker.toc`; Lua in `Core/` (settings, presets, migrations, events, helpers),
@@ -50,6 +52,6 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
 
 ## Open when needed
 - `docs/agents/quirks.md`: every known WoW, client, texture, font and Windows quirk, with the reason. Read before
-  touching icons, fonts, textures, party detection, redraw timing or shell scripts.
+  touching icons, fonts, textures, party detection, redraw timing, menus, dialogs, the map, chat or shell scripts.
 - `docs/agents/workflow.md`: tools, CI, releases, forks, token-saving habits, local-machine oddities.
 - `docs/testing.md`: the three test layers (offline, `/cqttest`, manual checklist) and which change needs which.

@@ -102,8 +102,13 @@ end
 function methods:Show()
 	self._shown = true
 end
+-- Runs OnHide when it was shown, as the game does (the popup in UI/Frame.lua cleans up there).
 function methods:Hide()
+	local was = self._shown
 	self._shown = false
+	if was and self._scripts.OnHide then
+		self._scripts.OnHide(self)
+	end
 end
 function methods:IsShown()
 	return self._shown
