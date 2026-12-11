@@ -254,12 +254,12 @@ local function Run()
 
 	gamepad = false
 	calls = {}
-	T._internal.OpenQuestMenu(block)
+	T.OpenQuestMenu(block)
 	local blizzardMenu = table.concat(blizzardRows, " | ")
 	check("P22 off: the quest menu is Blizzard's, with Open quest details", Called("blizzard menu")
 		and blizzardMenu:find("Open quest details", 1, true) ~= nil, blizzardMenu)
 	gamepad = true
-	T._internal.OpenQuestMenu(block)
+	T.OpenQuestMenu(block)
 	local menu = MenuText()
 	check("P23 on: no quest details entry (it can't open cleanly)", Shown()
 		and not menu:find("Open quest details", 1, true), menu)
@@ -268,7 +268,7 @@ local function Run()
 	calls = {}
 	ClickRow("Show on map")
 	check("P25 on: the menu's Show on map opens the map cleanly", Called("map 52") and not Called("details 7"))
-	T._internal.OpenQuestMenu(block)
+	T.OpenQuestMenu(block)
 	selected, items = 3, { "Gem" }
 	ClickRow("Abandon")
 	check("P26 on: the menu's Abandon asks in the popup, Cancel first", Shown()
@@ -357,7 +357,7 @@ local function Run()
 	end)
 	T.AbandonQuest(7, block)
 	check("P38 a quest the game won't let go: no question", not Shown())
-	T._internal.OpenQuestMenu(block)
+	T.OpenQuestMenu(block)
 	local abandonRow
 	for _, row in ipairs(Popup().current) do
 		if row.text == "Abandon" then

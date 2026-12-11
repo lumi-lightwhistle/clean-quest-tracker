@@ -27,5 +27,6 @@ Tracker\TrackerWatch.lua
 UI\Frame.lua
 UI\FrameBorder.lua
 UI\FrameSearch.lua
+UI\FrameGamepad.lua
 UI\Options.lua
 UI\OptionsPages.lua

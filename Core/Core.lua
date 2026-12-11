@@ -561,6 +561,8 @@ local function Start()
 	Q.Tracker.Create(Q.Frame.content)
 	Q.ready = true
 	Q.Apply()
+	-- With the gamepad interface on, the Shortcuts bar's D-pad Up reaches the tracker (UI/FrameGamepad.lua).
+	Q.Frame.SetUpGamepad()
 	if Q.pausedBy then
 		Print(("Paused because %s is enabled on this character. Turn one of them off in the AddOns list."):format(Q.pausedBy))
 	end
@@ -615,6 +617,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		-- A new zone re-sorts the list (current zone first) and, in focus mode, opens the new zone instead.
 		Q.Tracker.OnZoneChanged()
 		if event == "PLAYER_ENTERING_WORLD" then
+			Q.Frame.SetUpGamepad()
 			-- Right after a loading screen the map can still be missing; look again once it has settled.
 			C_Timer.After(1, function()
 				Q.Tracker.OnZoneChanged(true)

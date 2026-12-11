@@ -1025,7 +1025,8 @@ local function OpenQuestMenu(block)
 		end
 	end)
 end
-T._internal.OpenQuestMenu = OpenQuestMenu
+-- Y on a quest, with the controller (UI/FrameGamepad.lua).
+T.OpenQuestMenu = OpenQuestMenu
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Module overrides (this instance only)

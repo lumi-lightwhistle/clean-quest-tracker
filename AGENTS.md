@@ -39,12 +39,14 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
 - **Change what a saved value means without bumping `Q.SCHEMA`** and adding a migration in `Core/Core.lua`.
 - **Open Blizzard's menus, dialogs, map or chat from add-on code while `Q.GamepadUI()` is true:** it taints the
   gamepad interface (#57). Go through `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and `T.LinkQuest`.
+- **Change the gamepad interface's state (its frame manager, `SmartNavigation`) in combat**, or other than through
+  the functions Blizzard wraps for add-ons; reading (`GetCurrentButton`) is fine (`docs/agents/quirks.md`, Gamepad UI).
 
 ## Shape of the add-on
 - Root is the add-on: `CleanQuestTracker.toc`; Lua in `Core/` (settings, presets, migrations, events, helpers),
-  `Tracker/` (the quest list and its parts, party badges, progress bars), `UI/` (frame, search box, settings
-  window); textures in `Media/`. Files share state through namespaces on the add-on table: `Q`, `Q.Tracker` (T),
-  `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`.
+  `Tracker/` (the quest list and its parts, party badges, progress bars), `UI/` (frame, search box, controller
+  navigation, settings window); textures in `Media/`. Files share state through namespaces on the add-on table: `Q`,
+  `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`.
 - Settings window: `UI/Options.lua` draws it, `UI/OptionsPages.lua` lists what each page holds. Add or move a setting
   in the pages file (the side column's Show sections switch is the one exception, drawn in `Options.lua`); a setting
   with no control or no reader fails `prereview.py`.
@@ -52,6 +54,7 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
 
 ## Open when needed
 - `docs/agents/quirks.md`: every known WoW, client, texture, font and Windows quirk, with the reason. Read before
-  touching icons, fonts, textures, party detection, redraw timing, menus, dialogs, the map, chat or shell scripts.
+  touching icons, fonts, textures, party detection, redraw timing, menus, dialogs, the map, chat, the gamepad
+  interface or shell scripts.
 - `docs/agents/workflow.md`: tools, CI, releases, forks, token-saving habits, local-machine oddities.
 - `docs/testing.md`: the three test layers (offline, `/cqttest`, manual checklist) and which change needs which.
