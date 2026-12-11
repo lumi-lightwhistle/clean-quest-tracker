@@ -199,6 +199,7 @@ function T.ReleaseItems(fromIndex)
 		button:Hide()
 		button:SetAttribute("item", nil)
 		button.questLogIndex = nil
+		button.qcBlock = nil
 		if button:GetParent() ~= Holder() then
 			button:SetParent(Holder())
 		end
@@ -231,6 +232,7 @@ function T.PlaceItems()
 					button:ClearAllPoints()
 					button:SetPoint("TOPRIGHT", block, "TOPRIGHT", -T.ITEM_INSET, 1)
 					button:SetUp(block.qcItemIndex)
+					button.qcBlock = block
 					button:SetAlpha(1)
 					button:Show()
 				end
@@ -240,4 +242,17 @@ function T.PlaceItems()
 	end
 	T.ReleaseItems(used + 1)
 	itemsInUse = used
+	-- The buttons may now belong to other quests: the controller's cursor and D-pad jumps follow (FrameGamepad.lua).
+	Q.Frame.GamepadRefresh()
+end
+
+-- The item button a quest has on screen, if any (for the controller's D-pad jumps).
+function T.ItemButtonFor(block)
+	for index = 1, itemsInUse do
+		local button = items[index]
+		if button.qcBlock == block and button:IsShown() then
+			return button
+		end
+	end
+	return nil
 end

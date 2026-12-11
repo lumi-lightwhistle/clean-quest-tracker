@@ -4,7 +4,7 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -18,6 +18,8 @@ Three layers. Each catches what the one before it can't.
   touched. `/cqttest` is worth a run if the change touches the list's redraw.
 - **Menus, the abandon question, Show on map, shift-click, or any call into Blizzard's menu, dialog, map or chat
   code:** update `tests/test_gamepad.lua` and walk the Gamepad UI line of the checklist.
+- **Reaching the tracker with a controller** (`UI/FrameGamepad.lua`, or anything it reads: the frame's parts, item
+  buttons, the quest menu): update `tests/test_controller.lua` and walk the Controller line of the checklist.
 - **Docs, tools or CI only:** layer 1 only.
 
 Say in the PR which layers ran.
@@ -110,6 +112,16 @@ Walk the lines that match the change. Note in the PR which ones you did.
       naming any items; Cancel and B abandon nothing. Shift-click with chat shut does nothing; with chat open it adds
       the link. Afterwards, use the gamepad interface's own menus, map and quest log: no "blocked from an action" or
       "Interface action failed" message. With the gamepad interface off, Blizzard's own menus as before.
+- [ ] **Controller** (follow-up to #57), gamepad interface on, with a taint scan (`docs/agents/quirks.md`) after each
+      step: hold the Shortcuts buttons (LB and RB by default) and press D-pad Up. The cursor lands on the first quest in
+      view, with A, Y, X and B prompts under the tracker. Move over 10 or more quests, with and without map icons and
+      items: the list scrolls to follow, Right reaches an item and A uses it. A on a map icon focuses the quest (again
+      unfocuses it). A on a zone heading folds it and the prompt says Expand; Left and Right walk the Quests bar's icons
+      in order; A on the bar folds the list and again opens it. Y opens the quest menu and B returns to the quest; X
+      opens the map on the quest's zone; X on a quest without a map icon stops tracking it; B leaves. While the cursor
+      is in the list: a quest finishing or being added, a zone change and `/reload` leave no errors; combat starting
+      gives the controller back, and D-pad Up in combat says it can't. With Blizzard's tracker shown, D-pad Up opens
+      Blizzard's as before. With the gamepad interface off, nothing changes.
 - [ ] **Real travel:** ride from one zone into the next. Your new zone moves to the top once, on arrival.
 - [ ] **Caves and buildings:** walk into a mine or building in your zone. Nothing re-sorts.
 - [ ] **Loading screens:** hearth or enter a dungeon and leave it. The list settles on the right zone after the

@@ -158,6 +158,54 @@ function F.Scroll(delta)
 	Q.Motion.Tween(SCROLL_TWEEN, from, target, Q.Motion.SCROLL, GlideStep, Q.Tracker.PlaceItems)
 end
 
+-- A region inside the list, top and bottom in the list's own units.
+local function Span(region)
+	local top, bottom = region:GetTop(), region:GetBottom()
+	if not (top and bottom) then
+		return nil, nil
+	end
+	local ratio = region:GetEffectiveScale() / scroll:GetEffectiveScale()
+	return top * ratio, bottom * ratio
+end
+
+-- True when a region inside the list is wholly inside the visible area.
+function F.InView(region)
+	if not (scroll and region) then
+		return false
+	end
+	local top, bottom = Span(region)
+	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	return top ~= nil and viewTop ~= nil and top <= viewTop + 0.5 and bottom >= viewBottom - 0.5
+end
+
+-- Scrolls the least that brings a region inside the list wholly into view (its top, when it is taller than the view),
+-- leaving a little room. The controller's cursor moves row to row and the list follows it (FrameGamepad.lua).
+local VIEW_MARGIN = 4
+
+function F.ScrollIntoView(region)
+	if not (scroll and region) or Locked() or not scroll:IsVisible() then
+		return
+	end
+	local top, bottom = Span(region)
+	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	if not (top and viewTop) then
+		return
+	end
+	local current = scroll:GetVerticalScroll()
+	local target
+	if top > viewTop + 0.5 or top - bottom > viewTop - viewBottom then
+		target = current - (top - viewTop) - VIEW_MARGIN
+	elseif bottom < viewBottom - 0.5 then
+		target = current + (viewBottom - bottom) + VIEW_MARGIN
+	end
+	-- Clamped first: a region that can't come further into view (the first or last, a block mid-glide) asks for nothing.
+	target = target and Clamp(target, 0, ScrollRange())
+	if target and math.abs(target - current) >= 1 then
+		Q.Motion.Stop(SCROLL_TWEEN)
+		ScrollTo(target)
+	end
+end
+
 local function UpdateScroll()
 	content:SetHeight(math.max(contentHeight, 1))
 	local range = ScrollRange()
@@ -1169,6 +1217,8 @@ function F.Create()
 	slider:Hide()
 
 	CreateUnlockControls()
+	-- For the controller set-up (FrameGamepad.lua), which says which of these the gamepad cursor can reach.
+	F.parts = { header = header, strip = strip, grip = grip }
 	host:SetScript("OnSizeChanged", function()
 		F.UpdateReadout()
 		F.LayoutBackdrop()

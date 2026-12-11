@@ -41,10 +41,38 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   child, so create the first row before the close button), and `C_QuestLog.SetSelectedQuest` then
   `C_Map.OpenWorldMap(mapID)` (the map opens on the zone with the quest selected; it can't open the details page, and
   not in combat).
+- **Reaching the tracker (`UI/FrameGamepad.lua`):** the Shortcuts bar's D-pad Up runs
+  `FrameControlsManager:FrameShown(ObjectiveTrackerFrame)` only while Blizzard's tracker is shown. The add-on hooks
+  `PostClick` on both `ShortcutsActionBar.Left.ActionButton2` and `.Right.ActionButton2` and acts on the down half when
+  the button is `bar.dpadTopButton` (swapping the bar's sides re-sets `OnClick`, which would drop an `OnClick` hook).
+  Calls Blizzard wraps for add-ons, out of combat only: `FrameShown`, `FrameHidden`,
+  `SmartNavigation:SetTargetButtonForFrame` and `RefreshButtonGroups`, and the `SmartNavigation_*` setters with a frame
+  or `true` (never a function: it would run tainted inside secure code). Never `FrameControlsManager:FocusFrame`,
+  `SmartNavigation:SelectButton` (refuses add-on code), nor the lowercase `smartNavigation*` keys or `buttonContext` set
+  directly. The frame's callbacks (`OnSmartNavFocus`, `SmartNavigationCloseHandler`, `SmartNavigationOnSelect`,
+  `FocusGamepad`, `UnfocusGamepad`) and a button's `OnSmartNavClick` are called through `securecallfunction`, so their
+  taint stays inside. Y and X come through the frame's own `OnGamePadButtonDown`, not Blizzard's prompted bindings (they
+  push a binding set). **`EnableGamePadButton(true)` alone swallows every pad press, the D-pad and A and B included**,
+  and the handler's return value is ignored: turn on `SetPropagateKeyboardInput(true)` with it, and set it false inside
+  the handler (before acting) to keep a press. `FrameShown` does nothing for a frame the manager still holds (the player
+  moved on with the shoulder buttons instead of B): `FrameHidden` it first. Blizzard's wrappers refuse add-on calls by
+  `C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Combat)`, not `InCombatLockdown`;
+  `ADDON_RESTRICTION_STATE_CHANGED` (Combat, Activating) fires before that is enforced, so the tracker is given back
+  then (and on `PLAYER_REGEN_DISABLED`, before the lockdown, should it not come). The cursor: `SetActiveFrame` clears
+  it, selects the panel's last button (or its target) itself, firing `SmartNavigationOnSelect`, and only then calls
+  `OnSmartNavFocus`; `FocusGamepad` comes last. So note the cursor only while focused, and place it in `OnSmartNavFocus`
+  yourself. The gamepad UI only scrolls a list while searching for a neighbour, so the D-pad jumps are set row to row
+  (and left to right along the Quests bar) and the list scrolls to the selected quest itself (`F.ScrollIntoView`).
+- **The Shortcuts bar** shows while both *target* modifiers are held (`GAMEPADLEFTTARGETMODIFIER` and
+  `GAMEPADRIGHTTARGETMODIFIER`, in binding context `GamepadModeInGameCore`). On this client's defaults those are the
+  shoulder buttons, LB and RB; the triggers (LT and RT) are the other modifiers and bring up the crossbar. Only while
+  `InputBindingManager:IsOnlyCoreBindingSetActive()`: with chat open (or any frame that pushed a binding set) holding
+  them does nothing. `GetBindingAction(key)` without a context returns "" for these.
 - **Testing it:** the interface style is the CVar `InputDeviceInterfaceStyle` (1 gamepad, 0 keyboard); changing it
   reloads the UI. A taint check: `issecurevariable` over the string keys of `GamepadMode.FrameControlsManager` and
   `GamepadSharedUtility.InputBindingManager` (numeric keys always report secure). `/run` lines over 255 characters
-  fail silently.
+  fail silently. `GAME_PAD_BUTTON_DOWN` is not an event on this client; a frame with `EnableGamePadButton` sees
+  presses (see above). With the gamepad interface on, the first line typed after Enter opens chat is often lost.
 
 ## Secrets and party data
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in

@@ -338,6 +338,7 @@ function F.CreateSearch(parent)
 	header.find = find
 
 	box = CreateFrame("Frame", nil, header)
+	header.box = box
 	box:SetWidth(CLOSED_WIDTH) -- its height comes from PlaceSearch: as tall as the bar
 	box:SetFrameLevel(header:GetFrameLevel() + 5)
 	box:SetClipsChildren(true)
