@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.9.0...v0.10.0) (2026-12-11)
+
+
+### ✨ New
+
+* Controller players can reach the tracker from the Shortcuts bar (D-pad Up), as with Blizzard's ([#59](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/59)) ([98f6fb2](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/98f6fb2924fa2c42f1401e9ba28fa31c886c088e))
+
 ## [0.9.0](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.8.16...v0.9.0) (2026-12-10)
 
 
