@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.0...v0.10.1) (2026-12-12)
+
+
+### ✨ New
+
+* Quest titles show D, R or + after the level for dungeon, raid and group quests ([#61](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/61)) ([35f7d2b](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/35f7d2b5ffb0b5a4e2a4192ed9bc693b566eb21a))
+
 ## [0.10.0](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.9.0...v0.10.0) (2026-12-11)
 
 
