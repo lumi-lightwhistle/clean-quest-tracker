@@ -145,6 +145,7 @@ O.PAGES = {
 			} },
 			{ "Titles", nil, {
 				{ "toggle", k = "levels", hl = "lvl", label = "Show quest level", note = "The [37] in front of each title" },
+				{ "toggle", k = "questType", hl = "lvl", label = "Show quest type", note = "A letter after the level: D for dungeon, R for raid and + for group (Elite) quests, as in [60D]", enabledBy = "levels", needs = "Turn on Show quest level to use this" },
 				{ "toggle", k = "difficulty", hl = "diff", label = "Colour titles by difficulty", note = "Unfinished quests use the quest log's colours. Off: one colour you pick on the Colours page." },
 			} },
 			{ "Quest focus icons", "The icon beside each quest; click it to focus that quest.", {

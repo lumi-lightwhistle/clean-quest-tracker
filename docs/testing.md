@@ -4,7 +4,7 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest title and hover colours (`T.Title`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -92,6 +92,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
       tracked, Track quest is greyed out. Clicking an untracked quest's icon to focus it shows the game's focused look.
       Fold a zone header in the quest log: check whether its untracked quests stay (the game may hide them). Turning
       the switch off removes them; /reload keeps the setting.
+- [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
+      the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Turning off Show quest type
+      (Quests page, greyed out while Show quest level is off) drops the letter; hovering the setting shades the titles.
 - [ ] **Quest icon styles:** try each style card under Quest focus icons (Quests page) on in-progress, finished,
       focused and untracked quests. Blizzard's original is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the same art in blue (a focused one keeps the

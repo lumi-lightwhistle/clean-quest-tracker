@@ -19,6 +19,7 @@ Q.defaults = {
 	currentFirst = true,
 	focusZone = false, -- keep only the current zone open, following you as you travel
 	levels = true,
+	questType = true, -- while levels is on: D, R or + after the level for dungeon, raid and group quests ([60D])
 	difficulty = true,
 	foldComplete = true,
 	completeOrder = "none", -- where finished quests sit within their zone: "none" (tracked order), "top" or "bottom"

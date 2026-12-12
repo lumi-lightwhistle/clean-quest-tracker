@@ -1,4 +1,5 @@
--- Quest title colours come from the difficulty of the individual quest, even without a displayed quest level.
+-- Quest title colours come from the difficulty of the individual quest, even without a displayed quest level; the
+-- level prefix can carry the quest's type letter.
 local T, db, check = TEST.T, TEST.Q.db, TEST.check
 local savedPlayerInfo, savedPalette, savedGeneric = C_PlayerInfo, GetDifficultyColor, GetQuestDifficultyColor
 local savedDifficulty, savedLevels, savedTitle, savedDone = db.difficulty, db.levels, db.colorTitle, db.colorDone
@@ -54,4 +55,55 @@ C_PlayerInfo = nil
 CheckFallback("T10 missing quest difficulty API uses the title colour")
 
 C_PlayerInfo, GetDifficultyColor, GetQuestDifficultyColor = savedPlayerInfo, savedPalette, savedGeneric
+
+-- Show quest type: the letter Questie puts after the level, read from the game's quest tag.
+local savedTagInfo, savedQuestType = C_QuestLog.GetQuestTagInfo, db.questType
+local tags = {
+	[1] = { tagID = 81, tagName = "Dungeon", isElite = true },
+	[2] = { tagID = 62, tagName = "Raid" },
+	[3] = { tagID = 89, tagName = "Raid (25)" },
+	[4] = { tagID = 1, tagName = "Elite", isElite = true },
+	[5] = { tagID = 41, tagName = "PvP", isElite = true },
+	[6] = { isElite = true },
+	[8] = { tagID = 88, tagName = "Raid (10)" },
+	[9] = { tagID = 0, isElite = true },
+	[10] = { isElite = "secret elite" },
+}
+local letters = TEST.I.typeLetters
+local function Fresh() for id in pairs(letters) do letters[id] = nil end end
+C_QuestLog.GetQuestTagInfo = function(id) return tags[id] end
+db.levels, db.questType, db.difficulty = true, true, false
+local function Prefix(id)
+	Fresh()
+	return (T.Title(id, { level = 60 }, false):match("^|c%x%x%x%x%x%x%x%x(%[[^%]]*%])"))
+end
+check("T11 dungeon quests show D", Prefix(1) == "[60D]", Prefix(1))
+check("T12 raid quests show R", Prefix(2) == "[60R]" and Prefix(3) == "[60R]" and Prefix(8) == "[60R]", tostring(Prefix(2)) .. " " .. tostring(Prefix(3)) .. " " .. tostring(Prefix(8)))
+check("T13 group (Elite) quests show +", Prefix(4) == "[60+]" and Prefix(6) == "[60+]" and Prefix(9) == "[60+]", tostring(Prefix(4)) .. " " .. tostring(Prefix(6)) .. " " .. tostring(Prefix(9)))
+check("T14 other tags and untagged quests show no letter", Prefix(5) == "[60]" and Prefix(7) == "[60]", tostring(Prefix(5)) .. " " .. tostring(Prefix(7)))
+local unloaded = Prefix(7) == "[60]" and letters[7] == nil
+tags[7] = { tagID = 81, tagName = "Dungeon" }
+check("T14b a quest whose tag hasn't loaded yet gets its letter later", unloaded and T.TypeLetter(7) == "D", T.TypeLetter(7))
+tags[7] = nil
+WOW.secret[81] = true
+check("T15 a restricted tag shows no letter and is asked again", Prefix(1) == "[60]" and letters[1] == nil, Prefix(1))
+WOW.secret[81] = nil
+C_QuestLog.GetQuestTagInfo = function() error("tag unavailable") end
+check("T16 a failed tag query shows no letter and is asked again", Prefix(1) == "[60]" and letters[1] == nil, Prefix(1))
+C_QuestLog.GetQuestTagInfo = function(id) return tags[id] end
+WOW.secret["secret elite"] = true
+check("T17 a restricted Elite flag shows no letter and is asked again", Prefix(10) == "[60]" and letters[10] == nil, Prefix(10))
+WOW.secret["secret elite"] = nil
+Fresh()
+T.Title(1, { level = 60 }, false)
+tags[1] = nil
+check("T18 a quest's letter is read once and kept", T.TypeLetter(1) == "D", T.TypeLetter(1))
+tags[1] = { tagID = 81, tagName = "Dungeon", isElite = true }
+db.questType = false
+check("T19 Show quest type off keeps the plain level", Prefix(1) == "[60]", Prefix(1))
+db.questType, db.levels = true, false
+check("T20 no type letter without the level", T.Title(1, { level = 60 }, false) == "|cff123456Quest 1|r", T.Title(1, { level = 60 }, false))
+Fresh()
+C_QuestLog.GetQuestTagInfo, db.questType = savedTagInfo, savedQuestType
+
 db.difficulty, db.levels, db.colorTitle, db.colorDone = savedDifficulty, savedLevels, savedTitle, savedDone

@@ -714,8 +714,49 @@ end
 -- The settings window's marker samples use the same code, on a frame standing in for a quest.
 T.PlaceMarker = PlaceMarker
 
+-- The letter after the level, in Questie's style: D for dungeon quests, R for raid quests and + for group (Elite)
+-- quests. Other tags (PvP, class, escort...) get none here. Keys are the game's quest tag IDs (Enum.QuestTag).
+local TYPE_LETTERS = { [81] = "D", [62] = "R", [88] = "R", [89] = "R", [1] = "+" }
+-- A quest's tag never changes, so each letter is read once: [questID] = letter. Only answers the game gave in full
+-- are kept, so a quest whose data hasn't loaded yet gets its letter on a later redraw.
+local typeLetters = {}
+T._internal.typeLetters = typeLetters
+
+-- The quest's type letter, or "" when it has none or the game won't say.
+function T.TypeLetter(questID)
+	local letter = typeLetters[questID]
+	if letter then
+		return letter
+	end
+	if not (C_QuestLog and C_QuestLog.GetQuestTagInfo) then
+		return ""
+	end
+	local ok, info = pcall(C_QuestLog.GetQuestTagInfo, questID)
+	if not ok or type(info) ~= "table" then
+		return ""
+	end
+	-- Not Q.Readable: a missing tagID is a real answer (no tag), only a secret one is unknown.
+	local tagID = info.tagID
+	if issecretvalue and issecretvalue(tagID) then
+		return ""
+	end
+	if tagID and tagID ~= 0 then
+		letter = TYPE_LETTERS[tagID] or ""
+	else
+		local elite = info.isElite
+		if issecretvalue and issecretvalue(elite) then
+			return "" -- secret isElite: don't keep it
+		end
+		-- No tag but marked Elite: a group quest. Questie keys on the tag alone; this is our own addition.
+		letter = elite == true and "+" or ""
+	end
+	typeLetters[questID] = letter
+	return letter
+end
+
 -- Finished titles use the player's completion colour. For active quests, use the difficulty that Forever's quest
--- log assigns to this quest ID. The numeric quest level is only for the optional prefix.
+-- log assigns to this quest ID. The numeric quest level is only for the optional prefix, with the quest's type letter
+-- (Show quest type) inside its brackets: [60D].
 -- Returns normal and hover text. Search matches are marked in the name, never in the level. `dim` (the Dimmed title
 -- marker of an untracked quest) darkens both.
 function T.Title(questID, info, isComplete, dim)
@@ -724,7 +765,7 @@ function T.Title(questID, info, isComplete, dim)
 	local level = Q.Readable(info.difficultyLevel) and info.difficultyLevel or info.level
 	local prefix = ""
 	if db.levels and Q.Readable(level) and level > 0 then
-		prefix = ("[%d] "):format(level)
+		prefix = ("[%d%s] "):format(level, db.questType and T.TypeLetter(questID) or "")
 	end
 	local color, highlight
 	if isComplete then
