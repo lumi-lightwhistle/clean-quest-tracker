@@ -6,10 +6,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Never touch Blizzard's tracker.** Replacing its methods or using ObjectiveTrackerManager's pools, template cache,
   `g_questPOIButtonPool`, `CanShowPOIs` or EventRegistry triggers taints it ("tainted by ..." errors through Edit
   Mode). We use our own pools and per-instance overrides and hide the native tracker with `RegisterStateDriver`.
-- **Quest focus icons follow the game's `questPOI` setting.** The Quests-page switch reads and writes that CVar, so a
-  player's existing choice is respected. `T.PoiShown()` is the one place that reads it, `T.PoiSize()` the one place
-  that reads the icon size. Icons on: quest indent is `poiIndent` (list's left edge to the icon). Off: `indent`
-  (from the zone name).
+- **Quest focus icons are independent of the world map.** The Quests page saves `showFocusIcons` (on by default).
+  Use `T.PoiShown()` for visibility and `T.PoiSize()` for size. Leave the game's `questPOI` setting alone.
+  With icons on, `poiIndent` measures from the list's left edge to the icon. With icons off, `indent` measures
+  from the zone name to the title.
 - **Quest item buttons are secure.** No layout moves while they are on screen in combat; catch up on
   `PLAYER_REGEN_ENABLED`. They must be registered for both `AnyUp` and `AnyDown`: the client fires a secure action
   on whichever half the `ActionButtonUseKeyDown` CVar picks (down by default), so `AnyUp` alone does nothing.

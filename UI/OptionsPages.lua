@@ -8,7 +8,6 @@
 --   rebuild      redraw the whole list after a change (toggle, slider, choice, the style pickers)
 --   min max step format   a slider's range, step and how its value is written
 --   options      a choice's { value, label } pairs
---   get, set     a toggle that mirrors something that isn't a saved setting here (the game's questPOI)
 --   onEnable     a toggle's extra work when it is switched on
 --   icon         a toggle's texture, drawn before its label
 --   kFn          a slider that edits one of two saved settings, chosen by a function (the quest indent)
@@ -49,14 +48,7 @@ local function Pixels(value)
 	return ("%dpx"):format(value)
 end
 
--- Quest focus icons follow the game's own quest icon setting (questPOI), so whatever a player already has stays put.
-local function IconsOn()
-	return Q.Tracker.PoiShown()
-end
-
-local function SetIcons(on)
-	pcall(SetCVar, "questPOI", on and "1" or "0")
-end
+local IconsOn = Q.Tracker.PoiShown
 
 -- The indent is kept separately with icons on (from the list's left edge to the icon) and off (from the zone name).
 local function IndentKey()
@@ -151,8 +143,8 @@ O.PAGES = {
 				{ "toggle", k = "questType", hl = "lvl", label = "Show quest type", note = "A letter after the level: D for dungeon, R for raid and + for group (Elite) quests, as in [60D]", enabledBy = "levels", needs = "Turn on Show quest level to use this" },
 				{ "toggle", k = "difficulty", hl = "diff", label = "Colour titles by difficulty", note = "Unfinished quests use the quest log's colours. Off: one colour you pick on the Colours page." },
 			} },
-			{ "Quest focus icons", "The icon beside each quest; click it to focus that quest.", {
-				{ "toggle", get = IconsOn, set = SetIcons, hl = "poi", rebuild = true, label = "Show quest focus icons", note = "The game's own quest icon setting, so the world map follows it too" },
+			{ "Quest focus icons", "Click the icon beside a quest to focus it.", {
+				{ "toggle", k = "showFocusIcons", hl = "poi", rebuild = true, label = "Show quest focus icons", note = "Works even when quest objectives are hidden on the world map" },
 				{ "poiStyles", k = "poiStyle", rebuild = true, hl = "poi", enabledWhen = IconsOn, needs = NEEDS_ICONS },
 			} },
 			{ "Progress bars", nil, {

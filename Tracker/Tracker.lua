@@ -38,10 +38,9 @@ local POI_GAP = 7
 local POI_OVERHANG = 3
 T.POI_GAP = POI_GAP
 
--- Whether the game's quest map icons are on (its questPOI setting); the icons beside each title, and the room kept for
--- them, follow it. Shared with the files beside this one.
+-- The tracker controls both the buttons and the room kept for them, even with world map objectives hidden.
 function T.PoiShown()
-	return GetCVarBool("questPOI") and true or false
+	return Q.db.showFocusIcons
 end
 
 -- Focus mode is on when the Extras switch is on and the Quests bar's target button is lit.
@@ -1521,8 +1520,7 @@ function M:QCQuest(quest, grouped)
 	if members then
 		block.height = math.max(block.height, Q.Party.MinRow())
 	end
-	-- The module skips Blizzard's shared POI check (showWorldQuests), so the quest-POI setting is honoured here. A short
-	-- row (a finished quest folded to its title) is stretched to hold its icon, so icons never overlap.
+	-- Stretch short rows (a finished quest folded to its title) to hold the icon so neighbouring icons never overlap.
 	if T.PoiShown() then
 		block.height = math.max(block.height, T.PoiMinRow())
 		block:SetPOIInfo(questID, isComplete, isSuperTracked)

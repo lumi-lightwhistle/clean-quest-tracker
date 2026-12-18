@@ -5,14 +5,14 @@ Read this first, then open only the lines you need. `L123` is the line a section
 names with a dot or colon (`F.Layout`) are shared with other files, bare names are local to the file.
 Load order is the `.toc` order below.
 
-## Core/Core.lua (634 lines)
+## Core/Core.lua (635 lines)
 
 core namespace, saved settings, migration, compatibility and events. Design rule for the whole add-on: Blizzard's objective tracker is never modified. Clean Quest Tracker draws its own quest list from Blizzard's templates (Tracker.lua) inside its own frame...
 
-- **(top)** L1: Print L111, Q.Debounce L118, Q.Readable L130, Q.GamepadUI L141, Q.Fade L151, Q.HasAtlas L161, Q.Font L168, ParseHex L193, Q.Color L204, Motion.Duration L236, Motion.On L243, EaseOut L247, Motion.Tween L278, Motion.Target L293, Motion.Stop L299, Motion.Finish L304
-- **Compatibility: another add-on that replaces the quest tracker owns it. Clean Quest Tracker steps aside rather than fight.** L315: FindOwner L323, Q.Active L337
-- **Saved settings** L341: MigrateFrom05 L346, MigrateFrom06 L368, Migrate L391, LoadSettings L437, Q.ApplyPreset L481, Q.UpdatePresetName L494, Q.ResetSettings L512, Q.Apply L523, Q.Refresh L536, Q.SetLocked L542
-- **Startup** L550: Start L553
+- **(top)** L1: Print L112, Q.Debounce L119, Q.Readable L131, Q.GamepadUI L142, Q.Fade L152, Q.HasAtlas L162, Q.Font L169, ParseHex L194, Q.Color L205, Motion.Duration L237, Motion.On L244, EaseOut L248, Motion.Tween L279, Motion.Target L294, Motion.Stop L300, Motion.Finish L305
+- **Compatibility: another add-on that replaces the quest tracker owns it. Clean Quest Tracker steps aside rather than fight.** L316: FindOwner L324, Q.Active L338
+- **Saved settings** L342: MigrateFrom05 L347, MigrateFrom06 L369, Migrate L392, LoadSettings L438, Q.ApplyPreset L482, Q.UpdatePresetName L495, Q.ResetSettings L513, Q.Apply L524, Q.Refresh L537, Q.SetLocked L543
+- **Startup** L551: Start L554
 
 ## Tracker/Progress.lua (194 lines)
 
@@ -28,18 +28,18 @@ Party badge: how many other members of your party have each quest, who they are,
 - **Tooltip** L440: RecolorNames L446, Listed L470, ObjectiveNames L493, AddMemberProgress L512, CanShare L551, ShowTooltip L555
 - **Badge** L596: OnClick L599, Build L613, Paint L634, Create L716, P.CreatePreview L733, preview:ShowStyle L736, P.Attach L742, P.Detach L760, HookQuestie L779, Changed L785
 
-## Tracker/Tracker.lua (1804 lines)
+## Tracker/Tracker.lua (1802 lines)
 
 The quest list: Clean Quest Tracker's own objective tracker module, built from Blizzard's module and block templates. The module is a private instance. Its methods are overridden on this instance only; Blizzard's QuestObjectiveTracker and...
 
-- **(top)** L1: T.PoiShown L43, T.FocusModeOn L48, T.ToggleFocusMode L53, T.SetShowUntracked L60, T.PoiSize L69, T.PoiRoom L75, T.PoiMinRow L87
-- **Small helpers** L98: Hex L102, Lighten L112, Darken L120, T.DimTitle L126, T.LinkQuest L132, T.ShareQuest L157, T.ShowOnMap L169
-- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L181: ReadZones L186, Displayable L202, T.EachLogQuest L219, Ranks L241, Rank L252, Collect L330, Add L334, Difficulty L381, SortFinished L394, Group L420, T.ZoneQuests L462
-- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L488: T.MarkerStyle L504, Chip L531, ColourChip L578, MarkerDot L594, MarkerEye L606, MarkerRoom L631, HideMarkers L643, PixelsPerUnit L652, SnapToPixels L658, DrawChip L671, PlaceChip L702, PlaceMarker L727, T.TypeLetter L769, T.Title L805
-- **Lines and progress bars** L834: AddLine L840, MarkBarsUnused L847, HideUnusedBars L853, AddBar L863
-- **Quest menu (right-click), matching Blizzard's entries, and abandoning** L885: StockAbandonShown L892, Abandonable L900, WithSelected L908, AbandonItems L919, AllNamed L944, StageAbandon L957, AbandonText L969, T.AbandonQuest L981, Wait L1034, OpenQuestMenu L1050
-- **Module overrides (this instance only)** L1115: M:InitModule L1120, M:CanUpdate L1125, M:GetContextMenuParent L1129, M:AcquireFrame L1134, M:FreeBlock L1143, M:FreeUnusedTimerBars L1151, M:FreeUnusedProgressBars L1160, M:FreeUnusedRightEdgeFrames L1172, M:BeginLayout L1184, M:OnEvent L1208, M:OnBlockHeaderClick L1227, T._internal.ClickHeader L1262, M:OnBlockHeaderEnter L1266, M:OnBlockHeaderLeave L1293, M:OnFreeBlock L1304, M:QCObjectives L1329, M:QCQuest L1411, M:LayoutContents L1545
-- **Public** L1618: T.QuestOffset L1624, T.IsDirty L1632, T.MarkDirty L1637, T.Update L1648, T.Rebuild L1691, T.OnCombatEnded L1706, WantNativeHidden L1719, T.ApplyNativeVisibility L1723, T.Create L1756, container:IsCollapsed L1760, container:ForceExpand L1763, container:MarkDirty L1768
+- **(top)** L1: T.PoiShown L42, T.FocusModeOn L47, T.ToggleFocusMode L52, T.SetShowUntracked L59, T.PoiSize L68, T.PoiRoom L74, T.PoiMinRow L86
+- **Small helpers** L97: Hex L101, Lighten L111, Darken L119, T.DimTitle L125, T.LinkQuest L131, T.ShareQuest L156, T.ShowOnMap L168
+- **Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone** L180: ReadZones L185, Displayable L201, T.EachLogQuest L218, Ranks L240, Rank L251, Collect L329, Add L333, Difficulty L380, SortFinished L393, Group L419, T.ZoneQuests L461
+- **The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.** L487: T.MarkerStyle L503, Chip L530, ColourChip L577, MarkerDot L593, MarkerEye L605, MarkerRoom L630, HideMarkers L642, PixelsPerUnit L651, SnapToPixels L657, DrawChip L670, PlaceChip L701, PlaceMarker L726, T.TypeLetter L768, T.Title L804
+- **Lines and progress bars** L833: AddLine L839, MarkBarsUnused L846, HideUnusedBars L852, AddBar L862
+- **Quest menu (right-click), matching Blizzard's entries, and abandoning** L884: StockAbandonShown L891, Abandonable L899, WithSelected L907, AbandonItems L918, AllNamed L943, StageAbandon L956, AbandonText L968, T.AbandonQuest L980, Wait L1033, OpenQuestMenu L1049
+- **Module overrides (this instance only)** L1114: M:InitModule L1119, M:CanUpdate L1124, M:GetContextMenuParent L1128, M:AcquireFrame L1133, M:FreeBlock L1142, M:FreeUnusedTimerBars L1150, M:FreeUnusedProgressBars L1159, M:FreeUnusedRightEdgeFrames L1171, M:BeginLayout L1183, M:OnEvent L1207, M:OnBlockHeaderClick L1226, T._internal.ClickHeader L1261, M:OnBlockHeaderEnter L1265, M:OnBlockHeaderLeave L1292, M:OnFreeBlock L1303, M:QCObjectives L1328, M:QCQuest L1410, M:LayoutContents L1543
+- **Public** L1616: T.QuestOffset L1622, T.IsDirty L1630, T.MarkDirty L1635, T.Update L1646, T.Rebuild L1689, T.OnCombatEnded L1704, WantNativeHidden L1717, T.ApplyNativeVisibility L1721, T.Create L1754, container:IsCollapsed L1758, container:ForceExpand L1761, container:MarkDirty L1766
 
 ## Tracker/TrackerZones.lua (402 lines)
 
@@ -92,11 +92,11 @@ quest search. What counts as a match, the colour codes put around matched letter
 
 - **(top)** L1: T.SearchActive L19, T.SetSearch L24, T.Matches L35, T.QuestName L43, T.QuestMatches L53, Probe L85, Wait L108, T.MarkSearch L156, Segments L182, Close L186, Strip L229, Place L243, T.HideSearchMarks L280, T.ApplySearchMarks L288
 
-## Tracker/TrackerWatch.lua (165 lines)
+## Tracker/TrackerWatch.lua (151 lines)
 
 progress safety nets, so the list is always up to date.
 
-- **(top)** L1: Add L20, AddQuest L24, AddUntracked L43, Build L49, T.TakeSignature L77, T.SignatureChanged L88, T.StartWatching L124
+- **(top)** L1: Add L20, AddQuest L24, AddUntracked L43, Build L49, T.TakeSignature L77, T.SignatureChanged L88, T.StartWatching L123
 
 ## UI/Frame.lua (1267 lines)
 
@@ -137,19 +137,19 @@ controller players reach the tracker the way they reach Blizzard's, with the gam
 - **The frame's answers to the gamepad UI (the same callbacks Blizzard's tracker frame has)** L580: Remember L585, OnSmartNavFocus L599, OnSelect L614, EnablePad L626, FocusGamepad L637, UnfocusGamepad L645, CloseHandler L656, HeaderClick L664, PassPressesOn L677, OnPadButton L685, OnHide L700
 - **Set up (once, with the gamepad UI on)** L708: HookShortcuts L714, CatchUp L739, OnCombat L746, F.SetUpGamepad L766, State L794, Reset L798
 
-## UI/Options.lua (1817 lines)
+## UI/Options.lua (1804 lines)
 
 Settings: Clean Quest Tracker's own window (/cqt, the header cog, or Esc > Options > AddOns) and slash commands. The window is drawn by the add-on itself in WoW Forever's modern style, the same palette EllesmereUI Forever uses: warm charcoal panels, thin...
 
 - **Drawing helpers** L55: Solid L58, Outline L69, Recolor L81, Round L88, Text L97, Hex L108
 - **Applying a change** L113: Changed L121, GroupLabel L139, List L166, CloseList L182, Row L189, row.Enter L204, row.Leave L209, PassHover L224, LabelRoom L237, Labels L241, RowHeight L273
-- **Controls** L277: Pill L283, switch:SetOn L299, Toggle L317, Current L325, Flip L331, row:Refresh L350, StepButton L356, Slider L390, Key L410, Shown L415, Set L419, row:Refresh L474, Segments L490, Refresh L522, Choice L537, row:Refresh L548, DifficultyColour L563, Swatches L584, Colour L669, row:Refresh L680, CloseCards L695, PlaceCard L703, Card L726, card.Enter L733, card.Leave L737, ColourCard L752, card:Refresh L816, Presets L838, Enter L844, Leave L847, row:Refresh L883, StylePicker L976, row.Enter L1026, row.Leave L1029, row:Refresh L1032, Button L1048, RunAction L1070, Notice L1080, Themes L1111, row:Refresh L1196, Inset L1218, SpecEnabled L1259, Gate L1269, row:Refresh L1293
-- **Window** L1318: UpdateSections L1326, UpdateThumb L1354, JumpTo L1369, LayoutNav L1379, ShowPage L1404, O.Refresh L1431, BuildPage L1440, SectionLinks L1478, ShowSectionsSwitch L1509, Flip L1525, row:Refresh L1531, Create L1540, O.Toggle L1728
-- **Esc > Options > AddOns entry** L1740: RegisterWithSettings L1743
-- **Slash commands** L1778: SlashCmdList.CLEANQUESTTRACKER L1786
+- **Controls** L277: Pill L283, switch:SetOn L299, Toggle L317, Flip L323, row:Refresh L337, StepButton L343, Slider L377, Key L397, Shown L402, Set L406, row:Refresh L461, Segments L477, Refresh L509, Choice L524, row:Refresh L535, DifficultyColour L550, Swatches L571, Colour L656, row:Refresh L667, CloseCards L682, PlaceCard L690, Card L713, card.Enter L720, card.Leave L724, ColourCard L739, card:Refresh L803, Presets L825, Enter L831, Leave L834, row:Refresh L870, StylePicker L963, row.Enter L1013, row.Leave L1016, row:Refresh L1019, Button L1035, RunAction L1057, Notice L1067, Themes L1098, row:Refresh L1183, Inset L1205, SpecEnabled L1246, Gate L1256, row:Refresh L1280
+- **Window** L1305: UpdateSections L1313, UpdateThumb L1341, JumpTo L1356, LayoutNav L1366, ShowPage L1391, O.Refresh L1418, BuildPage L1427, SectionLinks L1465, ShowSectionsSwitch L1496, Flip L1512, row:Refresh L1518, Create L1527, O.Toggle L1715
+- **Esc > Options > AddOns entry** L1727: RegisterWithSettings L1730
+- **Slash commands** L1765: SlashCmdList.CLEANQUESTTRACKER L1773
 
-## UI/OptionsPages.lua (297 lines)
+## UI/OptionsPages.lua (289 lines)
 
 what each page of the settings window holds. Options.lua draws the window and the controls; this file only lists them. Each page is a name, a short note, and groups of rows: { label, side note, rows }. A row's first entry picks the control (toggle, slider,...
 
-- **(top)** L1: Decimal L40, Percent L44, Pixels L48, IconsOn L53, SetIcons L57, IndentKey L62, Rounded L69, Ornamented L73
+- **(top)** L1: Decimal L39, Percent L43, Pixels L47, IndentKey L54, Rounded L61, Ornamented L65

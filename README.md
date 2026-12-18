@@ -98,7 +98,7 @@ Comfortable or Compact spacing, your own colours, three quest icon styles, six p
 &nbsp;<br>
 **Behaves like the original**
 
-Quest item buttons, map pins and the right-click menu work as they do in Blizzard's tracker, and shift-click links a quest in chat even with the chat box closed. With the game's gamepad interface on, hold the Shortcuts buttons (LB and RB by default) and press D-pad Up to reach the tracker, as with Blizzard's: the D-pad moves between quests and their items, A focuses a quest or uses its item, Y opens the quest's menu, X shows it on the map and B leaves. The menus and the Abandon question use the add-on's own popup (D-pad, A and B work), Show on map opens the quest's zone, and shift-click needs the chat box open. The add-on never modifies Blizzard's tracker code.<br>
+Quest item buttons, map pins and the right-click menu work as they do in Blizzard's tracker, and shift-click links a quest in chat even with the chat box closed. With the game's gamepad interface on, hold the Shortcuts buttons (LB and RB by default) and press D-pad Up to reach the tracker. Move with the D-pad. On a focus icon, A focuses the quest and X opens the map. Without an icon, A opens the map and X stops tracking when available. A uses a selected item, Y opens the quest menu and B leaves. The menus and the Abandon question use the add-on's own popup (D-pad, A and B work), Show on map opens the quest's zone, and shift-click needs the chat box open. The add-on never modifies Blizzard's tracker code.<br>
 &nbsp;
 
 </td>
@@ -118,6 +118,9 @@ Hover the tracker's header and click the **cog**, or type `/cqt`, to open settin
 
 Shift-click a quest to link it in chat. Right-click it for the quest menu, including Stop tracking. Right-click a
 zone heading to track or untrack the zone's visible quests. Right-click the Quests bar for a quick menu: Show untracked quests, Lock position and size, and Settings.
+
+Click the icon beside a quest to focus it, even with quest objectives hidden on the world map. **Show quest focus icons**
+on the Quests page controls only the tracker.
 
 The game tracks 25 quests at most. Turn on Show untracked quests (Quests page, or right-click the Quests bar) to list
 the rest of your log too. Their quest icon turns blue, and a small marker beside the title (a chip, a dot, an eye button

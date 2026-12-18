@@ -50,4 +50,21 @@ check("S7b the style still reads back while it is off", T.MarkerStyle(true) == "
 local dim = T.DimTitle({ r = 1, g = 0.5, b = 0 })
 check("S8 a dimmed title is darker in every channel", dim.r < 1 and dim.g < 0.5 and dim.b == 0)
 
+-- A player can hide objectives on the world map and still click the tracker's icons, or do the reverse.
+local getCVarBool, showFocusIcons = GetCVarBool, db.showFocusIcons
+check("S9 tracker icons default to on even with map objectives hidden", showFocusIcons == true)
+for _, mapOn in ipairs({ false, true }) do
+	GetCVarBool = function(key)
+		if key == "questPOI" then
+			return mapOn
+		end
+		return getCVarBool(key)
+	end
+	db.showFocusIcons = true
+	check("S10 tracker reserves room for icons", T.PoiShown() and T.QuestOffset(true) == T.PoiRoom() + db.poiIndent, mapOn)
+	db.showFocusIcons = false
+	check("S11 tracker uses the plain indent", not T.PoiShown() and T.QuestOffset(true) == T.ZONE_OFFSET_X + db.indent, mapOn)
+end
+GetCVarBool, db.showFocusIcons = getCVarBool, showFocusIcons
+
 db.poiStyle, db.markerStyle, db.untrackedMarker = saved.poiStyle, saved.markerStyle, saved.untrackedMarker
