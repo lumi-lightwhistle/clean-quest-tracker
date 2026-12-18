@@ -116,7 +116,6 @@ local WATCH_EVENTS = {
 	"QUEST_REMOVED",
 	"QUEST_TURNED_IN",
 	"BAG_UPDATE_DELAYED",
-	"CVAR_UPDATE", -- the quest map icon setting changes how much room titles get
 	"SUPER_TRACKING_CHANGED", -- clicking a quest's icon; focus mode folds the other quests
 }
 local FOLLOW_UP = { QUEST_WATCH_UPDATE = true, BAG_UPDATE_DELAYED = true, UNIT_QUEST_LOG_CHANGED = true }
@@ -127,20 +126,7 @@ function T.StartWatching()
 		pcall(watcher.RegisterEvent, watcher, event)
 	end
 	pcall(watcher.RegisterUnitEvent, watcher, "UNIT_QUEST_LOG_CHANGED", "player")
-	watcher:SetScript("OnEvent", function(_, event, arg1)
-		if event == "CVAR_UPDATE" then
-			if Q.Readable(arg1) and arg1 == "questPOI" then
-				if Q.Active() then
-					T.MarkDirty(true)
-				end
-				-- The settings window shows this setting too (and the indent that depends on it), even while the
-				-- add-on is switched off.
-				if Q.Options and Q.Options.Refresh then
-					Q.Options.Refresh()
-				end
-			end
-			return
-		end
+	watcher:SetScript("OnEvent", function(_, event)
 		if not Q.Active() then
 			return
 		end

@@ -106,6 +106,11 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Turning off Show quest type
       (Quests page, greyed out while Show quest level is off) drops the letter; hovering the setting shades the titles.
+- [ ] **Show quest focus icons** (Quests page). Hide quest objectives on the world map. With tracker icons on,
+      click an icon to focus its quest and click again to clear focus. Toggle tracker icons off and on and check
+      that the map stays unchanged. Leave tracker icons off, show map objectives and `/reload`. The tracker should
+      still use the plain quest indent and the map should still show objectives. Turn tracker icons back on
+      before testing the styles.
 - [ ] **Quest icon styles:** try each style card under Quest focus icons (Quests page) on in-progress, finished,
       focused and untracked quests. Blizzard's original is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the same art in blue (a focused one keeps the
@@ -128,11 +133,12 @@ Walk the lines that match the change. Note in the PR which ones you did.
       "Interface action failed" message. With the gamepad interface off, Blizzard's own menus as before.
 - [ ] **Controller** (follow-up to #57), gamepad interface on, with a taint scan (`docs/agents/quirks.md`) after each
       step: hold the Shortcuts buttons (LB and RB by default) and press D-pad Up. The cursor lands on the first quest in
-      view, with A, Y, X and B prompts under the tracker. Move over 10 or more quests, with and without map icons and
-      items: the list scrolls to follow, Right reaches an item and A uses it. A on a map icon focuses the quest (again
+      view, with A, Y, X and B prompts under the tracker. Move over 10 or more quests, with and without focus icons and
+      items. The list scrolls to follow, Right reaches an item and A uses it. A on a focus icon focuses the quest (again
       unfocuses it). A on a zone heading folds it and the prompt says Expand; Left and Right walk the Quests bar's icons
-      in order; A on the bar folds the list and again opens it. Y opens the quest menu and B returns to the quest; X
-      opens the map on the quest's zone; X on a quest without a map icon stops tracking it; B leaves. While the cursor
+      in order. A on the bar folds the list and again opens it. Y opens the quest menu and B returns to the quest.
+      X on a focus icon opens the map on the quest's zone. On a tracked quest without an icon, A opens the map
+      and X stops tracking when available. B leaves. While the cursor
       is in the list: a quest finishing or being added, a zone change and `/reload` leave no errors; combat starting
       gives the controller back, and D-pad Up in combat says it can't. With Blizzard's tracker shown, D-pad Up opens
       Blizzard's as before. With the gamepad interface off, nothing changes.

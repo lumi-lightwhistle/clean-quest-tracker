@@ -320,20 +320,7 @@ local function Toggle(page, spec)
 	local switch = Pill(row, 38, 20, 3)
 	switch:SetPoint("RIGHT", -14, 0)
 	PassHover(row, switch)
-	-- A switch normally flips a saved setting (spec.k). One that mirrors something the add-on doesn't own, such as a game
-	-- setting, passes spec.get and spec.set instead.
-	local function Current()
-		if spec.get then
-			return spec.get() and true or false
-		end
-		return Q.db[spec.k] and true or false
-	end
 	local function Flip()
-		if spec.set then
-			spec.set(not Current())
-			Changed(nil, spec.rebuild) -- no saved key is involved
-			return
-		end
 		local value = not Q.db[spec.k]
 		if spec.k == "locked" then
 			Q.SetLocked(value)
@@ -348,7 +335,7 @@ local function Toggle(page, spec)
 	switch:SetScript("OnClick", Flip)
 	row:SetScript("OnClick", Flip)
 	function row:Refresh()
-		switch:SetOn(Current())
+		switch:SetOn(Q.db[spec.k])
 	end
 	controls[#controls + 1] = row
 end

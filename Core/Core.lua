@@ -27,6 +27,7 @@ Q.defaults = {
 	showUntracked = false, -- also list quests in the log that the game isn't tracking; their quest icon turns blue
 	untrackedMarker = true, -- while showUntracked is on: also mark untracked quests by their title
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
+	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
 	poiStyle = "game", -- the quest focus icon's look: "game", "button" or "glyph" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
@@ -43,7 +44,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
-	poiSize = 24, -- width of the quest icon left of each title (shown only with the game's quest map icons on)
+	poiSize = 24, -- width of the quest icon left of each title
 	-- bars
 	bars = true,
 	barHeight = 3,
