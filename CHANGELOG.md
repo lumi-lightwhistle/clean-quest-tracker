@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.2...v0.10.3) (2026-12-18)
+
+
+### 🐛 Fixed
+
+* Quest focus icons work even when quest objectives are hidden on the world map ([#65](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/65)) ([7a1f927](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/7a1f92785301ce62d244cb1477377d0550f927ee))
+
 ## [0.10.2](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.1...v0.10.2) (2026-12-18)
 
 
