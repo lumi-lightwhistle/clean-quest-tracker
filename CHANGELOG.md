@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.2](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.1...v0.10.2) (2026-12-18)
+
+
+### ✨ New
+
+* Right-click a zone heading to track or untrack every quest in the zone ([31c21fb](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/31c21fb40814c27cab856738e8bd9b94ae79dae0))
+* Sort quests by difficulty, easiest or hardest first (Quests page, Sorting) ([31c21fb](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/31c21fb40814c27cab856738e8bd9b94ae79dae0))
+
 ## [0.10.1](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.0...v0.10.1) (2026-12-12)
 
 
