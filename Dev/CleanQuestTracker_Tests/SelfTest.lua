@@ -1,11 +1,11 @@
 -- Clean Quest Tracker's in-game self-test: /cqttest. For developers; never packaged (.github/pkgmeta.yml ignores Dev).
 --
 -- Checks what needs the real client and the real quest list: zones as drawn, the game briefly untracking and
--- re-tracking a quest (as it does when one completes), focus mode folding and its fade. The pure logic is covered
--- offline by tests/ in CI. It needs at least two tracked quests in one zone (and a second zone for the focus checks),
--- zones turned on, out of combat. It takes about 25 seconds.
+-- re-tracking a quest (as it does when one completes), focus mode, difficulty sorting and zone actions. The tests in
+-- tests/ cover pure logic offline. This needs at least two tracked quests in one zone (and a second zone for the focus checks),
+-- zones turned on, out of combat. It takes about 30 seconds.
 --
--- It changes the watch list, folds, focus mode and the finished-quest setting while it runs, and always puts back the
+-- It changes the watch list, grouping, folds, focus mode, Show untracked quests and sorting while it runs, then restores the
 -- watch list (in its order), folds, focus state, settings and this character's saved quest order afterwards: also
 -- when a check errors or combat starts, and after a /reload or logout mid-run (what to put back is saved in
 -- CleanQuestTrackerTestsDB until the run finishes). It only replaces functions on Clean Quest Tracker's own table,
@@ -45,6 +45,14 @@ local function WatchList()
 end
 
 local watchTypes = {}
+local function WatchSet()
+	local set = {}
+	for _, id in ipairs(WatchList()) do
+		set[id] = true
+	end
+	return set
+end
+
 local function Watch(questID)
 	if watchTypes[questID] ~= nil then
 		C_QuestLog.AddQuestWatch(questID, watchTypes[questID])
@@ -72,29 +80,44 @@ local function WatchInOrder(list)
 end
 
 -- Zone headings ("Z:Westfall") and quest IDs as drawn, top to bottom.
-local function Drawn()
+local function DrawnRows()
 	local rows = {}
 	T.module:EnumerateActiveBlocks(function(block)
 		if block:IsVisible() and block:GetTop() and not block.cached then
-			rows[#rows + 1] = { top = block:GetTop(), id = block.qcZone and ("Z:" .. block.qcZone) or tostring(block.id) }
+			rows[#rows + 1] = { top = block:GetTop(), zone = block.qcZone, id = block.id }
 		end
 	end)
 	table.sort(rows, function(a, b)
 		return a.top > b.top
 	end)
+	return rows
+end
+
+local function Drawn()
 	local out = {}
-	for _, row in ipairs(rows) do
-		out[#out + 1] = row.id
+	for _, row in ipairs(DrawnRows()) do
+		out[#out + 1] = row.zone and ("Z:" .. row.zone) or tostring(row.id)
 	end
 	return table.concat(out, ",")
 end
 
 local function ZonesDrawn()
 	local out = {}
-	for zone in Drawn():gmatch("Z:([^,]+)") do
-		out[#out + 1] = zone
+	for _, row in ipairs(DrawnRows()) do
+		if row.zone then
+			out[#out + 1] = row.zone
+		end
 	end
 	return table.concat(out, ",")
+end
+
+local function ZoneDrawn(name)
+	for _, row in ipairs(DrawnRows()) do
+		if row.zone == name then
+			return true
+		end
+	end
+	return false
 end
 
 local function Copy(t)
@@ -137,6 +160,9 @@ local function Snapshot()
 		collapsedBeforeFocus = db.collapsedBeforeFocus and Copy(db.collapsedBeforeFocus) or nil,
 		focusZone = db.focusZone,
 		completeOrder = db.completeOrder,
+		questSort = db.questSort,
+		showUntracked = db.showUntracked,
+		grouping = db.grouping,
 	}
 	for _, questID in ipairs(snapshot.watches) do
 		snapshot.watchTypes[questID] = C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(questID)
@@ -147,6 +173,13 @@ end
 local function RestoreSettings(snapshot)
 	local db = Q.db
 	db.completeOrder = snapshot.completeOrder
+	db.questSort = snapshot.questSort or db.questSort -- nil in a snapshot from before the setting
+	if snapshot.showUntracked ~= nil then
+		db.showUntracked = snapshot.showUntracked
+	end
+	if snapshot.grouping ~= nil then
+		db.grouping = snapshot.grouping
+	end
 	db.focusZone = snapshot.focusZone
 	db.collapsedBeforeFocus = snapshot.collapsedBeforeFocus and Copy(snapshot.collapsedBeforeFocus) or nil
 	wipe(db.collapsed)
@@ -200,26 +233,167 @@ local function Add(fn)
 	steps[#steps + 1] = fn
 end
 
+-- Check the actual screen order against the game, independently of the tracker's sorting function.
+local function SortKey(quest, direction, position)
+	local info = quest.info
+	local get = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer
+	local ok, rating = pcall(get, quest.id)
+	local level = Q.Readable(info.difficultyLevel) and info.difficultyLevel or info.level
+	local finished = 0
+	if quest.complete and position ~= "none" then
+		finished = position == "top" and -1 or 1
+	end
+	return { finished, direction * (ok and Q.Readable(rating) and rating or 2),
+		direction * (Q.Readable(level) and level or 0), quest.order }
+end
+
+local function Ordered(previous, current)
+	for index, value in ipairs(current) do
+		if previous[index] ~= value then
+			return previous[index] < value
+		end
+	end
+	return true
+end
+
+local function AddSortCheck(mode, grouped, position)
+	Add(function()
+		local db = Q.db
+		db.grouping, db.questSort, db.completeOrder = grouped, mode, position
+		db.showUntracked, db.focusZone = true, false
+		wipe(db.collapsed)
+		T.MarkDirty(true)
+		Next()
+	end)
+	Add(function()
+		local quests, records = I.Collect(), {}
+		for _, quest in ipairs(quests) do
+			records[quest.id] = quest
+		end
+		local previous, zone, count, ok = nil, nil, 0, true
+		for _, row in ipairs(DrawnRows()) do
+			if row.zone then
+				zone, previous = row.zone, nil
+				ok = ok and grouped
+			else
+				local quest = records[row.id]
+				if not quest or (grouped and zone ~= quest.zone) then
+					ok = false
+					break
+				end
+				local key = SortKey(quest, mode == "easy" and 1 or -1, position)
+				ok = ok and (not previous or Ordered(previous, key))
+				previous, count, records[row.id] = key, count + 1, nil
+			end
+		end
+		local label = mode .. (grouped and " by zone" or " across zones") .. ", finished " .. position
+		Check("L9 " .. label, ok and count == #quests and count > 0, Drawn())
+		Say(label .. " checked " .. count .. " rows")
+		Next(0.1)
+	end)
+end
+
+-- A fully watched zone lets us undo the bulk change exactly, even with a full watch list.
+local function AddZoneCheck()
+	local name, ids, before, changed
+	Add(function()
+		local db = Q.db
+		db.grouping, db.showUntracked, db.questSort, db.completeOrder = true, false, "none", "none"
+		before = WatchSet()
+		for _, group in ipairs((I.Group(I.Collect()))) do
+			local tracked, other = T.ZoneQuests(group.name)
+			if #tracked >= 2 and #tracked == #group.quests and #other == 0 then
+				name, ids = group.name, tracked
+				break
+			end
+		end
+		if name then
+			changed = T.UntrackZone(name)
+		else
+			Say("L10 skipped: needs a fully tracked zone with at least two visible quests")
+		end
+		T.MarkDirty(true)
+		Next()
+	end)
+	Add(function()
+		if name then
+			local expected = Copy(before)
+			for _, id in ipairs(ids) do
+				expected[id] = nil
+			end
+			Check("L10a untrack only this zone and hide its heading", changed == #ids and Same(expected, WatchSet())
+				and not ZoneDrawn(name), name)
+			Q.db.showUntracked = true
+			T.MarkDirty(true)
+		end
+		Next()
+	end)
+	Add(function()
+		if name then
+			Check("L10b Show untracked quests brings the heading back", ZoneDrawn(name), name)
+			changed = T.TrackZone(name)
+		end
+		Next()
+	end)
+	Add(function()
+		if name then
+			Check("L10c Track zone restores the original set", changed == #ids and Same(before, WatchSet()), name)
+			Say("Checked zone actions in " .. name .. " (" .. #ids .. " quests)")
+		end
+		Next(0.1)
+	end)
+end
+
+-- At the limit, leave one space in a mixed zone. The regular restore steps follow this check.
+local function AddLimitCheck()
+	Add(function()
+		local room = T.MAX_WATCHES - C_QuestLog.GetNumQuestWatches()
+		for _, zone in ipairs(T.zoneNames) do
+			local tracked, other = T.ZoneQuests(zone)
+			if room == 0 and #tracked > 0 and #other > 0 then
+				Unwatch(tracked[1])
+				room = T.MAX_WATCHES - C_QuestLog.GetNumQuestWatches()
+				tracked, other = T.ZoneQuests(zone)
+			end
+			if room > 0 and #other > room then
+				local expected = WatchSet()
+				for index = 1, room do
+					expected[other[index]] = true
+				end
+				local added = T.TrackZone(zone)
+				Check("L10d at the limit: count and first quests match", added == room and Same(expected, WatchSet()), zone)
+				return Next()
+			end
+		end
+		Say("L10d skipped: needs more untracked quests in one zone than free slots")
+		Next(0.1)
+	end)
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The run
 ------------------------------------------------------------------------------------------------------------------------
 local function Build()
 	local db = Q.db
-	local here = T.CurrentZone()
+	local here, hereFirst
 	local zonesOn = db.grouping and true or false
-	local hereFirst = zonesOn and db.currentFirst and here
-	local before, target, drop, readCalls, l6At
+	local before, target, targetZone, drop, readCalls, l6At
 	wipe(steps)
 
 	-- L1 your zone is drawn first
 	Add(function()
 		db.focusZone = false
+		db.questSort = "none" -- the checks expect the tracked order
+		db.completeOrder = "none"
+		db.showUntracked = false -- L2 and L4 need unwatched quests to leave the list
 		wipe(db.collapsed)
 		T.MarkDirty(true)
 		Next()
 	end)
 	Add(function()
 		local zones = ZonesDrawn()
+		here = T.CurrentZone()
+		hereFirst = zonesOn and db.currentFirst and here
 		Say("zones drawn: " .. zones .. " | you are in: " .. tostring(here))
 		if hereFirst then
 			Check("L1 current zone drawn first", (zones .. ","):sub(1, #here + 1) == here .. ",", zones)
@@ -230,6 +404,7 @@ local function Build()
 		for _, group in ipairs((I.Group(I.Collect()))) do
 			if #group.quests >= 2 then
 				target = group.quests[2].id
+				targetZone = group.name
 				break
 			end
 		end
@@ -271,13 +446,17 @@ local function Build()
 		if not target then
 			return Next(0.1)
 		end
-		local first
-		for item in Drawn():gmatch("[^,]+") do
-			if not item:find("^Z:") then
-				first = first or item
+		-- Re-tracking puts the quest first in its own zone. Earlier zones stay above it.
+		local first, zone
+		for _, row in ipairs(DrawnRows()) do
+			if row.zone then
+				zone = row.zone
+			elseif zone == targetZone then
+				first = row.id
+				break
 			end
 		end
-		Check("L2c late re-track moves to the top", first == tostring(target), Drawn())
+		Check("L2c late re-track moves to the top of its group", first == target, Drawn())
 		-- put the watch list and the places back for the rest of the run
 		UnwatchAll()
 		WatchInOrder(saved.watches)
@@ -331,7 +510,7 @@ local function Build()
 		Next(0.6)
 	end)
 	Add(function()
-		Check("L4b zone gone from the list", not ZonesDrawn():find(drop.name, 1, true), ZonesDrawn())
+		Check("L4b zone gone from the list", not ZoneDrawn(drop.name), ZonesDrawn())
 		-- before the fix, a fold was forgotten while its zone was not listed
 		db.collapsed[drop.name] = nil
 		for _, questID in ipairs(drop.ids) do
@@ -400,6 +579,13 @@ local function Build()
 		Next(0.1)
 	end)
 
+	AddSortCheck("easy", true, "none")
+	AddSortCheck("hard", true, "none")
+	AddSortCheck("easy", false, "top")
+	AddSortCheck("hard", false, "bottom")
+	AddZoneCheck()
+	AddLimitCheck()
+
 	-- Restore: always runs, also after an error or combat.
 	restoreAt = #steps + 1
 	Add(function()
@@ -428,6 +614,8 @@ local function Build()
 	Add(function()
 		Check("L7b your saved quest order is restored", Same(I.Ranks(), saved.rank))
 		Check("L7c folds and focus are restored", db.focusZone == saved.focusZone and Same(db.collapsed, saved.collapsed))
+		Check("L7d visibility and sorting are restored", db.grouping == saved.grouping and db.showUntracked == saved.showUntracked
+			and db.questSort == saved.questSort and db.completeOrder == saved.completeOrder)
 		CleanQuestTrackerTestsDB.pending = nil
 		running = false
 		local color = results.fail == 0 and "|cff80ff80" or "|cffff4040"
@@ -459,6 +647,14 @@ local function Run()
 		Say("clear the quest search first")
 		return
 	end
+	if Q.db.minimized then
+		Say("expand the tracker first")
+		return
+	end
+	if QuestUtil and QuestUtil.CanRemoveQuestWatch and not QuestUtil.CanRemoveQuestWatch() then
+		Say("the game doesn't allow untracking quests right now")
+		return
+	end
 	CleanQuestTrackerTestsDB = type(CleanQuestTrackerTestsDB) == "table" and CleanQuestTrackerTestsDB or {}
 	if InCombatLockdown() then
 		Say("leave combat first")
@@ -469,6 +665,15 @@ local function Run()
 		return
 	end
 	saved = Snapshot()
+	local hidden = 0
+	for _, id in ipairs(saved.watches) do
+		local index = C_QuestLog.GetLogIndexForQuestID(id)
+		local info = index and C_QuestLog.GetInfo(index)
+		if info and info.isHidden then
+			hidden = hidden + 1
+		end
+	end
+	Say(("%d tracked quests, %d marked hidden"):format(#saved.watches, hidden))
 	if #saved.watches == 0 then
 		Say("track some quests first")
 		return
@@ -478,7 +683,7 @@ local function Run()
 	results.pass, results.fail = 0, 0
 	running = true
 	stepIndex = 0
-	Say("running (about 25 seconds; your tracked quests and settings are put back afterwards)...")
+	Say("running (about 30 seconds; your tracked quests and settings are put back afterwards)...")
 	Build()
 	Next(0.2)
 end

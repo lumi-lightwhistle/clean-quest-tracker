@@ -74,7 +74,7 @@ A badge shows how many group members also have each quest. Hover it to see who a
 &nbsp;<br>
 **Objective progress**
 
-Bars fill as you collect items and defeat enemies. Finished quests turn green and fold to a single line, in the order you tracked them, at the top of their zone, or at the bottom.<br>
+Bars fill as you collect items and defeat enemies. Keep tracked order or sort by difficulty, easiest or hardest first. Finished quests turn green and fold to a single line. They can sort with the rest or stay at the top or bottom of each group.<br>
 &nbsp;
 
 </td>
@@ -116,8 +116,8 @@ Quest item buttons, map pins and the right-click menu work as they do in Blizzar
 
 Hover the tracker's header and click the **cog**, or type `/cqt`, to open settings. Hover a setting to see the part of the list it changes, shaded in gold. Settings that don't apply right now are greyed out and say why.
 
-Shift-click a quest to link it in chat. Right-click it for the quest menu, including Stop tracking. Right-click the
-Quests bar for a quick menu: Show untracked quests, Lock position and size, and Settings.
+Shift-click a quest to link it in chat. Right-click it for the quest menu, including Stop tracking. Right-click a
+zone heading to track or untrack the zone's visible quests. Right-click the Quests bar for a quick menu: Show untracked quests, Lock position and size, and Settings.
 
 The game tracks 25 quests at most. Turn on Show untracked quests (Quests page, or right-click the Quests bar) to list
 the rest of your log too. Their quest icon turns blue, and a small marker beside the title (a chip, a dot, an eye button

@@ -207,18 +207,27 @@ end
 function C_QuestLog.GetQuestIDForQuestWatchIndex(index)
 	return WOW.watches[index]
 end
+function C_QuestLog.GetQuestWatchType(questID)
+	for _, id in ipairs(WOW.watches) do
+		if id == questID then
+			return 0
+		end
+	end
+end
 function C_QuestLog.AddQuestWatch(questID)
 	-- This client puts a newly tracked quest at the front.
 	C_QuestLog.RemoveQuestWatch(questID)
 	table.insert(WOW.watches, 1, questID)
+	return true
 end
 function C_QuestLog.RemoveQuestWatch(questID)
 	for index, id in ipairs(WOW.watches) do
 		if id == questID then
 			table.remove(WOW.watches, index)
-			return
+			return true
 		end
 	end
+	return false
 end
 function C_QuestLog.GetNumQuestLogEntries()
 	return #WOW.log

@@ -129,7 +129,7 @@ O.PAGES = {
 		sectionLinks = true,
 		groups = {
 			{ "Zones", nil, {
-				{ "toggle", k = "grouping", hl = "group", label = "Group quests by zone", note = "Click a zone heading to fold it" },
+				{ "toggle", k = "grouping", hl = "group", label = "Group quests by zone", note = "Click a zone heading to fold it, right-click it to track or untrack the whole zone" },
 				{ "toggle", k = "currentFirst", hl = "first", label = "Show my current zone first", note = "Re-sorts as you travel", enabledBy = "grouping", needs = NEEDS_ZONES },
 			} },
 			{ "Untracked quests", ("The game tracks %d quests at most"):format(Q.Tracker.MAX_WATCHES), {
@@ -139,8 +139,11 @@ O.PAGES = {
 					return Q.db.showUntracked and Q.db.untrackedMarker
 				end, needs = "Turn on Show untracked quests and Untracked marker to use this" },
 			} },
+			{ "Sorting", "Within each zone, or the whole list without zones", {
+				{ "choice", k = "questSort", hl = "diff", label = "Sort by difficulty", note = "Easiest or hardest for your level first. Off keeps the order you tracked them in", options = { { "none", "Off" }, { "easy", "Easiest" }, { "hard", "Hardest" } } },
+			} },
 			{ "Finished quests", "Position is within each zone, or the whole list without zones", {
-				{ "choice", k = "completeOrder", hl = "done", rebuild = true, label = "Position", note = "None keeps the order you tracked them in; Top or Bottom moves quests you can hand in", options = { { "none", "None" }, { "top", "Top" }, { "bottom", "Bottom" } } },
+				{ "choice", k = "completeOrder", hl = "done", rebuild = true, label = "Position", note = "None sorts them with the rest; Top or Bottom moves quests you can hand in", options = { { "none", "None" }, { "top", "Top" }, { "bottom", "Bottom" } } },
 				{ "toggle", k = "foldComplete", hl = "done", rebuild = true, label = "Collapse finished quests to their title", note = "They turn green with (Complete) after the name" },
 			} },
 			{ "Titles", nil, {

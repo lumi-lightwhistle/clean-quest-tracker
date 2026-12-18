@@ -209,6 +209,28 @@ local function Run()
 	WOW.Fire("PLAYER_REGEN_DISABLED")
 	check("P17 combat starting closes the popup", not Shown())
 
+	local zone = CreateFrame("Frame")
+	zone.qcZone = "Westfall"
+	Stub(WOW, "log", { { isHeader = true, title = zone.qcZone }, { questID = 1 }, { questID = 2 } })
+	Stub(WOW, "watches", { 1 })
+	gamepad, calls = false, {}
+	TEST.I.ClickHeader(zone, "RightButton")
+	check("P17a mouse: native zone menu", Called("blizzard menu") and table.concat(blizzardRows, ",") == "Track zone,Untrack zone")
+	gamepad, calls = true, {}
+	TEST.I.ClickHeader(zone, "RightButton")
+	check("P17b gamepad: zone popup tracks the rest", Shown() and not Called("blizzard menu") and ClickRow("Track zone")
+		and not Shown() and table.concat(WOW.watches, ",") == "2,1")
+	Stub(_G, "QuestUtil", { CanRemoveQuestWatch = function() return false end })
+	TEST.I.ClickHeader(zone, "RightButton")
+	check("P17c nothing allowed: no popup or focus handoff", not Shown() and Count("handed to the gamepad UI") == 1)
+	Stub(_G, "QuestUtil", nil)
+	Stub(_G, "InCombatLockdown", function() return true end)
+	TEST.I.ClickHeader(zone, "RightButton")
+	check("P17d combat: no zone popup", not Shown() and not Called("blizzard menu"))
+	Stub(_G, "InCombatLockdown", function() return false end)
+	TEST.I.ClickHeader(zone, "RightButton")
+	check("P17e gamepad: Untrack zone closes the popup", Shown() and ClickRow("Untrack zone") and not Shown() and #WOW.watches == 0)
+
 	--------------------------------------------------------------------------------------------------------------------
 	-- Map and chat
 	--------------------------------------------------------------------------------------------------------------------

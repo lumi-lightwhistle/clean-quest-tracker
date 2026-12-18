@@ -233,6 +233,80 @@ function T.ToggleZone(name)
 	end
 end
 
+-- WoW puts new watches first. Take the first quests that fit and add them backwards for quest log order.
+-- Both watch APIs return whether the quest changed. Report that count when only part of the zone changed.
+function T.TrackZone(name)
+	local _, untracked = T.ZoneQuests(name)
+	local room = T.MAX_WATCHES - C_QuestLog.GetNumQuestWatches()
+	local added = 0
+	for index = math.min(room, #untracked), 1, -1 do
+		if C_QuestLog.AddQuestWatch(untracked[index]) then
+			added = added + 1
+		end
+	end
+	if added < #untracked then
+		local message = ("Tracked %d of %d quests in %s."):format(added, #untracked, name)
+		if C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES then
+			message = message .. (" The game tracks %d quests at most."):format(T.MAX_WATCHES)
+		end
+		Q.Print(message)
+	end
+	return added
+end
+
+local function CanUntrack()
+	return not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch()
+end
+
+function T.UntrackZone(name)
+	if not CanUntrack() then
+		return 0
+	end
+	local tracked = T.ZoneQuests(name)
+	local removed = 0
+	for _, questID in ipairs(tracked) do
+		if C_QuestLog.RemoveQuestWatch(questID) then
+			removed = removed + 1
+		end
+	end
+	if removed < #tracked then
+		Q.Print(("Untracked %d of %d quests in %s."):format(removed, #tracked, name))
+	end
+	return removed
+end
+
+-- Right-click a zone heading: track or untrack all its quests. Each entry shows only when it has quests to change.
+function T.OpenZoneMenu(block)
+	local zone = block.qcZone
+	local tracked, untracked = T.ZoneQuests(zone)
+	local untrack = #tracked > 0 and CanUntrack()
+	if #untracked == 0 and not untrack then
+		return
+	end
+	Q.Frame.OpenMenu(block, function(_, root)
+		root:CreateTitle(zone)
+		if #untracked > 0 then
+			-- As in the quest menu: at the game's maximum the entry says so and is greyed out.
+			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
+			local label = "Track zone"
+			if full then
+				label = ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+			end
+			local track = root:CreateButton(label, function()
+				T.TrackZone(zone)
+			end)
+			if full and track and track.SetEnabled then
+				track:SetEnabled(false)
+			end
+		end
+		if untrack then
+			root:CreateButton("Untrack zone", function()
+				T.UntrackZone(zone)
+			end)
+		end
+	end)
+end
+
 -- Folds every zone group except the one you're in, and keeps doing so as you travel: the list does the folding on each
 -- redraw while focus is on (Tracker.lua, M:LayoutContents). Returns whether your zone has a heading.
 function T.FocusCurrentZone()

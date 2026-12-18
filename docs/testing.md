@@ -4,8 +4,8 @@ Three layers. Each catches what the one before it can't.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
-| 2. In-game self-test (`/cqttest`) | What needs the real client and the real list: zones as drawn, the game briefly untracking and re-tracking a quest as it completes, focus mode folding and its fade | In the game, by hand | About 25 seconds |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 2. In-game self-test (`/cqttest`) | Drawn zones, re-tracking, focus mode, difficulty sorting and zone actions | In the game, by hand | About 30 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
 ## Which changes need which layer
@@ -55,20 +55,23 @@ trusting a new test, break the code it covers on purpose and see it fail.
 ignores `Dev`, and `tools/deploy.ps1` doesn't copy it). Copy that folder into `Interface\AddOns\` beside
 `CleanQuestTracker` and restart the game (a new add-on needs a full restart, not `/reload`).
 
-Then, out of combat, with at least two tracked quests in your current zone and a few in a second zone, type
+Then, out of combat, with a fully tracked zone containing at least two visible quests and a quest in another zone, type
 `/cqttest`. It prints failures as it goes and a total at the end:
 
 - L1 your zone is drawn first
 - L2 the game dropping and re-adding a watch (as a quest completes) moves nothing; tracking it again by hand after
-  three seconds puts it on top
+  three seconds puts it on top of its own group
 - L3 a redraw for any other reason (a quest completing) doesn't re-read where you are, and keeps the zone order
 - L4 in focus mode a zone that joins the list later is folded too, its quests hidden, your zone open
 - L5 opening a zone by hand ends focus mode and it stays open
 - L8 turning focus on fades first; a redraw mid-fade doesn't fold early
 - L6 finished quests at the bottom don't move zones
+- L9 the rows on screen follow difficulty, level and tracked order, both ways, with zones on and off
+- L10 untracking a fully tracked zone hides its heading, Show untracked quests brings it back, and Track zone restores the watch set.
+  When close to the limit, also check the reported count and which quests filled the available slots.
 - L7 everything is put back
 
-It changes your watch list, folds, focus mode and the finished-quest setting while it runs, and always restores them,
+It changes your watch list, folds, focus mode, zone grouping, Show untracked quests and sorting while it runs, then restores them,
 with this character's saved quest order, afterwards: also if a step errors or combat starts, and at the next login if
 a `/reload` or logout cuts the run short. Checks that need something you don't have (zones off, one zone only) are
 skipped with a note rather than failed.
@@ -80,18 +83,26 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest completion on a real server:** finish an objective of a quest in the middle of a zone. The quest stays
       where it is (or moves only within its zone, per the finished-quests setting), and no zone moves.
 - [ ] **Turn-in:** hand a quest in. It leaves the list; the others keep their order; a zone left empty disappears.
-- [ ] **Accepting and tracking:** a new quest appears on top of its zone; untracking and re-tracking by hand after a
+- [ ] **Accepting and tracking:** with sorting and Show untracked quests off, a new quest appears on top of its zone. Untracking and re-tracking by hand after a
       few seconds puts it on top again.
 - [ ] **Untracked quests:** turn on Show untracked quests (Quests page, then off and on from the Quests bar's
       right-click menu). Quests the game isn't tracking appear under their zones with a blue quest icon (blue with a "?"
       when finished; the normal focused look plus a small blue dot when focused) in every icon style, and a marker on
       the right in the chosen style (Chip, Dot, Eye button; Dimmed title darkens the title instead). Switching
       the marker off removes it; the Untracked marker and Untracked icon cards (Colours page) recolour the marker and the icon.
-      They start below the tracked quests in each zone, and tracking the existing ones doesn't move. Hovering one
+      With difficulty sorting off and finished position set to None, new untracked quests start below tracked ones. Hovering one
       explains it; right-clicking offers Track quest, which turns it into a normal quest in the same place. With 25
       tracked, Track quest is greyed out. Clicking an untracked quest's icon to focus it shows the game's focused look.
       Fold a zone header in the quest log: check whether its untracked quests stay (the game may hide them). Turning
       the switch off removes them; /reload keeps the setting.
+- [ ] **Track or untrack a zone:** right-click a zone heading with only some of its quests tracked (Show untracked quests
+      on). Track zone tracks the rest, Untrack zone untracks them all; an entry with nothing to do isn't there. Near
+      25 tracked, Track zone takes as many as fit and says so in chat; at 25 it is greyed out. With Show untracked
+      quests off, a zone disappears when its last tracked quest leaves. A left-click still folds the zone. Hidden quests keep
+      their watch state. A partial result reports how many actually changed. An empty menu never opens.
+- [ ] **Sort by difficulty** (Quests page, Sorting): compare unfinished quests by title colour and then level (Colour
+      titles by difficulty on). Try both directions with grouping on and off. Off restores tracked order. Finished quests
+      still go to the top or bottom when set to. Level up: the order follows the new colours.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Turning off Show quest type
       (Quests page, greyed out while Show quest level is off) drops the letter; hovering the setting shades the titles.
@@ -109,7 +120,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quests bar menu:** right-click the bar. The ticks for Show untracked quests and Lock position and size are
       right, Settings opens the window, and left-click still folds the list.
 - [ ] **Gamepad UI** (#57): turn on the gamepad interface (`/run SetCVar("InputDeviceInterfaceStyle", 1)` reloads the
-      UI; 0 turns it back off). Right-click a quest and the Quests bar: the add-on's popup opens beside it with the
+      UI; 0 turns it back off). Right-click a quest, a zone heading and the Quests bar. The add-on's popup opens beside it with the
       cursor on the first entry; the D-pad moves, A picks, B closes; ticks toggle without closing; no Open quest
       details entry. Show on map and a left-click open the map on the quest's zone. Abandon asks with Cancel first,
       naming any items; Cancel and B abandon nothing. Shift-click with chat shut does nothing; with chat open it adds

@@ -34,6 +34,49 @@ SortFinished(l)
 check("S3 top", ids(l) == "2,4,1,3", ids(l))
 
 ------------------------------------------------------------------------------------------------------------------------
+-- D: sort by difficulty (the game's rating for your level, then the quest's level, then tracked order)
+------------------------------------------------------------------------------------------------------------------------
+local savedSort, savedPlayerInfo = db.questSort, C_PlayerInfo
+local RATINGS = { [1] = 2, [2] = 0, [3] = 4, [4] = 2, [5] = 2 }
+C_PlayerInfo = {
+	GetContentDifficultyQuestForPlayer = function(questID)
+		if questID == 6 then
+			error("no rating")
+		end
+		return RATINGS[questID]
+	end,
+}
+local LEVELS = { 12, 5, 20, 10, 12, 11 }
+local function rated()
+	local out = {}
+	for index, id in ipairs({ 5, 3, 1, 6, 2, 4 }) do
+		out[index] = { id = id, complete = id == 3, order = id, info = { level = LEVELS[id] } }
+	end
+	return out
+end
+local function Sorted(sort, position)
+	db.questSort, db.completeOrder = sort, position
+	local quests = rated()
+	local ok, err = pcall(SortFinished, quests)
+	return ok and ids(quests) or err
+end
+check("D1 off by default", Q.defaults.questSort == "none")
+check("D2 off: tracked order", Sorted("none", "none") == "1,2,3,4,5,6", Sorted("none", "none"))
+check("D3 easiest first; a quest without a rating counts as fair", Sorted("easy", "none") == "2,4,6,1,5,3", Sorted("easy", "none"))
+check("D4 hardest first; equals keep the tracked order", Sorted("hard", "none") == "3,1,5,6,4,2", Sorted("hard", "none"))
+check("D5 finished quests still go to the bottom", Sorted("hard", "bottom") == "1,5,6,4,2,3", Sorted("hard", "bottom"))
+check("D6 finished quests still go to the top", Sorted("easy", "top") == "3,2,4,6,1,5", Sorted("easy", "top"))
+LEVELS[3] = 1 -- so being read as fair moves it from last to second
+WOW.secret[4] = true
+check("D7 a secret rating counts as fair", Sorted("easy", "none") == "2,3,4,6,1,5", Sorted("easy", "none"))
+WOW.secret[4] = nil
+LEVELS[3] = 20
+C_PlayerInfo = nil
+check("D8 no rating on this client: by level", Sorted("easy", "none") == "2,4,6,1,5,3", Sorted("easy", "none"))
+C_PlayerInfo = savedPlayerInfo
+db.questSort = savedSort
+
+------------------------------------------------------------------------------------------------------------------------
 -- G: zone groups, your zone first, then A-Z, Other Quests last
 ------------------------------------------------------------------------------------------------------------------------
 local realCurrent = T.CurrentZone
