@@ -162,6 +162,17 @@ do
 	end
 	function font:SetFontHeight(size) self.height = size end
 	function font:GetHeight() return self.height end
+	-- The line under a heading: one unit, rounded up to whole screen pixels at every scale.
+	local line, scale
+	function block:SetHeight(height) line = height end
+	function block:GetEffectiveScale() return scale end
+	env.GetPhysicalScreenSize = function() return 2560, 1440 end
+	for _, case in ipairs({ { 0.4, 1 }, { 768 / 1440, 1 }, { 0.9, 2 }, { 2 * 768 / 1440, 2 }, { 1.2, 3 } }) do
+		scale = case[1]
+		T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+		local pixels = line * scale * 1440 / 768
+		check("heading line is " .. case[2] .. " whole pixels at scale " .. scale, math.abs(pixels - case[2]) < 1e-6, pixels)
+	end
 	local size = math.max(db.zoneSize, db.fontSize + 1)
 	for _, name in ipairs({ "海加尔山", "Mount Hyjal" }) do
 		T.StyleZone(block, { name = "Hyjal", label = name, quests = {} })
