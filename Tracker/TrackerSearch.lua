@@ -16,13 +16,44 @@ local MARK_ALPHA = 0.4
 
 local Hex = T.Hex
 
+local ReadText = Q.ReadText
+
+-- MarkSearch uses the match offsets in the original text. A lowercase letter can take more or fewer UTF-8 bytes,
+-- even when two such changes cancel out. Keep the same character boundaries in both strings.
+local function SameOffsets(text, lower)
+	if #text ~= #lower then
+		return false
+	end
+	for i = 2, #text do
+		local a, b = text:byte(i), lower:byte(i)
+		if (a >= 128 and a < 192) ~= (b >= 128 and b < 192) then
+			return false
+		end
+	end
+	return true
+end
+
+local function Lower(text)
+	if not text:find("[\128-\255]") then
+		return text:lower()
+	end
+	if C_Intl and C_Intl.ToLower then
+		local ok, lower = pcall(C_Intl.ToLower, text)
+		if ok and ReadText(lower) and (lower == text or SameOffsets(text, lower)) then
+			return lower
+		end
+	end
+	-- Lua's byte-wise lower can change the leading byte of a UTF-8 letter on some systems.
+	return (text:gsub("[A-Z]", string.lower))
+end
+
 function T.SearchActive()
 	return needle ~= nil
 end
 
 -- Sets the search text (from the box). Only redraws when what is being matched changes.
 function T.SetSearch(text)
-	text = type(text) == "string" and strtrim(text):gsub("||", "|"):lower() or ""
+	text = Lower(Q.Trim(text):gsub("||", "|"))
 	local new = text ~= "" and text or nil
 	if new == needle then
 		return
@@ -33,17 +64,34 @@ end
 
 -- Plain, case-insensitive "contains".
 function T.Matches(text)
-	if not needle or type(text) ~= "string" or not Q.Readable(text) then
+	if not needle or not ReadText(text) then
 		return false
 	end
-	return text:lower():find(needle, 1, true) ~= nil
+	return Lower(text):find(needle, 1, true) ~= nil
 end
 
 -- The title as the list shows it, without the level: "Name", or "Name (Complete)".
 function T.QuestName(questID, info, isComplete)
-	local name = C_QuestLog.GetTitleForQuestID(questID) or (info and info.title) or ""
+	local name
+	if C_QuestLog and Q.Readable(questID) then
+		if C_QuestLog.GetTitleForQuestID then
+			local ok, title = pcall(C_QuestLog.GetTitleForQuestID, questID)
+			name = ok and ReadText(title)
+		end
+		-- Menus and party tooltips only have the ID. The log can already have a title while the query is empty.
+		if not name and not Q.Readable(info) and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetInfo then
+			local ok, index = pcall(C_QuestLog.GetLogIndexForQuestID, questID)
+			if ok and Q.Readable(index) and type(index) == "number" and index > 0 then
+				local found, entry = pcall(C_QuestLog.GetInfo, index)
+				if found then
+					info = entry
+				end
+			end
+		end
+	end
+	name = name or (Q.Readable(info) and type(info) == "table" and ReadText(info.title)) or ""
 	if isComplete then
-		name = ("%s (%s)"):format(name, COMPLETE or "Complete")
+		name = ("%s (%s)"):format(name, ReadText(COMPLETE) or "Complete")
 	end
 	return name
 end
@@ -154,10 +202,10 @@ end
 -- Wraps each match in `text` in the highlight colour, then `resume` (the colour the text had, or "|r" for the line's
 -- own colour). Marker style uses MARK, and falls back to coloured letters if strips can't be placed on this client.
 function T.MarkSearch(text, resume)
-	if not needle or type(text) ~= "string" or text == "" or not Q.Readable(text) then
+	if not needle or not ReadText(text) then
 		return text
 	end
-	local low = text:lower()
+	local low = Lower(text)
 	local start = low:find(needle, 1, true)
 	if not start then
 		return text

@@ -589,7 +589,7 @@ end
 -- F.PopupShowing, or nil when it couldn't open (combat).
 function F.Confirm(owner, text, acceptLabel, onAccept)
 	local rows = {
-		{ text = CANCEL or "Cancel", enabled = true },
+		{ text = Q.Text("CANCEL", "Cancel"), enabled = true },
 		{ text = acceptLabel, onClick = onAccept, enabled = true },
 	}
 	return ShowPopup(owner, { text }, rows) and rows or nil
@@ -703,12 +703,12 @@ local function OpenHeaderMenu(owner)
 		end, function()
 			Q.Tracker.SetShowUntracked(not Q.db.showUntracked)
 		end)
-		root:CreateCheckbox("Lock position and size", function()
+		root:CreateCheckbox(Q.Text("LOCK_FRAME", "Lock position and size"), function()
 			return Q.db.locked
 		end, function()
 			Q.SetLocked(not Q.db.locked)
 		end)
-		root:CreateButton("Settings", function()
+		root:CreateButton(Q.Text("SETTINGS", "Settings"), function()
 			Q.Options.Toggle()
 		end)
 	end)
@@ -734,7 +734,7 @@ local function CreateHeader()
 	end
 
 	local title = header:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerHeaderFont")
-	title:SetText(TRACKER_HEADER_QUESTS or "Quests")
+	title:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
 	title:SetTextColor(GOLD.r, GOLD.g, GOLD.b)
 	title:SetWordWrap(false)
 	header.title = title
@@ -758,11 +758,13 @@ local function CreateHeader()
 	end)
 	header.minimize = minimize
 
-	local lock = HeaderButton("", MEDIA .. "Locked", ICON_SIZE, function()
-		return Q.db.locked and "Unlock to move and resize" or "Lock position and size"
-	end, function()
+	local function LockTip()
+		return Q.db.locked and Q.Text("UNLOCK_FRAME", "Unlock to move and resize")
+			or Q.Text("LOCK_FRAME", "Lock position and size")
+	end
+	local lock = HeaderButton("", MEDIA .. "Locked", ICON_SIZE, LockTip, function()
 		Q.SetLocked(not Q.db.locked)
-		GameTooltip:SetText(Q.db.locked and "Unlock to move and resize" or "Lock position and size")
+		GameTooltip:SetText(LockTip())
 	end)
 	lock:SetPoint("RIGHT", minimize, "LEFT", -ICON_GAP, 0)
 	lock.keepVisible = function()
@@ -811,7 +813,8 @@ local function CreateHeader()
 
 	-- Drawn in the same flat style as the padlock and pin, so it takes the same gold tint and size.
 	local cog = HeaderButton("", MEDIA .. "Settings", ICON_SIZE, function()
-		return "Clean Quest Tracker settings"
+		local settings = Q.Text("SETTINGS")
+		return settings and ("Clean Quest Tracker · " .. settings) or "Clean Quest Tracker settings"
 	end, function()
 		Q.Options.Toggle()
 	end)

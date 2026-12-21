@@ -200,12 +200,17 @@ function F.ShowNoMatch(show, height)
 		noMatch:SetPoint("TOPLEFT", 26, -8)
 		noMatch:SetPoint("RIGHT", F.content, "RIGHT", -8, 0)
 	end
-	Q.Font(noMatch, Q.db.fontSize)
+	Q.ZoneFont(noMatch, Q.db.fontSize)
 	local color = Q.Color("colorObjective")
 	noMatch:SetTextColor(color.r, color.g, color.b, 0.8)
 	-- A typed "|" would otherwise start a colour code.
-	local typed = strtrim(edit:GetText() or ""):gsub("||", "|"):gsub("|", "||")
-	noMatch:SetFormattedText("No quests match \"%s\"", typed)
+	local typed = Q.Trim(edit:GetText()):gsub("||", "|"):gsub("|", "||")
+	local message = Q.Text("QUEST_LOG_NO_RESULTS")
+	if message then
+		noMatch:SetFormattedText("%s \"%s\"", message, typed)
+	else
+		noMatch:SetFormattedText("No quests match \"%s\"", typed)
+	end
 	noMatch:Show()
 	return 8 + math.ceil(noMatch:GetStringHeight()) + 6
 end
@@ -260,7 +265,7 @@ local function CreateClear()
 			stroke:SetColorTexture(1, 0.5, 0.45, 1)
 		end
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Clear search")
+		GameTooltip:SetText(Q.Text("CLOSE", "Clear search"))
 		GameTooltip:Show()
 	end)
 	clear:SetScript("OnLeave", function()
@@ -280,17 +285,14 @@ local function CreateEdit()
 	edit:SetHeight(EDIT_HEIGHT)
 	edit:SetAutoFocus(false)
 	edit:SetMaxLetters(40)
+	-- Keep the entire font family for searches in the selected zone language.
 	edit:SetFontObject(GameFontHighlight)
-	local file = GameFontHighlight:GetFont()
-	if file then
-		edit:SetFont(file, 12, "")
-	end
 	edit:SetTextInsets(0, 0, 0, 0)
 
 	placeholder = edit:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	Q.Font(placeholder, 12)
 	placeholder:SetPoint("LEFT")
-	placeholder:SetText("Search quests")
+	placeholder:SetText(Q.Text("SEARCH", "Search quests"))
 	placeholder:SetTextColor(1, 1, 1, 0.34)
 
 	count = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -318,7 +320,7 @@ local function CreateEdit()
 	end)
 	edit:SetScript("OnEditFocusLost", function()
 		WatchClicks(false)
-		if strtrim(edit:GetText() or "") == "" then
+		if Q.Trim(edit:GetText()) == "" then
 			F.CloseSearch()
 		elseif open then
 			Paint()
@@ -329,7 +331,7 @@ end
 function F.CreateSearch(parent)
 	header = parent
 	local find = F.HeaderButton(MEDIA .. "Search", function()
-		return "Search quests"
+		return Q.Text("SEARCH", "Search quests")
 	end, F.OpenSearch)
 	-- The box takes the icon's place while it's open.
 	find.available = function()

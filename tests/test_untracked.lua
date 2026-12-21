@@ -31,7 +31,7 @@ T.ReadWhere()
 local function Drawn()
 	local out = {}
 	for _, group in ipairs(Group(Collect())) do
-		out[#out + 1] = group.name .. ":" .. ids(group.quests)
+		out[#out + 1] = group.label .. ":" .. ids(group.quests)
 	end
 	return table.concat(out, " | ")
 end

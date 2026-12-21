@@ -10,10 +10,11 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 6
+Q.SCHEMA = 7
 
 Q.defaults = {
 	enabled = true,
+	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
 	grouping = true,
 	currentFirst = true,
@@ -432,6 +433,8 @@ local function Migrate(saved)
 			end
 		end
 	end
+	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
+	Q.MigrateZones(saved)
 	saved.schema = Q.SCHEMA
 end
 
@@ -472,6 +475,7 @@ local function LoadSettings()
 	end
 	db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
 	db.zoneOf = type(db.zoneOf) == "table" and db.zoneOf or {}
+	db.zoneLanguage = Q.ZoneLanguage(db.zoneLanguage)
 	-- Each character's quest order (Tracker.lua, Rank): name-realm -> { [questID] = place }.
 	db.questOrder = type(db.questOrder) == "table" and db.questOrder or {}
 	db.schema = Q.SCHEMA

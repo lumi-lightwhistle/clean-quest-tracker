@@ -30,7 +30,7 @@ T.ITEM_SIZE, T.SPOKEN_SIZE, T.ZONE_OFFSET_X, T.UNGROUPED_OFFSET_X = ITEM_SIZE, S
 T.ITEM_INSET = ITEM_INSET
 local ZONE_TEMPLATE = "ObjectiveTrackerBlockTemplate"
 T.ZONE_TEMPLATE = ZONE_TEMPLATE
-local OTHER_ZONE = OTHER and (OTHER .. " " .. (QUESTS_LABEL or "Quests")) or "Other Quests"
+local OTHER_ZONE = Q.OTHER_ZONE
 -- Quest focus icons. The icon is poiSize wide and its right edge sits POI_GAP left of the title. With an indent of 0 it
 -- starts POI_OVERHANG left of the list's edge, about where it was before the size became a setting. "Room" is how far
 -- in the title starts at that point. TrackerPools.lua anchors the icon with POI_GAP.
@@ -183,23 +183,26 @@ end
 -- Also returns each log entry's info by log index, so one redraw reads the log once: C_QuestLog.GetInfo builds a
 -- fresh table per call (about 2 KB each).
 local function ReadZones()
-	local zones, infos, header = {}, {}, nil
+	local zones, infos, header = {}, {}
+	Q.BeginZoneScan()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
-		infos[index] = info
-		if info then
+		if Q.Readable(info) and info then
+			infos[index] = info
 			if info.isHeader then
-				header = info.title
-			elseif info.questID and header then
+				header = Q.LogZone(info.title, info.headerSortKey)
+			elseif Q.Readable(info.questID) and info.questID and header then
 				zones[info.questID] = header
 			end
+		else
+			header = nil
 		end
 	end
 	return zones, infos
 end
 
 local function Displayable(questID, info)
-	if not info or info.isHeader then
+	if not Q.Readable(info) or not info or info.isHeader then
 		return false
 	end
 	if C_QuestLog.IsQuestDisabledForSession and C_QuestLog.IsQuestDisabledForSession(questID) then
@@ -218,8 +221,8 @@ T.MAX_WATCHES = (Constants and Constants.QuestWatchConsts and Constants.QuestWat
 function T.EachLogQuest(fn, infos)
 	for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = infos and infos[logIndex] or C_QuestLog.GetInfo(logIndex)
-		local questID = info and not info.isHidden and info.questID
-		if questID and questID > 0 and Displayable(questID, info) then
+		local questID = Q.Readable(info) and info and not info.isHidden and info.questID
+		if Q.Readable(questID) and questID and questID > 0 and Displayable(questID, info) then
 			fn(questID, logIndex, info)
 		end
 	end
@@ -351,10 +354,12 @@ local function Collect()
 	end
 	for watchIndex = 1, C_QuestLog.GetNumQuestWatches() do
 		local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(watchIndex)
-		if questID and not seen[questID] then
+		if Q.Readable(questID) and questID and not seen[questID] then
 			seen[questID] = true
 			local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-			Add(questID, logIndex, logIndex and (infos[logIndex] or C_QuestLog.GetInfo(logIndex)), false)
+			if Q.Readable(logIndex) and logIndex then
+				Add(questID, logIndex, infos[logIndex] or C_QuestLog.GetInfo(logIndex), false)
+			end
 		end
 	end
 	if db.showUntracked then
@@ -366,7 +371,8 @@ local function Collect()
 		end, infos)
 	end
 	for questID in pairs(db.zoneOf) do
-		if not C_QuestLog.GetLogIndexForQuestID(questID) then
+		local index = C_QuestLog.GetLogIndexForQuestID(questID)
+		if not (issecretvalue and issecretvalue(index)) and not index then
 			db.zoneOf[questID] = nil
 		end
 	end
@@ -426,7 +432,7 @@ local function Group(list)
 	for _, quest in ipairs(list) do
 		local group = byZone[quest.zone]
 		if not group then
-			group = { name = quest.zone, quests = {} }
+			group = { name = quest.zone, label = Q.ZoneLabel(quest.zone), quests = {} }
 			byZone[quest.zone] = group
 			groups[#groups + 1] = group
 		end
@@ -436,8 +442,20 @@ local function Group(list)
 		SortFinished(group.quests)
 	end
 	local names = {}
+	local strength = Enum and Enum.CollationStrength and Enum.CollationStrength.Tertiary
+	local collate = strength and C_Intl and C_Intl.GetSortKey
 	for _, group in ipairs(groups) do
 		names[#names + 1] = group.name
+		-- Use the client's alphabetical order for the displayed names, including accented letters.
+		-- If any lookup fails, compare plain labels for the entire sort.
+		if collate then
+			local ok, key = pcall(collate, group.label, strength)
+			if ok and Q.Readable(key) and type(key) == "string" then
+				group.sortKey = key
+			else
+				collate = nil
+			end
+		end
 	end
 	local here = T.CurrentZone(names)
 	table.sort(groups, function(a, b)
@@ -451,7 +469,13 @@ local function Group(list)
 		if aOther ~= bOther then
 			return bOther
 		end
-		return a.name < b.name
+		if collate and a.sortKey ~= b.sortKey then
+			return a.sortKey < b.sortKey
+		end
+		if a.label ~= b.label then
+			return a.label < b.label
+		end
+		return a.name < b.name -- two different groups can have the same translation
 	end)
 	return groups, here
 end
@@ -459,6 +483,7 @@ end
 -- Bulk actions only touch visible log entries, even if a hidden quest is already watched. Use the same zone fallback
 -- as Collect and keep the log order for new watches.
 function T.ZoneQuests(zone)
+	zone = Q.ZoneKey(zone)
 	local zones, infos = ReadZones()
 	local tracked, untracked, seen = {}, {}, {}
 	T.EachLogQuest(function(questID)
@@ -994,7 +1019,7 @@ function T.AbandonQuest(questID, owner)
 	-- Abandon only what the player was shown: the same items, each named. A name that never loads (the wait below runs
 	-- out) doesn't block it for good.
 	local settled = #missing == 0
-	local title = C_QuestLog.GetTitleForQuestID(questID) or ""
+	local title = T.QuestName(questID)
 	local asking = Q.Frame.Confirm(owner, AbandonText(title, items), ABANDON_QUEST_ABBREV or "Abandon", function()
 		-- Checked again: the quest, Blizzard's own confirmation and the items can all change while the popup is open.
 		if not Abandonable(questID) then
@@ -1050,7 +1075,7 @@ local function OpenQuestMenu(block)
 	local questID = block.id
 	local gamepad = Q.GamepadUI()
 	Q.Frame.OpenMenu(block, function(_, root)
-		root:CreateTitle(C_QuestLog.GetTitleForQuestID(questID) or "")
+		root:CreateTitle(T.QuestName(questID))
 		if C_SuperTrack.GetSuperTrackedQuestID() ~= questID then
 			root:CreateButton(SUPER_TRACK_QUEST or "Focus", function()
 				C_SuperTrack.SetSuperTrackedQuestID(questID)
@@ -1084,7 +1109,7 @@ local function OpenQuestMenu(block)
 			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
 			local label = TRACK_QUEST or "Track quest"
 			if full then
-				label = ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+				label = T.WatchLimitLabel(label)
 			end
 			local track = root:CreateButton(label, function()
 				C_QuestLog.AddQuestWatch(questID)
@@ -1281,7 +1306,7 @@ function M:OnBlockHeaderEnter(block)
 		local color = Q.Color("colorUntracked")
 		if not GameTooltip:IsOwned(block) then
 			GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
-			GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(block.id) or "")
+			GameTooltip:SetText(T.QuestName(block.id))
 		end
 		GameTooltip:AddLine("Untracked", color.r, color.g, color.b)
 		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
@@ -1337,7 +1362,7 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 	local objectives = C_QuestLog.GetQuestObjectives(questID)
 	for index = 1, GetNumQuestLeaderBoards(logIndex) or 0 do
 		local text, objectiveType, finished = GetQuestLogLeaderBoard(index, logIndex, true)
-		if text then
+		if Q.Readable(text) and text then
 			text = T.MarkSearch(text)
 			local line = block:GetExistingLine(index)
 			if isComplete then
@@ -1492,7 +1517,7 @@ function M:QCQuest(quest, grouped)
 	elseif C_QuestLog.IsFailed(questID) then
 		AddLine(block, "Failed", FAILED, OBJECTIVE_DASH_STYLE_HIDE, OBJECTIVE_TRACKER_COLOR["Failed"])
 	else
-		if waypoint and WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL then
+		if Q.Readable(waypoint) and waypoint and WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL then
 			AddLine(block, "Waypoint", WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL:format(waypoint))
 		end
 		self:QCObjectives(block, questID, logIndex, false, isSequenced, isExisting)
@@ -1557,7 +1582,7 @@ function M:LayoutContents()
 		end
 	end
 	local groups, here = Group(list)
-	-- Zone names come from the whole list, so the zone tools (focus, expand all) see every zone while searching.
+	-- Zone keys come from the whole list, so the zone tools (focus, expand all) see every zone while searching.
 	local names = {}
 	for _, group in ipairs(groups) do
 		names[#names + 1] = group.name
@@ -1574,7 +1599,7 @@ function M:LayoutContents()
 	if searching then
 		local kept, shown = {}, 0
 		for _, group in ipairs(groups) do
-			local zoneHit = group.name and db.searchZones and T.Matches(group.name)
+			local zoneHit = group.label and db.searchZones and T.Matches(group.label)
 			local quests = {}
 			for _, quest in ipairs(group.quests) do
 				if zoneHit or T.QuestMatches(quest) then
@@ -1582,7 +1607,7 @@ function M:LayoutContents()
 				end
 			end
 			if #quests > 0 then
-				kept[#kept + 1] = { name = group.name, quests = quests, total = #group.quests }
+				kept[#kept + 1] = { name = group.name, label = group.label, quests = quests, total = #group.quests }
 				shown = shown + #quests
 			end
 		end
@@ -1616,6 +1641,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Public
 ------------------------------------------------------------------------------------------------------------------------
+T._internal.LayoutContents = M.LayoutContents
 -- Where quest titles start. With quest focus icons off, the indent (indent) counts from the zone name, so 0 lines titles
 -- up under it; without zones it counts from a small margin. With icons on, the icon comes first and the title follows
 -- it: the indent (poiIndent, kept separately) is the space from the list's left edge to the icon.

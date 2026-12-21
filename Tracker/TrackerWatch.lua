@@ -49,7 +49,7 @@ end
 local function Build()
 	for index = 1, C_QuestLog.GetNumQuestWatches() do
 		local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(index)
-		if questID then
+		if Q.Readable(questID) and questID then
 			seen[questID] = true
 			AddQuest(questID)
 		end
@@ -59,7 +59,7 @@ local function Build()
 		if GetQuestIDForLogIndex then
 			for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
 				local questID = GetQuestIDForLogIndex(logIndex)
-				if questID and questID > 0 then -- headers are 0
+				if Q.Readable(questID) and questID and questID > 0 then -- headers are 0
 					AddUntracked(questID)
 				end
 			end

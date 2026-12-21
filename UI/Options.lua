@@ -149,7 +149,8 @@ local function GroupLabel(page, title, side, lift)
 		page.sections[#page.sections + 1] = { title = title, offset = -top }
 		local label = Text(page, "GameFontNormal", 11, LABEL)
 		label:SetPoint("TOPLEFT", 4, page.y)
-		label:SetText(title:upper())
+		-- Lua's byte-wise upper can break UTF-8. Leave localized headings in their original case.
+		label:SetText(title:find("[\128-\255]") and title or title:upper())
 		if side then
 			local note = Text(page, "GameFontHighlightSmall", 11, LABEL)
 			note:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH - 4, page.y)
@@ -819,7 +820,7 @@ end
 local PRESET_CARDS = {
 	{ value = "comfortable", name = "Comfortable", note = "Clear and easy to read", gaps = { 5, 8, 5 } },
 	{ value = "compact", name = "Compact", note = "More quests on screen", gaps = { 2, 4, 2 } },
-	{ value = "custom", name = "Custom", note = "Your own mix", gaps = { 3, 6, 3 } },
+	{ value = "custom", name = Q.Text("VIDEO_QUALITY_LABEL6", "Custom"), note = "Your own mix", gaps = { 3, 6, 3 } },
 }
 
 local function Presets(page)
@@ -1050,7 +1051,62 @@ local function Button(parent, label, primary, onClick)
 		Recolor(edges, primary and C.accent or C.white, primary and 0.6 or 0.3)
 	end)
 	button:SetScript("OnClick", onClick)
-	return button
+	return button, text
+end
+
+-- Eleven choices are too many for a row of segments. Use the same menu as the tracker, including on gamepad.
+local function Language(page, spec)
+	local row = Row(page, RowHeight(spec.note))
+	Labels(page, row, spec.label, spec.note)
+	local button, text = Button(row, "", true, function(owner)
+		Q.Frame.OpenMenu(owner, function(_, root)
+			O.ZoneLanguageMenu(root, spec)
+		end)
+	end)
+	button:SetWidth(CONTROL_WIDTH)
+	button:SetPoint("RIGHT", -14, 0)
+	text:SetWidth(CONTROL_WIDTH - 36)
+	text:SetJustifyH("CENTER")
+	text:SetWordWrap(false)
+	local arrow = button:CreateTexture(nil, "ARTWORK")
+	arrow:SetSize(12, 12)
+	arrow:SetPoint("RIGHT", -8, 0)
+	if Q.HasAtlas(ARROW_ATLAS) then
+		arrow:SetAtlas(ARROW_ATLAS)
+	else
+		arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+	end
+	arrow:SetRotation(-math.pi / 2)
+	PassHover(row, button)
+	function row:Refresh()
+		text:SetText(O.ZoneLanguageLabel(Q.db[spec.k]))
+	end
+	controls[#controls + 1] = row
+end
+
+function O.ZoneLanguageLabel(value)
+	if value == "auto" then
+		return Q.Text("SELF_CAST_AUTO", "Automatic") .. " · " .. Q.LocaleName(Q.locale)
+	end
+	return Q.LocaleName(value)
+end
+
+function O.ZoneLanguageMenu(root, spec)
+	root:CreateTitle(spec.label)
+	local function Add(value)
+		local label = O.ZoneLanguageLabel(value)
+		if value == Q.db[spec.k] then
+			label = "|cffdca77f" .. label .. "|r"
+		end
+		root:CreateButton(label, function()
+			Q.db[spec.k] = value
+			Changed(spec.k)
+		end)
+	end
+	Add("auto")
+	for _, locale in ipairs(Q.ZoneLocales) do
+		Add(locale)
+	end
 end
 
 -- A button's action, then the tracker and this window catch up.
@@ -1095,6 +1151,21 @@ local THEME_CARDS = {
 	{ key = "moonglow", name = "Moonglow", note = "Night blue, moonlight and stars" },
 }
 
+local function PreviewQuest(id, fallback)
+	local title = Q.Tracker.QuestName(id)
+	return title ~= "" and title or fallback
+end
+
+local function PreviewItem()
+	if C_Item and C_Item.GetItemNameByID then
+		local ok, name = pcall(C_Item.GetItemNameByID, 3917)
+		if ok and Q.ReadText(name) then
+			return name
+		end
+	end
+	return "Singing Blue Crystal"
+end
+
 local function Themes(page, spec)
 	local gap, art, caption, inset = 12, 118, 44, 18 -- inset: the same margin on both sides of the box
 	local box = CreateFrame("Frame", nil, page)
@@ -1123,15 +1194,18 @@ local function Themes(page, spec)
 		Q.Frame.ThemeSample(stage, info.key, width - 12, art - 6)
 		-- A few lines of the tracker in its own colours, which a theme never changes.
 		local lines = {
-			{ "Quests", 10, { 1, 0.82, 0 }, "CENTER" },
-			{ "Stranglethorn Vale", 10, { 0.851, 0.69, 0.29 } },
-			{ "[41] Venture Company Mining", 9, { 1, 0.82, 0 }, nil, 8 },
-			{ "- 7/10 Singing Blue Crystal", 9, { 0.8, 0.8, 0.8 }, nil, 14 },
-			{ "[37] Favor for Krazek", 9, { 1, 0.82, 0 }, nil, 8 },
+			{ "header", 10, { 1, 0.82, 0 }, "CENTER" },
+			{ "zone", 10, { 0.851, 0.69, 0.29 } },
+			{ "first", 9, { 1, 0.82, 0 }, nil, 8 },
+			{ "objective", 9, { 0.8, 0.8, 0.8 }, nil, 14 },
+			{ "second", 9, { 1, 0.82, 0 }, nil, 8 },
 		}
 		local y = -10
+		local sample = {}
 		for _, entry in ipairs(lines) do
-			local text = Text(stage, "GameFontHighlight", entry[2], 1, entry[3])
+			local text = Text(stage, "GameFontHighlight", entry[1] ~= "zone" and entry[2], 1, entry[3])
+			sample[entry[1]] = text
+			text:SetWordWrap(false)
 			if entry[4] == "CENTER" then
 				text:SetPoint("TOP", stage, "TOP", 0, y)
 				local rule = Solid(stage, "ARTWORK", C.accent, 0.45)
@@ -1141,9 +1215,19 @@ local function Themes(page, spec)
 				y = y - 20
 			else
 				text:SetPoint("TOPLEFT", 12 + (entry[5] or 0), y)
+				text:SetWidth(width - 36 - (entry[5] or 0))
 				y = y - 15
 			end
 		end
+		card.zone = sample.zone
+		Q.ZoneFont(sample.zone, 10)
+		sample.header:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
+		-- Quest and item data may still be loading when the window is built. Read it when the page is shown.
+		card:SetScript("OnShow", function()
+			sample.first:SetText("[41] " .. PreviewQuest(600, "Venture Company Mining"))
+			sample.objective:SetText("- 7/10 " .. PreviewItem())
+			sample.second:SetText("[37] " .. PreviewQuest(627, "Favor for Krazek"))
+		end)
 		card.name = Text(card, "GameFontHighlight", 14, TEXT)
 		card.name:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 4, -8)
 		card.name:SetText(info.name)
@@ -1186,6 +1270,7 @@ local function Themes(page, spec)
 			chosen = Q.defaults[spec.k]
 		end
 		for _, card in ipairs(cards) do
+			card.zone:SetText(Q.ZoneLabel("zone:33"))
 			local selected = chosen == card.key
 			Recolor(card.edges, selected and C.accent or C.white, selected and 0.75 or 0.12)
 			if selected then
@@ -1291,6 +1376,7 @@ local BUILD = {
 	toggle = Toggle,
 	slider = Slider,
 	choice = Choice,
+	language = Language,
 	colour = Colour,
 	card = ColourCard,
 	presets = Presets,
@@ -1685,7 +1771,7 @@ local function Create()
 	footRule:SetPoint("TOPLEFT")
 	footRule:SetPoint("TOPRIGHT")
 	footRule:SetHeight(1)
-	local reset = Button(foot, "Reset to defaults", false, function()
+	local reset = Button(foot, Q.Text("RESET_ALL_BUTTON_TEXT", "Reset to defaults"), false, function()
 		Q.ResetSettings()
 		Q.Tracker.Rebuild()
 		O.Refresh()
@@ -1743,7 +1829,7 @@ local function RegisterWithSettings()
 	local open = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	open:SetSize(200, 26)
 	open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)
-	open:SetText("Open settings")
+	open:SetText(Q.Text("SETTINGS", "Open settings"))
 	open:SetScript("OnClick", function()
 		if SettingsPanel and SettingsPanel:IsShown() then
 			HideUIPanel(SettingsPanel)

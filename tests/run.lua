@@ -10,7 +10,7 @@
 -- or, without Lua installed:                   python tools/runtests.py   (uses Lua if found, else the lupa package)
 -- Exit code 0 when every check passes, 1 otherwise.
 
-local SUITES = { "test_rank.lua", "test_group.lua", "test_where.lua", "test_collect.lua", "test_title.lua", "test_untracked.lua", "test_zonemenu.lua", "test_styles.lua", "test_watch.lua", "test_gamepad.lua", "test_controller.lua" }
+local SUITES = { "test_rank.lua", "test_group.lua", "test_where.lua", "test_collect.lua", "test_title.lua", "test_untracked.lua", "test_zonemenu.lua", "test_styles.lua", "test_watch.lua", "test_gamepad.lua", "test_controller.lua", "test_search.lua", "test_party.lua", "test_locale.lua" }
 
 local ROOT = rawget(_G, "CQT_ROOT") or "."
 local write = io.write
@@ -94,6 +94,21 @@ local function TocFiles()
 		end
 	end
 	return files
+end
+
+-- Start another UI session in its own Lua 5.1 environment. Locale globals and saved settings are in place
+-- before the add-on loads, including settings labels built at file scope.
+function TEST.Client(saved, configure)
+	local env = setmetatable({ CleanQuestTrackerDB = saved or {} }, { __index = _G })
+	env._G = env
+	setfenv(assert(loadfile(ROOT .. "/tests/wow.lua")), env)()
+	configure(env)
+	local Q = {}
+	for _, file in ipairs(TocFiles()) do
+		setfenv(assert(loadfile(ROOT .. "/" .. file)), env)("CleanQuestTracker", Q)
+	end
+	env.WOW.Fire("ADDON_LOADED", "CleanQuestTracker")
+	return Q, env
 end
 
 local function Main()

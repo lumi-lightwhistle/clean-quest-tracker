@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: what each page of the settings window holds. Options.lua draws the window and the controls;
 -- this file only lists them. Each page is a name, a short note, and groups of rows: { label, side note, rows }.
--- A row's first entry picks the control (toggle, slider, choice, colour, card, presets, badges, poiStyles, markerStyles,
+-- A row's first entry picks the control (toggle, slider, choice, language, colour, card, presets, badges, poiStyles, markerStyles,
 -- themes, inset, notice; `card` is a colour as a card, two to a line, on the Colours page; badges, poiStyles and
 -- markerStyles are style pickers, cards drawn by the tracker's own code); `k` is the setting it changes and `hl` the part
 -- of the tracker shaded while it's hovered (the General page's rows shade nothing: they change the whole frame).
@@ -35,6 +35,7 @@
 
 local _, Q = ...
 local O = Q.Options
+local L = Q.Text
 
 local function Decimal(value)
 	return ("%.2f"):format(value)
@@ -80,7 +81,7 @@ local COLOUR_KEYS = { "colorZone", "colorCount", "colorTitle", "colorObjective",
 
 O.PAGES = {
 	{
-		name = "General",
+		name = L("GENERAL", "General"),
 		note = "The add-on and its window",
 		sectionLinks = true,
 		groups = {
@@ -88,16 +89,20 @@ O.PAGES = {
 				{ "toggle", k = "enabled", label = "Enable Clean Quest Tracker", note = "Turn off to go back to Blizzard's tracker" },
 				{ "toggle", k = "hideBlizzard", label = "Hide Blizzard's quest tracker", note = "Turn off to keep it too, for scenarios or tracked achievements" },
 			} },
+			{ L("LANGUAGE", "Language"), Q.locale and (L("LOCALE_TEXT_LABEL", "WoW text") .. " · " .. Q.LocaleName(Q.locale)), {
+				{ "language", k = "zoneLanguage", label = L("ZONE", "Zone names"),
+					note = "Changes zone and category headings. Quest titles, objectives and unknown names stay in WoW's text language." },
+			} },
 			{ "Window", "Size and position", {
-				{ "toggle", k = "locked", label = "Lock position and size", note = "Unlock to drag the top strip to move, and the corner grip to resize" },
+				{ "toggle", k = "locked", label = L("LOCK_FRAME", "Lock position and size"), note = "Unlock to drag the top strip to move, and the corner grip to resize" },
 				{ "toggle", k = "alwaysShowIcons", label = "Always show header icons", note = "Off: the icons on the Quests bar fade in when you hover it" },
 				{ "toggle", k = "autoHeight", label = "Auto height", note = "Grow to fit your quests, up to the maximum height" },
-				{ "slider", k = "scale", label = "Scale", note = "Size of everything in the frame", min = 0.7, max = 1.6, step = 0.05, format = Decimal },
-				{ "slider", k = "width", label = "Width", note = "Long titles wrap to fit", min = 220, max = 700, step = 10 },
+				{ "slider", k = "scale", label = L("HUD_EDIT_MODE_SETTING_SWING_TIMER_SCALE", "Scale"), note = "Size of everything in the frame", min = 0.7, max = 1.6, step = 0.05, format = Decimal },
+				{ "slider", k = "width", label = L("HUD_EDIT_MODE_SETTING_CHAT_FRAME_WIDTH", "Width"), note = "Long titles wrap to fit", min = 220, max = 700, step = 10 },
 				{ "slider", k = "maxHeight", label = "Maximum height", note = "The list scrolls past this", min = 120, max = 1200, step = 10 },
 			} },
-			{ "Background", nil, {
-				{ "toggle", k = "backdrop", label = "Background", note = "A dark panel behind the list", onEnable = function()
+			{ L("BACKGROUND", "Background"), nil, {
+				{ "toggle", k = "backdrop", label = L("BACKGROUND", "Background"), note = "A dark panel behind the list", onEnable = function()
 					Q.db.opacity = Q.defaults.opacity
 				end },
 				{ "slider", k = "opacity", label = "Background darkness", note = "How dark the panel is", min = 0.05, max = 1, step = 0.05, format = Percent, enabledBy = "backdrop", needs = "Turn on Background to use this" },
@@ -116,7 +121,7 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Quests",
+		name = L("QUESTS_LABEL", "Quests"),
 		note = "What the tracker shows, and in what order",
 		sectionLinks = true,
 		groups = {
@@ -131,7 +136,7 @@ O.PAGES = {
 					return Q.db.showUntracked and Q.db.untrackedMarker
 				end, needs = "Turn on Show untracked quests and Untracked marker to use this" },
 			} },
-			{ "Sorting", "Within each zone, or the whole list without zones", {
+			{ L("BAG_FILTER_TITLE_SORTING", "Sorting"), "Within each zone, or the whole list without zones", {
 				{ "choice", k = "questSort", hl = "diff", label = "Sort by difficulty", note = "Easiest or hardest for your level first. Off keeps the order you tracked them in", options = { { "none", "Off" }, { "easy", "Easiest" }, { "hard", "Hardest" } } },
 			} },
 			{ "Finished quests", "Position is within each zone, or the whole list without zones", {
@@ -180,7 +185,7 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Colours",
+		name = L("COLORS", "Colours"),
 		note = "The tick marks the colour in use, the bronze dot the default",
 		sectionLinks = true,
 		groups = {
@@ -210,7 +215,7 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Party",
+		name = L("PARTY", "Party"),
 		note = "Who else is on each quest",
 		groups = {
 			{ "Party badge", nil, {
@@ -230,13 +235,13 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Search",
+		name = L("SEARCH", "Search"),
 		note = "Finding quests in the list",
 		groups = {
 			{ "Matches", nil, {
 				{ "choice", k = "searchStyle", hl = "search", label = "Highlight style", note = "Marker: a strip behind the letters, which turn white. Letters: the letters change colour.", options = { { "marker", "Marker" }, { "letters", "Letters" } } },
 				{ "colour", k = "colorSearch", hl = "search", label = "Highlight colour", note = "The marker strip, or the letters themselves" },
-				{ "toggle", k = "searchZones", hl = "search", label = "Also match zone names", note = "Typing a zone's name shows every quest in it", enabledBy = "grouping", needs = NEEDS_ZONES },
+				{ "toggle", k = "searchZones", hl = "search", label = "Also match zone names", note = "Typing the displayed zone name shows every quest in it", enabledBy = "grouping", needs = NEEDS_ZONES },
 			} },
 			{ "", nil, {
 				{ "inset", parts = {

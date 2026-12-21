@@ -1,6 +1,7 @@
 # Testing Clean Quest Tracker
 
-Three layers. Each catches what the one before it can't.
+The offline suites include language detection, zone labels and saved folds across client changes, UTF-8 search
+and party objective counts. The in-game checks cover real data, layout and interaction.
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
@@ -36,7 +37,10 @@ Run them:
 python tools/runtests.py
 ```
 
-It uses `lua5.1`, `lua51`, `luajit` or a `lua` that is 5.1 if one is on the path, else the `lupa` Python package
+Run `python -m unittest discover -s tests -p test_zone_names.py` with Python 3.12 to test the daily zone
+update separately. These tests use small local examples and never download data or open a pull request.
+
+The Lua test runner uses `lua5.1`, `lua51`, `luajit` or a `lua` that is 5.1 if one is on the path, else the `lupa` Python package
 (which carries its own Lua 5.1). On Windows the simplest setup is `pip install "lupa>=2"`: the Lua packages on `winget`
 are usually 5.4, which the runner won't use because the game runs 5.1. With neither, `tools/runtests.py` exits 77
 and `prereview.py` says the tests were skipped; CI still runs them. On Linux or in CI: `lua5.1 tests/run.lua`.
@@ -80,6 +84,15 @@ skipped with a note rather than failed.
 
 Walk the lines that match the change. Note in the PR which ones you did.
 
+- [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
+      Automatic with the quest log. Fold a zone and switch the zone language under General. Check a city, a dungeon,
+      a class heading, the current-zone pin, the zone menu, a partial tracking message and both theme samples.
+      Search a displayed zone with Also match zone names on. Check accented letters, Cyrillic and East Asian text
+      in the heading, edit box and highlight. Titles and objectives should keep the client language. Verify
+      the saved choice after a reload and with another client language. Return to Automatic and check the folds.
+- [ ] With quest 92343 or 97198 under Blackmaw Hold, switch from English to German and check for
+      **Die Schwarzschlundfeste** in the heading, zone search and right-click menu. Fold it, switch back to
+      Automatic and verify the same quests are still folded.
 - [ ] **Quest completion on a real server:** finish an objective of a quest in the middle of a zone. The quest stays
       where it is (or moves only within its zone, per the finished-quests setting), and no zone moves.
 - [ ] **Turn-in:** hand a quest in. It leaves the list; the others keep their order; a zone left empty disappears.
