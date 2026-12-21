@@ -11,7 +11,7 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
    never from the branch you happen to be on. Wrong branch after editing: stop and say so.
 2. **Orient cheaply.** Read `docs/REPOMAP.md` (every file, section and function with its line), then read only the
    slice you need (offset and limit, or grep). Never read a whole 30 KB file to change ten lines. Skip
-   `docs/screenshots/` and `Releases/`. Use a subagent for wide searches.
+   `docs/readme/` and `Releases/`. Use a subagent for wide searches.
 3. **Make the change small.** Defaults must match what players have today unless the task is to change them.
    Match the file's style: header comment, `-----` section banners (the map is built from them).
 4. **Check.** `python tools/luacheck.py <file>` on every Lua file you touch, then `python tools/prereview.py`
