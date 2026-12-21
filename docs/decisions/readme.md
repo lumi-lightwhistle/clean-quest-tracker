@@ -4,9 +4,11 @@
 Playground: https://claude.ai/artifact/Cj9f5ve2pjSKyLW2Zup2gx. It holds the source of every film and the two scripts that
 turn them into files. Asked for: a complete redo, built from pictures like Clean Quest Log's page, opening with a film that
 starts simple and steps through the features on a made-up list of three zones.
-- Order: title, opening film, zones, untracked quests, search, your own look, then text: works with, install, found a
+- Order: title, opening film, zones, search, your own look, then text: works with, install, found a
   problem. Left out by choice: before and after, progress bars, sorting and party as pictures of their own, the settings
   window, badges, the commands table.
+- Untracked quests had a section of their own at first; the user took it out once the page was up. The opening film still
+  shows them.
 - Opening film (30 s): simple list, untrack a zone, show untracked, track a zone, progress bars, sort by difficulty,
   finished quests to the top or bottom. The words sit beside the list, over the game world.
 - Search: the whole Quests bar becomes one dark band and the blue is painted into its bronze line, as in the game.
