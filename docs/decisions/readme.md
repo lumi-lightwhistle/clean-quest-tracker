@@ -24,5 +24,5 @@ starts simple and steps through the features on a made-up list of three zones.
   (add `72` at the end for `hero` and `looks`: a third smaller, the text as sharp).
 - `docs/curseforge-description.html`: the same page to paste into CurseForge's editor as source. Its pictures load from
   `main`, so merge first, then paste. Change it together with `README.md`.
-- CurseForge has a known bug with WebP project avatars (its moderation policy). Nothing is said about WebP in
-  descriptions; check there that the films play.
+- The films play in a CurseForge description, loaded straight from GitHub (seen 21 Dec 2026). The old screenshots were
+  removed the same day, once nothing used them.

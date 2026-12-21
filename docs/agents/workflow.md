@@ -53,7 +53,7 @@
 ## Keeping token cost down
 - Read `docs/REPOMAP.md` first, then slices. The four largest files (`Options`, `Tracker`, `Party`, `Frame`) are
   25 to 40 KB each.
-- Don't open `docs/screenshots/`, `Releases/` zips or `.git`. Use a subagent for broad searches so the output stays
+- Don't open `docs/readme/` (films), `Releases/` zips or `.git`. Use a subagent for broad searches so the output stays
   out of the main conversation.
 - One task per session; start fresh rather than dragging a long history along.
 - Keep always-loaded files (`AGENTS.md`) short. Put detail in `docs/agents/` and link it.
