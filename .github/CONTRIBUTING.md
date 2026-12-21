@@ -15,7 +15,7 @@ The repository root is the add-on folder. `CleanQuestTracker.toc` lists the load
 | `tools/` | Dev scripts (not shipped) |
 | `tests/` | Offline regression tests, run in CI (not shipped) |
 | `Dev/` | `CleanQuestTracker_Tests`, an in-game self-test add-on for developers (not shipped) |
-| `docs/` | The CurseForge page text, its icons, and the screenshots the README and CurseForge page use (not shipped) |
+| `docs/` | The README's films (`readme/`), the CurseForge page text, why they look as they do (`decisions/`), and notes for contributors (not shipped) |
 
 A new Lua file must be listed in the `.toc` with its folder, for example `Tracker\TrackerZones.lua`. CI fails if a file is missing from the `.toc` or the `.toc` lists one that doesn't exist.
 
