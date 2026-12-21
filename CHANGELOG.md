@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.4](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.3...v0.10.4) (2026-12-21)
+
+
+### ✨ New
+
+* Choose a language for zone names or follow WoW’s text language ([#67](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/67)) ([0a99e95](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/0a99e95acf39fe71933d473ae1b57ac3f4f14c85))
+
 ## [0.10.3](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.2...v0.10.3) (2026-12-18)
 
 
