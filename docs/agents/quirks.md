@@ -27,6 +27,28 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **The current zone is read on zone events only** (`T.ReadWhere`), not on every redraw, so a redraw for any other
   reason can't re-sort zones. Caves and buildings can report their own zone name; the zone-level map (climbing
   `C_Map` parents) still names the outer zone.
+- **Zone identity and translation.** In Forever, [GetLocale](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/LocaleDocumentation.lua)
+  supplies the text locale. [QuestInfo](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/QuestLogDocumentation.lua)
+  supplies a heading string. In Forever, area headers observed in game use `headerSortKey = 0x40000000 + areaID`
+  (including City of Dalaran, 1073758368 for area 16544). The encoding is undocumented. Only accept positive
+  IDs that match the heading through the bundled area or map names. The quest destination can differ from its heading.
+  Keep the log group and use Q.ZoneKey for identity, Q.ZoneLabel for display.
+  Schema 7 uses `zone:<area ID>`, negative IDs for QuestSort, zero for Other and the original text for unknown or
+  ambiguous headings. Rebuild the display lookup once per log scan from the headers themselves, even when
+  a folded header has no visible quest rows. The [Blackmaw Hold dungeon](https://foreverdb.wiki/dungeon/16554-blackmaw-hold/)
+  is area 16554. If IDs conflict or are missing, use only a translation all candidates share.
+  The localized map and area spellings can differ, even on the same client.
+- **Refreshing the bundled names.** The Update zone names workflow checks the live Forever build daily
+  at 05:23 UTC. Run it manually on main with the dry run option to test without publishing. Locally,
+  `python tools/zone_names.py` regenerates `Core/ZoneNames.lua` from Blizzard's AreaTable, UiMap,
+  UiMapAssignment, QuestSort and GlobalStrings on [Wago](https://wago.tools/db2/). Use `--build 1.60.1.71542`
+  to select a specific build in a matching checkout. The add-on makes no downloads.
+  Keep `tools/forever-1.60.1.71542-areas.txt` fixed. It lists all AreaTable IDs from the first supported
+  build, sorted numerically. We include mapped areas, known starting areas and instances, and every new
+  area ID outside this snapshot, including unmapped subzones. Identical name sets share a single key.
+  Review changed aliases and saved keys on the automated PR. GitHub may ask for approval to run PR checks.
+  Public repositories can have schedules disabled after 60 days without activity. Re-enable the workflow
+  from Actions if necessary.
 
 ## Gamepad UI (GitHub #57)
 - **With WoW Forever's gamepad interface on, Blizzard's menus, dialogs, map and chat opened from add-on code taint

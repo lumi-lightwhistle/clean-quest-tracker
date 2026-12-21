@@ -369,6 +369,15 @@ local function Run()
 	local heading = G.Labels(zone.HeaderButton)
 	check("C21 on a zone heading: A only; on an item: A Use", heading.PAD1 == "Collapse" and heading.PAD4 == nil
 		and heading.PAD3 == nil and G.Labels(item).PAD1 == "Use")
+	local locale, collapse, expand = Q.locale, CONTEXT_ACTION_LABEL_COLLAPSE, CONTEXT_ACTION_LABEL_EXPAND
+	Stub(Q, "locale", "deDE")
+	Stub(_G, "CONTEXT_ACTION_LABEL_COLLAPSE", "Ausblenden")
+	Stub(_G, "CONTEXT_ACTION_LABEL_EXPAND", "Erweitern")
+	Stub(Q.db.collapsed, zone.qcZone, true)
+	check("C21a zone and tracker prompts use the game's labels for the right action",
+		G.Labels(zone.HeaderButton).PAD1 == "Erweitern" and G.Labels(header).PAD1 == "Ausblenden")
+	Q.db.collapsed[zone.qcZone], Q.locale = nil, locale
+	CONTEXT_ACTION_LABEL_COLLAPSE, CONTEXT_ACTION_LABEL_EXPAND = collapse, expand
 	Stub(T, "SearchActive", function()
 		return true
 	end)

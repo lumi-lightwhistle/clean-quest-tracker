@@ -12,6 +12,8 @@
 ## OptionalDeps: Blizzard_ObjectiveTracker, Spoken, Spoken_Quests
 
 Core\Core.lua
+Core\ZoneNames.lua
+Core\Locale.lua
 Tracker\Progress.lua
 Tracker\Party.lua
 Tracker\Tracker.lua

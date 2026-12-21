@@ -14,6 +14,7 @@
 local Q = CleanQuestTracker
 local T = Q and Q.Tracker
 local I = T and T._internal
+local ZoneLabel = Q and Q.ZoneLabel or tostring
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Results
@@ -79,7 +80,7 @@ local function WatchInOrder(list)
 	end
 end
 
--- Zone headings ("Z:Westfall") and quest IDs as drawn, top to bottom.
+-- Zone keys and quest IDs as drawn, top to bottom. Show labels in chat but check identity by key.
 local function DrawnRows()
 	local rows = {}
 	T.module:EnumerateActiveBlocks(function(block)
@@ -102,13 +103,14 @@ local function Drawn()
 end
 
 local function ZonesDrawn()
-	local out = {}
+	local out, first = {}, nil
 	for _, row in ipairs(DrawnRows()) do
 		if row.zone then
-			out[#out + 1] = row.zone
+			first = first or row.zone
+			out[#out + 1] = ZoneLabel(row.zone)
 		end
 	end
-	return table.concat(out, ",")
+	return table.concat(out, ","), first
 end
 
 local function ZoneDrawn(name)
@@ -322,7 +324,7 @@ local function AddZoneCheck()
 				expected[id] = nil
 			end
 			Check("L10a untrack only this zone and hide its heading", changed == #ids and Same(expected, WatchSet())
-				and not ZoneDrawn(name), name)
+				and not ZoneDrawn(name), ZoneLabel(name))
 			Q.db.showUntracked = true
 			T.MarkDirty(true)
 		end
@@ -330,15 +332,15 @@ local function AddZoneCheck()
 	end)
 	Add(function()
 		if name then
-			Check("L10b Show untracked quests brings the heading back", ZoneDrawn(name), name)
+			Check("L10b Show untracked quests brings the heading back", ZoneDrawn(name), ZoneLabel(name))
 			changed = T.TrackZone(name)
 		end
 		Next()
 	end)
 	Add(function()
 		if name then
-			Check("L10c Track zone restores the original set", changed == #ids and Same(before, WatchSet()), name)
-			Say("Checked zone actions in " .. name .. " (" .. #ids .. " quests)")
+			Check("L10c Track zone restores the original set", changed == #ids and Same(before, WatchSet()), ZoneLabel(name))
+			Say("Checked zone actions in " .. ZoneLabel(name) .. " (" .. #ids .. " quests)")
 		end
 		Next(0.1)
 	end)
@@ -361,7 +363,7 @@ local function AddLimitCheck()
 					expected[other[index]] = true
 				end
 				local added = T.TrackZone(zone)
-				Check("L10d at the limit: count and first quests match", added == room and Same(expected, WatchSet()), zone)
+				Check("L10d at the limit: count and first quests match", added == room and Same(expected, WatchSet()), ZoneLabel(zone))
 				return Next()
 			end
 		end
@@ -391,12 +393,12 @@ local function Build()
 		Next()
 	end)
 	Add(function()
-		local zones = ZonesDrawn()
+		local zones, first = ZonesDrawn()
 		here = T.CurrentZone()
 		hereFirst = zonesOn and db.currentFirst and here
-		Say("zones drawn: " .. zones .. " | you are in: " .. tostring(here))
+		Say("zones drawn: " .. zones .. " | you are in: " .. tostring(ZoneLabel(here)))
 		if hereFirst then
-			Check("L1 current zone drawn first", (zones .. ","):sub(1, #here + 1) == here .. ",", zones)
+			Check("L1 current zone drawn first", first == here, zones)
 		else
 			Say("L1 skipped: needs zones on, your zone first on, and a tracked quest in this zone")
 		end
@@ -570,9 +572,9 @@ local function Build()
 		Next(0.6)
 	end)
 	Add(function()
-		local zones = ZonesDrawn()
+		local zones, first = ZonesDrawn()
 		if hereFirst then
-			Check("L6 bottom mode: zone order holds", (zones .. ","):sub(1, #here + 1) == here .. ",", zones)
+			Check("L6 bottom mode: zone order holds", first == here, zones)
 		else
 			Say("L6 skipped: needs zones on, your zone first on, and a tracked quest in this zone")
 		end

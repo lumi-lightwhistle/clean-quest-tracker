@@ -87,4 +87,11 @@ check("W14 nothing was drawn and now it can be read: redraw", T.SignatureChanged
 T.TakeSignature()
 check("W14b after that redraw: no redraw", T.SignatureChanged() == false)
 
+WOW.secret[2], WOW.secret[3] = true, true
+T.TakeSignature()
+WOW.complete[2], WOW.complete[3] = false, true
+check("W15 restricted watched and untracked IDs are skipped", T.SignatureChanged() == false)
+WOW.secret[2], WOW.secret[3] = nil, nil
+check("W16 readable IDs rejoin the signature", T.SignatureChanged() == true)
+
 db.showUntracked, db.superFocus, db.focusQuest = saved.showUntracked, saved.superFocus, saved.focusQuest

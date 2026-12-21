@@ -209,6 +209,15 @@ local function Run()
 	WOW.Fire("PLAYER_REGEN_DISABLED")
 	check("P17 combat starting closes the popup", not Shown())
 
+	local locale, cancel = Q.locale, CANCEL
+	Stub(Q, "locale", "deDE")
+	Stub(_G, "CANCEL", "Abbrechen")
+	handle = F.Confirm(owner, "?", "OK", function() end)
+	check("P14a a localized question still puts Cancel first", handle and handle[1].text == "Abbrechen"
+		and handle[1].onClick == nil)
+	F.ClosePopup()
+	Q.locale, CANCEL = locale, cancel
+
 	local zone = CreateFrame("Frame")
 	zone.qcZone = "Westfall"
 	Stub(WOW, "log", { { isHeader = true, title = zone.qcZone }, { questID = 1 }, { questID = 2 } })

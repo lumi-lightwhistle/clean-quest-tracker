@@ -30,7 +30,7 @@ local function Drawn()
 	local groups = Group(Collect())
 	local out = {}
 	for _, group in ipairs(groups) do
-		out[#out + 1] = group.name .. ":" .. ids(group.quests)
+		out[#out + 1] = group.label .. ":" .. ids(group.quests)
 	end
 	return table.concat(out, " | ")
 end
@@ -105,7 +105,7 @@ for index, entry in ipairs(WOW.log) do
 	end
 end
 Collect()
-check("F8 zone memory dropped when the quest leaves the log", db.zoneOf[6] == nil and db.zoneOf[1] == "Westfall")
+check("F8 zone memory dropped when the quest leaves the log", db.zoneOf[6] == nil and db.zoneOf[1] == Q.ZoneKey("Westfall"))
 
 wipe(I.Ranks())
 wipe(I.goneAt)

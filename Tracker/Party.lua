@@ -253,14 +253,15 @@ end
 -- /cqt party: what every source reports for each tracked quest and party member, to see which one the client answers.
 function P.Report()
 	if not IsInGroup() or GetNumSubgroupMembers() == 0 then
-		Q.Print("You're not in a party.")
+		Q.Print(Q.Text("ERR_NOT_IN_GROUP", "You're not in a party."))
 		return
 	end
 	local function Show(value)
 		if value == "secret" then
 			return "|cffff8040hidden|r"
 		end
-		return value and "|cff20ff20yes|r" or "|cff808080no|r"
+		return value and ("|cff20ff20" .. Q.Text("YES", "yes") .. "|r")
+			or ("|cff808080" .. Q.Text("NO", "no") .. "|r")
 	end
 	Q.Print(("Party check (setting %s). Sources: old API / new API / tooltip data / Questie%s."):format(
 		Q.db.party and "on" or "OFF",
@@ -296,8 +297,9 @@ function P.Report()
 			else
 				badge = (block.qcBadge and block.qcBadge:IsVisible()) and "badge shown" or "no badge"
 			end
+			local title = Q.Tracker.QuestName(questID)
 			print(("  %s [%s]: %s"):format(
-				C_QuestLog.GetTitleForQuestID(questID) or questID,
+				title ~= "" and title or questID,
 				badge,
 				table.concat(parts, ", ")
 			))
@@ -332,7 +334,7 @@ end
 
 local function Label(count)
 	if Q.db.partyStyle == "text" then
-		return ("[%d %s]"):format(count, PARTY and PARTY:lower() or "party")
+		return ("[%d %s]"):format(count, Q.Text("PARTY", "party"))
 	end
 	return tostring(count)
 end
@@ -488,30 +490,38 @@ local function Listed(member, guids)
 	return unreadable
 end
 
--- The objective names from your own quest log ("Smotts' Chest"), to label a member's counts. Questie sends only the
--- counts, in the same order as the log.
-local function ObjectiveNames(questID)
-	local names = {}
-	local ok, objectives = pcall(C_QuestLog.GetQuestObjectives, questID)
-	if ok and type(objectives) == "table" then
-		for index, objective in ipairs(objectives) do
-			local text = type(objective) == "table" and Readable(objective.text)
-			if type(text) == "string" then
-				-- "0/1 Smotts' Chest" or "Smotts' Chest: 0/1" -> "Smotts' Chest"
-				text = text:gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
-				names[index] = text ~= "" and text or nil
-			end
-		end
+-- Questie sends counts, in log order. Substitute them in the game's own line. The count can go at the start
+-- (English), at the end (German), or in the middle (French kill objectives).
+function P.ProgressText(index, own, member)
+	local have, need = tonumber(Readable(member.fulfilled)), tonumber(Readable(member.required))
+	local finished = Readable(member.finished) or (have and need and have >= need)
+	local label = Q.Readable(own) and type(own) == "table" and Readable(own.text)
+	if type(label) == "string" and not (have and need) then
+		-- Don't show your own count for a party member whose count is unknown.
+		-- French puts a non-breaking space before the colon. Strip complete characters only.
+		label = label:gsub("\194\160", " "):gsub("\226\128\175", " ")
+		label = Q.Trim(label:gsub("[ \t]*:?[ \t]*%d+[ \t]*/[ \t]*%d+[ \t]*", " ", 1))
 	end
-	return names
+	if type(label) ~= "string" or label == "" then
+		label = ("%s %d"):format(Q.Text("OBJECTIVES_LABEL", "Objective"), index)
+	end
+	if have and need then
+		-- Match only between digits so the separator keeps whole UTF-8 non-breaking spaces.
+		local space = "[ \t\194\160\226\128\175]*"
+		local text, replaced = label:gsub("%d+(" .. space .. "/" .. space .. ")%d+", function(separator)
+			return have .. separator .. need
+		end, 1)
+		return replaced > 0 and text or ("%d/%d %s"):format(have, need, label), finished
+	end
+	return label .. (finished and "" or (" (" .. Q.Text("INCOMPLETE", "not done") .. ")")), finished
 end
 
 -- A member's name in their class colour, then their progress on each objective as Questie reports it, laid out like
 -- the game's own party-progress lines. Without Questie data the name stands alone, with a note when `nearbyNote` says
 -- the game's own list would show them once they come close.
-local function AddMemberProgress(member, questID, names, nearbyNote)
+local function AddMemberProgress(member, questID, own, nearbyNote)
 	local color = ClassColor(member.class) or HIGHLIGHT_FONT_COLOR
-	GameTooltip:AddLine(member.name or UNKNOWN or "Unknown", color.r, color.g, color.b)
+	GameTooltip:AddLine(member.name or Q.Text("UNKNOWN", "Unknown"), color.r, color.g, color.b)
 	local objectives = QuestieObjectives(questID, member)
 	if not objectives then
 		if nearbyNote then
@@ -529,22 +539,14 @@ local function AddMemberProgress(member, questID, names, nearbyNote)
 	local done = Q.CompleteColor()
 	for _, index in ipairs(indexes) do
 		local objective = objectives[index]
-		if type(objective) == "table" then
-			local have, need = tonumber(objective.fulfilled), tonumber(objective.required)
-			local finished = objective.finished or (have and need and have >= need)
-			local label = names[index] or ("Objective %d"):format(index)
-			local text
-			if have and need then
-				text = ("  - %d/%d %s"):format(have, need, label)
-			else
-				text = ("  - %s%s"):format(label, finished and "" or " (not done)")
-			end
+		if Q.Readable(objective) and type(objective) == "table" then
+			local text, finished = P.ProgressText(index, own[index], objective)
 			local tint = finished and done or HIGHLIGHT_FONT_COLOR
-			GameTooltip:AddLine(text, tint.r, tint.g, tint.b)
+			GameTooltip:AddLine("  - " .. text, tint.r, tint.g, tint.b)
 		end
 	end
 	if #indexes == 0 then
-		GameTooltip:AddLine("  - " .. (QUEST_WATCH_QUEST_READY or "Ready for turn-in"), done.r, done.g, done.b)
+		GameTooltip:AddLine("  - " .. Q.Text("QUEST_WATCH_QUEST_READY", "Ready for turn-in"), done.r, done.g, done.b)
 	end
 end
 
@@ -555,13 +557,18 @@ end
 local function ShowTooltip(badge)
 	local questID, members, size = badge.questID, badge.members, badge.size
 	local missing = Missing(members)
-	local summary = ("Shared with %d of %d party members"):format(#members, size)
+	local onQuest = Q.Text("QUEST_PROGRESS_TOOLTIP_QUEST_ON_QUEST")
+	local summary = onQuest and ("%s: %d/%d"):format(onQuest, #members, size)
+		or ("Shared with %d of %d party members"):format(#members, size)
 	GameTooltip:SetOwner(badge, Q.Frame.TooltipAnchor())
 	local native = false
 	if GameTooltip.SetQuestPartyProgress then
 		native = pcall(GameTooltip.SetQuestPartyProgress, GameTooltip, questID) and GameTooltip:NumLines() > 0
 	end
-	local names = ObjectiveNames(questID)
+	local ok, own = pcall(C_QuestLog.GetQuestObjectives, questID)
+	if not ok or not Q.Readable(own) or type(own) ~= "table" then
+		own = {}
+	end
 	if native then
 		RecolorNames(members)
 		-- The game lists only members close by; anyone else on the quest is added with Questie's copy of their progress.
@@ -572,23 +579,24 @@ local function ShowTooltip(badge)
 		end
 		for _, member in ipairs(members) do
 			if not Listed(member, guids) then
-				AddMemberProgress(member, questID, names, true)
+				AddMemberProgress(member, questID, own, true)
 			end
 		end
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(summary, FULL.r, FULL.g, FULL.b)
 	else
-		GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(questID) or "", FULL.r, FULL.g, FULL.b)
+		GameTooltip:SetText(Q.Tracker.QuestName(questID), FULL.r, FULL.g, FULL.b)
 		GameTooltip:AddLine(summary, 1, 1, 1)
 		for _, member in ipairs(members) do
-			AddMemberProgress(member, questID, names, false)
+			AddMemberProgress(member, questID, own, false)
 		end
 	end
 	if #missing > 0 then
-		GameTooltip:AddLine(("Not on this quest: %s"):format(table.concat(missing, ", ")), GREY.r, GREY.g, GREY.b, true)
+		local label = Q.Text("QUEST_PROGRESS_TOOLTIP_NOT_ON_QUEST", "Not on this quest")
+		GameTooltip:AddLine(label .. ": " .. table.concat(missing, ", "), GREY.r, GREY.g, GREY.b, true)
 	end
 	if CanShare(questID, missing) then
-		GameTooltip:AddLine("Click to share this quest with them", 0.1, 1, 0.1)
+		GameTooltip:AddLine(Q.Text("SHARE_QUEST", "Click to share this quest with them"), 0.1, 1, 0.1)
 	end
 	GameTooltip:Show()
 end

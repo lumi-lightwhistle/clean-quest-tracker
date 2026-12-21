@@ -116,6 +116,18 @@ Quest item buttons, map pins and the right-click menu work as they do in Blizzar
 
 Hover the tracker's header and click the **cog**, or type `/cqt`, to open settings. Hover a setting to see the part of the list it changes, shaded in gold. Settings that don't apply right now are greyed out and say why.
 
+**General → Language** follows WoW's text language by default. Choose another language for zone and quest category
+headings, or choose **Automatic** to follow the client again. The zone menu, tracker messages, theme samples and
+zone search use the displayed names. Your folds, current zone and tracked quests stay the same.
+
+The choices cover English, German, French, both Spanish locales, Brazilian Portuguese, Russian, Korean, and Simplified
+and Traditional Chinese. Zone names come from Blizzard's [Forever data](https://wago.tools/db2/AreaTable?build=1.60.1.71542).
+When places share a name, the tracker uses the area indicated by WoW's quest log heading. This works for new
+quests without a list of quest IDs. If the area is unclear, the tracker keeps the log wording unless every
+matching place shares the same translation.
+Quest titles and objectives always come from WoW.
+Common buttons and menus use the client's own terms. Some add-on settings and help text remain in English.
+
 Shift-click a quest to link it in chat. Right-click it for the quest menu, including Stop tracking. Right-click a
 zone heading to track or untrack the zone's visible quests. Right-click the Quests bar for a quick menu: Show untracked quests, Lock position and size, and Settings.
 

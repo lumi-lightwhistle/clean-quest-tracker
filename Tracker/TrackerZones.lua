@@ -91,12 +91,14 @@ function T.StyleZone(block, group)
 	block.qcZone = group.name
 	-- "3/12" is wider than a plain count.
 	block:AdjustRightEdgeOffset(-ZONE_COUNT_WIDTH - (searching and 16 or 0))
-	Q.Font(block.HeaderText, math.max(db.zoneSize, db.fontSize + 1))
-	block:SetHeader(db.searchZones and T.MarkSearch(group.name) or group.name)
+	block:SetHeader(db.searchZones and T.MarkSearch(group.label) or group.label)
+	-- Changing scripts can switch the font and reset its height. Size the new text, then measure it.
+	Q.ZoneFont(block.HeaderText, math.max(db.zoneSize, db.fontSize + 1))
+	local height = block.HeaderText:GetHeight()
 	local zoneColor = Q.Color("colorZone")
 	local color = block.isHighlighted and zoneColor.reverse or zoneColor
 	block.qcRule:SetColorTexture(zoneColor.r, zoneColor.g, zoneColor.b, RULE_ALPHA)
-	block.height = block.height + 7
+	block.height = height + 7
 
 	block.qcChevron:ClearAllPoints()
 	block.qcChevron:SetPoint("RIGHT", block.HeaderText, "LEFT", -4, 0)
@@ -105,7 +107,7 @@ function T.StyleZone(block, group)
 	T.PaintZone(block, color)
 
 	block.qcCount:ClearAllPoints()
-	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -(block.HeaderText:GetHeight() / 2))
+	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -(height / 2))
 	if searching and group.total then
 		block.qcCount:SetFormattedText("%d/%d", #group.quests, group.total)
 	else
@@ -128,9 +130,10 @@ end
 -- zone events only, so a redraw for any other reason (a quest completing, an objective ticking) never re-sorts zones.
 local places = {}
 
-local function Name(value)
-	if Q.Readable(value) and type(value) == "string" and value ~= "" then
-		return value
+local function ZoneText(get)
+	if get then
+		local ok, value = pcall(get)
+		return ok and Q.ReadText(value)
 	end
 end
 
@@ -147,11 +150,11 @@ local function ZoneMapName()
 		end
 		local info
 		ok, info = pcall(C_Map.GetMapInfo, mapID)
-		if not ok or not info or not Q.Readable(info.mapType) or not info.mapType then
+		if not ok or not Q.Readable(info) or not info or not Q.Readable(info.mapType) or not info.mapType then
 			return nil
 		end
 		if info.mapType == zoneType then
-			return Name(info.name)
+			return Q.ReadText(info.name)
 		elseif info.mapType < zoneType then
 			return nil -- climbed past the zone to a continent
 		end
@@ -163,12 +166,12 @@ end
 -- Reads where you are again. Returns true when any of the names changed. During a loading screen the game has no zone
 -- yet; the last place is kept.
 function T.ReadWhere()
-	local real = Name(GetRealZoneText and GetRealZoneText())
+	local real = ZoneText(GetRealZoneText)
 	if not real then
 		return false
 	end
 	local fresh = { real }
-	for _, extra in ipairs({ ZoneMapName() or false, Name(GetZoneText and GetZoneText()) or false }) do
+	for _, extra in ipairs({ ZoneMapName() or false, ZoneText(GetZoneText) or false }) do
 		if extra and extra ~= real then
 			fresh[#fresh + 1] = extra
 		end
@@ -188,8 +191,9 @@ function T.CurrentZone(names)
 		T.ReadWhere()
 	end
 	for _, place in ipairs(places) do
+		local key = Q.ZoneKey(place)
 		for _, name in ipairs(names or T.zoneNames or {}) do
-			if name == place then
+			if name == place or name == key then
 				return name
 			end
 		end
@@ -233,6 +237,14 @@ function T.ToggleZone(name)
 	end
 end
 
+-- Leave enough room for a translated action in a narrow popup.
+function T.WatchLimitLabel(label)
+	if Q.locale and Q.locale ~= "enUS" then
+		return ("%s (%d/%d)"):format(label, T.MAX_WATCHES, T.MAX_WATCHES)
+	end
+	return ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+end
+
 -- WoW puts new watches first. Take the first quests that fit and add them backwards for quest log order.
 -- Both watch APIs return whether the quest changed. Report that count when only part of the zone changed.
 function T.TrackZone(name)
@@ -245,9 +257,12 @@ function T.TrackZone(name)
 		end
 	end
 	if added < #untracked then
-		local message = ("Tracked %d of %d quests in %s."):format(added, #untracked, name)
+		local label = Q.ZoneLabel(name)
+		local action = Q.Text("QUEST_LOG_TRACK_ALL")
+		local message = action and ("%s · %s · %d/%d"):format(label, action, added, #untracked)
+			or ("Tracked %d of %d quests in %s."):format(added, #untracked, label)
 		if C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES then
-			message = message .. (" The game tracks %d quests at most."):format(T.MAX_WATCHES)
+			message = message .. " " .. Q.Text("OBJECTIVES_WATCH_TOO_MANY", ("The game tracks %d quests at most."):format(T.MAX_WATCHES))
 		end
 		Q.Print(message)
 	end
@@ -270,7 +285,10 @@ function T.UntrackZone(name)
 		end
 	end
 	if removed < #tracked then
-		Q.Print(("Untracked %d of %d quests in %s."):format(removed, #tracked, name))
+		local label = Q.ZoneLabel(name)
+		local action = Q.Text("QUEST_LOG_UNTRACK_ALL")
+		Q.Print(action and ("%s · %s · %d/%d"):format(label, action, removed, #tracked)
+			or ("Untracked %d of %d quests in %s."):format(removed, #tracked, label))
 	end
 	return removed
 end
@@ -284,13 +302,13 @@ function T.OpenZoneMenu(block)
 		return
 	end
 	Q.Frame.OpenMenu(block, function(_, root)
-		root:CreateTitle(zone)
+		root:CreateTitle(Q.ZoneLabel(zone))
 		if #untracked > 0 then
 			-- As in the quest menu: at the game's maximum the entry says so and is greyed out.
 			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
-			local label = "Track zone"
+			local label = Q.Text("QUEST_LOG_TRACK_ALL", "Track zone")
 			if full then
-				label = ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+				label = T.WatchLimitLabel(label)
 			end
 			local track = root:CreateButton(label, function()
 				T.TrackZone(zone)
@@ -300,7 +318,7 @@ function T.OpenZoneMenu(block)
 			end
 		end
 		if untrack then
-			root:CreateButton("Untrack zone", function()
+			root:CreateButton(Q.Text("QUEST_LOG_UNTRACK_ALL", "Untrack zone"), function()
 				T.UntrackZone(zone)
 			end)
 		end

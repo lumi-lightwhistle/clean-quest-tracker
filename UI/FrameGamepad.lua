@@ -467,6 +467,11 @@ local function CanUntrack(block)
 	return not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch()
 end
 
+local function FoldLabel(folded)
+	return folded and Q.Text("CONTEXT_ACTION_LABEL_EXPAND", "Expand")
+		or Q.Text("CONTEXT_ACTION_LABEL_COLLAPSE", "Collapse")
+end
+
 -- What A, Y, X and B do on the button the cursor is on: a label for the prompts each, and for Y and X (which the
 -- frame catches itself, OnPadButton) what to run. A is the gamepad UI's own click; B always leaves.
 local function Actions(button)
@@ -477,7 +482,7 @@ local function Actions(button)
 	elseif row and row.kind == "zone" then
 		-- Not while searching: every zone is open then, and a click on a heading does nothing.
 		if not T.SearchActive() then
-			actions.PAD1 = { label = Q.db.collapsed[row.block.qcZone] and "Expand" or "Collapse" }
+			actions.PAD1 = { label = FoldLabel(Q.db.collapsed[row.block.qcZone]) }
 		end
 	elseif row then
 		local block, questID = row.block, row.block.id
@@ -512,7 +517,7 @@ local function Actions(button)
 			end
 		end
 	elseif button and button == Parts().header then
-		actions.PAD1 = { label = Q.db.minimized and "Expand" or "Collapse" }
+		actions.PAD1 = { label = FoldLabel(Q.db.minimized) }
 	else
 		actions.PAD1 = { label = ACTION_LABEL_SELECT or "Select" }
 	end

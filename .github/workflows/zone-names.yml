@@ -1,0 +1,76 @@
+name: Update zone names
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check translations and run tests without opening a pull request
+        type: boolean
+        default: true
+
+concurrency:
+  group: update-zone-names
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    if: github.repository == 'lumi-lightwhistle/clean-quest-tracker' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Fetch and check all ten Forever locales
+        id: names
+        run: |
+          python tools/zone_names.py
+          if git diff --quiet -- Core/ZoneNames.lua; then
+            echo 'No zone name changes.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            git diff --stat -- Core/ZoneNames.lua >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate the generated file and tracker
+        if: steps.names.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          python -m unittest discover -s tests -p test_zone_names.py
+          python tools/luacheck.py Core/ZoneNames.lua
+          python tools/repomap.py
+          git diff --check
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1
+          lua5.1 tests/run.lua
+      - name: Open or update the zone translations pull request
+        if: steps.names.outputs.changed == 'true' && !inputs.dry_run
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          base: main
+          branch: automation/zone-names
+          add-paths: |
+            Core/ZoneNames.lua
+            docs/REPOMAP.md
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          commit-message: 'fix: Refresh zone names from WoW Forever'
+          title: 'fix: Update zone names from Blizzard in all ten supported languages'
+          body: |
+            ## What changed
+
+            Updated the bundled headings from [Blizzard's Forever data on Wago](https://wago.tools/db2/AreaTable).
+            The first line of the file identifies the build. Check new names and shared area IDs before merging.
+
+            ## How it was tested
+
+            - [x] Checked the ten language exports and ran the generator tests.
+            - [x] Checked Lua syntax and ran the offline tracker tests.
+            - [ ] Tested in game. Please verify changed headings in Automatic and an override language.
+            - [ ] Reviewed the data changes and any new aliases.
