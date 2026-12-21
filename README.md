@@ -16,8 +16,6 @@ For WoW Forever. Works best with Questie.
 
 ![Your zone always comes first. Quests are grouped by zone, and the list re-sorts itself as you travel. A right-click on a zone untracks all of it.](docs/readme/zones.webp)
 
-![See the quests you're not tracking. The game only lists the quests you track. One click shows the rest, in blue. Then a right-click on the zone tracks them all again.](docs/readme/untracked.webp)
-
 ![Find a quest in seconds. Type part of its name, or of what it asks for: the list shrinks to the matches, and closed zones with a match open by themselves.](docs/readme/search.webp)
 
 ![Make it yours. Every size, gap and edge has its own setting: background and border, quest text, quest spacing, quest indent, icon size, corner flourishes.](docs/readme/looks.webp)
