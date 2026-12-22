@@ -1,6 +1,6 @@
-* text=auto
-*.lua text eol=lf
-*.toc text eol=lf
-*.md text eol=lf
+# Text files are LF in git and on disk. A checkout made before this line keeps CRLF in files it hasn't touched since;
+# the tools ignore that difference.
+* text=auto eol=lf
 *.tga binary
-*.zip binary
+*.webp binary
+*.png binary

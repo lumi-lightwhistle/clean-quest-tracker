@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from img import read_tga, render, seg_dist, write_png, write_tga  # noqa: E402
 
-ROOT = os.path.join(os.path.dirname(__file__), "..", "CleanQuestTracker", "Media")
+ROOT = os.path.join(os.path.dirname(__file__), "..", "Media")
 
 # Ring centre and radius, ring thickness, and the handle (a round-capped stroke out to the bottom-right).
 CX, CY, R, RING = 0.42, 0.42, 0.25, 0.115

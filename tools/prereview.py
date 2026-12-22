@@ -1,24 +1,27 @@
-"""Mechanical checks to run before a commit (the first step of the pre-commit-review skill).
+"""Every check that needs no game. Run it before a commit; CI runs the same thing on every pull request.
 
-Usage: python tools/prereview.py          checks the files changed since HEAD (staged, unstaged and new); when nothing is
-                                          changed (the work is already committed) it checks every Lua file
-       python tools/prereview.py --all    checks every Lua file
+Usage: python tools/prereview.py          about two seconds
+       python tools/prereview.py --ci     the same, but a check that can't run here is a failure and not a skip
 
-What it checks, and why a person or a reviewer agent still has to read the rest:
-  1. Syntax        tools/luacheck.py on each Lua file.
-  2. Load order    every Lua file is listed in the .toc and every .toc entry exists (CI does the same).
+  1. Lua           every file compiles in Lua 5.1, and the add-on uses only known global names (tools/check_lua.py).
+  2. Load order    every Lua file is listed in the .toc and every .toc entry exists.
   3. Dead settings keys in Q.defaults (Core/Core.lua) that no other line of Lua reads.
   4. Highlight keys `hl = "x"` in the settings pages that nothing handles (a hover would shade nothing).
   5. Stale words   page names or phrases that older versions used, left in Lua comments or text.
-  6. Offline tests tests/run.lua through tools/runtests.py, when this machine has Lua 5.1 (or the lupa package);
-                   skipped with a note when it has neither. CI always runs them.
-The unread-settings check is a heuristic: a key named only in a comment counts as read. It cannot judge design,
-duplication or whether a comment is still true; that is the reviewer's job.
+  6. Docs          every file the docs, skills and workflows name by its path (`docs/testing.md`) exists.
+  7. Offline tests tests/run.lua, every suite listed there, and the checks the tools have of themselves.
+Lua and the offline tests need Lua 5.1 (pip install lupa). The unread-settings check is a heuristic: a key named only in
+a comment counts as read. None of this can judge design, duplication or whether a comment is still true; that is the
+reviewer's job.
 """
 import re
 import subprocess
 import sys
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import check_lua
 
 ROOT = Path(__file__).resolve().parent.parent
 STALE = {
@@ -41,51 +44,30 @@ NO_SHADE_KEYS = {"anim"}
 
 
 def run(*args):
-    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 
 
-def all_files():
-    """Every Lua file git knows about (tracked, or new and not ignored): never build output or copies."""
-    names = set(run("git", "ls-files", "*.lua").splitlines())
-    names |= set(run("git", "ls-files", "--others", "--exclude-standard", "*.lua").splitlines())
-    return sorted(n for n in names if (ROOT / n).exists())
-
-
-def lua_files(everything):
-    if everything:
-        return all_files()
-    names = set(run("git", "diff", "--name-only", "HEAD").splitlines())
-    names |= set(run("git", "ls-files", "--others", "--exclude-standard").splitlines())
-    changed = sorted(n for n in names if n.endswith(".lua") and (ROOT / n).exists())
-    return changed or all_files()
-
-
-def check_syntax(files):
-    bad = []
-    for name in files:
-        out = subprocess.run([sys.executable, "tools/luacheck.py", name], cwd=ROOT, capture_output=True, text=True)
-        text = (out.stdout + out.stderr).strip()
-        if out.returncode != 0 or not text.endswith("OK"):
-            bad.append(f"{name}: {text.splitlines()[-1] if text else 'no output'}")
-    return bad
+def check_syntax():
+    """Returns (problems, note). A note means this machine has no Lua 5.1."""
+    problems = check_lua.check(check_lua.lua_files(), set(check_lua.toc_files()), check_lua.allowed())
+    return (problems, None) if problems is not None else ([], "skipped: no Lua 5.1 here (pip install lupa)")
 
 
 def check_toc():
-    toc = (ROOT / "CleanQuestTracker.toc").read_text(encoding="utf-8").splitlines()
-    listed = {line.strip().replace("\\", "/") for line in toc if line.strip().endswith(".lua")}
-    # Same rule as CI: every Lua file of the add-on (not tools/, tests/ or Dev/) belongs in the .toc.
-    on_disk = {n for n in all_files() if not n.startswith(NOT_ADDON)}
+    """Every Lua file of the add-on (not tools/, tests/ or Dev/) is in the .toc, and the other way round."""
+    listed = set(check_lua.toc_files())
+    on_disk = {n for n in check_lua.lua_files() if not n.startswith(NOT_ADDON)}
     problems = [f"not in the .toc: {n}" for n in sorted(on_disk - listed)]
     problems += [f".toc lists a missing file: {n}" for n in sorted(listed - on_disk)]
     return problems
 
 
 def all_lua_text():
-    return {n: (ROOT / n).read_text(encoding="utf-8", errors="replace") for n in all_files()}
+    return {n: (ROOT / n).read_text(encoding="utf-8", errors="replace") for n in check_lua.lua_files()}
 
 
 def check_dead_settings(texts):
-    core = texts["Core/Core.lua"]
+    core = texts.get("Core/Core.lua", "")
     block = re.search(r"Q\.defaults = \{(.*?)\n\}", core, re.S)
     keys = re.findall(r"^\t([A-Za-z_][A-Za-z0-9_]*) = ", block.group(1), re.M) if block else []
     problems = []
@@ -101,6 +83,7 @@ def check_dead_settings(texts):
 
 
 def check_highlight_keys(texts):
+    texts = defaultdict(str, texts)  # a renamed file reads as empty, so its keys are reported
     pages = texts["UI/OptionsPages.lua"]
     wanted = set(re.findall(r'hl = "(\w+)"', pages)) | set(re.findall(r'SetHighlight\("(\w+)"\)', texts["UI/Options.lua"]))
     handled = set(re.findall(r"SHADERS\.(\w+)\s*=|function SHADERS\.(\w+)\(", texts["Tracker/TrackerHighlight.lua"]))
@@ -124,7 +107,7 @@ def check_stale(texts):
 
 
 def check_suites():
-    """Every tests/test_*.lua is listed in SUITES in tests/run.lua, so none is silently left out (CI checks it too)."""
+    """Every tests/test_*.lua is listed in SUITES in tests/run.lua, so none is silently left out."""
     runner = (ROOT / "tests" / "run.lua").read_text(encoding="utf-8")
     listed = set(re.findall(r'"(test_\w+\.lua)"', re.search(r"local SUITES = \{(.*?)\}", runner).group(1)))
     on_disk = {p.name for p in (ROOT / "tests").glob("test_*.lua")}
@@ -133,45 +116,73 @@ def check_suites():
     return problems
 
 
+def check_docs():
+    """Every file of this repository that the docs, skills and workflows name exists, spelled the same (Windows doesn't
+    care about capitals, Linux does). Dated decisions are left out: they describe their own day."""
+    named = re.compile(r"(?<![\w./\\-])(?:\.\./)*"
+                       r"((?:tools|tests|docs|Core|Tracker|UI|Media|Dev|\.github|\.claude)/[\w./-]*\w\.\w+)")
+    files = {n for n in run("git", "ls-files", "-co", "--exclude-standard").splitlines() if (ROOT / n).is_file()}
+    problems = []
+    for name in sorted(n for n in files if n.endswith((".md", ".yml"))):
+        if name == "CHANGELOG.md" or name.startswith("docs/decisions/"):
+            continue
+        for number, line in enumerate((ROOT / name).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            problems += [f"{name}:{number}: names {path}, which doesn't exist"
+                         for path in named.findall(line) if path not in files]
+    return problems
+
+
 def run_tests():
-    """Returns (problems, note). Exit code 77 from runtests.py means no Lua here: a skip, not a failure."""
-    out = subprocess.run([sys.executable, "tools/runtests.py"], cwd=ROOT, capture_output=True, text=True)
-    text = (out.stdout + out.stderr).strip()
-    if out.returncode == 77:
-        return [], "skipped: no Lua 5.1 on this machine (CI runs them; see docs/testing.md to run them here)"
-    lines = text.splitlines()
-    if out.returncode != 0:
-        return [line for line in lines if line.startswith(("FAIL", "ERROR"))] or lines[-5:] or ["tests failed"], None
-    return [], lines[-1] if lines else None
+    """Returns (problems, note): the add-on's offline tests, then each tool's test of itself, all at once."""
+    tools = ["release.py", "zipcheck.py", "sync_game.py", "check_lua.py", "repomap.py", "commit_gate.py"]
+    commands = [["tools/runtests.py"], ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"]]
+    commands += [["tools/" + tool, "--self-test"] for tool in tools]
+
+    def start(command):
+        return subprocess.run([sys.executable, *command], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace")
+
+    with ThreadPoolExecutor() as pool:
+        results = list(pool.map(start, commands))
+    problems, note = [], None
+    for command, out in zip(commands, results):
+        lines = (out.stdout + out.stderr).strip().splitlines()
+        if out.returncode == check_lua.NO_LUA:
+            if command == commands[0]:
+                note = "skipped: no Lua 5.1 here (docs/testing.md); CI runs them"
+        elif out.returncode != 0:
+            found = [line for line in lines if line.startswith(("FAIL", "ERROR"))]
+            if command[0] == "-m" or not found:  # unittest gives the reason below its FAIL line; a crash has none
+                found = lines[-30:]
+            problems += [f"{command[0].removeprefix('tools/')}: {line}" for line in found or ["failed"]]
+        elif command == commands[0]:
+            note = lines[-1]
+    return problems, note
 
 
 def main():
-    everything = "--all" in sys.argv
-    files = lua_files(everything)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    ci = "--ci" in sys.argv
     texts = all_lua_text()
+    lua_problems, lua_note = check_syntax()
     test_problems, test_note = run_tests()
     sections = [
-        ("Syntax", check_syntax(files)),
-        ("Load order (.toc)", check_toc()),
-        ("Settings nothing reads", check_dead_settings(texts)),
-        ("Highlight keys", check_highlight_keys(texts)),
-        ("Stale wording", check_stale(texts)),
-        ("Offline tests", check_suites() + test_problems),
+        ("Lua", lua_problems, lua_note),
+        ("Load order (.toc)", check_toc(), None),
+        ("Settings nothing reads", check_dead_settings(texts), None),
+        ("Highlight keys", check_highlight_keys(texts), None),
+        ("Stale wording", check_stale(texts), None),
+        ("Files the docs name", check_docs(), None),
+        ("Tests", check_suites() + test_problems, test_note),
     ]
-    print(f"Checked {len(files)} Lua file(s): {', '.join(files) or 'none changed'}\n")
     failed = 0
-    for title, problems in sections:
-        print(f"[{'ok' if not problems else 'FIX'}] {title}")
+    for title, problems, note in sections:
+        if ci and note and note.startswith("skipped"):
+            problems = problems + [note]
+        print(f"[{'FIX' if problems else 'ok'}] {title}" + (f" ({note})" if note and not problems else ""))
         for problem in problems:
             print(f"    - {problem}")
-        if title == "Offline tests" and test_note and not problems:
-            print(f"    ({test_note})")
         failed += len(problems)
-    # Keep docs/REPOMAP.md current (a note, not a failure: the file is generated).
-    stale_map = subprocess.run([sys.executable, "tools/repomap.py", "--check"], cwd=ROOT).returncode != 0
-    if stale_map:
-        subprocess.run([sys.executable, "tools/repomap.py"], cwd=ROOT)
-        print("    (docs/REPOMAP.md was out of date and has been rewritten: include it in the commit)")
     print(f"\n{failed} problem(s)")
     return 1 if failed else 0
 

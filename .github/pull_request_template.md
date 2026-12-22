@@ -1,11 +1,9 @@
 ## What changed
 
-<!-- Plain description. The PR title must look like `fix: party count wrong after /reload` (feat, fix, perf, refactor, docs, chore, ci, test). -->
+<!-- Plain description. The title is the changelog line players read: `fix: Party count wrong after /reload` (feat, fix, perf reach players; refactor, docs, chore, ci, test don't). More for players? List it here, one per line: `- feat: ...` -->
 
 ## How it was tested
 
-- [ ] Tested in game
-- [ ] `python tools/luacheck.py` passes on touched files
-- [ ] Offline tests pass (`python tools/runtests.py`, or left to CI); a test added and `/cqttest` run where `docs/testing.md` asks for them
-- [ ] `python tools/prereview.py` is clean, and the independent review (the `pre-commit-review` skill) was run
-- [ ] The title reads as a changelog line for players (see the `changelog` skill)
+- [ ] `python tools/prereview.py` is clean (or left to CI), with a new test where `docs/testing.md` asks for one
+- [ ] Tested in game, and how; `/cqttest` where `docs/testing.md` asks for it
+- [ ] Reviewed (the `pre-commit-review` skill, or a person)

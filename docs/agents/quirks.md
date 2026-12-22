@@ -146,7 +146,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/card_icons.py` and `tools/border.py`
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py` and `tools/border.py`
   use it.
 
 ## Look
@@ -157,6 +157,6 @@ line under the search box while typing). Style reference: EllesmereUI's Forever 
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.
 - Windows refuses to rename or delete a folder this session (or the app) is using.
-- No `luac` is installed; `tools/luacheck.py` is a structural check only. It cannot catch runtime errors.
+- No `luac` is installed: `tools/check_lua.py` compiles with the `lupa` package's Lua 5.1. It cannot catch runtime errors.
 - A folder named `undefined` can appear in the project root (a tool writing to an unset path). It is gitignored and
   safe to ignore; don't read it.
