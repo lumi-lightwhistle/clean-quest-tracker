@@ -5,7 +5,7 @@ Read this first, then open only the lines you need. `L123` is the line a section
 names with a dot or colon (`F.Layout`) are shared with other files, bare names are local to the file.
 Load order is the `.toc` order below.
 
-## Core/Core.lua (639 lines)
+## Core/Core.lua (640 lines)
 
 core namespace, saved settings, migration, compatibility and events. Design rule for the whole add-on: Blizzard's objective tracker is never modified. Clean Quest Tracker draws its own quest list from Blizzard's templates (Tracker.lua) inside its own frame...
 
@@ -55,13 +55,13 @@ The quest list: Clean Quest Tracker's own objective tracker module, built from B
 - **Module overrides (this instance only)** L1139: M:InitModule L1144, M:CanUpdate L1149, M:GetContextMenuParent L1153, M:AcquireFrame L1158, M:FreeBlock L1167, M:FreeUnusedTimerBars L1175, M:FreeUnusedProgressBars L1184, M:FreeUnusedRightEdgeFrames L1196, M:BeginLayout L1208, M:OnEvent L1232, M:OnBlockHeaderClick L1251, T._internal.ClickHeader L1286, M:OnBlockHeaderEnter L1290, M:OnBlockHeaderLeave L1317, M:OnFreeBlock L1328, M:QCObjectives L1353, M:QCQuest L1435, M:LayoutContents L1568
 - **Public** L1641: T.QuestOffset L1648, T.IsDirty L1656, T.MarkDirty L1661, T.Update L1672, T.Rebuild L1715, T.OnCombatEnded L1730, WantNativeHidden L1743, T.ApplyNativeVisibility L1747, T.Create L1780, container:IsCollapsed L1784, container:ForceExpand L1787, container:MarkDirty L1792
 
-## Tracker/TrackerZones.lua (420 lines)
+## Tracker/TrackerZones.lua (427 lines)
 
 zone heading rows (arrow, name, quest count and the line under it), which zone you're in, and the zone tools: folding a zone, focus on the current zone, and expand or collapse all. The list (Tracker.lua) lays out a heading row for each zone with...
 
-- **Zone heading rows** L15: SetChevron L21, ZoneParts L35, T.PaintZone L66, T.StyleZone L86
-- **Where you are** L125: ZoneText L133, ZoneMapName L141, T.ReadWhere L168, T.CurrentZone L189
-- **Zone tools: fold one zone, focus the current zone, expand or collapse all** L204: TurnZoneArrow L207, T.ToggleZone L220, Apply L226, T.WatchLimitLabel L241, T.TrackZone L250, CanUntrack L272, T.UntrackZone L276, T.OpenZoneMenu L297, T.FocusCurrentZone L330, T.ToggleFocus L337, T.AllExpanded L372, T.ToggleAll L382, T.OnZoneChanged L410
+- **Zone heading rows** L15: SetChevron L21, ZoneParts L35, T.PaintZone L69, T.StyleZone L89
+- **Where you are** L132: ZoneText L140, ZoneMapName L148, T.ReadWhere L175, T.CurrentZone L196
+- **Zone tools: fold one zone, focus the current zone, expand or collapse all** L211: TurnZoneArrow L214, T.ToggleZone L227, Apply L233, T.WatchLimitLabel L248, T.TrackZone L257, CanUntrack L279, T.UntrackZone L283, T.OpenZoneMenu L304, T.FocusCurrentZone L337, T.ToggleFocus L344, T.AllExpanded L379, T.ToggleAll L389, T.OnZoneChanged L417
 
 ## Tracker/TrackerPools.lua (162 lines)
 

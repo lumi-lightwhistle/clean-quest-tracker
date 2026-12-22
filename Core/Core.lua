@@ -620,6 +620,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		Q.Debounce("party-late", 1.5, Q.Refresh)
 	elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
 		Q.Frame.Apply()
+		Q.Refresh() -- the lines under zone headings are sized in screen pixels
 	elseif event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_ENTERING_WORLD" then
 		-- A new zone re-sorts the list (current zone first) and, in focus mode, opens the new zone instead.
 		Q.Tracker.OnZoneChanged()
