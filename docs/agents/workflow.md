@@ -1,28 +1,31 @@
 # Workflow, tools and cost
 
 ## Tools (`tools/`)
-- `luacheck.py <file.lua>`: structural Lua syntax check. Run on every file you touch.
-- `prereview.py`: syntax, `.toc` load order, settings nothing reads, unhandled highlight keys, stale wording, offline
-  tests; also rewrites `docs/REPOMAP.md` if it is out of date (include that file in the commit). `--all` checks every
-  file.
-- `runtests.py`: runs the offline regression tests (`tests/run.lua`) with Lua 5.1 or the `lupa` package; exit 77 when
-  neither is here. `prereview.py` runs it and reports a skip, not a failure, without Lua. See `docs/testing.md`.
-- `repomap.py`: writes `docs/REPOMAP.md`; `--check` exits 1 if it is stale.
+- `prereview.py`: every check that needs no game, in one go (its docstring lists them). `--ci` is what CI runs: a check
+  that can't run is then a failure and not a skip.
+- `check_lua.py`: compiles the Lua with Lua 5.1 and reports global names that aren't in `globals.txt`: a typo, a missing
+  `local`, or a new game function to add there.
+- `repomap.py`: the map of the Lua, printed from the files as they are now. No arguments: every file. A folder or file:
+  its sections and functions with their lines. A name: where it is defined and used.
+- `sync_game.py`: what differs between this checkout and the installed add-on; `--apply PATH ...` copies those files,
+  `--all` everything.
+- `release.py`, `zipcheck.py`: the next version and changelog, and the check of the zip (`docs/RELEASING.md`).
+- `runtests.py`: only the offline tests (`tests/run.lua`), with Lua 5.1 or the `lupa` package; exit 77 without either.
 - `commit_gate.py`: Claude Code hook that blocks `git commit` while `prereview.py` fails. Needs `python` on the path.
-- `img.py`, `badges.py`, `card_icons.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
+- `zone_names.py`: rebuilds `Core/ZoneNames.lua` from the game's data; the daily Zone names workflow runs it.
+- `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
 - `border.py`: the bronze border's corner ring atlas, flourishes and crest, and the background themes' glow and stars (`python tools/border.py Media`).
 
-## Branches, CI and merging
-- Every change: its own branch off fresh `origin/main` (`git fetch origin` first), its own PR.
-- CI (`.github/workflows/ci.yml`) runs on PRs: `lua-syntax`, `lua-tests` (the offline tests, Lua 5.1) and
-  `conventional-title` are required checks.
-- `main` requires one approval from the code owner (`.github/CODEOWNERS`), linear history (squash merge), no
-  force-push, no deletion. Contributors with write access can push branches; only the owner merges.
-- Forks: open a PR from your fork. Same checks, same rules.
-- Releases are automatic: release-please opens a release PR from the Conventional Commit titles, then the Package
-  workflow uploads to GitHub and CurseForge. `.github/pkgmeta.yml` lists what is kept out of the player zip.
-- The PR title becomes the changelog line. Use the `changelog` skill. `feat`, `fix`, `perf` and `refactor` reach
-  players; `docs`, `chore`, `ci`, `test` do not.
+## Branches, checks and merging
+- Every change: its own branch off fresh `origin/main` (`git fetch origin` first), its own PR. Forks: the same.
+- The checks and how a release is made: `docs/RELEASING.md`.
+- **After a merge, clear up.** GitHub deletes the merged branch; the local branch and its worktree stay behind. `git fetch
+  --prune`, then `git branch -vv` marks those branches `gone`. When `git status` in the worktree is clean, and with the
+  user's OK: `git worktree remove <folder>` and `git branch -D <name>` (squash merges look unmerged to git, so `-d`
+  refuses).
+- **Then put the main checkout back on `main`**, when `git status` there is clean: `git switch main` and `git pull
+  --ff-only`. Sessions start there and read its `AGENTS.md`, so an old branch means old rules. For several pieces of work
+  at once, a worktree beside it: `git worktree add -b <type>/<name> ../CQT-<name> origin/main`.
 
 ## Tests
 - Three layers, and which change needs which: `docs/testing.md`. Offline tests (`tests/`) run in CI and in
@@ -30,17 +33,16 @@
   the rest.
 - No Lua on this machine: `pip install lupa` and `python tools/runtests.py` runs them. Without it, say the tests were
   skipped locally and left to CI.
-- `tests/` and `Dev/` are not part of the add-on: not in the `.toc`, not packaged, not copied by `deploy.ps1`. Copy
+- `tests/` and `Dev/` are not part of the add-on: not in the `.toc`, not packaged, not copied by `sync_game.py`. Copy
   `Dev/CleanQuestTracker_Tests` into `AddOns` only when the user asks; it needs a full game restart the first time.
 
 ## Testing in game
-- Nothing runs from here, so a change is tried by copying the changed files into the installed add-on
-  (`...\_forever_\Interface\AddOns\CleanQuestTracker`, same paths as the repo) and typing `/reload` in the open
-  game. Only when the user asks, and never start a second game client.
-- **Don't make backups when copying.** Git is the backup: the repo (and `origin/main`) holds every original. Compare
-  the installed file with `origin/main` (ignore line endings), then copy over it and check with `cmp`. Save a copy
-  elsewhere only if the installed file differs from every commit, and never inside `AddOns` (a folder with a `.toc`
-  there loads as a second add-on). Saved settings are not in git; leave them alone.
+- Nothing runs from here, so a change is tried in the open game, only when the user asks, and never in a second client.
+  `python tools/sync_game.py` shows what differs from the installed add-on; `--apply PATH ...` copies your files and says
+  whether the game needs `/reload` or a restart. Name your files: another branch may be on trial there too.
+- **Don't make backups when copying.** Git is the backup, and `sync_game.py` refuses to replace a file whose content is
+  saved nowhere else. If it does, save that version (commit it on its branch) before `--force`. Saved settings are not in
+  git; leave them alone.
 - `/cqt fakeparty 1-4` pretends that many party members have every tracked quest (`/cqt fakeparty` turns it off), so
   party badges can be checked without a group.
 
@@ -51,8 +53,7 @@
 - Reviewers are read-only, start from the diff, and report what they did not cover.
 
 ## Keeping token cost down
-- Read `docs/REPOMAP.md` first, then slices. The four largest files (`Options`, `Tracker`, `Party`, `Frame`) are
-  25 to 40 KB each.
+- `python tools/repomap.py` first, then slices. The largest files (`Tracker`, `Options`, `Frame`) are 45 to 70 KB each.
 - Don't open `docs/readme/` (films), `Releases/` zips or `.git`. Use a subagent for broad searches so the output stays
   out of the main conversation.
 - One task per session; start fresh rather than dragging a long history along.

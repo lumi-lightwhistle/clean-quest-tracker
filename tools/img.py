@@ -1,6 +1,6 @@
 """Tiny pure-Python image helpers: read/write 32-bit TGA, write PNG, and draw anti-aliased shapes from distance
 functions. Most add-on textures are white with alpha so the add-on can tint them; write_tga_rgba writes coloured ones
-(border.py's flourish, crest and stars), and card_icons.py writes colour PNGs."""
+(border.py's flourish, crest and stars)."""
 import math
 import struct
 import zlib

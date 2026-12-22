@@ -1,6 +1,7 @@
-# Packaging config, passed to the packager by the Package workflow (-m). The add-on is the
+# Packaging config, passed to the packager (-m) by CI's zip job and the Release workflow. The add-on is the
 # repository root: CleanQuestTracker.toc, Core/, Tracker/, UI/ and Media/. Everything else is
-# listed here to keep it out of the zip.
+# listed here to keep it out of the zip (the packager leaves out names that start with a dot by
+# itself); tools/zipcheck.py fails if something else gets in.
 package-as: CleanQuestTracker
 
 ignore:
@@ -8,9 +9,6 @@ ignore:
   - tests
   - Dev
   - docs
-  - .github
-  - .gitattributes
-  - .gitignore
   - README.md
   - CLAUDE.md
   - AGENTS.md

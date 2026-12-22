@@ -1,5 +1,7 @@
 # Changelog
 
+Newer versions are on the [Releases page](https://github.com/lumi-lightwhistle/clean-quest-tracker/releases). This file stops at 0.10.4.
+
 ## [0.10.4](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.3...v0.10.4) (2026-12-21)
 
 

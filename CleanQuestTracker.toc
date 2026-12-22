@@ -2,9 +2,7 @@
 ## Title: Clean Quest Tracker
 ## Notes: Quest tracker with zone groups, party counts, progress bars and a resizable frame.
 ## Author: Jack
-# x-release-please-start-version
-## Version: 0.10.4
-# x-release-please-end
+## Version: dev
 ## Category: Quests
 ## X-Curse-Project-ID: 1814563
 ## IconTexture: Interface\AddOns\CleanQuestTracker\Media\AddonIcon

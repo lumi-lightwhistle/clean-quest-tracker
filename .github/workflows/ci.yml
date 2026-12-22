@@ -1,14 +1,25 @@
 name: CI
 
-# Runs once per pull request event. All three jobs are required checks on main, so nothing
-# reaches main untested; CI does not run again after the merge.
+# Every pull request, before it can reach main (docs/RELEASING.md). Two jobs:
+# - lua-syntax: every check that needs no game (tools/prereview.py --ci). Main requires a check by this name, so keep it.
+# - zip: the add-on as players would get it, built by the packager (uploads nothing) and checked by tools/zipcheck.py.
+#   The run's page shows the changelog if you released after this. Its "CleanQuestTracker" download is the add-on, kept
+#   for 14 days: extract it into Interface\AddOns\CleanQuestTracker to try the pull request in game.
+# The title has its own workflow (title.yml), so editing a title or description doesn't run these again.
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
-  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # stops at the first failure, also inside a pipe
 
 jobs:
   lua-syntax:
@@ -17,59 +28,52 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - name: Structural Lua check
-        run: |
-          status=0
-          for f in $(git ls-files '*.lua' ':!tools/*'); do
-            echo "== $f"
-            python tools/luacheck.py "$f" > /tmp/out.txt 2>&1 || { cat /tmp/out.txt; status=1; }
-          done
-          exit $status
-      - name: Test zone name updates offline
-        run: python -m unittest discover -s tests -p test_zone_names.py
-      - name: Every file in the .toc exists, and every Lua file is in the .toc
-        run: |
-          # The .toc uses Windows-style paths (Tracker\Zones.lua); compare with forward slashes.
-          grep -E '\.lua[[:space:]]*$' CleanQuestTracker.toc | tr -d '\r' | tr '\\' '/' | sort > /tmp/toc.txt
-          # tests/ (offline tests) and Dev/ (the in-game self-test add-on) are not part of the add-on.
-          git ls-files '*.lua' ':!tools/*' ':!tests/*' ':!Dev/*' | sort > /tmp/files.txt
-          status=0
-          comm -23 /tmp/toc.txt /tmp/files.txt | sed 's/^/listed in the .toc but missing: /' | grep . && status=1
-          comm -13 /tmp/toc.txt /tmp/files.txt | sed 's/^/not listed in the .toc: /' | grep . && status=1
-          exit $status
+          python-version: "3.13"
+      - name: Install Lua 5.1 (the lupa package)
+        run: pip install lupa==2.8
+      - name: Every check that needs no game
+        run: python tools/prereview.py --ci
 
-  # The offline regression tests (tests/run.lua): the add-on's own Lua, loaded in .toc order on a stand-in WoW API.
-  lua-tests:
+  zip:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install Lua 5.1 (the game's Lua version)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
-      - name: Every tests/test_*.lua is listed in SUITES in tests/run.lua
-        run: |
-          status=0
-          for f in tests/test_*.lua; do
-            grep -q "\"$(basename "$f")\"" tests/run.lua || { echo "not in SUITES in tests/run.lua: $f"; status=1; }
-          done
-          exit $status
-      - name: Run the offline tests
-        run: lua5.1 tests/run.lua
-
-  # Squash-merged PR titles become the commit message, which drives the changelog.
-  conventional-title:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: amannn/action-semantic-pull-request@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          types: |
-            feat
-            fix
-            perf
-            refactor
-            docs
-            chore
-            ci
-            test
+          fetch-depth: 0 # the tags, for the version and changelog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: The changelog and version, if released after this
+        id: next
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "### If you release after this"
+            echo
+            # 3: nothing for players yet, which is fine here. Anything else is a real failure.
+            python tools/release.py --pr-title="$PR_TITLE" --pr-body="$PR_BODY" --changelog CHANGELOG.md \
+              --github-output "$RUNNER_TEMP/next" || [ $? -eq 3 ]
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          next=$(sed -n 's/^version=//p' "$RUNNER_TEMP/next" 2>/dev/null || true)
+          version="${next:-0.0.0}-test.${HEAD_SHA:0:7}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          sed -i "s/^## Version: .*/## Version: $version/" CleanQuestTracker.toc
+      - name: Build the zip (uploads nothing)
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d -m .github/pkgmeta.yml -n "{package-name}-${{ steps.next.outputs.version }}"
+      - name: Check the zip
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: python tools/zipcheck.py ".release/CleanQuestTracker-$VERSION.zip" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Keep the add-on to try in game
+        uses: actions/upload-artifact@v7
+        with:
+          name: CleanQuestTracker
+          path: .release/CleanQuestTracker/
+          retention-days: 14
+          overwrite: true # when the job is run again

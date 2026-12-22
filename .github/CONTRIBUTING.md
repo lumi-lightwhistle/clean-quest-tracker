@@ -24,16 +24,17 @@ A new Lua file must be listed in the `.toc` with its folder, for example `Tracke
 Nothing here can run the game, so test in WoW.
 
 ```powershell
-.\tools\deploy.ps1 -AddOns "C:\path\to\World of Warcraft\_forever_\Interface\AddOns"
+python tools/sync_game.py --game "C:\path\to\World of Warcraft\_forever_\Interface\AddOns" --all
 ```
 
-That copies the add-on into the AddOns folder you name. Edits need `/reload`; new files (Lua or `.tga`) need a full game restart. Point it at a test install if you want your live copy left alone.
+That copies what differs into the add-on's folder there and says whether the game needs `/reload` or a restart. Leave out `--all` to see the differences first, or name files with `--apply` to copy only those. Point it at a test install if you want your live copy left alone.
+
+No Python? Every pull request's `zip` check has the finished add-on to download.
 
 ## Before you open a pull request
 
-- Run `python tools/luacheck.py <file>.lua` on every Lua file you changed. CI runs it on all of them.
-- Run `python tools/prereview.py` for the wider mechanical checks (load order, settings nothing reads, unhandled highlight keys, stale wording in the Lua files) and the offline tests. It checks the files you changed, or every Lua file if nothing is changed; `--all` checks every file.
-- The offline tests must pass (CI runs them on every pull request). Run them yourself with `python tools/runtests.py`; it needs Lua 5.1 or `pip install lupa`. [`docs/testing.md`](../docs/testing.md) says which changes also need a new test and an in-game `/cqttest` run, and explains the three test layers, how to install the self-test add-on and the manual checklist.
+- Run `python tools/prereview.py`. It is what CI runs: Lua errors, unknown globals, load order, settings nothing reads, stale wording and the offline tests. It needs Python 3.11 or newer and `pip install lupa` (Lua 5.1).
+- [`docs/testing.md`](../docs/testing.md) says which changes also need a new test and an in-game `/cqttest` run, and has the manual checklist.
 - If you use Claude Code, the skills in `.claude/skills/` do the rest: `pre-commit-review` runs independent reviewer agents over your change before you commit, and `changelog` drafts the pull request title and release notes. A hook (`tools/commit_gate.py`, on the Bash and PowerShell tools) stops `git commit` while the mechanical checks fail.
 - Never modify Blizzard's own objective tracker (its methods, pools or templates). It causes taint errors. The add-on draws its own list and hides Blizzard's with a secure state driver.
 - With the game's gamepad interface on, never open Blizzard's menus, dialogs, map or chat from add-on code: it blocks the gamepad interface. Use `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and `T.LinkQuest` (see `docs/agents/quirks.md`).
@@ -46,4 +47,4 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `feat: ...`, `
 
 ## How releases work
 
-Only player-facing changes make a release: merged `feat`, `fix` and `perf` changes collect in a "Release PR" that sets the next version in the `.toc` and writes `CHANGELOG.md`. Merging that PR tags the release and starts the Package workflow, which builds `CleanQuestTracker-<version>.zip` and uploads it to GitHub and CurseForge. Only the maintainer merges it.
+Merging publishes nothing. When the maintainer presses the Release button, everything merged since the last release goes out: `feat`, `fix` and `perf` titles make the changelog, and the zip goes to CurseForge and GitHub. See [`docs/RELEASING.md`](../docs/RELEASING.md).

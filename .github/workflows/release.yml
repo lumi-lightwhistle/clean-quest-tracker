@@ -1,39 +1,143 @@
 name: Release
 
-# On every push to main, release-please keeps a "Release PR" open that holds the next version
-# and changelog. Merging that PR tags the release, then this workflow starts "Package" for
-# that tag, which zips the add-on and uploads it to GitHub Releases and CurseForge.
+# The Release button: Actions > Release > Run workflow (docs/RELEASING.md).
+# 1. Every check that needs no game, once more, on what ships.
+# 2. tools/release.py works out the version and changelog from the pull requests merged since the last release.
+# 3. The packager builds the zip and tools/zipcheck.py checks it.
+# 4. Unless it is a dry run: the packager uploads to CurseForge, then the second job makes the tag and GitHub release.
+# The tag comes last on purpose: a run that fails before the upload has published nothing, so just run it again. The
+# second job is apart so "Re-run failed jobs" can repeat it without uploading to CurseForge twice.
+# Nothing is committed. The version lives in the tag; the .toc in the repository says "dev".
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: A release, or a beta (CurseForge marks it beta)
+        type: choice
+        options: [release, beta]
+        default: release
+      version:
+        description: Version, for example 0.11.0 (blank raises the last number)
+        required: false
+        type: string
+      dry_run:
+        description: Dry run (build and check, publish nothing)
+        type: boolean
+        default: false
+
+run-name: "${{ inputs.dry_run && 'dry run' || inputs.kind }}${{ inputs.version && format(' {0}', inputs.version) || '' }}"
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # stops at the first failure, also inside a pipe
 
 jobs:
-  release-please:
+  release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
-      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
     steps:
-      - uses: googleapis/release-please-action@v5
-        id: rp
+      - name: The CurseForge key is there
+        if: ${{ !inputs.dry_run }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+        run: |
+          # Without a key the packager skips the upload and still succeeds.
+          [ -n "$CF_API_TOKEN" ] || { echo "::error::The CF_API_KEY secret is missing."; exit 1; }
+      - uses: actions/checkout@v7
         with:
-          config-file: .github/release-please-config.json
-          manifest-file: .github/.release-please-manifest.json
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install Lua 5.1 (the lupa package)
+        run: pip install lupa==2.8
+      - name: Every check that needs no game
+        run: python tools/prereview.py --ci
+      - name: Version and changelog
+        id: next
+        env:
+          KIND: ${{ inputs.kind }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          python tools/release.py --kind "$KIND" --version="$VERSION" --changelog CHANGELOG.md \
+            --github-output "$GITHUB_OUTPUT" | tee "$RUNNER_TEMP/out/notes.md"
+          cat "$RUNNER_TEMP/out/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Put the version in the .toc, and tag this copy
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          sed -i "s/^## Version: .*/## Version: $VERSION/" CleanQuestTracker.toc
+          grep -qx "## Version: $VERSION" CleanQuestTracker.toc
+          # The packager reads "beta" from the tags on this commit, so a beta's tag would mark this release as one too.
+          git tag --points-at HEAD | xargs -r git tag -d
+          git tag "$TAG"
+      - name: Build the zip
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d -m .github/pkgmeta.yml -n "{package-name}-${{ steps.next.outputs.version }}"
+      - name: Check the zip
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: python tools/zipcheck.py ".release/CleanQuestTracker-$VERSION.zip" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Put together what the GitHub release holds
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          zip="CleanQuestTracker-$VERSION.zip"
+          cp ".release/$zip" "$RUNNER_TEMP/out/"
+          interface=$(sed -n 's/^## Interface: \([0-9]*\).*/\1/p' CleanQuestTracker.toc)
+          # Add-on managers that install from GitHub read release.json (the packager's format).
+          printf '{"releases":[{"name":"Clean Quest Tracker","version":"%s","filename":"%s","nolib":false,"metadata":[{"flavor":"forever","interface":%s}]}]}\n' \
+            "$TAG" "$zip" "$interface" > "$RUNNER_TEMP/out/release.json"
+      - name: Keep it on the run's page
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ steps.next.outputs.version }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true # when the job is run again
+      - name: Upload to CurseForge
+        if: ${{ !inputs.dry_run }}
+        uses: BigWigsMods/packager@v2
+        with:
+          # File name, then the name CurseForge shows: both CleanQuestTracker-0.10.5.zip.
+          args: -m .github/pkgmeta.yml -n "{package-name}-${{ steps.next.outputs.version }}:{package-name}-${{ steps.next.outputs.version }}.zip"
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
 
-  package:
-    needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+  github:
+    needs: release
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      # The packager refuses to run from a branch push when HEAD has a tag, so it is started
-      # as its own workflow run (workflow_dispatch is allowed for the built-in token).
-      - name: Start Package workflow for the new tag
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.release.outputs.version }}
+          path: out
+      - name: Make the tag and the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: gh workflow run package.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG" -f version="${TAG#v}"
+          GH_REPO: ${{ github.repository }}
+          KIND: ${{ inputs.kind }}
+          VERSION: ${{ needs.release.outputs.version }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          # --target: GitHub makes the tag on this commit together with the release, so there is never one without the other.
+          gh release create "$TAG" "out/CleanQuestTracker-$VERSION.zip" out/release.json --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file out/notes.md $([ "$KIND" = beta ] && echo --prerelease)

@@ -5,7 +5,7 @@ and party objective counts. The in-game checks cover real data, layout and inter
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR (`lua-tests`), and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR, and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | Drawn zones, re-tracking, focus mode, difficulty sorting and zone actions | In the game, by hand | About 30 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -37,13 +37,13 @@ Run them:
 python tools/runtests.py
 ```
 
-Run `python -m unittest discover -s tests -p test_zone_names.py` with Python 3.12 to test the daily zone
-update separately. These tests use small local examples and never download data or open a pull request.
+`prereview.py` also runs `tests/test_zone_names.py`, the tests of the daily zone name update: small local examples, no
+downloads. By itself: `python -m unittest discover -s tests`.
 
 The Lua test runner uses `lua5.1`, `lua51`, `luajit` or a `lua` that is 5.1 if one is on the path, else the `lupa` Python package
 (which carries its own Lua 5.1). On Windows the simplest setup is `pip install "lupa>=2"`: the Lua packages on `winget`
 are usually 5.4, which the runner won't use because the game runs 5.1. With neither, `tools/runtests.py` exits 77
-and `prereview.py` says the tests were skipped; CI still runs them. On Linux or in CI: `lua5.1 tests/run.lua`.
+and `prereview.py` says the tests were skipped; CI still runs them. CI uses `lupa` too.
 
 Adding a test: write `check("X1 what should hold", condition, detail_shown_on_failure)` in a `tests/test_*.lua` file
 (add a new file to `SUITES` in `tests/run.lua`). Set up the game's side through the `WOW` table (`WOW.watches`,
@@ -56,7 +56,7 @@ trusting a new test, break the code it covers on purpose and see it fail.
 ## 2. In-game self-test
 
 `Dev/CleanQuestTracker_Tests/` is a separate add-on for developers (it is never packaged: `.github/pkgmeta.yml`
-ignores `Dev`, and `tools/deploy.ps1` doesn't copy it). Copy that folder into `Interface\AddOns\` beside
+ignores `Dev`, and `tools/sync_game.py` doesn't copy it). Copy that folder into `Interface\AddOns\` beside
 `CleanQuestTracker` and restart the game (a new add-on needs a full restart, not `/reload`).
 
 Then, out of combat, with a fully tracked zone containing at least two visible quests and a quest in another zone, type
