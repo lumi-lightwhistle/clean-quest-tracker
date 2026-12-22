@@ -8,16 +8,16 @@ The repository root is the add-on folder. `CleanQuestTracker.toc` lists the load
 
 | Folder | What's in it |
 |---|---|
-| `Core/` | Settings, defaults, presets, migrations and events |
+| `Core/` | Settings, defaults, presets, migrations, themes, backgrounds and events |
 | `Tracker/` | The quest list and its parts: zones, pools, quest items, motion, search, progress bars and party detection |
-| `UI/` | The tracker frame (with its background and bronze border), the search box, controller navigation and the settings window |
+| `UI/` | The tracker frame (with its moving backgrounds and borders), the search box, controller navigation and the settings window |
 | `Media/` | Textures |
 | `tools/` | Dev scripts (not shipped) |
 | `tests/` | Offline regression tests, run in CI (not shipped) |
 | `Dev/` | `CleanQuestTracker_Tests`, an in-game self-test add-on for developers (not shipped) |
-| `docs/` | The README's films (`readme/`), the CurseForge page text, why they look as they do (`decisions/`), and notes for contributors (not shipped) |
+| `docs/` | The README's films (`readme/`), the CurseForge page text, what was chosen and why (`decisions/`), and notes for contributors (not shipped) |
 
-A new Lua file must be listed in the `.toc` with its folder, for example `Tracker\TrackerZones.lua`. CI fails if a file is missing from the `.toc` or the `.toc` lists one that doesn't exist.
+A new Lua or XML file must be listed in the `.toc` with its folder, for example `Tracker\TrackerZones.lua`. CI fails if a file is missing from the `.toc` or the `.toc` lists one that doesn't exist.
 
 ## Trying a change in game
 

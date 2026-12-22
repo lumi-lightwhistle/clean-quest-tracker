@@ -29,7 +29,7 @@ FUNCTIONS = [
 
 def lua_files():
     """The add-on's files in the order the game loads them, then the tests and the in-game self-test."""
-    return [n for n in check_lua.toc_files() if (ROOT / n).is_file()] + [
+    return [n for n in check_lua.toc_files() if n.endswith(".lua") and (ROOT / n).is_file()] + [
         p.relative_to(ROOT).as_posix() for folder in ("tests", "Dev") for p in sorted((ROOT / folder).rglob("*.lua"))]
 
 

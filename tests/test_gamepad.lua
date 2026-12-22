@@ -249,9 +249,15 @@ local function Run()
 	check("P18 off: the map opens through the quest log, as before", Called("details 7") and not Called("map 52"))
 	gamepad = true
 	calls, selected = {}, 0
+	Stub(_G, "CleanQuestLog", { OpenQuest = function()
+		calls[#calls + 1] = "clean quest log"
+		return true
+	end })
 	T.ShowOnMap(7)
 	check("P19 on: the quest is selected and the map opens on its zone", selected == 7 and Called("map 52")
 		and not Called("details 7"))
+	check("P19c on: Clean Quest Log isn't asked", not Called("clean quest log"))
+	Stub(_G, "CleanQuestLog", nil)
 
 	Stub(_G, "InCombatLockdown", function()
 		return true

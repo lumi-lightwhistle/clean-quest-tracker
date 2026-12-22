@@ -19,16 +19,17 @@ How a change reaches players. The same way of working as Clean Quest Log.
 
    It repeats the checks, works out the version and changelog, builds and checks the zip, uploads it to CurseForge, then
    makes the tag and the GitHub release. Options: `-f dry_run=true` builds and checks but publishes nothing,
-   `-f kind=beta` makes a beta, `-f version=0.11.0` sets the number.
+   `-f kind=beta` makes a beta, `-f version=1.0.0` sets the number.
 
 ## Versions and the changelog
-- `python tools/release.py` shows the next release from here (`git fetch --tags` first). Below 1.0 each release raises
-  the last number, and a title with `!` (`feat!: ...`) the middle one; or give the version by hand. With nothing for
-  players since the last release, it stops and says so.
+- `python tools/release.py` shows the next release from here (`git fetch --tags` first). From 1.0 a `feat` raises the
+  middle number, anything else the last, and a title with `!` (`feat!: ...`) the first; or give the version by hand.
+  Going from 0.x to 1.0.0 is always by hand: below 1.0 each release raises the last number, and a `!` the middle one.
+  With nothing for players since the last release, it stops and says so.
 - The version lives in the tag. The `.toc` here says `dev`, so a copy from the repository shows "dev" in the settings
   window, and a player's zip shows its number.
 - `CHANGELOG.md` holds the versions up to 0.10.4 and no longer changes. The tool writes the full history into each zip,
-  and CurseForge shows it. The GitHub release shows that version's own lines.
+  with a line between versions, and CurseForge shows it. The GitHub release shows that version's own lines.
 
 ## When something fails
 Look at the run's page first: which step is red?

@@ -1,0 +1,221 @@
+-- Clean Quest Tracker: what lights up behind a quest while the mouse is on its title or its goals (the Hovering a quest
+-- setting). Zone headings, the Quests bar and party badges keep their own hover. The words always brighten too
+-- (M:OnBlockHeaderEnter in Tracker.lua); "words" is that alone. Nothing here moves the list.
+
+local _, Q = ...
+local T = Q.Tracker
+local Motion = Q.Motion
+
+local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+
+-- In the order the settings show them.
+T.HOVER_STYLES = {
+	{ key = "words", name = "Brighter words", note = "Only the words light up" },
+	{ key = "edge", name = "Lit edge", note = "A bright edge and light across the quest" },
+	{ key = "band", name = "Soft band", note = "Soft light behind the quest" },
+	{ key = "card", name = "Card", note = "A thin outline round the quest" },
+}
+
+-- Original's colours; a theme has its own.
+local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
+local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
+local OUT = 2 -- units above and below the quest
+local BAR = 8 -- the bright edge's width, and the height of each of its ends
+local CARD = { inset = 1, radius = 5 } -- its sides stand this far inside the space the others fill
+local FADE_IN, FADE_OUT = 0.09, 0.16 -- seconds
+
+------------------------------------------------------------------------------------------------------------------------
+-- The art: a frame behind one quest's words. art:Draw(style, open) paints it; `open` is a tracker with no background,
+-- where the light needs some dark of its own under it to be seen on bright ground. art:Cover places it.
+------------------------------------------------------------------------------------------------------------------------
+-- A picture stretched over the frame, or its left `width` units, with its top and bottom ends, `cap` units each, kept in
+-- shape.
+local function Slices(frame, file, sublevel, cap, width)
+	local slices = {}
+	for index, rows in ipairs({ { 0, 0.5 }, { 0.5, 0.5 }, { 0.5, 1 } }) do
+		local texture = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		texture:SetTexture(MEDIA .. file)
+		texture:SetTexCoord(0, 1, rows[1], rows[2])
+		slices[index] = texture
+	end
+	local top, middle, bottom = slices[1], slices[2], slices[3]
+	top:SetPoint("TOPLEFT")
+	bottom:SetPoint("BOTTOMLEFT")
+	if not width then
+		top:SetPoint("TOPRIGHT")
+		bottom:SetPoint("BOTTOMRIGHT")
+	end
+	for _, texture in ipairs({ top, bottom }) do
+		texture:SetSize(width or 1, cap)
+	end
+	middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+	middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
+	function slices.Paint(color, alpha)
+		for _, texture in ipairs(slices) do
+			texture:SetShown(color ~= nil)
+			if color then
+				texture:SetVertexColor(color.r, color.g, color.b)
+				texture:SetAlpha(alpha)
+			end
+		end
+	end
+	return slices
+end
+
+local BLACK = { r = 0, g = 0, b = 0 }
+
+local Art = {}
+
+function Art.Draw(art, style, open)
+	local themed = Q.HasThemeColor("hoverLight")
+	local light, bright = themed and Q.Color("hoverLight") or GOLD.light, themed and Q.Color("hoverBright") or GOLD.bright
+	art.dark.Paint(open and BLACK or nil, ALPHA.dark)
+	art.band.Paint(style == "band" and light or nil, ALPHA.light)
+	art.edge.Paint(style == "edge" and bright or nil, ALPHA.edge)
+	art.across:SetShown(style == "edge")
+	art.across:SetVertexColor(light.r, light.g, light.b)
+	art.across:SetAlpha(ALPHA.light)
+	art.card:SetShown(style == "card")
+	if style == "card" then
+		art.card:Paint(CARD.radius, { light.r, light.g, light.b, ALPHA.fill }, { light.r, light.g, light.b, ALPHA.line })
+	end
+end
+
+-- Lays it behind `region`, reaching `left` and `right` units past its sides.
+function Art.Cover(art, region, left, right, style)
+	local inset = style == "card" and CARD.inset or 0
+	art:ClearAllPoints()
+	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, OUT)
+	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -OUT)
+	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
+		local cap = math.min(BAR, region:GetHeight() / 2 + OUT)
+		art.edge[1]:SetHeight(cap)
+		art.edge[3]:SetHeight(cap)
+	end
+end
+
+-- Makes the art on `parent`, under the parent's own words and everything above them.
+function T.NewHover(parent)
+	local art = CreateFrame("Frame", nil, parent)
+	art.dark = Slices(art, "HoverDark", -8, 3)
+	art.band = Slices(art, "HoverBand", -7, 3)
+	art.across = art:CreateTexture(nil, "BACKGROUND", nil, -7)
+	art.across:SetTexture(MEDIA .. "HoverEdge")
+	art.across:SetAllPoints()
+	art.edge = Slices(art, "HoverBar", -6, BAR, BAR)
+	art.card = Q.Frame.RoundedBox(art)
+	art.Draw, art.Cover = Art.Draw, Art.Cover
+	return art
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- On the list (called by Tracker.lua). Each block makes its own the first time it is hovered, and keeps it.
+------------------------------------------------------------------------------------------------------------------------
+-- Blizzard's block only notices the mouse on its title. This makes the rest of it (goals and bars) light the quest and
+-- take its clicks too; the title keeps its tooltip to itself (block.qcOnGoals). The controller's cursor skips the block
+-- (FrameGamepad.lua, SetUpRows), which would otherwise look like one more button. Called whenever a quest is drawn, first
+-- before the block has a quest item: with one it is protected, and this would be blocked in combat.
+-- The mouse's other buttons go on to the game, for players with spells or push to talk on them. Add-ons may ask for that
+-- only out of combat, so a block made in combat gets it when the fight is over (T.WatchLateGoals).
+local late = {} -- blocks made in combat
+local OTHERS = { "MiddleButton" }
+for number = 4, 31 do -- as many as the game can bind
+	OTHERS[#OTHERS + 1] = "Button" .. number
+end
+
+function T.WatchGoals(block)
+	if not block.qcPasses then
+		if InCombatLockdown() then
+			late[block] = true
+		else
+			late[block] = nil
+			block.qcPasses = true
+			-- A client that knows fewer would refuse them all, and stop the quest from being drawn.
+			if not pcall(block.SetPassThroughButtons, block, unpack(OTHERS)) then
+				block:SetPassThroughButtons("MiddleButton", "Button4", "Button5")
+			end
+		end
+	end
+	if block.qcWatched then
+		return
+	end
+	block.qcWatched = true
+	block:SetScript("OnEnter", function()
+		block.qcOnGoals = true
+		block:OnHeaderEnter()
+	end)
+	block:SetScript("OnLeave", function()
+		block:OnHeaderLeave()
+		block.qcOnGoals = nil
+	end)
+	block:SetScript("OnMouseUp", function(_, mouseButton, inside)
+		-- The title is a button that takes these two; the same here, and not a press that ends off the quest.
+		if inside and (mouseButton == "LeftButton" or mouseButton == "RightButton") then
+			block:OnHeaderClick(mouseButton)
+		end
+	end)
+	block:SetMouseMotionEnabled(true)
+	block:SetMouseClickEnabled(true)
+end
+
+-- A fight is over.
+function T.WatchLateGoals()
+	for block in pairs(late) do
+		T.WatchGoals(block)
+	end
+end
+
+-- The chosen style, or the default for one this version doesn't know.
+function T.HoverStyle()
+	for _, style in ipairs(T.HOVER_STYLES) do
+		if style.key == Q.db.questHover then
+			return style.key
+		end
+	end
+	return Q.defaults.questHover
+end
+
+local function Fade(art, to, seconds, done)
+	Motion.Tween(art, art:GetAlpha(), to, Motion.On() and seconds or 0, function(alpha)
+		art:SetAlpha(alpha)
+	end, done)
+end
+
+function T.ShowHover(block)
+	local style = T.HoverStyle()
+	local art = block.qcHover
+	if style == "words" then
+		T.DropHover(block)
+		return
+	end
+	if not art then
+		art = T.NewHover(block)
+		art:SetAlpha(0)
+		block.qcHover = art
+	end
+	-- Below the block, so under the quest's words, icon and lines.
+	art:SetFrameLevel(math.max(0, block:GetFrameLevel() - 1))
+	art:Cover(block, block.offsetX or 0, Q.Frame.LIST_GAP, style) -- from the list's left edge, where the icon is
+	art:Draw(style, not Q.db.backdrop)
+	art:Show()
+	Fade(art, 1, FADE_IN)
+end
+
+function T.HideHover(block)
+	local art = block.qcHover
+	if art and art:IsShown() then
+		Fade(art, 0, FADE_OUT, function()
+			art:Hide()
+		end)
+	end
+end
+
+-- At once, for a block that leaves the list.
+function T.DropHover(block)
+	local art = block.qcHover
+	if art then
+		Motion.Stop(art)
+		art:SetAlpha(0)
+		art:Hide()
+	end
+end

@@ -28,6 +28,13 @@ check("T3 prefix uses the quest's difficulty level", normal == "|cffff0000[26] Q
 db.levels = false
 normal = T.Title(42, info, true)
 check("T4 completed quests keep the chosen finished colour", normal == "|cffabcdefQuest 42 (Complete)|r", normal)
+local savedTheme = db.theme
+db.theme = "moonglow"
+normal, hover = T.Title(42, info, false)
+check("T4b a theme softens the difficulty colours", normal == T.Hex(TEST.Q.Color("difficulty0")) .. "Quest 42|r"
+	and normal ~= "|cffff0000Quest 42|r" and hover ~= normal, normal)
+check("T4c and leaves finished quests theirs", T.Title(42, info, true) == "|cffabcdefQuest 42 (Complete)|r")
+db.theme = savedTheme
 db.difficulty = false
 normal = T.Title(42, info, false)
 check("T5 turning difficulty off uses the chosen title colour", normal == "|cff123456Quest 42|r", normal)

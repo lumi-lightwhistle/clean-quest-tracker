@@ -1,5 +1,6 @@
 -- Thin rounded progress bars under counted objectives, with an eased fill animation when progress changes. In the
--- Segmented style (Quests page) a bar is cut into one segment per item the objective needs.
+-- Segmented style (Quest style page) a bar is cut into one segment per item the objective needs. A theme draws the same bar in
+-- its own light (Themes, below).
 
 local _, Q = ...
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\Bar"
@@ -14,17 +15,18 @@ function Q.CompleteColor()
 	return Q.Color("colorDone")
 end
 
-local function Pieces(parent, layer)
+local function Pieces(parent, layer, sublevel)
 	local pieces = {}
 	for index, name in ipairs({ "Left", "Middle", "Right" }) do
-		pieces[index] = parent:CreateTexture(nil, layer)
+		pieces[index] = parent:CreateTexture(nil, layer, nil, sublevel)
 		pieces[index]:SetTexture(MEDIA .. name)
 	end
 	return pieces
 end
 
--- Paints a three-piece rounded bar `width` wide. Caps shrink for very short fills so the ends stay round.
-local function Paint(pieces, width, height, r, g, b, a)
+-- Paints a three-piece rounded bar `width` wide. Caps shrink for very short fills so the ends stay round. `out` (a
+-- theme's rim) starts it that far outside the bar's top-left corner.
+local function Paint(pieces, width, height, r, g, b, a, out)
 	if width < 0.05 or height <= 0 then
 		for _, texture in ipairs(pieces) do
 			texture:Hide()
@@ -37,7 +39,7 @@ local function Paint(pieces, width, height, r, g, b, a)
 		texture:SetVertexColor(r, g, b, a or 1)
 		texture:Show()
 	end
-	pieces[1]:SetPoint("TOPLEFT")
+	pieces[1]:SetPoint("TOPLEFT", -(out or 0), out or 0)
 	pieces[1]:SetSize(cap, height)
 	pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
 	pieces[2]:SetSize(math.max(0.01, width - 2 * cap), height)
@@ -63,8 +65,9 @@ local function SegmentCount(bar, width)
 end
 
 -- Paints `count` segments across `width`, `filled` (0 to 1) of the way; the one the fill ends in is drawn part way.
--- Segments are made as needed and kept with the bar.
-local function PaintSegments(bar, list, layer, count, width, height, filled, r, g, b, a)
+-- Segments are made as needed and kept with the bar. `shade(texture, from, to)` colours each one instead when given: the
+-- shares of the fill it runs between.
+local function PaintSegments(bar, list, layer, count, width, height, filled, r, g, b, a, shade)
 	for index = #list + 1, count do
 		list[index] = bar.inner:CreateTexture(nil, layer)
 		list[index]:SetTexture(MEDIA .. "Middle")
@@ -81,7 +84,12 @@ local function PaintSegments(bar, list, layer, count, width, height, filled, r, 
 			texture:ClearAllPoints()
 			texture:SetPoint("TOPLEFT", left, 0)
 			texture:SetSize(shown, height)
-			texture:SetVertexColor(r, g, b, a or 1)
+			if shade then
+				local lit = math.max(1, math.ceil(filled * count - 0.001))
+				shade(texture, (index - 1) / lit, index / lit)
+			else
+				texture:SetVertexColor(r, g, b, a or 1)
+			end
 			texture:Show()
 		else
 			texture:Hide()
@@ -89,24 +97,137 @@ local function PaintSegments(bar, list, layer, count, width, height, filled, r, 
 	end
 end
 
-local function Draw(bar)
+------------------------------------------------------------------------------------------------------------------------
+-- Themes: the fill brightens along its length, like moonrise, to a white tip with a soft light round it, on a darker
+-- track with a hairline rim. The extra pieces are made the first time a bar needs them.
+------------------------------------------------------------------------------------------------------------------------
+local RISE = 0.72 -- how far along the fill the middle colour is reached
+local THEME_TRACK_ALPHA = 0.74
+local TIP_GLOW = { width = 26, height = 13, back = 6, alpha = 0.26 } -- `back`: its centre, from the tip
+
+-- The fill's colour a share of the way along it.
+local function RiseColor(share)
+	local from, to = Q.Color("barStart"), Q.Color("colorBar")
+	local k = share / RISE
+	if k > 1 then
+		from, to = to, Q.Color("barTip")
+		k = (share - RISE) / (1 - RISE)
+	end
+	k = math.max(0, math.min(1, k))
+	return CreateColor(from.r + (to.r - from.r) * k, from.g + (to.g - from.g) * k, from.b + (to.b - from.b) * k, 1)
+end
+
+local function Rise(texture, from, to)
+	local low, high = RiseColor(from), RiseColor(to)
+	if not pcall(texture.SetGradient, texture, "HORIZONTAL", low, high) then
+		texture:SetVertexColor(high.r, high.g, high.b, 1)
+	end
+end
+
+local function ThemeParts(bar)
+	if bar.theme then
+		return bar.theme
+	end
+	local inner = bar.inner
+	local parts = { rim = Pieces(inner, "BACKGROUND", -1) }
+	parts.upper = inner:CreateTexture(nil, "ARTWORK") -- the fill past RISE: a texture blends only two colours
+	parts.upper:SetTexture(MEDIA .. "Middle")
+	parts.glow = inner:CreateTexture(nil, "BACKGROUND", nil, 1)
+	parts.glow:SetTexture("Interface\\AddOns\\CleanQuestTracker\\Media\\BackdropGlow")
+	-- A sheen across the fill: light on its upper half, shade on its lower.
+	parts.light = inner:CreateTexture(nil, "ARTWORK", nil, 2)
+	parts.dark = inner:CreateTexture(nil, "ARTWORK", nil, 2)
+	Q.Fade(parts.light, "VERTICAL", { 1, 1, 1 }, 0, 0.26)
+	Q.Fade(parts.dark, "VERTICAL", { 0.012, 0.024, 0.059 }, 0.28, 0)
+	bar.theme = parts
+	return parts
+end
+
+local function HideTheme(bar)
+	local parts = bar.theme
+	if parts then
+		Paint(parts.rim, 0, 0)
+		for _, key in ipairs({ "upper", "glow", "light", "dark" }) do
+			parts[key]:Hide()
+		end
+	end
+end
+
+-- The parts beyond the plain bar's own, for a fill `filled` units long (`smooth`: one piece, not segments).
+local function PaintTheme(bar, width, height, filled, smooth)
+	local parts = ThemeParts(bar)
+	local rule = Q.Color("rule")
+	local rim = 1 / Q.Tracker.PixelsPerUnit(bar) -- one screen pixel, so no side of it falls between two
+	Paint(parts.rim, smooth and width + 2 * rim or 0, height + 2 * rim, rule.r, rule.g, rule.b, 0.2, rim)
+	local glow, middle = parts.glow, Q.Color("colorBar")
+	glow:SetShown(filled > 0)
+	glow:SetSize(TIP_GLOW.width, TIP_GLOW.height)
+	glow:SetPoint("CENTER", bar.inner, "LEFT", math.max(filled - TIP_GLOW.back, filled / 2), 0) -- on a fill of any length
+	glow:SetVertexColor(middle.r, middle.g, middle.b, TIP_GLOW.alpha)
+	-- Too short to show the colours change: the plain fill keeps one colour.
+	local cap = height / 2
+	local whole = smooth and filled > 4 * cap
+	for _, key in ipairs({ "upper", "light", "dark" }) do
+		parts[key]:SetShown(whole)
+	end
+	if not whole then
+		return
+	end
+	local low, high = RiseColor(0), RiseColor(1)
+	local turn = math.max(cap, filled * RISE)
+	bar.fill[1]:SetVertexColor(low.r, low.g, low.b, 1)
+	bar.fill[2]:SetWidth(math.max(0.01, turn - cap))
+	Rise(bar.fill[2], 0, RISE)
+	bar.fill[3]:SetVertexColor(high.r, high.g, high.b, 1)
+	bar.fill[3]:ClearAllPoints()
+	bar.fill[3]:SetPoint("TOPLEFT", filled - cap, 0)
+	parts.upper:SetPoint("TOPLEFT", turn, 0)
+	parts.upper:SetSize(math.max(0.01, filled - cap - turn), height)
+	Rise(parts.upper, RISE, 1)
+	parts.light:SetPoint("TOPLEFT", cap / 2, 0)
+	parts.light:SetSize(filled - cap, height * 0.45)
+	parts.dark:SetPoint("TOPLEFT", cap / 2, -height * 0.45)
+	parts.dark:SetSize(filled - cap, height * 0.55)
+end
+
+local function DrawNow(bar)
 	local inner = bar.inner
 	local width, height = inner:GetWidth(), inner:GetHeight()
 	if not width or width <= 0 then
 		return
 	end
+	local themed = Q.HasThemeColor("barTip") and not bar.complete
+	local track = TRACK
+	if themed then
+		track = Q.Color("barTrack")
+	else
+		HideTheme(bar)
+	end
+	local trackAlpha = track.a or THEME_TRACK_ALPHA
 	local color = bar.complete and Q.CompleteColor() or Q.Color("colorBar")
 	local display = bar.display or 0
 	local count = SegmentCount(bar, width) or 0
-	PaintSegments(bar, bar.trackSegments, "BACKGROUND", count, width, height, 1, TRACK.r, TRACK.g, TRACK.b, TRACK.a)
-	PaintSegments(bar, bar.fillSegments, "ARTWORK", count, width, height, display, color.r, color.g, color.b)
+	PaintSegments(bar, bar.trackSegments, "BACKGROUND", count, width, height, 1, track.r, track.g, track.b, trackAlpha)
+	PaintSegments(bar, bar.fillSegments, "ARTWORK", count, width, height, display, color.r, color.g, color.b, 1, themed and Rise)
 	if count > 0 then
 		Paint(bar.track, 0, height)
 		Paint(bar.fill, 0, height)
-		return
+	else
+		Paint(bar.track, width, height, track.r, track.g, track.b, trackAlpha)
+		Paint(bar.fill, width * display, height, color.r, color.g, color.b)
 	end
-	Paint(bar.track, width, height, TRACK.r, TRACK.g, TRACK.b, TRACK.a)
-	Paint(bar.fill, width * display, height, color.r, color.g, color.b)
+	if themed then
+		PaintTheme(bar, width, height, width * display, count == 0)
+	end
+end
+
+-- `bar.sample` holds a settings card's bar to the theme that card shows, whenever it is drawn again.
+local function Draw(bar)
+	if bar.sample then
+		Q.WithTheme(bar.sample, DrawNow, bar)
+	else
+		DrawNow(bar)
+	end
 end
 
 local function Animate(bar, elapsed)

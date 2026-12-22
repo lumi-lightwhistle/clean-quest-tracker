@@ -196,11 +196,14 @@ end
 function T.ReleaseItems(fromIndex)
 	for index = fromIndex or 1, #items do
 		local button = items[index]
-		button:Hide()
-		button:SetAttribute("item", nil)
-		button.questLogIndex = nil
-		button.qcBlock = nil
-		if button:GetParent() ~= Holder() then
+		if button.qcBlock then
+			button:Hide()
+			button:SetAttribute("item", nil)
+			button.questLogIndex = nil
+			button.qcBlock = nil
+			-- Its anchor goes too: a row that a secure button is anchored to can't be moved in combat, nor can the list
+			-- it is in, even while the button is hidden.
+			button:ClearAllPoints()
 			button:SetParent(Holder())
 		end
 	end
@@ -210,9 +213,13 @@ function T.ReleaseItems(fromIndex)
 end
 
 -- Gives each quest that has an item, and is fully inside the visible area, the next button. Anything scrolled out of
--- view is hidden, never just clipped, so it cannot take a click. Out of combat only.
+-- view is hidden, never just clipped, so it cannot take a click. The buttons only out of combat; the untracked chips
+-- (T.SnapChips) always.
 function T.PlaceItems()
 	local module = T.module
+	if module then
+		T.SnapChips() -- this runs whenever quests have moved, and the untracked chips follow that too
+	end
 	if InCombatLockdown() or not module then
 		return
 	end

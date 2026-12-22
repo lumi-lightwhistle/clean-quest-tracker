@@ -10,8 +10,10 @@
 -- WOW.maps         [mapID] = { mapType, name, parentMapID }
 -- WOW.player       { name, realm }
 -- WOW.secret       [value] = true makes issecretvalue(value) true, as a restricted client would
--- WOW.objectives   [questID] = { { fulfilled, required, finished }, ... }, read by GetQuestObjectiveInfo
+-- WOW.objectives   [questID] = { { fulfilled, required, finished }, ... }, read by GetQuestObjectiveInfo and, with words
+--                  made from the numbers, GetQuestLogLeaderBoard
 -- WOW.superTracked the focused quest's ID (0 for none)
+-- WOW.combat       true while in combat
 -- WOW.Fire(event, ...) sends an event to every stub frame that registered it.
 -- WOW.RunTimers()  runs every C_Timer.After callback that is due (and any they add that are due), earliest first.
 --                  C_Timer.NewTicker never fires.
@@ -141,6 +143,9 @@ Frame.__index = function(_, key)
 			return NewFrame(key:sub(7))
 		end
 	end
+	if key:sub(1, 2) == "qc" then
+		return nil -- the add-on's own fields, unset until it sets them
+	end
 	return function() end
 end
 
@@ -254,8 +259,19 @@ end
 function C_QuestLog.IsComplete(questID)
 	return WOW.complete[questID] or false
 end
+function C_QuestLog.IsFailed()
+	return false
+end
+function C_QuestLog.GetTimeAllowed() end
+function C_QuestLog.GetQuestDifficultyLevel()
+	return 10
+end
 function C_QuestLog.GetTitleForQuestID(questID)
 	return "Quest " .. tostring(questID)
+end
+function C_QuestLog.GetTitleForLogIndex(index)
+	local entry = WOW.log[index]
+	return entry and (entry.title or C_QuestLog.GetTitleForQuestID(entry.questID))
 end
 function C_QuestLog.GetQuestIDForLogIndex(index)
 	local entry = WOW.log[index]
@@ -269,6 +285,26 @@ function GetQuestObjectiveInfo(questID, index)
 	if objective then
 		return "Objective " .. index, "monster", objective[3] or false, objective[1], objective[2]
 	end
+end
+function C_QuestLog.GetQuestObjectives(questID)
+	local list = {}
+	for index = 1, C_QuestLog.GetNumQuestObjectives(questID) do
+		local text, kind, finished, fulfilled, required = GetQuestObjectiveInfo(questID, index)
+		list[index] = { text = text, type = kind, finished = finished, numFulfilled = fulfilled, numRequired = required }
+	end
+	return list
+end
+function GetNumQuestLeaderBoards(logIndex)
+	local entry = WOW.log[logIndex]
+	return entry and entry.questID and C_QuestLog.GetNumQuestObjectives(entry.questID) or 0
+end
+function GetQuestLogLeaderBoard(index, logIndex)
+	local text, kind, finished, fulfilled, required = GetQuestObjectiveInfo(WOW.log[logIndex].questID, index)
+	return text and ("%d/%d %s"):format(fulfilled, required, text), kind, finished
+end
+function GetQuestLogSpecialItemInfo() end
+function GetMoney()
+	return 0
 end
 
 C_SuperTrack = {}
@@ -317,13 +353,17 @@ function IsInGroup()
 	return false
 end
 function InCombatLockdown()
-	return false
+	return WOW.combat or false
 end
 function issecretvalue(value)
 	return value ~= nil and WOW.secret[value] or false
 end
 function GetCVarBool()
 	return false
+end
+ObjectiveTrackerLineFont = {}
+function ObjectiveTrackerLineFont:GetFont()
+	return "Fonts\\FRIZQT__.TTF", 12, ""
 end
 function hooksecurefunc() end
 function RegisterStateDriver() end

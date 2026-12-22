@@ -90,9 +90,9 @@ def allowed():
 
 
 def listed(toc):
-    """The Lua files the text of a .toc loads, in order."""
+    """The Lua and XML files the text of a .toc loads, in order."""
     lines = (line.strip() for line in toc.splitlines())
-    return [line.replace("\\", "/") for line in lines if line.endswith(".lua") and not line.startswith("#")]
+    return [line.replace("\\", "/") for line in lines if line.endswith((".lua", ".xml")) and not line.startswith("#")]
 
 
 def toc_files(root=ROOT):
@@ -147,9 +147,9 @@ def self_test():
     return 1 if failed else 0
 
 
-def lua_files():
+def lua_files(pattern="*.lua"):
     """Every Lua file git knows about (tracked, or new and not ignored): never build output or copies."""
-    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.lua"], cwd=ROOT, capture_output=True,
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", pattern], cwd=ROOT, capture_output=True,
                          text=True, encoding="utf-8", check=True).stdout
     return sorted({n for n in out.splitlines() if (ROOT / n).is_file()})
 

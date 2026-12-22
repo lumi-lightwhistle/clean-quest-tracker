@@ -1,6 +1,7 @@
--- Clean Quest Tracker: the frame's backdrop. The dark panel behind the list (square or with rounded corners, padded
--- out from the list, plain or in a background theme), and the optional bronze border with its corner flourishes and
--- the crest on the header.
+-- Clean Quest Tracker: the frame's backdrop. The dark panel behind the list (square or with rounded corners, padded out
+-- from the list), and the optional bronze border with its corner flourishes and the crest on the header. The background
+-- chosen (Core/Backgrounds.lua) shades the panel and moves over it (FrameSky.lua); a theme (Core/Themes.lua) puts its
+-- own border in the bronze one's place (FrameMoonglow.lua).
 --
 -- Everything here is drawn on the tracker's own frame from the add-on's own textures (Media\Border*, made by
 -- tools/border.py), never on Blizzard's tracker. The padding grows the panel and border outward, so the list itself
@@ -41,27 +42,8 @@ local SEGMENTS = 6 -- pieces per edge, each shaded from one point of that gradie
 -- The quarter-ring atlas (see tools/border.py): 32 rings in 64px cells, 8 across; cell i has inner/outer radius i/32.
 local RING = { file = MEDIA .. "BorderRing", width = 512, height = 256, cell = 64, region = 62, across = 8, steps = 32 }
 
-------------------------------------------------------------------------------------------------------------------------
--- Background themes (Extras page, Experimental). Each is the panel's colour at its top and bottom (it fades between
--- them), how much more opaque than the Background darkness the bottom is, and any extras: a soft glow from the top
--- centre and faint stars. They only colour the background: quest text keeps its colours. "current" is the plain
--- panel players have always had.
-------------------------------------------------------------------------------------------------------------------------
-F.THEMES = {
-	current = { top = PANEL, bottom = PANEL, deepen = 0 },
-	moonglow = {
-		top = { 10 / 255, 16 / 255, 32 / 255 },
-		bottom = { 5 / 255, 8 / 255, 18 / 255 },
-		deepen = 0.08,
-		glow = { 170 / 255, 210 / 255, 1, 0.10 },
-		stars = true,
-	},
-}
--- The glow (Media\BackdropGlow, an ellipse fading out to its edge): its radii as shares of the panel's width and
--- height, centred across and this share of the height above the top edge. Only the part inside the panel is drawn.
-local GLOW = { file = MEDIA .. "BackdropGlow", across = 0.7, down = 0.55, above = 0.1 }
--- The stars (Media\BackdropStars): a 128px tile repeated over the panel.
-local STARS = { file = MEDIA .. "BackdropStars", tile = 128 }
+-- What fills the panel for the Plain dark background: one flat colour, top to bottom.
+local PLAIN = { top = PANEL, bottom = PANEL }
 
 -- The flourish texture covers art units -16..52 from the corner; the crest -32..32 across and -16..16 down. One unit
 -- is one pixel at 100% flourish size.
@@ -93,11 +75,11 @@ end
 -- Drawing helpers
 ------------------------------------------------------------------------------------------------------------------------
 local host
-local panel = {} -- middle, left, right, corners = { 4 }, glow, stars
+local panel = {} -- middle, left, right, corners = { 4 }
 local line = {} -- one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }
 local flourishes = {}
 local crest
-local look = { darkness = 0, pad = 0, radius = 0, border = false }
+local look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false }
 local blank = false -- nothing is drawn and every piece is already hidden
 local gradients -- nil until the first gradient call; false once the client refuses one
 
@@ -113,6 +95,7 @@ local function Place(texture, x, y, width, height, anchor)
 	texture:SetSize(width, height)
 	texture:Show()
 end
+F.Place = Place -- also for FrameMoonglow.lua and FrameSky.lua
 
 local function HideAll(list)
 	for _, texture in ipairs(list) do
@@ -158,61 +141,22 @@ local function Shade(texture, orientation, from, to)
 	end
 end
 
--- A theme's panel colour and opacity `share` of the way down the panel (0 at the top, 1 at the bottom).
-local function PanelColor(theme, alpha, share)
-	local top, bottom = theme.top, theme.bottom
+-- The panel's colour `share` of the way down it (0 at the top, 1 at the bottom), as a background shades it.
+local function PanelColor(colors, alpha, share)
+	local top, bottom = colors.top, colors.bottom
 	return { top[1] + (bottom[1] - top[1]) * share, top[2] + (bottom[2] - top[2]) * share,
-		top[3] + (bottom[3] - top[3]) * share, math.min(1, alpha + theme.deepen * share) }
+		top[3] + (bottom[3] - top[3]) * share, alpha }
 end
 
 -- Fills a piece of the panel that runs from `from` to `to` (shares of the panel's height). The plain panel stays one
 -- flat colour, exactly as before themes.
-local function FillPanel(texture, theme, alpha, from, to)
-	if theme.deepen == 0 and theme.top == theme.bottom then
-		texture:SetColorTexture(theme.top[1], theme.top[2], theme.top[3], alpha)
+local function FillPanel(texture, colors, alpha, from, to)
+	if colors == PLAIN then
+		texture:SetVertexColor(1, 1, 1, 1) -- another background's shading stays on the texture otherwise
+		texture:SetColorTexture(PANEL[1], PANEL[2], PANEL[3], alpha)
 	else
-		Shade(texture, "VERTICAL", PanelColor(theme, alpha, to), PanelColor(theme, alpha, from))
+		Shade(texture, "VERTICAL", PanelColor(colors, alpha, to), PanelColor(colors, alpha, from))
 	end
-end
-
--- A theme's glow and stars over a panel at (x0, y0), width by height, from `anchor`'s top-left corner. The stars keep
--- `inset` pixels in from the edge, which keeps them inside rounded corners.
-local function PaintExtras(theme, glow, stars, anchor, x0, y0, width, height, inset)
-	if theme.glow then
-		-- It spans the panel's full width, so it also reaches the cut-outs beside rounded top corners, where it is under
-		-- 3% opaque: too faint to see, so it isn't cut to their shape.
-		glow:SetVertexColor(theme.glow[1], theme.glow[2], theme.glow[3], theme.glow[4])
-		Place(glow, x0, y0, width, height * (GLOW.down - GLOW.above), anchor)
-	else
-		glow:Hide()
-	end
-	if theme.stars and stars.tiles then
-		local w, h = width - 2 * inset, height - 2 * inset
-		stars:SetTexCoord(0, w / STARS.tile, 0, h / STARS.tile)
-		Place(stars, x0 + inset, y0 + inset, w, h, anchor)
-	else
-		stars:Hide()
-	end
-end
-
--- The stars texture, repeated (its texture coordinates run past 1) rather than stretched. If the client refuses the
--- repeat setting, the theme goes without stars rather than showing one stretched tile.
-local function StarsTexture(owner, sublevel)
-	local stars = owner:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-	stars.tiles = pcall(stars.SetTexture, stars, STARS.file, "REPEAT", "REPEAT") and true or false
-	stars:Hide()
-	return stars
-end
-
--- The glow texture, cropped to the part of its ellipse inside the panel: the ellipse's box in shares of the panel's
--- width and height, as texture coordinates.
-local function GlowTexture(owner, sublevel)
-	local glow = owner:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-	glow:SetTexture(GLOW.file)
-	local left, top = 0.5 - GLOW.across, -GLOW.above - GLOW.down
-	glow:SetTexCoord(-left / (2 * GLOW.across), (1 - left) / (2 * GLOW.across), -top / (2 * GLOW.down), 1)
-	glow:Hide()
-	return glow
 end
 
 -- The metal's colour at a point of the panel (x, y from its top-left corner; it is width by height).
@@ -255,7 +199,6 @@ function F.CreateBackdrop(frame)
 		panel.corners[corner] = RingTexture("BACKGROUND", -8)
 	end
 	panel.middle, panel.left, panel.right = Plain("BACKGROUND", -8), Plain("BACKGROUND", -8), Plain("BACKGROUND", -8)
-	panel.glow, panel.stars = GlowTexture(host, -7), StarsTexture(host, -6)
 	for index = 1, 4 do
 		local layer = { corners = {}, edges = {} }
 		for corner = 1, 4 do
@@ -281,16 +224,14 @@ end
 -- of the frame's own), width and height its size, radius its corners (0 for square).
 ------------------------------------------------------------------------------------------------------------------------
 local function PaintPanel(x0, y0, width, height, radius)
-	local alpha, theme = look.darkness, look.theme
-	local parts = { panel.middle, panel.left, panel.right, panel.glow, panel.stars }
+	local alpha, colors = look.darkness, look.colors
 	if alpha <= 0 then
-		HideAll(parts)
+		HideAll({ panel.middle, panel.left, panel.right })
 		HideAll(panel.corners)
 		return
 	end
-	PaintExtras(theme, panel.glow, panel.stars, host, x0, y0, width, height, math.ceil(radius * 0.3))
 	if radius <= 0 then
-		FillPanel(panel.middle, theme, alpha, 0, 1)
+		FillPanel(panel.middle, colors, alpha, 0, 1)
 		Place(panel.middle, x0, y0, width, height)
 		panel.left:Hide()
 		panel.right:Hide()
@@ -298,9 +239,9 @@ local function PaintPanel(x0, y0, width, height, radius)
 		return
 	end
 	local inner = radius / height -- where the side strips start and end, as shares of the height
-	FillPanel(panel.middle, theme, alpha, 0, 1)
-	FillPanel(panel.left, theme, alpha, inner, 1 - inner)
-	FillPanel(panel.right, theme, alpha, inner, 1 - inner)
+	FillPanel(panel.middle, colors, alpha, 0, 1)
+	FillPanel(panel.left, colors, alpha, inner, 1 - inner)
+	FillPanel(panel.right, colors, alpha, inner, 1 - inner)
 	Place(panel.middle, x0 + radius, y0, width - 2 * radius, height)
 	Place(panel.left, x0, y0 + radius, radius, height - 2 * radius)
 	Place(panel.right, x0 + width - radius, y0 + radius, radius, height - 2 * radius)
@@ -308,7 +249,7 @@ local function PaintPanel(x0, y0, width, height, radius)
 	local spots = { { x0, y0 }, { right, y0 }, { x0, bottom }, { right, bottom } }
 	for corner, texture in ipairs(panel.corners) do
 		SetRing(texture, corner, 0)
-		local color = PanelColor(theme, alpha, corner <= 2 and inner / 2 or 1 - inner / 2)
+		local color = PanelColor(colors, alpha, corner <= 2 and inner / 2 or 1 - inner / 2)
 		texture:SetVertexColor(color[1], color[2], color[3], color[4])
 		Place(texture, spots[corner][1], spots[corner][2], radius, radius)
 	end
@@ -421,18 +362,23 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The search strip: the dark band behind the Quests bar while a search is open (FrameSearch.lua fades it in and out).
 -- With the panel or the border showing, it fills the top of the panel inside the line and its rounded corners, tinted
--- from the theme, so it reads as part of the frame. With neither, it is the plain band players have always had, as wide
--- as the bar's own artwork. It is drawn on the header, so the bar's icons and the search box sit above it.
+-- from the panel's colour, so it reads as part of the frame. With neither, it is the plain band players have always
+-- had, as wide as the bar's own artwork. It is drawn on the header, so the bar's icons and the search box sit above it.
 ------------------------------------------------------------------------------------------------------------------------
 local STRIP_PLAIN = { 0.071, 0.059, 0.047, 0.93 }
 local STRIP_RULE = { 0.863, 0.655, 0.498, 0.6 }
+local THEME_STRIP_ALPHA = 0.94
 local strip -- { header, middle, left, right, corners = { top-left, top-right }, rule, all }
 local stripAlpha = 0
 
--- The strip's colour inside a frame: the theme's top colour lifted a little, and more opaque than the panel, so the bar
--- stays solid over a bright world even when the panel is faint.
-local function StripColor(theme, darkness)
-	local top = theme.top
+-- The strip's colour inside a frame: the panel's top colour lifted a little or a theme's own, and more opaque than the
+-- panel, so the bar stays solid over a bright world even when the panel is faint.
+local function StripColor(colors, darkness)
+	if Q.Look() then
+		local color = Q.Color("strip")
+		return color.r, color.g, color.b, THEME_STRIP_ALPHA
+	end
+	local top = colors.top
 	local function Lift(value)
 		return math.min(1, value * 1.6 + 6 / 255)
 	end
@@ -465,10 +411,19 @@ local function LayoutStrip()
 	local header, middle, rule = strip.header, strip.middle, strip.rule
 	local width, height = header:GetWidth(), header:GetHeight()
 	local frameHeight = host and host:GetHeight()
-	rule:SetColorTexture(STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
+	local light = Q.HasThemeColor("rule") and Q.Color("rule")
+	if light then
+		rule:SetColorTexture(light.r, light.g, light.b, STRIP_RULE[4])
+	else
+		rule:SetColorTexture(STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
+	end
 	if not (look.darkness > 0 or look.border) or not width or width <= 0 or not frameHeight or frameHeight <= 0 then
 		local overhang = Q.HasAtlas("UI-QuestTracker-Secondary-Objective-Header") and 10 or 0
-		middle:SetColorTexture(STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
+		if Q.Look() then
+			middle:SetColorTexture(StripColor())
+		else
+			middle:SetColorTexture(STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
+		end
 		middle:ClearAllPoints()
 		middle:SetPoint("TOPLEFT", -overhang, 0)
 		middle:SetPoint("BOTTOMRIGHT", overhang, 0)
@@ -479,15 +434,14 @@ local function LayoutStrip()
 		middle:Show()
 		rule:Show()
 	else
-		-- Inside the line (its catch-light reaches weight / 2 + 0.75 in from the panel's edge), from the panel's top down
-		-- to the bar's rule. The header sits over the frame's top, so the panel's top is `pad` above it.
+		-- Inside the line, from the panel's top down to the bar's rule. The header sits over the frame's top, so the panel's top is `pad` above it.
 		local pad = look.pad
-		local inset = look.border and look.weight / 2 + 0.75 or 0
+		local inset = look.border and look.inside or 0
 		local x0, y0 = inset - pad, inset - pad
 		local w, h = width + 2 * (pad - inset), height - y0
 		local radius = math.min(look.radius, width / 2 + pad, frameHeight / 2 + pad)
 		local r = math.max(0, math.min(radius - inset, h, w / 2))
-		local red, green, blue, alpha = StripColor(look.theme, look.darkness)
+		local red, green, blue, alpha = StripColor(look.colors, look.darkness)
 		for _, texture in ipairs({ middle, strip.left, strip.right }) do
 			texture:SetColorTexture(red, green, blue, alpha)
 		end
@@ -549,6 +503,8 @@ function F.LayoutBackdrop()
 	PaintPanel(x0, y0, width, height, radius)
 	PaintLine(x0, y0, width, height, radius)
 	PaintOrnaments(x0, y0, width, height)
+	F.LayoutSky(host, look.background, x0, y0, width, height, radius, look.sky)
+	F.LayoutMoonglow(host, x0, y0, width, height, look.lit, look.silver)
 end
 
 -- A slider setting, held inside its range; a missing or hand-edited value falls back to the default.
@@ -567,19 +523,32 @@ function F.PaintBackdrop(darkness)
 	look.darkness = darkness or 0
 	look.border = db.border and true or false
 	local framed = F.Framed()
-	-- A theme colours the Background; the panel shown only while unlocked stays plain.
-	look.theme = db.backdrop and F.THEMES[db.bgTheme] or F.THEMES.current
+	-- The chosen background colours the panel; the panel shown only while unlocked stays plain. Its pictures show in full
+	-- at their default darkness or more, and fade with the panel below that.
+	local themed = Q.Look()
+	look.background = Q.Background()
+	look.colors = db.backdrop and look.background.layers and look.background or PLAIN
+	look.sky = look.colors ~= PLAIN and math.min(1, look.darkness / Q.defaults.pictureOpacity) or 0
+	look.lit = themed ~= nil and db.backdrop and look.darkness > 0
+	look.silver = themed ~= nil and look.border
 	look.pad = framed and Setting("padding") or 0
 	look.radius = (framed and db.rounded) and Setting("cornerSize") or 0
-	look.flourish = db.borderFlourish and true or false
-	look.crest = db.borderCrest and true or false
+	if look.silver then
+		look.radius = F.MOON_RADIUS
+	end
+	look.flourish = db.borderFlourish and not themed
+	look.crest = db.borderCrest and not themed
 	look.flourishSize = Setting("flourishSize")
 	local weight = WEIGHTS[db.borderWeight] or WEIGHTS[Q.defaults.borderWeight]
-	look.weight = weight
+	-- The line's layers, and how far they reach either side of the panel's edge (see Layers).
 	look.layers = Layers(weight)
+	look.inside, look.outside = weight / 2 + 0.75, weight / 2 + 1.5
+	if look.silver then
+		look.layers, look.inside, look.outside = {}, 2, 3
+	end
 	-- Clamp to the screen by the panel and line, not the bare frame, so neither is cut off at a screen edge. Frame.lua
 	-- calls this only when the frame may move (no quest item button on screen in combat; see Locked() there).
-	local reach = look.pad + (look.border and weight / 2 + 2 or 0) -- the line's seat (weight / 2 + 1.5) and a margin
+	local reach = look.pad + (look.border and look.outside + 0.5 or 0)
 	if host.qcReach ~= reach then
 		host.qcReach = reach
 		host:SetClampRectInsets(-reach, reach, reach, -reach)
@@ -598,13 +567,100 @@ function F.PaintBackdrop(darkness)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
+-- A still panel for a theme's card in the settings window, at (x0, y0) on `owner`, width by height: the plain panel at
+-- the default darkness or the background chosen for that theme, and a theme's border. panel:Paint() draws it for the
+-- theme that is on (Q.WithTheme).
+------------------------------------------------------------------------------------------------------------------------
+function F.PanelSample(owner, x0, y0, width, height)
+	local radius = F.MOON_RADIUS
+	local pieces, sample = {}, {}
+	for index = 1, 7 do
+		pieces[index] = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
+	end
+	local sky, kit -- made when the card first needs them
+	function sample:Paint()
+		local background = Q.Background()
+		local colors = background.layers and background or PLAIN
+		local alpha = Q.defaults[Q.OpacityKey()]
+		local share = radius / height
+		local function Fill(index, x, y, w, h)
+			FillPanel(pieces[index], colors, alpha, y / height, (y + h) / height)
+			Place(pieces[index], x0 + x, y0 + y, w, h, owner)
+		end
+		Fill(1, radius, 0, width - 2 * radius, height)
+		Fill(2, 0, radius, radius, height - 2 * radius)
+		Fill(3, width - radius, radius, radius, height - 2 * radius)
+		for corner = 1, 4 do
+			local texture = pieces[3 + corner]
+			texture:SetTexture(RING.file)
+			SetRing(texture, corner, 0)
+			local color = PanelColor(colors, alpha, corner <= 2 and share / 2 or 1 - share / 2)
+			texture:SetVertexColor(color[1], color[2], color[3], color[4])
+			Place(texture, x0 + (corner % 2 == 0 and width - radius or 0), y0 + (corner > 2 and height - radius or 0), radius,
+				radius, owner)
+		end
+		sky = sky or F.NewSky(owner)
+		sky:Layout(background, x0, y0, width, height, radius, 1)
+		if Q.Look() then
+			kit = kit or F.NewMoonglow(owner)
+			kit:Layout(x0, y0, width, height, true, true)
+		end
+	end
+	return sample
+end
+
+-- A window onto a background for its card in the settings, width by height, drawn on a panel as wide as the default
+-- tracker. sample:ShowStyle(key) draws that background, once it can be seen, so that its pictures aren't loaded before;
+-- sample:Hover(on) moves it while the mouse is on the card.
+local WINDOW = { width = 320, height = 420 }
+function F.BackgroundSample(parent, width, height)
+	local sample = CreateFrame("Frame", nil, parent)
+	sample:SetSize(width, height)
+	sample:SetClipsChildren(true)
+	local owner = CreateFrame("Frame", nil, sample)
+	owner:SetScale(width / WINDOW.width)
+	owner:SetSize(WINDOW.width, WINDOW.height)
+	local fill = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
+	fill:SetAllPoints()
+	local sky = F.NewSky(owner, false, true)
+	local wanted, drawn
+	local function Draw()
+		if drawn == wanted or not sample:IsVisible() then
+			return
+		end
+		drawn = wanted
+		local background = Q.FindBackground(wanted)
+		owner:SetPoint("TOPLEFT", 0, background.view or 0)
+		FillPanel(fill, background.layers and background or PLAIN, 1, 0, 1)
+		sky:Layout(background, 0, 0, WINDOW.width, WINDOW.height, 0, 1)
+	end
+	sample:SetScript("OnShow", Draw)
+	function sample:ShowStyle(key)
+		wanted = key
+		Draw()
+	end
+	function sample:Hover(on)
+		local speed = Q.BackgroundSpeed()
+		if on and speed > 0 then
+			sky:Move(speed)
+		elseif sky.moving then
+			sky:Hold()
+		end
+	end
+	sample:SetScript("OnHide", function() -- the mouse never leaves a card when the window closes under it
+		sample:Hover(false)
+	end)
+	return sample
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- For the unlocked controls (Frame.lua): where the panel and border end, the corner radius, and rounded shapes drawn
 -- from the same quarter-ring art
 ------------------------------------------------------------------------------------------------------------------------
--- How far the panel and the border's line reach outside the frame (to the outer edge of the line's dark seat, the widest
--- of its layers: see Layers), the panel's corner radius (0 for square), and its padding (how far the panel alone reaches).
+-- How far the panel and the border's line reach outside the frame, the panel's corner radius (0 for square), and its
+-- padding (how far the panel alone reaches).
 function F.BackdropReach()
-	return look.pad + (look.border and (look.weight + 3) / 2 or 0), look.radius, look.pad
+	return look.pad + (look.border and look.outside or 0), look.radius, look.pad
 end
 
 -- Draws `texture` as the quarter ring of `corner` (1 top-left .. 4 bottom-right) whose inner radius is `ratio` of its
@@ -683,21 +739,4 @@ function F.RoundedBox(frame)
 		end
 	end
 	return box
-end
-
-------------------------------------------------------------------------------------------------------------------------
--- Theme samples for the settings window's cards
-------------------------------------------------------------------------------------------------------------------------
-
--- Draws a background theme filling `frame` (width by height): the panel at the default darkness over a warm stand-in
--- for the game world, with the theme's glow and stars, as the tracker would show it.
-function F.ThemeSample(frame, key, width, height)
-	local theme = F.THEMES[key] or F.THEMES.current
-	local world = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-	world:SetAllPoints()
-	Shade(world, "VERTICAL", { 0.22, 0.14, 0.08 }, { 0.36, 0.25, 0.14 })
-	local fill = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-	fill:SetAllPoints()
-	FillPanel(fill, theme, Q.defaults.opacity, 0, 1)
-	PaintExtras(theme, GlowTexture(frame, 3), StarsTexture(frame, 4), frame, 0, 0, width, height, 0)
 end

@@ -1,0 +1,32 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!--
+		How a background's picture scrolls, one template for each direction (FrameSky.lua picks it by name). They are here
+		because the client doesn't make a working TextureCoordTranslation from Lua, only from XML; Blizzard does the same.
+		The name is the way it moves, in whole pictures a round: L or R and how many, then U or D and how many. FrameSky.lua
+		sets how long a round takes, and `skyPiece` on the frame just before it makes one.
+	-->
+	<AnimationGroup name="CleanQuestTrackerScrollL1U0" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="0"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollR1U0" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="-1" offsetV="0"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollL1D1" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="-1"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollL1U4" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="4"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollL1D4" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="-4"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollL1D5" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="-5"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollR1U5" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="-1" offsetV="5"/>
+	</AnimationGroup>
+	<AnimationGroup name="CleanQuestTrackerScrollR1D5" looping="REPEAT" virtual="true">
+		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="-1" offsetV="-5"/>
+	</AnimationGroup>
+</Ui>

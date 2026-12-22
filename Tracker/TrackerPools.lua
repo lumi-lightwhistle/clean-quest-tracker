@@ -70,7 +70,7 @@ local poiPool
 local POI_NATIVE_SIZE = 32 -- the template's own size
 local POI_GAP = T.POI_GAP -- between the icon and the title (set in Tracker.lua, which also sizes the room for the icon)
 
--- The icon's size is a setting (Layout page). Scaling rather than resizing keeps every texture layer in the template in
+-- The icon's size is a setting (Size & spacing page). Scaling rather than resizing keeps every texture layer in the template in
 -- proportion.
 local function PoiScale()
 	return T.PoiSize() / POI_NATIVE_SIZE

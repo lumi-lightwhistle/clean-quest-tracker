@@ -5,8 +5,10 @@
 -- warm charcoal panels, thin bronze edges, a faint teal rim light and a bronze accent. Every page follows one pattern:
 -- small section labels, then rows of settings in a bordered list, each with a short note. Hovering over a row shades
 -- the part of the real tracker that setting changes (Tracker.SetHighlight).
--- The side column lists the pages; under the open one, links to its sections jump the page to them (the Show
--- sections switch at the column's foot turns them off).
+-- The side column has a search box (OptionsSearch.lua) and lists the pages; under the open one, links to its sections
+-- jump the page to them (the Show sections switch at the column's foot turns them off). Teal links lead to a setting on
+-- another page (O.GoTo). A page is built when it is first opened (ShowPage); what is on the others is read from their
+-- lists (ReadPages).
 
 local _, Q = ...
 local O = {}
@@ -14,7 +16,11 @@ Q.Options = O
 
 local WIDTH, HEIGHT = 790, 640
 local SIDE_WIDTH, TOP_HEIGHT, FOOT_HEIGHT = 180, 56, 52
-local NAV_STEP, LINK_HEIGHT, PIN_HEIGHT = 36, 22, 40 -- side column: page buttons, section links, the switch at the foot
+-- Side column: the search box under the name, page buttons, section links, the switch at the foot. Seven pages leave
+-- room for nine links; the longest page has seven.
+local FIND_HEIGHT, FIND_GAP = 30, 10 -- the box, and the room above and below it
+local NAV_TOP = TOP_HEIGHT + FIND_GAP + FIND_HEIGHT + FIND_GAP
+local NAV_STEP, LINK_HEIGHT, PIN_HEIGHT = 34, 20, 40
 local SCROLL_TWEEN = "qc-options-scroll"
 local PAD = 20
 local PAGE_WIDTH = WIDTH - SIDE_WIDTH - PAD * 2 - 10 -- 10 for the page scrollbar
@@ -29,6 +35,7 @@ local C = {
 	card = { 0.09, 0.075, 0.06 },
 	accent = { 0.863, 0.655, 0.498 },
 	teal = { 0.247, 0.663, 0.788 },
+	tealLit = { 0.663, 0.89, 0.961 }, -- a link under the mouse
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
 	toggleOff = { 0.267, 0.267, 0.267 },
@@ -50,6 +57,8 @@ local PALETTE = {
 
 local panel, scroll, child, thumb, pageTitle, pageNote
 local navButtons, controls, pages = {}, {}, {}
+local places = {} -- where each setting is, by key: its page and section, and once built its row and how far down it is
+local sections = {} -- each page's sections: their titles, and once the page is built how far down it they start
 local current = 1 -- opens on the first page (General)
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -105,6 +114,73 @@ local function Text(parent, template, size, alpha, color)
 	return fontString
 end
 
+-- The game's small arrow, pointing right (left with `flip`).
+local function Arrow(parent, size, flip)
+	local arrow = parent:CreateTexture(nil, "ARTWORK")
+	arrow:SetSize(size, size)
+	if Q.HasAtlas(ARROW_ATLAS) then
+		arrow:SetAtlas(ARROW_ATLAS)
+	else
+		arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+	end
+	if flip then
+		arrow:SetTexCoord(1, 0, 0, 1)
+	end
+	return arrow
+end
+
+-- A button's X: two crossed strokes, recoloured together.
+local function Cross(button, length, alpha)
+	local strokes = {}
+	for index, angle in ipairs({ 45, -45 }) do
+		local stroke = Solid(button, "ARTWORK", C.white, alpha)
+		stroke:SetSize(length, 1.5)
+		stroke:SetPoint("CENTER")
+		stroke:SetRotation(math.rad(angle))
+		strokes[index] = stroke
+	end
+	return strokes
+end
+
+-- A small teal link: words and an arrow, to another setting. link:Set(words, key, room) says which, in at most `room`.
+local LINK_ARROW = 11 -- the arrow and the gap before it
+local function Link(parent, lines)
+	local link = CreateFrame("Button", nil, parent)
+	local text = Text(link, "GameFontHighlightSmall", 11, 1, C.teal)
+	text:SetPoint("LEFT")
+	text:SetWordWrap((lines or 1) > 1)
+	text:SetMaxLines(lines or 1)
+	local arrow = Arrow(link, 8)
+	arrow:SetPoint("RIGHT")
+	local function Tint(color)
+		text:SetTextColor(color[1], color[2], color[3], 1)
+		arrow:SetVertexColor(color[1], color[2], color[3], 1)
+	end
+	Tint(C.teal)
+	link:SetScript("OnEnter", function()
+		Tint(C.tealLit)
+	end)
+	for _, script in ipairs({ "OnLeave", "OnHide" }) do
+		link:SetScript(script, function()
+			Tint(C.teal)
+		end)
+	end
+	link:SetScript("OnClick", function()
+		O.GoTo(link.key)
+	end)
+	function link:Set(words, key, room)
+		link.key = key
+		text:SetWidth(0) -- its own width, to measure it
+		text:SetText(words)
+		local width = math.min(room - LINK_ARROW, math.ceil(text:GetStringWidth()) + 1)
+		text:SetWidth(width)
+		-- Words that take two lines end short of the room they were given: the arrow follows the longer line.
+		local wide = math.min(width, math.ceil(text:GetWrappedWidth()) + 1)
+		link:SetSize(wide + LINK_ARROW, math.ceil(text:GetStringHeight()) + 6)
+	end
+	return link
+end
+
 local function Hex(hex)
 	local r, g, b = hex:match("^(%x%x)(%x%x)(%x%x)$")
 	return { tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255 }
@@ -135,8 +211,9 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local CloseCards -- colour cards, defined with them below
 
--- `lift` moves the label down that much below the section's top, to make room for a group button beside it.
-local function GroupLabel(page, title, side, lift)
+-- `lift` moves the label down that much below the section's top, to make room for a group button beside it. `also` are
+-- links at the right of the label line, to settings on other pages.
+local function GroupLabel(page, title, side, lift, also)
 	CloseCards(page)
 	page.cardsInGroup = nil
 	if page.y < -4 then
@@ -146,7 +223,8 @@ local function GroupLabel(page, title, side, lift)
 	page.y = page.y - (lift or 0)
 	if title and title ~= "" then
 		-- Where the section starts, for its link in the side column.
-		page.sections[#page.sections + 1] = { title = title, offset = -top }
+		page.section = page.section + 1
+		sections[page.index][page.section].offset = -top
 		local label = Text(page, "GameFontNormal", 11, LABEL)
 		label:SetPoint("TOPLEFT", 4, page.y)
 		-- Lua's byte-wise upper can break UTF-8. Leave localized headings in their original case.
@@ -156,6 +234,13 @@ local function GroupLabel(page, title, side, lift)
 			note:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH - 4, page.y)
 			note:SetJustifyH("RIGHT")
 			note:SetText(side)
+		end
+		local right = PAGE_WIDTH - 4
+		for index = #(also or {}), 1, -1 do
+			local link = Link(page)
+			link:Set(also[index][1], also[index][2], PAGE_WIDTH)
+			link:SetPoint("RIGHT", page, "TOPLEFT", right, page.y - 6)
+			right = right - link:GetWidth() - 12
 		end
 		page.y = page.y - 20
 	end
@@ -211,9 +296,12 @@ local function Row(page, height, highlightKey)
 		if row:IsMouseOver() then
 			return
 		end
+		row.Unlight()
+		Q.Tracker.SetHighlight(nil)
+	end
+	function row.Unlight()
 		row.tint:Hide()
 		row.edge:Hide()
-		Q.Tracker.SetHighlight(nil)
 	end
 	row:SetScript("OnEnter", row.Enter)
 	row:SetScript("OnLeave", row.Leave)
@@ -230,7 +318,8 @@ end
 -- Label and note on the left of a row. If they wrap onto more lines than the row was sized for, the row grows (and
 -- the rows after it move down), so text never spills into the next row.
 -- `icon` is a texture drawn before the label, in the accent colour, so a row can show the part of the tracker it
--- belongs to (the Extras page uses the Quests bar's own icon).
+-- belongs to (Super focus mode uses the Quests bar's own icon). A greyed-out row shows a link where its note is (Gate),
+-- as wide as `linkRoom` or the label's width.
 local ICON_SIZE = 18
 local ICON_ROOM = ICON_SIZE + 8 -- an icon's width plus the gap after it
 -- How wide a label and note may run beside a control: the row's left inset (14), the control and its right inset (14),
@@ -239,8 +328,9 @@ local function LabelRoom(controlWidth)
 	return PAGE_WIDTH - 14 - controlWidth - 14 - 16
 end
 local LABEL_WIDTH = LabelRoom(CONTROL_WIDTH)
-local function Labels(page, row, label, note, width, icon)
+local function Labels(page, row, label, note, width, icon, linkRoom)
 	width = width or LABEL_WIDTH
+	row.linkRoom = (linkRoom or width) - (icon and ICON_ROOM or 0)
 	local left = icon and 14 + ICON_ROOM or 14
 	if icon then
 		width = width - ICON_ROOM
@@ -260,10 +350,11 @@ local function Labels(page, row, label, note, width, icon)
 		hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 		hint:SetWidth(width)
 		hint:SetText(note)
+		row.hint = hint
 		needed = needed + 3 + math.ceil(hint:GetStringHeight())
 	end
 	local extra = needed - row:GetHeight()
-	if extra > 0 and not row.fixedHeight then
+	if extra > 0 then
 		row:SetHeight(row:GetHeight() + extra)
 		page.y = page.y - extra
 		CloseList(page)
@@ -346,20 +437,8 @@ local function StepButton(row, direction, onClick)
 	button:SetSize(20, 22)
 	Solid(button, "BACKGROUND", C.black, 0.2):SetAllPoints()
 	local edges = Outline(button, C.white, 0.08)
-	local arrow = button:CreateTexture(nil, "ARTWORK")
-	arrow:SetSize(10, 10)
+	local arrow = Arrow(button, 10, direction < 0)
 	arrow:SetPoint("CENTER")
-	if Q.HasAtlas(ARROW_ATLAS) then
-		arrow:SetAtlas(ARROW_ATLAS)
-		if direction < 0 then
-			arrow:SetTexCoord(1, 0, 0, 1)
-		end
-	else
-		arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-		if direction < 0 then
-			arrow:SetTexCoord(1, 0, 0, 1)
-		end
-	end
 	arrow:SetVertexColor(1, 1, 1, NOTE)
 	button:SetScript("OnEnter", function()
 		arrow:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
@@ -532,7 +611,8 @@ local function Choice(page, spec)
 	end)
 	holder:SetPoint("RIGHT", -14, 0)
 	-- The label and note wrap clear of the buttons, however wide their words made them.
-	Labels(page, row, spec.label, spec.note, math.min(LABEL_WIDTH, LabelRoom(holder:GetWidth())))
+	local room = LabelRoom(holder:GetWidth())
+	Labels(page, row, spec.label, spec.note, math.min(LABEL_WIDTH, room), nil, room)
 	function row:Refresh()
 		refresh()
 	end
@@ -560,7 +640,7 @@ local function DifficultyColour(index)
 	return fallback
 end
 
--- Palette swatches, shared by colour rows and colour cards. The colour in use has a white ring standing off it with a
+-- A colour card's palette. The colour in use has a white ring standing off it with a
 -- tick inside (dark on pale colours, white on dark ones); the setting's default has a bronze dot with a dark rim on its
 -- top-right corner.
 -- place(index, swatch, count) positions each swatch. Returns a function that marks the colour in use and returns its
@@ -653,25 +733,7 @@ local function Swatches(parent, row, spec, size, place)
 	end
 end
 
--- Colour row (the Search page's highlight): label, the colour's name at the right, then the palette in one line.
-local function Colour(page, spec)
-	local row = Row(page, 86, spec.hl)
-	-- The palette sits at a fixed place below the label, so this row keeps its height.
-	row.fixedHeight = true
-	Labels(page, row, spec.label, spec.note, PAGE_WIDTH - 200)
-	local currentName = Text(row, "GameFontHighlightSmall", 11, NOTE)
-	currentName:SetPoint("TOPRIGHT", -14, -14)
-	currentName:SetJustifyH("RIGHT")
-	local mark = Swatches(row, row, spec, 22, function(index, swatch)
-		swatch:SetPoint("TOPLEFT", 14 + (index - 1) * 28, -50)
-	end)
-	function row:Refresh()
-		currentName:SetText(mark())
-	end
-	controls[#controls + 1] = row
-end
-
--- Colour cards (the Colours page): two to a line, or one across the whole line (`wide`). Every card puts its palette
+-- Colour cards: two to a line, or one across the whole line (`wide`). Every card puts its palette
 -- at the same height, so the colours in each pair line up whatever the notes say.
 local CARD_GAP = 8
 local CARD_HEIGHT, WIDE_HEIGHT = 138, 100 -- two lines of colours, or one
@@ -714,6 +776,7 @@ end
 local function Card(page, wide, height, highlightKey)
 	local x, y, width = PlaceCard(page, wide, height)
 	local card = CreateFrame("Button", nil, page)
+	card.top = -y
 	card:SetPoint("TOPLEFT", x, y)
 	card:SetSize(width, height)
 	Solid(card, "BACKGROUND", C.card, 1):SetAllPoints()
@@ -726,8 +789,11 @@ local function Card(page, wide, height, highlightKey)
 		if card:IsMouseOver() then
 			return
 		end
-		Recolor(edges, C.white, 0.05)
+		card.Unlight()
 		Q.Tracker.SetHighlight(nil)
+	end
+	function card.Unlight()
+		Recolor(edges, C.white, 0.05)
 	end
 	card:SetScript("OnEnter", card.Enter)
 	card:SetScript("OnLeave", card.Leave)
@@ -752,6 +818,7 @@ local function ColourCard(page, spec)
 	hint:SetWidth(width - 24)
 	hint:SetMaxLines(2)
 	hint:SetText(spec.note or "")
+	card.hint, card.linkRoom, card.linkLines = hint, width - 24, 2
 	-- The colour's name at the top right of a half card (the wide card has its switch there).
 	local currentName
 	if not wide then
@@ -786,6 +853,7 @@ local function ColourCard(page, spec)
 		local room = width - 24 - holder:GetWidth() - 16
 		title:SetWidth(room)
 		hint:SetWidth(room)
+		card.linkRoom = room
 		-- The difficulty colours, shown for reference while the switch is on (not clickable).
 		scale = CreateFrame("Frame", nil, card)
 		scale:SetAllPoints()
@@ -818,9 +886,9 @@ local function ColourCard(page, spec)
 end
 
 local PRESET_CARDS = {
-	{ value = "comfortable", name = "Comfortable", note = "Clear and easy to read", gaps = { 5, 8, 5 } },
-	{ value = "compact", name = "Compact", note = "More quests on screen", gaps = { 2, 4, 2 } },
-	{ value = "custom", name = Q.Text("VIDEO_QUALITY_LABEL6", "Custom"), note = "Your own mix", gaps = { 3, 6, 3 } },
+	{ key = "comfortable", name = "Comfortable", note = "Clear and easy to read", gaps = { 5, 8, 5 } },
+	{ key = "compact", name = "Compact", note = "More quests on screen", gaps = { 2, 4, 2 } },
+	{ key = "custom", name = Q.Text("VIDEO_QUALITY_LABEL6", "Custom"), note = "Your own mix", gaps = { 3, 6, 3 } },
 }
 
 local function Presets(page)
@@ -856,39 +924,172 @@ local function Presets(page)
 		card.note:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
 		card.note:SetText(info.note)
 		card:SetScript("OnClick", function()
-			if Q.PRESETS[info.value] then
-				Q.ApplyPreset(info.value)
+			if Q.PRESETS[info.key] then
+				Q.ApplyPreset(info.key)
 				O.Refresh()
 			end
 		end)
 		card:SetScript("OnEnter", Enter)
 		card:SetScript("OnLeave", Leave)
-		card.value = info.value
+		card.key = info.key
 		cards[index] = card
 	end
 	page.y = page.y - 84
-	local row = { hover = holder }
+	local row = { hover = holder, cards = cards }
 	function row:Refresh()
 		for _, card in ipairs(cards) do
-			local selected = Q.db.preset == card.value
+			local selected = Q.db.preset == card.key
 			Recolor(card.edges, selected and C.accent or C.white, selected and 0.75 or 0.08)
 			if selected then
 				card.name:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
 			else
 				card.name:SetTextColor(1, 1, 1, TEXT)
 			end
-			card:SetAlpha((card.value == "custom" and not selected) and 0.4 or 1)
-			card:SetEnabled(card.value ~= "custom")
+			card:SetAlpha((card.key == "custom" and not selected) and 0.4 or 1)
+			card:SetEnabled(card.key ~= "custom")
 		end
 	end
 	controls[#controls + 1] = row
 end
 
+-- The quests and items in the samples. The game has their names in the player's language, once it has loaded them.
+local SAMPLE_QUESTS = { [600] = "Venture Company Mining", [627] = "Favor for Krazek" }
+local SAMPLE_ITEMS = { [2589] = "Linen Cloth", [3917] = "Singing Blue Crystal" }
+
+local function PreviewQuest(id)
+	local title = Q.Tracker.QuestName(id)
+	return title ~= "" and title or SAMPLE_QUESTS[id]
+end
+
+local function PreviewItem(id)
+	if C_Item and C_Item.GetItemNameByID then
+		local ok, name = pcall(C_Item.GetItemNameByID, id)
+		if ok and Q.ReadText(name) then
+			return name
+		end
+	end
+	return SAMPLE_ITEMS[id]
+end
+
+-- A stand-in for the game world, filling `stage`.
+local WORLD = { { 0.13, 0.15, 0.09 }, { 0.33, 0.29, 0.17 } } -- its colours, bottom and top
+local function World(stage)
+	local world = stage:CreateTexture(nil, "BACKGROUND", nil, -8)
+	world:SetAllPoints()
+	world:SetColorTexture(1, 1, 1, 1)
+	local bottom, top = WORLD[1], WORLD[2]
+	if not (CreateColor and pcall(world.SetGradient, world, "VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1),
+		CreateColor(top[1], top[2], top[3], 1))) then
+		world:SetColorTexture(bottom[1], bottom[2], bottom[3], 1)
+	end
+end
+
 -- A style picker: one card per style, each with a real sample drawn by the tracker's own code on a dark strip, so the
 -- choice shows what the tracker will draw (in the player's colours; the Blizzard's original card is the game's own
--- art). `spec[1]` picks the entry below (the style list, the saved style read back as the tracker reads it, and the
--- sample); the row's `k` is the setting it saves, `rebuild` and `hl` as for other rows.
+-- art). `spec[1]` picks the entry below: the style list, the saved style read back as the tracker reads it, the sample,
+-- and where they differ from the usual, how many cards stand side by side and how tall the sample's strip is. The row's
+-- `k` (or `kFn`) is the setting it saves, `rebuild` and `hl` as for other rows, `turnsOn` a switch that choosing a card
+-- also turns on.
+local PICTURE_HEIGHT = 78 -- of a background's card
+local EDGE_HEIGHT = 52 -- of a text edge's
 local PICKERS = {
+	-- The Background's pictures, one group of them (`set`) to a row. The card under the mouse moves.
+	backgrounds = {
+		stage = PICTURE_HEIGHT,
+		styles = function(spec)
+			local styles = {}
+			for _, background in ipairs(Q.BACKGROUNDS) do
+				if background.set == spec.set then
+					styles[#styles + 1] = background
+				end
+			end
+			return styles
+		end,
+		current = function()
+			return Q.db.backdrop and Q.Background().key or nil -- none while there is no background to show it on
+		end,
+		sample = function(card, width)
+			return Q.Frame.BackgroundSample(card, width - 2, PICTURE_HEIGHT)
+		end,
+	},
+	-- The quest under the mouse: one as it is, and one hovered.
+	hovers = {
+		columns = 2,
+		stage = 70,
+		styles = function()
+			return Q.Tracker.HOVER_STYLES
+		end,
+		current = function()
+			return Q.Tracker.HoverStyle()
+		end,
+		sample = function(card, width)
+			local sample = CreateFrame("Frame", nil, card)
+			sample:SetSize(width - 24, 58)
+			local hovered = CreateFrame("Frame", nil, sample)
+			hovered:SetPoint("TOPLEFT", 0, -23)
+			hovered:SetPoint("BOTTOMRIGHT")
+			local art = Q.Tracker.NewHover(hovered)
+			local function Words(parent, x, y)
+				local text = Text(parent, "GameFontHighlight", 13, 1)
+				text:SetWordWrap(false)
+				text:SetPoint("TOPLEFT", x, y)
+				text:SetPoint("RIGHT")
+				return text
+			end
+			local before, title, goal = Words(sample, 8, -2), Words(hovered, 8, -2), Words(hovered, 16, -18)
+			function sample:ShowStyle(style)
+				local color, words = Q.Color("colorTitle"), Q.Color("colorObjective")
+				before:SetText(PreviewQuest(627))
+				before:SetTextColor(color.r, color.g, color.b, 1)
+				title:SetText(PreviewQuest(600))
+				title:SetTextColor(color.reverse.r, color.reverse.g, color.reverse.b, 1)
+				goal:SetText("7/10 " .. PreviewItem(3917))
+				goal:SetTextColor(words.reverse.r, words.reverse.g, words.reverse.b, 1)
+				art:SetFrameLevel(math.max(0, hovered:GetFrameLevel() - 1))
+				art:Cover(hovered, 0, 0, style)
+				art:Draw(style)
+			end
+			return sample
+		end,
+	},
+	-- The edge of the tracker's words: a quest and a goal in each, over the ground the theme samples stand on, since that
+	-- is where an edge counts.
+	edges = {
+		stage = EDGE_HEIGHT,
+		styles = function()
+			return Q.TEXT_EDGES
+		end,
+		current = function()
+			return Q.ChosenEdge().key
+		end,
+		sample = function(card, width)
+			local sample = CreateFrame("Frame", nil, card)
+			sample:SetSize(width - 2, EDGE_HEIGHT)
+			World(sample)
+			local function Words(x, y)
+				local text = Text(sample, "GameFontHighlight")
+				text:SetWordWrap(false)
+				text:SetPoint("TOPLEFT", x, y)
+				text:SetPoint("RIGHT", -8, 0)
+				return text
+			end
+			local title, goal = Words(11, -9), Words(19, -27)
+			function sample:ShowStyle(style)
+				local color, words = Q.Color("colorTitle"), Q.Color("colorObjective")
+				for _, edge in ipairs(Q.TEXT_EDGES) do
+					if edge.key == style then
+						Q.Font(title, Q.db.fontSize, edge.flags)
+						Q.Font(goal, Q.db.fontSize, edge.flags)
+					end
+				end
+				title:SetText(PreviewQuest(600))
+				title:SetTextColor(color.r, color.g, color.b, 1)
+				goal:SetText("7/10 " .. PreviewItem(2589))
+				goal:SetTextColor(words.r, words.g, words.b, 1)
+			end
+			return sample
+		end,
+	},
 	badges = {
 		styles = function()
 			return Q.Party.STYLES
@@ -900,7 +1101,7 @@ local PICKERS = {
 			return Q.Party.CreatePreview(card)
 		end,
 	},
-	-- Quest focus icons: in progress, finished, focused and untracked, side by side.
+	-- Quest icons: in progress, finished, focused and untracked, side by side.
 	poiStyles = {
 		styles = function()
 			return Q.Tracker.POI_STYLES
@@ -963,14 +1164,16 @@ local PICKERS = {
 
 local function StylePicker(page, spec)
 	local picker = PICKERS[spec[1]]
-	local styles = picker.styles()
-	local columns, gap, height = 3, 10, 92
+	local styles = picker.styles(spec)
+	local columns, gap, strip = picker.columns or 3, 10, picker.stage or 38
+	local height = strip + (styles[1].note and 54 or 32)
 	local width = (PAGE_WIDTH - gap * (columns - 1)) / columns
 	local rows = math.ceil(#styles / columns)
 	local holder = CreateFrame("Frame", nil, page)
 	holder:SetPoint("TOPLEFT", 0, page.y)
 	holder:SetSize(PAGE_WIDTH, rows * height + (rows - 1) * gap)
 	local cards = {}
+	local row = { hover = holder, cards = cards }
 	for index, style in ipairs(styles) do
 		local column, line = (index - 1) % columns, math.floor((index - 1) / columns)
 		local card = CreateFrame("Button", nil, holder)
@@ -981,41 +1184,65 @@ local function StylePicker(page, spec)
 		local stage = Solid(card, "BORDER", C.black, 0.35)
 		stage:SetPoint("TOPLEFT", 1, -1)
 		stage:SetPoint("TOPRIGHT", -1, -1)
-		stage:SetHeight(38)
+		stage:SetHeight(strip)
 		card.preview = picker.sample(card, width)
 		card.preview:SetPoint("CENTER", stage, "CENTER")
 		card.name = Text(card, "GameFontHighlight", 13, TEXT)
-		card.name:SetPoint("TOPLEFT", 12, -48)
+		card.name:SetPoint("TOPLEFT", 12, -strip - 10)
 		card.name:SetText(style.name)
-		card.note = Text(card, "GameFontHighlightSmall", 10, NOTE)
-		card.note:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
-		card.note:SetWidth(width - 24)
-		card.note:SetText(style.note)
+		if style.note then
+			card.note = Text(card, "GameFontHighlightSmall", 10, NOTE)
+			card.note:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
+			card.note:SetWidth(width - 24)
+			card.note:SetText(style.note)
+		end
 		card:SetScript("OnClick", function()
-			Q.db[spec.k] = style.key
-			Changed(spec.k, spec.rebuild)
+			local key = spec.kFn and spec.kFn() or spec.k
+			Q.db[key] = style.key
+			local switch = spec.turnsOn and not Q.db[spec.turnsOn] and places[spec.turnsOn].spec
+			if switch then
+				Q.db[switch.k] = true
+				if switch.onEnable then
+					switch.onEnable()
+				end
+			end
+			Changed(key, spec.rebuild)
 		end)
 		card:SetScript("OnEnter", function()
 			Q.Tracker.SetHighlight(spec.hl)
+			if card.preview.Hover then
+				card.preview:Hover(true)
+			end
 			if picker.current() ~= style.key then
 				Recolor(card.edges, C.accent, 0.35)
 			end
 		end)
 		card:SetScript("OnLeave", function()
 			Q.Tracker.SetHighlight(nil)
-			O.Refresh()
+			if card.preview.Hover then
+				card.preview:Hover(false)
+			end
+			row:Refresh()
 		end)
-		card.key = style.key
+		card.key, card.top = style.key, line * (height + gap)
 		cards[index] = card
 	end
 	page.y = page.y - holder:GetHeight()
-	local row = { hover = holder }
+	row.linkTop = (rows == 1 and strip or holder:GetHeight()) / 2 -- on the samples, or between two lines of cards
 	-- Hovering the picker while it is greyed out still shades the part of the tracker it would change, where it shows.
 	function row.Enter()
 		Q.Tracker.SetHighlight(spec.hl)
 	end
 	function row.Leave()
 		Q.Tracker.SetHighlight(nil)
+	end
+	function row.Unlight()
+		for _, card in ipairs(cards) do
+			if card.preview.Hover then
+				card.preview:Hover(false)
+			end
+		end
+		row:Refresh()
 	end
 	function row:Refresh()
 		local current = picker.current()
@@ -1068,14 +1295,8 @@ local function Language(page, spec)
 	text:SetWidth(CONTROL_WIDTH - 36)
 	text:SetJustifyH("CENTER")
 	text:SetWordWrap(false)
-	local arrow = button:CreateTexture(nil, "ARTWORK")
-	arrow:SetSize(12, 12)
+	local arrow = Arrow(button, 12)
 	arrow:SetPoint("RIGHT", -8, 0)
-	if Q.HasAtlas(ARROW_ATLAS) then
-		arrow:SetAtlas(ARROW_ATLAS)
-	else
-		arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-	end
 	arrow:SetRotation(-math.pi / 2)
 	PassHover(row, button)
 	function row:Refresh()
@@ -1116,7 +1337,7 @@ local function RunAction(spec)
 	O.Refresh()
 end
 
--- A short tinted notice with a small moonlit diamond (the Experimental section's opening line): spec.lead in pale blue,
+-- A short tinted notice with a small moonlit diamond (under the theme cards): spec.lead in pale blue,
 -- then spec.text.
 local MOON = { 0.725, 0.812, 0.941 }
 
@@ -1144,92 +1365,163 @@ local function Notice(page, spec)
 	page.y = page.y - height - 10
 end
 
--- Background themes: a card per theme, each showing that background behind a small sample of the tracker, drawn by
--- FrameBorder.lua's F.ThemeSample at the default darkness.
-local THEME_CARDS = {
-	{ key = "current", name = "Current", note = "Today's dark panel" },
-	{ key = "moonglow", name = "Moonglow", note = "Night blue, moonlight and stars" },
-}
+------------------------------------------------------------------------------------------------------------------------
+-- The theme cards: one per theme (Q.THEMES), each a small tracker drawn in that theme by the tracker's own code
+------------------------------------------------------------------------------------------------------------------------
+local SAMPLE = { scale = 0.78, edge = 16, pad = 6 }
+-- Builds a sample on `stage` (width by height): a stand-in for the game world, and a tracker on it in the tracker's own
+-- units, scaled down. sample:Paint() draws it in the theme `key`; for Original that is with the player's own colours.
+local function ThemeSample(stage, key, width, height)
+	World(stage)
+	local sample = CreateFrame("Frame", nil, stage)
+	sample:SetScale(SAMPLE.scale)
+	sample:SetAllPoints()
+	local x0, y0 = SAMPLE.edge, SAMPLE.edge
+	local w, h = width / SAMPLE.scale - 2 * SAMPLE.edge, height / SAMPLE.scale - 2 * SAMPLE.edge
+	local left, right, headTop = x0 + SAMPLE.pad, x0 + w - SAMPLE.pad, y0 + SAMPLE.pad
+	local panel = Q.Frame.PanelSample(sample, x0, y0, w, h)
 
-local function PreviewQuest(id, fallback)
-	local title = Q.Tracker.QuestName(id)
-	return title ~= "" and title or fallback
-end
+	-- The words, on a frame above the panel.
+	local list = CreateFrame("Frame", nil, sample)
+	list:SetAllPoints()
+	local function Words(size, x, y, stop)
+		local text = Text(list, "GameFontHighlight")
+		text:SetWordWrap(false)
+		text:SetPoint("TOPLEFT", x, -y)
+		text:SetWidth(stop - x)
+		text.size = size
+		return text
+	end
+	local function Line(y, thick)
+		local line = list:CreateTexture(nil, "ARTWORK")
+		line:SetPoint("TOPLEFT", left, -y)
+		line:SetSize(right - left, thick)
+		return line
+	end
+	local title = Words(15, left, headTop + 5, right)
+	title:SetJustifyH("CENTER")
+	local headLine = Line(headTop + 21.4, 6)
+	local headArt = list:CreateTexture(nil, "BACKGROUND")
+	headArt:SetPoint("TOPLEFT", left - 4, -headTop)
+	headArt:SetSize(right - left + 8, 26)
+	local zones, y = {}, headTop + 31
+	for index, zone in ipairs({ { "zone:33", 2 }, { "zone:10", 4 } }) do
+		-- With the names the tracker's own headings have, for T.PaintZone.
+		zones[index] = { name = zone[1], qcHere = index == 1, HeaderText = Words(15, left + 18, y, right - 20), y = y,
+			line = Line(y, 1), count = Words(10, right - 20, y + 2, right - 2) }
+		local arrow = Arrow(list, 10)
+		arrow:SetRotation(-math.pi / 2)
+		arrow:SetPoint("CENTER", zones[index].HeaderText, "LEFT", -9, 0)
+		zones[index].qcChevron = arrow
+		zones[index].count:SetJustifyH("RIGHT")
+		zones[index].count:SetText(zone[2])
+		y = y + (index == 1 and 86 or 0)
+	end
+	local first = Words(13, left + 28, headTop + 57, right)
+	local goal = Words(13, left + 38, headTop + 73, right)
+	local dash = Words(13, left + 28, headTop + 73, left + 38)
+	dash:SetText("-")
+	local second = Words(13, left + 28, headTop + 97, right)
+	local bar = Q.NewProgressBar(list)
+	bar.sample = key
+	bar:SetPoint("TOPLEFT", left + 38, -(headTop + 90))
+	bar:SetSize(right - left - 46, 3)
+	local icons = {}
+	for index, text in ipairs({ first, second }) do
+		local slot = CreateFrame("Frame", nil, list)
+		slot:SetSize(15, 15)
+		slot:SetPoint("CENTER", text, "LEFT", -15, 0)
+		icons[index] = Q.Tracker.NewPoiArt(slot)
+	end
 
-local function PreviewItem()
-	if C_Item and C_Item.GetItemNameByID then
-		local ok, name = pcall(C_Item.GetItemNameByID, 3917)
-		if ok and Q.ReadText(name) then
-			return name
+	local function Tint(text, colour, size)
+		if size then
+			Q.Font(text, size, Q.TextEdge())
+		end
+		text:SetTextColor(colour.r, colour.g, colour.b, 1)
+	end
+	local function Paint()
+		local look = Q.Look()
+		panel:Paint()
+		title:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
+		Tint(title, look and Q.Color("title") or { r = 1, g = 0.82, b = 0 }, 15)
+		headLine:SetShown(look ~= nil)
+		headLine:SetTexture("Interface\\AddOns\\CleanQuestTracker\\Media\\MoonHeaderLine")
+		local hasArt = Q.HasAtlas("UI-QuestTracker-Secondary-Objective-Header")
+		headArt:SetShown(not look and hasArt)
+		if hasArt then
+			headArt:SetAtlas("UI-QuestTracker-Secondary-Objective-Header")
+		end
+		for _, zone in ipairs(zones) do
+			local colour = Q.Tracker.ZoneColor(zone)
+			Q.ZoneFont(zone.HeaderText, 15, Q.TextEdge(), GameFontHighlight)
+			zone.HeaderText:SetText(Q.ZoneLabel(zone.name))
+			Q.Tracker.PaintZone(zone, colour)
+			Tint(zone.count, Q.Color("colorCount"), 10)
+			zone.line:ClearAllPoints()
+			if look then
+				local rule = Q.Tracker.THEME_RULE
+				zone.line:SetTexture(rule.file)
+				zone.line:SetVertexColor(1, 1, 1, zone.qcHere and 1 or rule.shade)
+				zone.line:SetPoint("TOPLEFT", left + 2, -(zone.y + 14.5))
+				zone.line:SetHeight(rule.height)
+			else
+				zone.line:SetColorTexture(colour.r, colour.g, colour.b, Q.Tracker.RULE_ALPHA)
+				zone.line:SetPoint("TOPLEFT", left + 2, -(zone.y + 18))
+			end
+		end
+		-- A quest in progress (one of fair difficulty, when titles are coloured by it) and one ready to hand in.
+		local ordinary = Q.Color("colorTitle")
+		if Q.db.difficulty then
+			local fair = DifficultyColour(3)
+			ordinary = look and Q.Color("difficulty2") or { r = fair[1], g = fair[2], b = fair[3] }
+		end
+		Tint(first, ordinary, 13)
+		first:SetText("[41] " .. PreviewQuest(600))
+		Tint(second, Q.CompleteColor(), 13)
+		second:SetText("[37] " .. PreviewQuest(627))
+		Tint(goal, Q.Color("colorObjective"), 13)
+		goal:SetText(Q.Tracker.MarkGoal("7/10 " .. PreviewItem(3917), true))
+		Tint(dash, Q.Color("colorObjective"), 13)
+		Q.SetBarProgress(bar, "sample", 7, 10, false)
+		for index, icon in ipairs(icons) do
+			icon:Draw(look and "moon" or Q.Tracker.PoiStyle(), { focused = index == 1, complete = index == 2 }, 15)
+			icon:Show()
 		end
 	end
-	return "Singing Blue Crystal"
+	function sample:Paint()
+		Q.WithTheme(key, Paint)
+	end
+	return sample
 end
 
 local function Themes(page, spec)
-	local gap, art, caption, inset = 12, 118, 44, 18 -- inset: the same margin on both sides of the box
-	local box = CreateFrame("Frame", nil, page)
-	box:SetPoint("TOPLEFT", 0, page.y)
-	box:SetSize(PAGE_WIDTH, 14 + 20 + 10 + art + caption + 14)
-	Solid(box, "BACKGROUND", C.black, 0.1):SetAllPoints()
-	Outline(box, C.white, 0.05)
-	local title = Text(box, "GameFontHighlight", 14, TEXT)
-	title:SetPoint("TOPLEFT", inset, -14)
-	title:SetText(spec.label)
-	local note = Text(box, "GameFontHighlightSmall", 11, NOTE)
-	note:SetPoint("TOPRIGHT", box, "TOPRIGHT", -inset, -16)
-	note:SetJustifyH("RIGHT")
-	note:SetText(spec.note)
-	local width = math.floor((PAGE_WIDTH - inset * 2 - gap) / 2)
+	local gap, art, caption = 12, 150, 46
+	local width = math.floor((PAGE_WIDTH - gap) / 2)
+	local holder = CreateFrame("Frame", nil, page)
+	holder:SetPoint("TOPLEFT", 0, page.y)
+	local lines = math.ceil(#Q.THEMES / 2)
+	holder:SetSize(PAGE_WIDTH, lines * (art + caption) + (lines - 1) * gap)
 	local cards = {}
-	for index, info in ipairs(THEME_CARDS) do
-		local card = CreateFrame("Button", nil, box)
+	local function Rims()
+		for _, card in ipairs(cards) do
+			local selected = Q.ThemeKey() == card.key
+			Recolor(card.edges, selected and C.accent or C.white, selected and 0.75 or 0.12)
+		end
+	end
+	for index, info in ipairs(Q.THEMES) do
+		local card = CreateFrame("Button", nil, holder)
 		card:SetSize(width, art + caption)
-		card:SetPoint("TOPLEFT", inset + (index - 1) * (width + gap), -44)
+		card:SetPoint("TOPLEFT", (index - 1) % 2 * (width + gap), -math.floor((index - 1) / 2) * (art + caption + gap))
 		Solid(card, "BACKGROUND", C.card):SetAllPoints()
 		card.edges = Outline(card, C.white, 0.12)
 		local stage = CreateFrame("Frame", nil, card)
 		stage:SetPoint("TOPLEFT", 6, -6)
 		stage:SetSize(width - 12, art - 6)
-		Q.Frame.ThemeSample(stage, info.key, width - 12, art - 6)
-		-- A few lines of the tracker in its own colours, which a theme never changes.
-		local lines = {
-			{ "header", 10, { 1, 0.82, 0 }, "CENTER" },
-			{ "zone", 10, { 0.851, 0.69, 0.29 } },
-			{ "first", 9, { 1, 0.82, 0 }, nil, 8 },
-			{ "objective", 9, { 0.8, 0.8, 0.8 }, nil, 14 },
-			{ "second", 9, { 1, 0.82, 0 }, nil, 8 },
-		}
-		local y = -10
-		local sample = {}
-		for _, entry in ipairs(lines) do
-			local text = Text(stage, "GameFontHighlight", entry[1] ~= "zone" and entry[2], 1, entry[3])
-			sample[entry[1]] = text
-			text:SetWordWrap(false)
-			if entry[4] == "CENTER" then
-				text:SetPoint("TOP", stage, "TOP", 0, y)
-				local rule = Solid(stage, "ARTWORK", C.accent, 0.45)
-				rule:SetPoint("TOPLEFT", 12, y - 14)
-				rule:SetPoint("TOPRIGHT", -12, y - 14)
-				rule:SetHeight(1)
-				y = y - 20
-			else
-				text:SetPoint("TOPLEFT", 12 + (entry[5] or 0), y)
-				text:SetWidth(width - 36 - (entry[5] or 0))
-				y = y - 15
-			end
-		end
-		card.zone = sample.zone
-		Q.ZoneFont(sample.zone, 10)
-		sample.header:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
-		-- Quest and item data may still be loading when the window is built. Read it when the page is shown.
-		card:SetScript("OnShow", function()
-			sample.first:SetText("[41] " .. PreviewQuest(600, "Venture Company Mining"))
-			sample.objective:SetText("- 7/10 " .. PreviewItem())
-			sample.second:SetText("[37] " .. PreviewQuest(627, "Favor for Krazek"))
-		end)
+		stage:SetClipsChildren(true)
+		card.sample = ThemeSample(stage, info.key, width - 12, art - 6)
 		card.name = Text(card, "GameFontHighlight", 14, TEXT)
-		card.name:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 4, -8)
+		card.name:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 6, -8)
 		card.name:SetText(info.name)
 		card.note = Text(card, "GameFontHighlightSmall", 11, NOTE)
 		card.note:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
@@ -1237,7 +1529,7 @@ local function Themes(page, spec)
 		-- The chosen card's dot fills in.
 		card.ring = Solid(card, "ARTWORK", C.white, 0.3)
 		card.ring:SetSize(12, 12)
-		card.ring:SetPoint("BOTTOMRIGHT", -12, 16)
+		card.ring:SetPoint("BOTTOMRIGHT", -14, 17)
 		Round(card.ring, card)
 		card.hole = Solid(card, "ARTWORK", C.card, 1, 1)
 		card.hole:SetSize(10, 10)
@@ -1252,27 +1544,28 @@ local function Themes(page, spec)
 			Changed(spec.k)
 		end)
 		card:SetScript("OnEnter", function()
-			if Q.db[spec.k] ~= info.key then
+			if Q.ThemeKey() ~= info.key then
 				Recolor(card.edges, C.white, 0.28)
 			end
 		end)
-		card:SetScript("OnLeave", function()
-			O.Refresh()
+		card:SetScript("OnLeave", Rims)
+		-- Quest and item names may still be loading when the page is built, so they are read again on showing.
+		card:SetScript("OnShow", function()
+			card.sample:Paint()
 		end)
-		card.key = info.key
+		card.key, card.top = info.key, math.floor((index - 1) / 2) * (art + caption + gap)
 		cards[index] = card
 	end
-	page.y = page.y - box:GetHeight()
-	local row = { hover = box }
+	page.y = page.y - holder:GetHeight()
+	local row = { hover = holder, cards = cards, Unlight = Rims }
 	function row:Refresh()
-		local chosen = Q.db[spec.k]
-		if not Q.Frame.THEMES[chosen] then
-			chosen = Q.defaults[spec.k]
-		end
+		local chosen = Q.ThemeKey()
+		Rims()
 		for _, card in ipairs(cards) do
-			card.zone:SetText(Q.ZoneLabel("zone:33"))
+			if card:IsVisible() then
+				card.sample:Paint()
+			end
 			local selected = chosen == card.key
-			Recolor(card.edges, selected and C.accent or C.white, selected and 0.75 or 0.12)
 			if selected then
 				card.name:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
 				card.ring:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
@@ -1325,33 +1618,84 @@ local function Inset(page, spec)
 	page.y = page.y + y - 6
 end
 
--- A setting that only matters while another is set (spec.enabledBy = a saved switch that must be on, spec.enabledWhen =
--- a function) is dimmed, ignores the mouse, and names what it needs in a tooltip (spec.needs). Hovering it still
--- shades the part of the tracker it would change.
-local function SpecEnabled(spec)
-	if spec.enabledBy and not Q.db[spec.enabledBy] then
-		return false
+------------------------------------------------------------------------------------------------------------------------
+-- Settings that wait on another
+------------------------------------------------------------------------------------------------------------------------
+-- The switch still to be turned on for `need` (a saved switch, or a list of which any one will do), or nil. Animation
+-- speed counts as a switch: None is off.
+local function Missing(need)
+	local first
+	for _, key in ipairs(type(need) == "table" and need or { need }) do
+		local value = Q.db[key]
+		if value and value ~= "off" then
+			return nil
+		end
+		first = first or key
 	end
-	if spec.enabledWhen and not spec.enabledWhen() then
-		return false
-	end
-	return true
+	return first
 end
 
-local function Gate(row, spec)
-	local frame = row.hover or row
+-- What a setting is waiting for, in words, and the setting to change for it; nil when it can be used. See `enabledBy`
+-- and `needs` in OptionsPages.lua; a setting the theme decides (Q.ThemeSets) waits for the theme.
+local function WaitsFor(spec)
+	if Q.ThemeSets(spec.k) then
+		return "Set by the theme", "theme"
+	end
+	for _, need in ipairs(type(spec.enabledBy) == "table" and spec.enabledBy or { spec.enabledBy }) do
+		local key = Missing(need)
+		if key then
+			local names = {}
+			for index, name in ipairs(type(need) == "table" and need or { need }) do
+				names[index] = '"' .. O.NameOf(places[name].spec) .. '"'
+			end
+			return "Needs " .. (type(need) == "table" and need.words or table.concat(names, " or ")), key
+		end
+	end
+	local needs = spec.needs
+	if needs and not needs[3]() then
+		return "Needs " .. needs[1], needs[2]()
+	end
+end
+
+-- Greys a row out while it waits: dimmed, deaf to the mouse, with a link to what it waits for where its note was. A
+-- style picker has no note, so its link sits on the cards, clear of their names (`linkTop`); one whose switch is in the
+-- same section just says so in a tooltip. Hovering the row still shades the part of the tracker it would change.
+local function Gate(row, spec, place)
+	local frame, hint = row.hover or row, row.hint
 	local blocker = CreateFrame("Frame", nil, frame)
 	blocker:SetAllPoints()
 	blocker:SetFrameLevel(frame:GetFrameLevel() + 30)
 	blocker:EnableMouse(true)
 	blocker:Hide()
+	local link = Link(blocker, row.linkLines)
+	link:SetIgnoreParentAlpha(true)
+	if hint then
+		link:SetPoint("TOPLEFT", hint, "TOPLEFT", 0, 3)
+	else
+		link:SetPoint("CENTER", blocker, "TOP", 0, -row.linkTop)
+		local back = CreateFrame("Frame", nil, link)
+		back:SetPoint("TOPLEFT", -12, 5)
+		back:SetPoint("BOTTOMRIGHT", 12, -5)
+		back:SetFrameLevel(math.max(0, link:GetFrameLevel() - 1))
+		Solid(back, "BACKGROUND", C.window, 0.96):SetAllPoints()
+		Outline(back, C.teal, 0.35)
+	end
+	if row.Enter then
+		PassHover(row, link)
+	end
 	blocker:SetScript("OnEnter", function(self)
 		if row.Enter then
 			row.Enter()
 		end
-		if spec.needs then
+		local words, key = WaitsFor(spec)
+		if key == "theme" then
+			words = spec.themed or "The theme you're using draws this in its own way. Choose Original to use your own"
+		elseif link:IsShown() then
+			words = nil
+		end
+		if words then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(spec.needs)
+			GameTooltip:SetText(words)
 			GameTooltip:Show()
 		end
 	end)
@@ -1363,12 +1707,18 @@ local function Gate(row, spec)
 	end)
 	local refresh = row.Refresh
 	function row:Refresh()
-		if refresh then
-			refresh(self)
+		refresh(self)
+		local words, key = WaitsFor(spec)
+		frame:SetAlpha(words and 0.4 or 1)
+		blocker:SetShown(words ~= nil)
+		if hint then
+			hint:SetShown(not words)
 		end
-		local enabled = SpecEnabled(spec)
-		frame:SetAlpha(enabled and 1 or 0.4)
-		blocker:SetShown(not enabled)
+		if words then
+			local there = places[key]
+			link:SetShown(hint ~= nil or there.page ~= place.page or there.section ~= place.section)
+			link:Set(words, key, row.linkRoom or PAGE_WIDTH - 60)
+		end
 	end
 end
 
@@ -1377,16 +1727,38 @@ local BUILD = {
 	slider = Slider,
 	choice = Choice,
 	language = Language,
-	colour = Colour,
 	card = ColourCard,
 	presets = Presets,
+	backgrounds = StylePicker,
 	badges = StylePicker,
+	edges = StylePicker,
+	hovers = StylePicker,
 	poiStyles = StylePicker,
 	markerStyles = StylePicker,
 	inset = Inset,
 	notice = Notice,
 	themes = Themes,
 }
+
+-- For the search (OptionsSearch.lua): how things are drawn, a setting's name, and the choices a setting offers, each
+-- with a key and a name.
+O.Draw = { C = C, NOTE = NOTE, Solid = Solid, Outline = Outline, Recolor = Recolor, Text = Text, Cross = Cross }
+
+function O.NameOf(spec)
+	return spec.label or spec.name
+end
+
+function O.Choices(spec)
+	if spec.options then
+		local choices = {}
+		for index, option in ipairs(spec.options) do
+			choices[index] = { key = option[1], name = option[2] }
+		end
+		return choices
+	end
+	local picker = PICKERS[spec[1]]
+	return picker and picker.styles(spec) or spec[1] == "presets" and PRESET_CARDS or spec[1] == "themes" and Q.THEMES or {}
+end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Window
@@ -1396,16 +1768,23 @@ local BUILD = {
 -- A section near the end of a page can't reach the top of the view, so the link last clicked stays lit until the page
 -- is scrolled by hand.
 local jumpedTo
+
+-- How far the open page can scroll. Worked out here: the scroll frame's own answer is a frame late when a page has just
+-- been opened.
+local function ScrollRange()
+	return math.max(0, child:GetHeight() - scroll:GetHeight())
+end
+
 local function UpdateSections()
 	local button = navButtons[current]
 	local links = button and button.links
 	if not links or not Q.db.showSections then
 		return
 	end
-	local top, range = scroll:GetVerticalScroll(), scroll:GetVerticalScrollRange()
+	local top, range = scroll:GetVerticalScroll(), ScrollRange()
 	local lit = 1
 	for index, link in ipairs(links) do
-		if link.offset <= top + 8 then
+		if link.section.offset <= top + 8 then
 			lit = index
 		end
 	end
@@ -1426,7 +1805,7 @@ end
 
 local function UpdateThumb()
 	UpdateSections()
-	local range = scroll:GetVerticalScrollRange()
+	local range = ScrollRange()
 	thumb:SetShown(range > 1)
 	if range <= 1 then
 		return
@@ -1438,9 +1817,9 @@ local function UpdateThumb()
 	thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 8, -(view - size) * (scroll:GetVerticalScroll() / range))
 end
 
--- Scrolls the page so a section's heading sits at the top, gliding there like a wheel scroll.
+-- Scrolls the page so what is `offset` down it sits at the top, gliding there like a wheel scroll.
 local function JumpTo(offset)
-	local target = math.min(scroll:GetVerticalScrollRange(), offset)
+	local target = math.max(0, math.min(ScrollRange(), offset))
 	Q.Motion.Tween(SCROLL_TWEEN, scroll:GetVerticalScroll(), target, Q.Motion.SCROLL, function(value)
 		scroll:SetVerticalScroll(value)
 		UpdateThumb()
@@ -1450,7 +1829,7 @@ end
 -- Stacks the page buttons down the side column, with the open page's section links (while Show sections is on)
 -- between its button and the next.
 local function LayoutNav()
-	local y = -TOP_HEIGHT - 12
+	local y = -NAV_TOP
 	for index, button in ipairs(navButtons) do
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", 0, y)
@@ -1474,12 +1853,47 @@ local function LayoutNav()
 	end
 end
 
+-- A row under the mouse gets no OnLeave when its page or the window goes: clear its shading and the tracker's.
+local function Unlight()
+	for _, control in ipairs(controls) do
+		if control.Unlight then
+			control.Unlight()
+		end
+	end
+	Q.Tracker.SetHighlight(nil)
+end
+
+-- What is on each page, without building it: the side column's links and the "Needs" links lead to pages not opened yet.
+local function ReadPages()
+	for index, info in ipairs(O.PAGES) do
+		local list = {}
+		sections[index] = list
+		for _, group in ipairs(info.groups) do
+			if group[1] and group[1] ~= "" then
+				list[#list + 1] = { title = group[1] }
+			end
+			for _, spec in ipairs(group[3]) do
+				if spec.k then -- notes have none: there is nothing to go to or grey out
+					places[spec.k] = { spec = spec, page = index, section = #list }
+				end
+			end
+		end
+	end
+end
+
+local BuildPage
+
+-- Opens a page, building it the first time: all of them at once would hold the game up as the window first opens.
 local function ShowPage(index)
+	if not pages[index] then
+		scroll:SetVerticalScroll(0) -- the samples settle on whole pixels where they are built
+		BuildPage(index)
+	end
 	current = index
 	Q.Motion.Stop(SCROLL_TWEEN) -- a jump still easing on the page before
 	jumpedTo = nil
 	LayoutNav()
-	for pageIndex, page in ipairs(pages) do
+	for pageIndex, page in pairs(pages) do -- some may not be built yet
 		page:SetShown(pageIndex == index)
 	end
 	child:SetHeight(pages[index].height)
@@ -1497,7 +1911,7 @@ local function ShowPage(index)
 			button.label:SetTextColor(1, 1, 1, 0.7)
 		end
 	end
-	Q.Tracker.SetHighlight(nil)
+	Unlight()
 	C_Timer.After(0, UpdateThumb)
 end
 
@@ -1510,16 +1924,72 @@ function O.Refresh()
 	end
 end
 
-local function BuildPage(index, info)
+O.GoToPage = ShowPage
+
+-- A teal light over what the player was taken to, fading after a moment.
+local light
+local LIGHT_TWEEN, LIGHT_HOLD, LIGHT_FADE = "qc-options-light", 1.1, 0.7
+local function LightUp(frame)
+	if not light then
+		light = CreateFrame("Frame", nil, child)
+		Solid(light, "OVERLAY", C.teal, 0.16):SetAllPoints()
+		Outline(light, C.teal, 1, "OVERLAY")
+		light:SetIgnoreParentAlpha(true) -- a greyed-out row's too
+	end
+	Q.Motion.Stop(LIGHT_TWEEN)
+	light:SetParent(frame)
+	light:ClearAllPoints()
+	light:SetAllPoints(frame)
+	light:SetFrameLevel(frame:GetFrameLevel() + 40)
+	light:SetAlpha(1)
+	light:Show()
+	local turn = {}
+	light.turn = turn
+	C_Timer.After(LIGHT_HOLD, function()
+		if light.turn == turn then
+			Q.Motion.Tween(LIGHT_TWEEN, 1, 0, Q.Motion.On() and LIGHT_FADE or 0, function(value)
+				light:SetAlpha(value)
+			end, function()
+				light:Hide()
+			end)
+		end
+	end)
+end
+
+-- Takes the player to a setting, by its key: opens its page, brings it into view and lights it for a moment. `choice` is
+-- one card of a style picker.
+function O.GoTo(key, choice)
+	local place = places[key]
+	if not place then
+		return
+	end
+	if place.page ~= current then
+		ShowPage(place.page) -- which builds the row
+	end
+	local frame, top = place.row.hover or place.row, place.top
+	for _, card in ipairs(choice and place.row.cards or {}) do
+		if card.key == choice then
+			frame, top = card, top + (card.top or 0)
+		end
+	end
+	jumpedTo = place.section
+	UpdateSections()
+	LightUp(frame)
+	JumpTo(top - math.max(30, (scroll:GetHeight() - frame:GetHeight()) / 3)) -- a third of the way down the view
+end
+
+function BuildPage(index)
 	local page = CreateFrame("Frame", nil, child)
 	page:SetPoint("TOPLEFT")
 	page:SetSize(PAGE_WIDTH, 10)
+	page:Hide() -- until ShowPage: an error on the way must not leave half a page over the others
 	page.y = 0
-	page.sections = {}
-	for _, group in ipairs(info.groups) do
-		-- group.button: a small button at the right of the group's label line (the Colours page's Reset colours), so
-		-- it's in view without scrolling. It stands 6 above the label, which moves down to make room.
-		GroupLabel(page, group[1], group[2], group.button and 6)
+	page.index, page.section = index, 0
+	local built = #controls
+	for _, group in ipairs(O.PAGES[index].groups) do
+		-- group.button: a small button at the right of the group's label line (Reset colours), so it's in view without
+		-- scrolling. It stands 6 above the label, which moves down to make room.
+		GroupLabel(page, group[1], group[2], group.button and 6, group.also)
 		if group.button then
 			local spec = group.button
 			local button = Button(page, spec.label, false, function()
@@ -1533,11 +2003,14 @@ local function BuildPage(index, info)
 			if spec[1] ~= "card" then
 				CloseCards(page)
 			end
-			local before = #controls
+			local before, top = #controls, -page.y
 			BUILD[spec[1]](page, spec)
-			-- Only a control that added itself to the list can be greyed out (notes don't).
-			if #controls > before and (spec.enabledBy or spec.enabledWhen) then
-				Gate(controls[#controls], spec)
+			if #controls > before then
+				local row, place = controls[#controls], places[spec.k]
+				place.row, place.top = row, row.top or top
+				if spec.enabledBy or spec.needs or Q.ThemeCanSet(spec.k) then
+					Gate(row, spec, place)
+				end
 			end
 		end
 	end
@@ -1545,12 +2018,15 @@ local function BuildPage(index, info)
 	page.height = -page.y + 12
 	page:SetHeight(page.height)
 	pages[index] = page
+	for control = built + 1, #controls do
+		controls[control]:Refresh()
+	end
 end
 
 -- Indented links to a page's sections, on a faint bronze guide line; the lit one gets a tick on the line.
-local function SectionLinks(side, sections)
+local function SectionLinks(side, list)
 	local links = {}
-	for index, section in ipairs(sections) do
+	for index, section in ipairs(list) do
 		local link = CreateFrame("Button", nil, side)
 		link:SetSize(SIDE_WIDTH - 1, LINK_HEIGHT)
 		Solid(link, "HIGHLIGHT", C.white, 0.04):SetAllPoints()
@@ -1562,7 +2038,7 @@ local function SectionLinks(side, sections)
 		link.tick = Solid(link, "ARTWORK", C.accent)
 		link.tick:SetSize(3, LINK_HEIGHT - 10)
 		link.tick:SetPoint("LEFT", 23, 0)
-		link.offset = section.offset
+		link.section = section
 		link:SetScript("OnClick", function()
 			jumpedTo = index
 			JumpTo(section.offset)
@@ -1652,6 +2128,9 @@ local function Create()
 	local version = Text(side, "GameFontHighlightSmall", 11, LABEL)
 	version:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
 	version:SetText(Q.version)
+	local find = O.CreateSearch(panel, side)
+	find:SetPoint("TOPLEFT", 12, -TOP_HEIGHT - FIND_GAP)
+	find:SetSize(SIDE_WIDTH - 1 - 24, FIND_HEIGHT)
 
 	-- Top bar over the page: drag to move. Its bottom edge is bronze with a teal rim light toward the right.
 	local bar = CreateFrame("Frame", nil, panel)
@@ -1686,25 +2165,14 @@ local function Create()
 	local closeFill = Solid(close, "BACKGROUND", C.black, 0.25)
 	closeFill:SetAllPoints()
 	local closeEdges = Outline(close, C.white, 0.18)
-	local strokes = {}
-	for _, angle in ipairs({ 45, -45 }) do
-		local stroke = Solid(close, "ARTWORK", C.white, 0.7)
-		stroke:SetSize(13, 1.5)
-		stroke:SetPoint("CENTER")
-		stroke:SetRotation(math.rad(angle))
-		strokes[#strokes + 1] = stroke
-	end
+	local strokes = Cross(close, 13, 0.7)
 	close:SetScript("OnEnter", function()
 		Recolor(closeEdges, C.accent, 0.6)
-		for _, stroke in ipairs(strokes) do
-			stroke:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
-		end
+		Recolor(strokes, C.accent, 1)
 	end)
 	close:SetScript("OnLeave", function()
 		Recolor(closeEdges, C.white, 0.18)
-		for _, stroke in ipairs(strokes) do
-			stroke:SetColorTexture(1, 1, 1, 0.7)
-		end
+		Recolor(strokes, C.white, 0.7)
 	end)
 	close:SetScript("OnClick", function()
 		panel:Hide()
@@ -1723,7 +2191,7 @@ local function Create()
 	scroll:EnableMouseWheel(true)
 	-- Each notch glides 44px; notches that come quickly add up. The wheel takes over from a section jump still gliding.
 	scroll:SetScript("OnMouseWheel", function(self, delta)
-		local from, range = self:GetVerticalScroll(), self:GetVerticalScrollRange()
+		local from, range = self:GetVerticalScroll(), ScrollRange()
 		local base = math.max(0, math.min(range, Q.Motion.Target(SCROLL_TWEEN) or from))
 		local target = math.max(0, math.min(range, base - delta * 44))
 		jumpedTo = nil
@@ -1736,6 +2204,7 @@ local function Create()
 	thumb:SetWidth(3)
 	thumb:Hide()
 
+	ReadPages()
 	for index, info in ipairs(O.PAGES) do
 		local button = CreateFrame("Button", nil, side)
 		button:SetSize(SIDE_WIDTH - 1, 34)
@@ -1754,9 +2223,8 @@ local function Create()
 			ShowPage(index)
 		end)
 		navButtons[index] = button
-		BuildPage(index, info)
-		if info.sectionLinks and #pages[index].sections > 1 then
-			button.links = SectionLinks(side, pages[index].sections)
+		if #sections[index] > 1 then
+			button.links = SectionLinks(side, sections[index])
 		end
 	end
 	ShowSectionsSwitch(side)
@@ -1785,15 +2253,21 @@ local function Create()
 	panel:SetScript("OnShow", O.Refresh)
 	panel:SetScript("OnHide", function()
 		Q.Motion.Stop(SCROLL_TWEEN)
-		-- A row under the mouse gets no OnLeave when the window closes; clear its shading and the tracker's.
-		for _, control in ipairs(controls) do
-			if control.tint then
-				control.tint:Hide()
-				control.edge:Hide()
-			end
+		O.CloseSearch()
+		if light then
+			light.turn = nil
+			Q.Motion.Stop(LIGHT_TWEEN)
+			light:Hide()
 		end
-		Q.Tracker.SetHighlight(nil)
+		Unlight()
 	end)
+	-- Names the samples on other pages show: asked for now, so the game has loaded them by the time a page is opened.
+	for id in pairs(SAMPLE_QUESTS) do
+		PreviewQuest(id)
+	end
+	for id in pairs(SAMPLE_ITEMS) do
+		PreviewItem(id)
+	end
 	ShowPage(current)
 	O.Refresh()
 end

@@ -1,5 +1,5 @@
--- The once-a-second progress watchdog (TrackerWatch.lua): T.TakeSignature remembers what was drawn, and
--- T.SignatureChanged says whether the quests' progress differs from it, so the list redraws only when it must.
+-- What the list was drawn from (TrackerWatch.lua): T.TakeSignature remembers it, and T.SignatureChanged says whether
+-- anything differs from it, so the list redraws only when it must. Which rows, and the redraws: test_redraws.lua.
 local check = TEST.check
 local Q, T = TEST.Q, TEST.T
 local db = Q.db
@@ -39,7 +39,7 @@ check("W4 a quest turned complete: redraw", T.SignatureChanged() == true)
 T.TakeSignature()
 
 WOW.objectives[1][3] = { 0, 1, false }
-check("W5 a quest gained an objective (the fingerprint grew): redraw", T.SignatureChanged() == true)
+check("W5 a quest gained an objective (the record grew): redraw", T.SignatureChanged() == true)
 T.TakeSignature()
 WOW.objectives[1][3] = nil
 check("W5b and lost it again (it shrank): redraw", T.SignatureChanged() == true)
@@ -63,7 +63,8 @@ check("W10 a quest was added to the log: redraw", T.SignatureChanged() == true)
 T.TakeSignature()
 
 WOW.superTracked = 2
-check("W11a a quest was focused with focus mode off: no redraw", T.SignatureChanged() == false)
+check("W11a a quest was focused (its icon and hint change): redraw", T.SignatureChanged() == true)
+T.TakeSignature()
 db.superFocus, db.focusQuest = true, true
 check("W11 focus mode switched on: redraw", T.SignatureChanged() == true)
 T.TakeSignature()
@@ -73,15 +74,20 @@ T.TakeSignature()
 db.superFocus, db.focusQuest = false, false
 T.TakeSignature()
 WOW.superTracked = 1
-check("W12b focus moved with focus mode off: no redraw", T.SignatureChanged() == false)
+check("W12b focus moved with focus mode off: redraw", T.SignatureChanged() == true)
+T.TakeSignature()
+WOW.superTracked = 99
+T.TakeSignature()
+WOW.superTracked = 0
+check("W12c focus left a quest that isn't on the list: no redraw", T.SignatureChanged() == false)
 
--- Nothing drawn yet (the fingerprint couldn't be read when the list was drawn): the next readable one redraws.
+-- Nothing drawn yet (the record couldn't be read when the list was drawn): the next readable one redraws.
 local getWatches = C_QuestLog.GetNumQuestWatches
 C_QuestLog.GetNumQuestWatches = function()
 	error("not ready")
 end
 T.TakeSignature()
-check("W13 the fingerprint can't be read: no redraw", T.SignatureChanged() == false)
+check("W13 the record can't be read: no redraw", T.SignatureChanged() == false)
 C_QuestLog.GetNumQuestWatches = getWatches
 check("W14 nothing was drawn and now it can be read: redraw", T.SignatureChanged() == true)
 T.TakeSignature()

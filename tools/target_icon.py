@@ -1,5 +1,5 @@
 """Draws Media/FocusTarget.tga: a target (ring, centre dot and four ticks) in the same flat, white-with-alpha style as the
-other header icons (the game tints it gold). Used by the Quests bar's focus mode button and the Extras page."""
+other header icons (the game tints it gold). Used by the Quests bar's focus mode button and its setting."""
 import math
 import os
 import sys

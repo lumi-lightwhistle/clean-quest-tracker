@@ -1,5 +1,5 @@
 """Draws Media/Tick.tga: a round-capped tick in the flat, white-with-alpha style the game tints. The settings
-window draws it on the colour in use in each palette (Colours page cards, Search page row), dark on pale colours and
+window draws it on the colour in use in each palette (the Colours page's cards), dark on pale colours and
 white on dark ones."""
 import os
 import sys

@@ -6,7 +6,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Never touch Blizzard's tracker.** Replacing its methods or using ObjectiveTrackerManager's pools, template cache,
   `g_questPOIButtonPool`, `CanShowPOIs` or EventRegistry triggers taints it ("tainted by ..." errors through Edit
   Mode). We use our own pools and per-instance overrides and hide the native tracker with `RegisterStateDriver`.
-- **Quest focus icons are independent of the world map.** The Quests page saves `showFocusIcons` (on by default).
+- **Quest icons are independent of the world map.** Show quest icons saves `showFocusIcons` (on by default).
   Use `T.PoiShown()` for visibility and `T.PoiSize()` for size. Leave the game's `questPOI` setting alone.
   With icons on, `poiIndent` measures from the list's left edge to the icon. With icons off, `indent` measures
   from the zone name to the title.
@@ -18,8 +18,23 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
   `M:QCObjectives` and `M:QCQuest`).
 - **Redraws:** quest events alone are not enough. The watcher in `Tracker/TrackerWatch.lua` (including
-  `QUEST_WATCH_UPDATE`) plus a once-a-second signature check keep the list current. Don't "optimise" either away
+  `QUEST_WATCH_UPDATE`) plus a once-a-second check keep the list current. Don't "optimise" either away
   without proving the list still updates.
+- **Most quest events change nothing**: opening the quest log, a coin or a party member's kill sends several, and a full
+  redraw is thousands of calls. So an event only looks (`T.CheckQuests`), a change to the list lays it out again and
+  draws the quests that changed (`T.MarkChanged`), and only settings, sizes and searching draw everything
+  (`T.MarkDirty`). What a look compares is in `Tracker/TrackerWatch.lua`: **anything new that a quest's row shows must
+  be read there too**, or the row won't follow it (`tests/test_redraws.lua`). The list's height eases frame by frame, so
+  its `OnSizeChanged` must not redraw at the same width.
+- **The game's quest log is slow to open**: `QuestMapFrame_OpenToQuestDetails` shows the map and builds the whole quest
+  log more than once, all in the click's frame, and every add-on with a hook there runs each time. With Clean Quest Log
+  on, its window then takes over. So `T.ShowOnMap` asks that add-on first (`CleanQuestLog.OpenQuest`), which also
+  keeps the game's map free of our taint. `/cqttest click` measures it.
+- **Quest timers have two sources.** `C_QuestLog.GetTimeAllowed` gives a quest's total and elapsed time;
+  `C_QuestLog.GetQuestTimers` lists what is running, and is what WoW Forever's own Quest Timers box shows. That box sits
+  on Blizzard's tracker and is hidden with it (Blizzard's timer bars are off in Forever). A quest that is only a
+  delivery counts as finished the moment it is accepted, so "not for finished quests" hides its timer
+  (`Tracker/TrackerTimers.lua`).
 - **New watches go to the front of the watch list** (checked in game 2026-11-20): `C_QuestLog.AddQuestWatch` puts the
   quest at index 1, so the newest tracked quest is first, and re-adding a list in its old order reverses it (re-add
   from last to first to restore it). The game can drop a quest and re-add it, so `Rank` in `Tracker/Tracker.lua` keeps
@@ -106,13 +121,32 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **New files (Lua or `.tga`) need a full game restart.** Edits to existing files need only `/reload`.
 - **`Q.SCHEMA`** must be bumped whenever a saved value changes meaning, with a migration that keeps the player's
   layout. A player who changes nothing must see the same tracker as before.
-- **The `.toc` is the load order.** CI fails if a Lua file is missing from it or it lists one that doesn't exist.
+- **The `.toc` is the load order.** CI fails if a Lua or XML file is missing from it or it lists one that doesn't exist.
 
 ## Textures and fonts
 - TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. Exception: the border
   flourish and crest (`Media/BorderCorner*`, `BorderCrest*`) are coloured per finish by `tools/border.py`, since each
-  holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are the Moonglow
-  stars (`BackdropStars`: two colours, so not tinted; tiled with REPEAT, so a power-of-two 128px).
+  holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are most of the Moonglow
+  theme's pictures (`Media/Moon*`, by `tools/moonglow.py`) and the backgrounds' (`Media/Sky*`, by
+  `tools/backgrounds.py`); their docstrings say which are white.
+- **A gradient is vertex colour, so it stays on a texture:** a texture that a theme shades with `SetGradient` and
+  Original paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
+- **Don't count on an animation on a hidden texture:** Blizzard stops and restarts its own on hiding, so ours may stand
+  still there and never finish. Give the group to a shown frame, aim it with `SetTarget`, and make the texture unlit
+  instead.
+- **A picture scrolls by `TextureCoordTranslation`,** whose offset is added to the texture coordinates: 1 across moves what
+  you see one whole picture left, 1 down moves it up. It only wraps with `SetTexture(file, "REPEAT", "REPEAT")` and only
+  loops without a jump by whole pictures, which `tests/test_theme.lua` checks (`UI/FrameSky.lua`).
+- **Make that animation in XML, not Lua.** `CreateAnimation("TextureCoordTranslation")` gives a bare animation without
+  `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too). Ours come
+  from the templates in `UI/FrameSky.xml`, one for each direction.
+- **A mask hides what is outside it only with `CLAMPTOBLACKADDITIVE`** for both wraps, and there is no sign that masks
+  can be sliced, so the panel's rounded pictures are seven pieces with a circle on each corner.
+- **A colour table's `reverse` needs a `reverse` of its own.** Blizzard's lines swap to `reverse` when the mouse arrives
+  and again when it leaves (`Q.Color` links the two).
+- **The list clips at its own left edge and at the scrollbar** (`F.Create`'s scroll frame), so light round a quest icon is
+  cut there. Keep a glow faint by then (`MOON.halo` in `Tracker/TrackerIcons.lua`). On the right the list stops
+  `F.LIST_GAP` before the clip, which is all the room there is behind a quest (`Tracker/TrackerHover.lua`).
 - **Quest icon art.** The Blizzard's original style (`game`) is the game's own icon (atlas names read from the POI button template in game:
   disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
   lit icon; "?" `UI-QuestIcon-TurnIn-Normal`; glows `UI-QuestPoi-OuterGlow` and `-InnerGlow`). Measured on the
@@ -139,20 +173,26 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   keeps everything outside the hole visible). A ring drawn into one texture thins or thickens with the UI scale.
 - **Hiding the game's POI art** on our own pooled buttons: set alpha 0 on each of the button's regions and child
   frames (not the button itself, and no `SetIgnoreParentAlpha`), so our art, a child frame, still fades with its row
-  and the list. Redone after every restyle, hover, press and add animation, and set both ways on every redraw since
+  and the list. Redone after every restyle (a hook on the button's own `UpdateButtonStyle`: focusing another quest
+  restyles the old one without a redraw), hover, press and add animation, and set both ways on every redraw since
   the pool reuses buttons. Each part's own alpha is saved and given back, and a button never hidden is never touched,
   so the default Blizzard's original style is exactly the game's. Never touch the shared POI mixin.
 - Round shapes use circle masks or nine-slice. Overlapping see-through pieces stack visibly, so use solid premixed
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py` and `tools/border.py`
-  use it.
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/moonglow.py`
+  and `tools/backgrounds.py` use it.
 
-## Look
+## Look and settings window
 Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit
 line under the search box while typing). Style reference: EllesmereUI's Forever theme (`STYLE` table in
 `AddOns\EllesmereUI\EllesmereUI.lua`).
+- **A plain left click takes the keyboard from every edit box** but the one clicked, as the button goes down (Blizzard's
+  `ClearCurrentKeyboardFocus`), before the `OnClick` of what was clicked. So a list that hides in `OnEditFocusLost`
+  swallows the click on its rows: hide it there only when the mouse isn't on it (`UI/OptionsSearch.lua`).
+- **A scroll frame's own range can be a frame late** after its child's height changes. To open a page and scroll it at once,
+  work the range out from the two heights (`ScrollRange` in `UI/Options.lua`).
 
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.

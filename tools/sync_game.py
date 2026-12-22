@@ -7,8 +7,8 @@ Usage: python tools/sync_game.py                     show what differs; copies n
                                                      CLAUDE.local.md doesn't name it
        python tools/sync_game.py --self-test
 
-- It copies what the game loads: the .toc, the Lua files it lists and Media/. It never deletes anything: a file in the
-  game that this checkout doesn't have is only listed.
+- It copies what the game loads: the .toc, the Lua and XML files it lists and Media/. It never deletes anything: a file
+  in the game that this checkout doesn't have is only listed.
 - It won't replace a file whose content is neither in git nor in any checkout: that would be the only copy of someone's
   work. --force copies anyway. What it copies, it stores in git first (a loose object, no commit), so trying the next
   version of your own edit is never refused.
@@ -85,11 +85,11 @@ def only_copy(root, game, name):
 
 
 def left_out(game):
-    """What the game won't load as it is now: [what is wrong between its .toc and its Lua files]."""
+    """What the game won't load as it is now: [what is wrong between its .toc and the files it loads]."""
     if not (game / TOC).is_file():
         return [f"The game has no {TOC}: copy it too."]
     loads = check_lua.toc_files(game)
-    here = {p.relative_to(game).as_posix() for p in game.rglob("*.lua")}
+    here = {p.relative_to(game).as_posix() for p in game.rglob("*") if p.suffix in (".lua", ".xml")}
     return ([f"The game's .toc names {n}, which isn't there: copy it too." for n in loads if n not in here]
             + [f"The game's .toc doesn't list {n}, so it won't load: copy {TOC} too." for n in sorted(here - set(loads))])
 
@@ -184,13 +184,14 @@ def self_test():
         check("--force replaces it", sync(root, game, ["A.lua"], force=True) == 0 and lua.read_bytes() == b"-- old A\n")
         check("copying everything", sync(root, game, everything=True) == 0 and texture.read_bytes() == b"y")
         (root / "C.lua").write_bytes(b"-- C\n")
-        (root / TOC).write_bytes(b"## Version: dev\nA.lua\nB.lua\nC.lua\n")
-        sync(root, game, ["C.lua"])
-        check("a file the game's .toc doesn't list is reported", len(left_out(game)) == 1)
+        (root / "C.xml").write_bytes(b"<Ui/>\n")
+        (root / TOC).write_bytes(b"## Version: dev\nA.lua\nB.lua\nC.xml\nC.lua\n")
+        sync(root, game, ["C.lua", "C.xml"])
+        check("files the game's .toc doesn't list are reported", len(left_out(game)) == 2)
         check("a released .toc is in git", sync(root, game, [TOC]) == 0 and left_out(game) == [])
         toc.write_bytes(b"## Version: dev\nA.lua\nMine.lua\n")
         check("a .toc edited in the game is kept", sync(root, game, [TOC]) == 1 and b"Mine" in toc.read_bytes())
-        check("files its .toc names or leaves out", len(left_out(game)) == 3)
+        check("files its .toc names or leaves out", len(left_out(game)) == 4)
     for problem in problems:
         print("FAIL " + problem)
     print("sync_game self-test: " + (f"{len(problems)} problem(s)" if problems else "ok"))

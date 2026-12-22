@@ -10,7 +10,12 @@ local HasAtlas = Q.HasAtlas
 local ZONE_OFFSET_X = T.ZONE_OFFSET_X
 local ZONE_TEMPLATE = T.ZONE_TEMPLATE
 local ZONE_COUNT_WIDTH = 24
+local COUNT_FONT = "GameFontDisableSmall"
 local RULE_ALPHA = 0.35 -- the line under a zone heading, in the zone colour
+-- A theme's line: a picture (its own colours) reaching from just left of the zone arrow to the list's right edge, its
+-- line 3.5 units below the name. Fainter under a zone you're not in.
+local THEME_RULE = { file = "Interface\\AddOns\\CleanQuestTracker\\Media\\MoonZoneLine", height = 7, shade = 0.55 }
+T.RULE_ALPHA, T.THEME_RULE = RULE_ALPHA, THEME_RULE -- also for the theme cards (Options.lua)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Zone heading rows
@@ -45,7 +50,7 @@ local function ZoneParts(block)
 	chevron:SetSize(10, 10)
 	block.qcChevron = chevron
 
-	local count = block:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	local count = block:CreateFontString(nil, "ARTWORK", COUNT_FONT)
 	count:SetJustifyH("RIGHT")
 	block.qcCount = count
 
@@ -63,44 +68,62 @@ local function ZoneParts(block)
 	button:SetPoint("BOTTOMRIGHT", block, "BOTTOMRIGHT")
 end
 
--- Colours a zone heading and its arrow. Bold zone headings use a shadow in the text's own colour, shifted one pixel
--- across, which thickens the letters; the game font has no bold, and its outline setting would add a dark edge
--- instead. Without bold, the heading keeps the font's usual dark drop shadow.
-function T.PaintZone(block, color)
-	local text = block.HeaderText
-	if not block.qcShadow then
-		local x, y = text:GetShadowOffset()
-		local r, g, b, a = text:GetShadowColor()
-		block.qcShadow = { x = x or 1, y = y or -1, r = r or 0, g = g or 0, b = b or 0, a = a or 1 }
-	end
-	text:SetTextColor(color.r, color.g, color.b)
-	if Q.db.boldZones then
-		text:SetShadowColor(color.r, color.g, color.b, 1)
-		text:SetShadowOffset(1, 0)
-	else
-		local shadow = block.qcShadow
-		text:SetShadowColor(shadow.r, shadow.g, shadow.b, shadow.a)
-		text:SetShadowOffset(shadow.x, shadow.y)
-	end
-	block.qcChevron:SetVertexColor(color.r, color.g, color.b)
+-- A zone heading's colour. A theme lights the zone you're in and leaves the others in shade.
+function T.ZoneColor(block)
+	return Q.Color(Q.Look() and not block.qcHere and "zoneShade" or "colorZone")
 end
 
--- While searching, every zone in the list is open (it has matches) and its count reads matches/total.
-function T.StyleZone(block, group)
+-- Colours a zone heading and its arrow. Bold zone headings use a shadow in the text's own colour, shifted one pixel
+-- across, which thickens the letters; the game font has no bold. Under an outline it would only show as a coloured rim,
+-- so there it waits. Without bold, the heading keeps the dark shadow of the text's edge.
+function T.PaintZone(block, color)
+	local text, edge = block.HeaderText, Q.TextEdge()
+	text:SetTextColor(color.r, color.g, color.b)
+	if Q.db.boldZones and not Q.Look() and edge ~= "OUTLINE" then
+		Q.Shadow(text, "bold", color)
+	else
+		Q.Shadow(text, edge == "SHADOW" and "deep" or nil)
+	end
+	-- The arrow is the game's gold art: a theme greys it before tinting it, and lights every zone's alike.
+	local look = Q.Look()
+	local arrow = look and Q.Color("colorZone") or color
+	block.qcChevron:SetDesaturated(look ~= nil)
+	block.qcChevron:SetVertexColor(arrow.r, arrow.g, arrow.b)
+end
+
+local function ThemeRule(block)
+	local rule = block.qcRule
+	block.qcThemeRule = true
+	rule:SetTexture(THEME_RULE.file)
+	rule:SetVertexColor(1, 1, 1, block.qcHere and 1 or THEME_RULE.shade)
+	rule:SetHeight(THEME_RULE.height)
+	rule:ClearAllPoints()
+	rule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 2.6, 0.5)
+	rule:SetPoint("RIGHT", block, "RIGHT", 1, 0)
+end
+
+-- While searching, every zone in the list is open (it has matches) and its count reads matches/total. `here`: it is the
+-- zone you're in.
+function T.StyleZone(block, group, here)
 	local db = Q.db
 	local searching = T.SearchActive()
 	local folded = (db.collapsed[group.name] and not searching) and true or false
 	ZoneParts(block)
-	block.qcZone = group.name
+	block.qcZone, block.qcHere = group.name, here
 	-- "3/12" is wider than a plain count.
 	block:AdjustRightEdgeOffset(-ZONE_COUNT_WIDTH - (searching and 16 or 0))
 	block:SetHeader(db.searchZones and T.MarkSearch(group.label) or group.label)
 	-- Changing scripts can switch the font and reset its height. Size the new text, then measure it.
-	Q.ZoneFont(block.HeaderText, math.max(db.zoneSize, db.fontSize + 1))
+	Q.ZoneFont(block.HeaderText, math.max(db.zoneSize, db.fontSize + 1), Q.TextEdge())
 	local height = block.HeaderText:GetHeight()
-	local zoneColor = Q.Color("colorZone")
+	T.RowDrawn(block.id, height > 0)
+	local zoneColor = T.ZoneColor(block)
 	local color = block.isHighlighted and zoneColor.reverse or zoneColor
 	block.qcRule:SetColorTexture(zoneColor.r, zoneColor.g, zoneColor.b, RULE_ALPHA)
+	if block.qcThemeRule then -- a theme's picture was here
+		block.qcThemeRule = nil
+		block.qcRule:SetVertexColor(1, 1, 1, 1)
+	end
 	block.height = height + 7
 
 	block.qcChevron:ClearAllPoints()
@@ -109,6 +132,7 @@ function T.StyleZone(block, group)
 	block.qcChevronZone = group.name
 	T.PaintZone(block, color)
 
+	Q.PaintEdge(block.qcCount, COUNT_FONT)
 	block.qcCount:ClearAllPoints()
 	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -(height / 2))
 	if searching and group.total then
@@ -126,6 +150,9 @@ function T.StyleZone(block, group)
 	block.qcRule:ClearAllPoints()
 	block.qcRule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 4, -4)
 	block.qcRule:SetPoint("RIGHT", block, "RIGHT")
+	if Q.Look() then
+		ThemeRule(block)
+	end
 	block.qcRule:Show()
 end
 
@@ -234,7 +261,7 @@ function T.ToggleZone(name)
 		Q.db.collapsed[name] = closing or nil
 		Q.db.focusZone = false
 		Q.db.collapsedBeforeFocus = nil
-		T.MarkDirty()
+		T.MarkChanged()
 		Q.Frame.UpdateHeader()
 	end
 	if closing then
@@ -336,7 +363,7 @@ end
 -- redraw while focus is on (Tracker.lua, M:LayoutContents). Returns whether your zone has a heading.
 function T.FocusCurrentZone()
 	Q.db.focusZone = true
-	T.MarkDirty()
+	T.MarkChanged()
 	return T.CurrentZone() ~= nil
 end
 
@@ -353,7 +380,7 @@ function T.ToggleFocus()
 			db.collapsed[name] = folded
 		end
 		db.collapsedBeforeFocus = nil
-		T.MarkDirty()
+		T.MarkChanged()
 		return false
 	end
 	local saved = {}
@@ -395,7 +422,7 @@ function T.ToggleAll()
 	db.collapsedBeforeFocus = nil
 	if not T.AllExpanded() then
 		wipe(db.collapsed)
-		T.MarkDirty()
+		T.MarkChanged()
 		return
 	end
 	local closing = {}
@@ -407,7 +434,7 @@ function T.ToggleAll()
 		for name in pairs(closing) do
 			db.collapsed[name] = true
 		end
-		T.MarkDirty()
+		T.MarkChanged()
 		Q.Frame.UpdateHeader()
 	end)
 end
@@ -422,6 +449,6 @@ function T.OnZoneChanged(minor)
 	if Q.db.focusZone and Q.db.grouping then
 		T.FocusCurrentZone()
 	else
-		T.MarkDirty()
+		T.MarkChanged()
 	end
 end

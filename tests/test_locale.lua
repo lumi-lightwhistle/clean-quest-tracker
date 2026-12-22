@@ -156,7 +156,7 @@ do
 	-- Switching scripts can reset a pooled heading to the new font's default height.
 	local block, font = env.CreateFrame("Frame"), env.CreateFrame("Frame")
 	block.HeaderText, block.qcRule, block.qcCount, block.qcChevron = font, block, block, block
-	block.qcChevronTarget, block.qcShadow = -math.pi / 2, {}
+	block.qcChevronTarget = -math.pi / 2
 	function block:SetHeader(label)
 		font.label, font.height, self.height = label, 12, 12
 	end
@@ -178,10 +178,18 @@ do
 		T.StyleZone(block, { name = "Hyjal", label = name, quests = {} })
 		check("size and measure the new heading " .. name, font.label == name and font.height == size and block.height == size + 7)
 	end
+	local rowDrawn, measured = T.RowDrawn, nil
+	T.RowDrawn = function(_, has) measured = has end
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("a heading that has its height is done", measured == true)
+	function font:GetHeight() return 0 end -- its font is still loading
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("one that hasn't is drawn again", measured == false)
+	T.RowDrawn = rowDrawn
 end
 local I = T._internal
 local elwynn, westfall = Q.ZoneKey("Elwynn Forest"), Q.ZoneKey("Westfall")
-check("L1 settings migrated", db.schema == 7 and db.width == 428 and db.focusZone and db.zoneLanguage == "auto")
+check("L1 settings migrated", db.schema == Q.SCHEMA and db.width == 428 and db.focusZone and db.zoneLanguage == "auto")
 check("L2 saved folds and unknown headings", db.collapsed[elwynn] and db.collapsed[Q.OTHER_ZONE]
 	and db.collapsed["Custom group"] and db.collapsedBeforeFocus[westfall])
 check("L3 cached headings follow the client", db.zoneOf[8] == elwynn and db.zoneOf[9] == westfall

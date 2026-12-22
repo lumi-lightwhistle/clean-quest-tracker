@@ -10,6 +10,8 @@
 ## OptionalDeps: Blizzard_ObjectiveTracker, Spoken, Spoken_Quests
 
 Core\Core.lua
+Core\Themes.lua
+Core\Backgrounds.lua
 Core\ZoneNames.lua
 Core\Locale.lua
 Tracker\Progress.lua
@@ -20,13 +22,19 @@ Tracker\TrackerPools.lua
 Tracker\TrackerIcons.lua
 Tracker\TrackerItems.lua
 Tracker\TrackerSpoken.lua
+Tracker\TrackerTimers.lua
 Tracker\TrackerMotion.lua
 Tracker\TrackerHighlight.lua
+Tracker\TrackerHover.lua
 Tracker\TrackerSearch.lua
 Tracker\TrackerWatch.lua
 UI\Frame.lua
 UI\FrameBorder.lua
+UI\FrameMoonglow.lua
+UI\FrameSky.xml
+UI\FrameSky.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua
 UI\Options.lua
 UI\OptionsPages.lua
+UI\OptionsSearch.lua

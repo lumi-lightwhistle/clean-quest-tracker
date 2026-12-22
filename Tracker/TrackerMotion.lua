@@ -11,16 +11,12 @@ local Motion = Q.Motion
 local folding = false -- a zone fold is fading out; zone toggles wait for it
 local GLOW_COLOR = { r = 0.35, g = 1, b = 0.35 }
 
-local function BlockKey(block)
-	return tostring(block.template) .. ":" .. tostring(block.id)
-end
-
 -- Where each visible block's top edge is, before a layout.
 function T.Snapshot()
 	local tops = {}
 	T.module:EnumerateActiveBlocks(function(block)
 		if block:IsVisible() then
-			tops[BlockKey(block)] = block:GetTop()
+			tops[block.id] = block:GetTop()
 		end
 	end)
 	return tops
@@ -76,7 +72,7 @@ function T.Glide(before)
 		if not top then
 			return
 		end
-		local old = before[BlockKey(block)]
+		local old = before[block.id]
 		if old then
 			if math.abs(old - top) > 0.5 then
 				Slide(block, old - top, duration)

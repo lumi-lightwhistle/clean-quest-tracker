@@ -154,7 +154,7 @@ local function Run()
 		return block
 	end
 	local zone = Block({ qcZone = "Elwynn Forest" })
-	local q1, q2 = Block({ id = 101 }), Block({ id = 102 })
+	local q1, q2 = Block({ id = 101, qcWatched = true }), Block({ id = 102 })
 	q1.poiButton, q2.poiButton = Region(q1), Region(q2)
 	local q3 = Block({ id = 103 })
 	local q4 = Block({ id = 104, qcUntracked = true })
@@ -230,9 +230,9 @@ local function Run()
 		LEFT = { dirKey = "left" },
 		RIGHT = { dirKey = "right" },
 	})
-	Stub(_G, "SmartNavigation_MarkFrameIgnored", function(frame)
+	Stub(_G, "SmartNavigation_MarkFrameIgnored", function(frame, alone)
 		writes = writes + 1
-		ignored[frame] = true
+		ignored[frame] = alone and "alone" or true
 	end)
 	Stub(_G, "SmartNavigation_ClearIgnoreStatus", function(frame)
 		writes = writes + 1
@@ -328,6 +328,7 @@ local function Run()
 		and Jump(q1.poiButton, "left") == true and Jump(q1.poiButton, "right") == true)
 	check("C15 a quest with a map icon stops there, its title is skipped; without one, the title is the stop",
 		ignored[q1.HeaderButton] == true and ignored[q3.HeaderButton] == false and ignored[zone.HeaderButton] == false)
+	check("C15b a quest that takes clicks all over is skipped itself, not what is in it", ignored[q1] == "alone")
 	before = writes
 	G.Refresh()
 	check("C16 a refresh with nothing changed writes nothing", writes == before, writes - before)

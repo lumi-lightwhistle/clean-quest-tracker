@@ -14,7 +14,11 @@
 - `commit_gate.py`: Claude Code hook that blocks `git commit` while `prereview.py` fails. Needs `python` on the path.
 - `zone_names.py`: rebuilds `Core/ZoneNames.lua` from the game's data; the daily Zone names workflow runs it.
 - `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
-- `border.py`: the bronze border's corner ring atlas, flourishes and crest, and the background themes' glow and stars (`python tools/border.py Media`).
+- `border.py`: the bronze border's corner ring atlas, flourishes and crest, and a soft glow (`python tools/border.py Media`).
+- `moonglow.py`: the Moonglow theme's pictures (`python tools/moonglow.py Media`; needs numpy) and its star list.
+- `backgrounds.py`: the moving backgrounds' pictures and the light behind a hovered quest (`python tools/backgrounds.py
+  Media`; needs numpy). A new background is an entry in `Core/Backgrounds.lua`, whose header explains the fields (a new
+  direction of scrolling also needs a template in `UI/FrameSky.xml`).
 
 ## Branches, checks and merging
 - Every change: its own branch off fresh `origin/main` (`git fetch origin` first), its own PR. Forks: the same.

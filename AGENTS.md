@@ -33,9 +33,11 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   pools and per-instance overrides; hide the native tracker only with `RegisterStateDriver`.
 - **Move layout in combat** while a quest item button is on screen (they are secure); catch up on
   `PLAYER_REGEN_ENABLED`.
+- **Show something new on a quest's row without reading it in `Tracker/TrackerWatch.lua` too:** a quest event draws only
+  what differs there, so the row wouldn't follow it (`docs/agents/quirks.md`, Redraws).
 - **Read a value that may be secret** without `Q.Readable` or `issecretvalue`; wrap risky API calls in `pcall`.
 - **Edit** `CHANGELOG.md` (history up to 0.10.4; PR titles make the rest) or the `.toc`'s `Version: dev`.
-- **Add a Lua file without listing it in the `.toc`** with its folder (`Tracker\X.lua`). New files need a full game
+- **Add a Lua or XML file without listing it in the `.toc`** with its folder (`Tracker\X.lua`). New files need a full game
   restart to load; edits need only `/reload`.
 - **Change what a saved value means without bumping `Q.SCHEMA`** and adding a migration in `Core/Core.lua`.
 - **Open Blizzard's menus, dialogs, map or chat from add-on code while `Q.GamepadUI()` is true:** it taints the
@@ -44,13 +46,14 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   the functions Blizzard wraps for add-ons; reading (`GetCurrentButton`) is fine (`docs/agents/quirks.md`, Gamepad UI).
 
 ## Shape of the add-on
-- Root is the add-on: `CleanQuestTracker.toc`; Lua in `Core/` (settings, presets, migrations, events, helpers),
-  `Tracker/` (the quest list and its parts, party badges, progress bars), `UI/` (frame, search box, controller
-  navigation, settings window); textures in `Media/`. Files share state through namespaces on the add-on table: `Q`,
-  `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`.
-- Settings window: `UI/Options.lua` draws it, `UI/OptionsPages.lua` lists what each page holds. Add or move a setting
-  in the pages file (the side column's Show sections switch is the one exception, drawn in `Options.lua`); a setting
-  nothing reads fails `prereview.py`.
+- Root is the add-on: `CleanQuestTracker.toc`; Lua in `Core/` (settings, presets, migrations, themes, backgrounds, events,
+  helpers), `Tracker/` (the quest list and its parts, party badges, progress bars), `UI/` (frame, search box,
+  controller navigation, settings window); textures in `Media/`. Files share state through namespaces on the add-on
+  table: `Q`, `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`.
+- Settings window: `UI/Options.lua` draws it, `UI/OptionsPages.lua` lists what each page holds, `UI/OptionsSearch.lua`
+  finds settings from that list. Add or move a setting in the pages file, with a name that reads on its own (the side
+  column's Show sections switch is the one exception, drawn in `Options.lua`); a setting nothing reads fails
+  `prereview.py`.
 - Everything else (files, functions, line numbers): `python tools/repomap.py`.
 
 ## Open when needed
@@ -59,4 +62,5 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   interface or shell scripts.
 - `docs/agents/workflow.md`: tools, branches and worktrees, trying a change in game, token-saving habits.
 - `docs/RELEASING.md`: pull request to players, and what to do when a release fails.
+- `docs/decisions/<area>.md`: what was picked and why (themes, backgrounds, hover, the settings pages, README). Read before changing a look.
 - `docs/testing.md`: the three test layers (offline, `/cqttest`, manual checklist) and which change needs which.

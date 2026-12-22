@@ -3,7 +3,7 @@
 -- A magnifying glass sits right of the zone tools (or first, without zones). Clicking it grows a box out of the icon
 -- while the Quests title fades. Typing filters the list (TrackerSearch.lua). Clicking away or Enter keeps the filter
 -- and gives the box a quieter resting look; clicking it again carries on typing. Esc, the X, or leaving the box empty
--- clears the search and closes the box. Motion follows the Animations setting.
+-- clears the search and closes the box. Motion follows the Animation speed setting.
 
 local _, Q = ...
 local F = Q.Frame
@@ -35,7 +35,7 @@ local LINE_STOPS = { { 0, 0 }, { 0.14, 0.38 }, { 0.32, 0.9 }, { 0.68, 0.9 }, { 0
 local WELL_REST_ALPHA = 0.42 -- how much of the well stays while a filter is kept and the box isn't being typed in
 
 local header, box, edit, icon, placeholder, count, clear, noMatch
-local lineState -- "typing" or "resting": which colour the lit line is painted in
+local lineState -- "typing" or "resting", and whose colour (the theme's or not): how the lit line is painted
 local open = false
 
 function F.SearchOpen()
@@ -82,7 +82,17 @@ local function ShowBand(show)
 	Q.Motion.Tween(BAND_TWEEN, F.SearchStripAlpha(), show and 1 or 0, Duration(), F.SetSearchStrip)
 end
 
--- Paints the lit line in one colour: teal while typing, bronze while a filter is kept.
+-- The search box's bronze and its typing teal; a theme draws both in its own light (Themes.lua, "rule").
+local function Tones()
+	if Q.HasThemeColor("rule") then
+		local rule = Q.Color("rule")
+		local light = { rule.r, rule.g, rule.b }
+		return light, light
+	end
+	return ACCENT, TEAL
+end
+
+-- Paints the lit line in one colour: teal while typing, bronze while a filter is kept (a theme has one for both).
 local function PaintLine(color)
 	for index, piece in ipairs(box.line) do
 		Q.Fade(piece, "HORIZONTAL", color, LINE_STOPS[index][2], LINE_STOPS[index + 1][2])
@@ -103,16 +113,19 @@ end
 local function Paint()
 	local focused = edit:HasFocus()
 	local text = edit:GetText() or ""
+	local accent, typing = Tones()
+	icon:SetVertexColor(accent[1], accent[2], accent[3])
 	box.fill:SetAlpha(focused and 1 or WELL_REST_ALPHA)
 	for _, edge in ipairs(box.edges) do
+		edge:SetColorTexture(accent[1], accent[2], accent[3], 0.16)
 		edge:SetAlpha(focused and 1 or WELL_REST_ALPHA)
 	end
-	local state = focused and "typing" or "resting"
+	local state = (focused and "typing" or "resting") .. Q.ThemeKey()
 	if lineState ~= state then
 		lineState = state
-		PaintLine(focused and TEAL or ACCENT)
+		PaintLine(focused and typing or accent)
 	end
-	local color = focused and INK or ACCENT
+	local color = focused and INK or accent
 	edit:SetTextColor(color[1], color[2], color[3])
 	placeholder:SetShown(focused and text == "")
 	clear:SetShown(text ~= "")
@@ -179,11 +192,19 @@ function F.PlaceSearch()
 	end
 end
 
+-- Repaints the box when the theme changes (FrameBorder.lua's F.PaintBackdrop does the band behind it).
+F.PaintSearch = Paint
+
 -- "3/9": quests shown out of quests tracked.
 function F.SetSearchCount(shown, total)
 	if count then
 		count:SetFormattedText("%d/%d", shown or 0, total or 0)
 	end
+end
+
+-- What was typed in a search box, safe to show: a "|" would otherwise start a colour code. Also for the settings window's.
+function F.TypedText(field)
+	return (Q.Trim(field:GetText()):gsub("||", "|"):gsub("|", "||"))
 end
 
 -- The line shown in place of the list when nothing matches. Returns the list height to use.
@@ -200,11 +221,10 @@ function F.ShowNoMatch(show, height)
 		noMatch:SetPoint("TOPLEFT", 26, -8)
 		noMatch:SetPoint("RIGHT", F.content, "RIGHT", -8, 0)
 	end
-	Q.ZoneFont(noMatch, Q.db.fontSize)
+	Q.ZoneFont(noMatch, Q.db.fontSize, Q.TextEdge(), GameFontHighlight)
 	local color = Q.Color("colorObjective")
 	noMatch:SetTextColor(color.r, color.g, color.b, 0.8)
-	-- A typed "|" would otherwise start a colour code.
-	local typed = Q.Trim(edit:GetText()):gsub("||", "|"):gsub("|", "||")
+	local typed = F.TypedText(edit)
 	local message = Q.Text("QUEST_LOG_NO_RESULTS")
 	if message then
 		noMatch:SetFormattedText("%s \"%s\"", message, typed)
@@ -215,25 +235,27 @@ function F.ShowNoMatch(show, height)
 	return 8 + math.ceil(noMatch:GetStringHeight()) + 6
 end
 
--- Settings highlight for the Search page: the box, or the icon when the box is closed.
+-- Settings highlight for the search settings: the box, or the icon when the box is closed.
 function F.SearchRegion()
 	return open and box or header.find
 end
 
--- A click anywhere else on screen ends typing (the game otherwise keeps the cursor in a text box until Esc).
-local clickWatch = CreateFrame("Frame")
-clickWatch:SetScript("OnEvent", function()
-	if edit and edit:HasFocus() and not box:IsMouseOver() then
-		edit:ClearFocus()
-	end
-end)
-
-local function WatchClicks(on)
-	if on then
-		pcall(clickWatch.RegisterEvent, clickWatch, "GLOBAL_MOUSE_DOWN")
-	else
-		pcall(clickWatch.UnregisterEvent, clickWatch, "GLOBAL_MOUSE_DOWN")
-	end
+-- A click anywhere else on screen, where inside() is false, ends typing in `field` (the game itself does so only for a
+-- plain left click). Call it once, after the field's own focus scripts are set. Also for the settings window's
+-- search box.
+function F.EndTypingOutside(field, inside)
+	local watch = CreateFrame("Frame")
+	watch:SetScript("OnEvent", function()
+		if field:HasFocus() and not inside() then
+			field:ClearFocus()
+		end
+	end)
+	field:HookScript("OnEditFocusGained", function()
+		pcall(watch.RegisterEvent, watch, "GLOBAL_MOUSE_DOWN")
+	end)
+	field:HookScript("OnEditFocusLost", function()
+		pcall(watch.UnregisterEvent, watch, "GLOBAL_MOUSE_DOWN")
+	end)
 end
 
 -- The box, its text and its X take the mouse from the header, so leaving any of them runs the header's own check:
@@ -315,16 +337,17 @@ local function CreateEdit()
 		if not open then
 			F.OpenSearch()
 		end
-		WatchClicks(true)
 		Paint()
 	end)
 	edit:SetScript("OnEditFocusLost", function()
-		WatchClicks(false)
 		if Q.Trim(edit:GetText()) == "" then
 			F.CloseSearch()
 		elseif open then
 			Paint()
 		end
+	end)
+	F.EndTypingOutside(edit, function()
+		return box:IsMouseOver()
 	end)
 end
 
