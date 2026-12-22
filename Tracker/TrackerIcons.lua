@@ -1,5 +1,5 @@
--- Clean Quest Tracker: the quest focus icon's styles (Quests page > Quest focus icons, the style cards) and the blue icon
--- that untracked quests wear in every style.
+-- Clean Quest Tracker: the quest icon's styles (Quest style page > Quest icons, the style cards) and the blue icon
+-- that untracked quests wear in every style. A theme brings an icon of its own in their place (MOON, below).
 
 local _, Q = ...
 local T = Q.Tracker
@@ -49,6 +49,11 @@ local ICONS = MEDIA .. "PoiIcons"
 local GLYPH_ONLY_SCALE = 1.25
 local CELLS = { ring = 0, dots = 1, dotsFocused = 2, turnIn = 3 }
 local POI_RING = 20 -- the game's visible ring, in the button's units, if its width can't be read
+-- The Moonglow theme's icon (Media\MoonIcons, tools/moonglow.py): three silver dots; the quest you focus gets a full
+-- moon behind them, in a soft halo. The "?" stays Clean Quest Tracker's gold one: gold means ready to hand in. Sizes are
+-- shares of the button's width; `onMoon` is a glyph's size on the moon.
+local MOON = { file = MEDIA .. "MoonIcons", dots = 0, full = 1, dotsOnFull = 2, dotsSize = 1.667, fullSize = 1.5,
+	onMoon = 1.458, turnInSize = 2, halo = 2, haloAlpha = 0.52 }
 
 local function RGB(hex)
 	return { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
@@ -104,9 +109,9 @@ local function Atlas(texture, name, size)
 	SetSquare(texture, size)
 end
 
--- One of our own cells (CELLS), in the same square as the game's art.
-local function Cell(texture, cell, size)
-	texture:SetTexture(ICONS)
+-- One of our own cells (CELLS, or a theme's in its own `file`), in the same square as the game's art.
+local function Cell(texture, cell, size, file)
+	texture:SetTexture(file or ICONS)
 	texture:SetTexCoord(cell / 4, (cell + 1) / 4, 0, 1)
 	SetSquare(texture, size)
 end
@@ -135,12 +140,44 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local Art = {}
 
+-- The Moonglow theme's icon (see MOON). An untracked quest's is greyed and tinted like any other style's.
+local function DrawMoon(art, state, size, tint)
+	local focused = state.focused
+	art.base:SetShown(focused)
+	art.ring:Hide()
+	if focused then
+		Cell(art.base, MOON.full, size * MOON.fullSize, MOON.file)
+		Tint(art.base)
+	end
+	art.glyph:Show()
+	if state.complete then
+		Cell(art.glyph, CELLS.turnIn, size * (focused and MOON.onMoon or MOON.turnInSize))
+	elseif focused then
+		Cell(art.glyph, MOON.dotsOnFull, size * MOON.onMoon, MOON.file)
+	else
+		Cell(art.glyph, MOON.dots, size * MOON.dotsSize, MOON.file)
+	end
+	Tint(art.glyph, tint)
+	art.glow:SetShown(focused)
+	art.glow:SetTexture(MEDIA .. "BackdropGlow")
+	art.glow:SetTexCoord(0, 1, 0, 1)
+	art.glow:SetSize(size * MOON.halo, size * MOON.halo)
+	local halo = Q.Color("rule")
+	art.glow:SetVertexColor(halo.r, halo.g, halo.b, MOON.haloAlpha)
+end
+
 -- `state` holds complete, focused and untracked. `size` is the button's width (its visible ring). With `cornerOnly`,
 -- only the small untracked dot shows (laid over the game's own focused icon).
 function Art.Draw(art, style, state, size, cornerOnly)
 	local focused = state.focused
 	-- A focused quest always has the game's lit look; the blue is for untracked quests that aren't focused.
 	local tint = state.untracked and not focused and Q.Color("colorUntrackedIcon") or nil
+
+	if style == "moon" then
+		DrawMoon(art, state, size, tint)
+		Art.Finish(art, state, size, cornerOnly)
+		return
+	end
 
 	-- The shape behind the glyph.
 	local base, ring = art.base, art.ring
@@ -180,14 +217,19 @@ function Art.Draw(art, style, state, size, cornerOnly)
 	-- Focused: the game's light behind the icon.
 	art.glow:SetShown(not cornerOnly and focused)
 	Atlas(art.glow, ATLAS.glow, size * GLOW_SCALE)
+	art.glow:SetVertexColor(1, 1, 1, 1)
+	Art.Finish(art, state, size, cornerOnly)
+end
 
+-- What every style shares: the hover light and the untracked dot.
+function Art.Finish(art, state, size, cornerOnly)
 	-- Hover: the game's own highlight.
 	Atlas(art.hover, ATLAS.hover, size * ART_SCALE)
 	art.qcHoverable = not cornerOnly
 	art.hover:Hide()
 
 	-- Focused and untracked: the lit look, plus the untracked dot at the top right.
-	local corner = focused and state.untracked and true or false
+	local corner = state.focused and state.untracked and true or false
 	art.corner:SetShown(corner)
 	if corner then
 		T.PaintDot(art.corner, size * 0.5, Q.Color("colorUntrackedIcon"))
@@ -260,7 +302,8 @@ local function SetNativeShown(button, shown)
 	end
 end
 
--- The game restyles the button itself at times (a new style, being pressed, its add animation); hide its art again.
+-- The game restyles the button itself at times (another quest focused, being pressed, its add animation); hide its art
+-- again.
 local function Reapply(button)
 	if button.qcNativeHidden then
 		SetNativeShown(button, false)
@@ -286,6 +329,7 @@ local function Prepare(button)
 	end)
 	button:HookScript("OnMouseDown", Reapply)
 	button:HookScript("OnMouseUp", Reapply)
+	hooksecurefunc(button, "UpdateButtonStyle", Reapply)
 	if button.AddAnim and button.AddAnim.HookScript then
 		local function AfterAnim()
 			Reapply(button)
@@ -297,7 +341,7 @@ local function Prepare(button)
 end
 
 function T.DressPoi(block, button)
-	local style = T.PoiStyle()
+	local style = Q.Look() and "moon" or T.PoiStyle()
 	local state = {
 		complete = block.poiIsComplete and true or false,
 		focused = block.poiIsSuperTracked and true or false,
@@ -312,7 +356,9 @@ function T.DressPoi(block, button)
 	end
 	local art = Prepare(button)
 	art:SetFrameLevel(button:GetFrameLevel() + 10)
-	SetNativeShown(button, native)
+	if native or not button.qcNativeHidden then -- else the restyle just before this has hidden it again (Prepare)
+		SetNativeShown(button, native)
+	end
 	if native and not state.untracked then
 		art:Hide()
 		return

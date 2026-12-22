@@ -78,7 +78,7 @@ function SHADERS.ind(block, index)
 	end
 	local offset = block.offsetX or 0
 	if T.PoiShown() then
-		-- With quest focus icons on, the indent is the space from the list's left edge to the icon, so the shading
+		-- With quest icons on, the indent is the space from the list's left edge to the icon, so the shading
 		-- sits to the left of the icon (always a sliver, so it can be seen at 0).
 		local icon = T.POI_GAP + T.PoiSize()
 		return Strip(index, block, -offset, math.max(-offset + 4, -icon))

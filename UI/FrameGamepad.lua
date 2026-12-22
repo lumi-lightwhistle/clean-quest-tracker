@@ -135,14 +135,14 @@ local ignored = setmetatable({}, { __mode = "k" })
 local jumps = setmetatable({}, { __mode = "k" })
 local clickSet = setmetatable({}, { __mode = "k" })
 
--- Ignoring a frame ignores everything inside it too (SmartNavigation_MarkFrameIgnored).
-local function SetIgnored(frame, on)
+-- Ignoring a frame ignores everything inside it too (SmartNavigation_MarkFrameIgnored), unless `alone`.
+local function SetIgnored(frame, on, alone)
 	if type(frame) ~= "table" or ignored[frame] == on or Restricted() then
 		return
 	end
 	ignored[frame] = on
 	if on then
-		SmartNavigation_MarkFrameIgnored(frame)
+		SmartNavigation_MarkFrameIgnored(frame, alone)
 	else
 		SmartNavigation_ClearIgnoreStatus(frame)
 	end
@@ -300,6 +300,9 @@ local function SetUpRows()
 	end
 	for index, row in ipairs(rows) do
 		local block = row.block
+		if block.qcWatched then
+			SetIgnored(block, true, true) -- it takes the mouse's clicks (T.WatchGoals); the cursor visits its parts
+		end
 		-- The title stands in for the quest only without an icon (Blizzard's GetQuestBlockNavAnchor).
 		SetIgnored(block.HeaderButton, row.kind == "poi")
 		SetIgnored(block.qcBadge, true)

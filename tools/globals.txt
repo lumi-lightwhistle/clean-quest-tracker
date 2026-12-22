@@ -29,6 +29,7 @@ ChatFrame_OpenChat
 Constants
 CooldownFrame_Set
 CreateColor
+CreateFontFamily
 CreateFrame
 CreateFramePool
 CreateFramePoolCollection
@@ -42,6 +43,7 @@ GameFontHighlightSmall
 GameTooltip
 GamepadMainActionBarFrame
 GamepadMode
+GetCursorPosition
 GetDifficultyColor
 GetLocale
 GetMoney
@@ -82,6 +84,7 @@ OBJECTIVE_DASH_STYLE_HIDE
 OBJECTIVE_TRACKER_COLOR
 ObjectiveTrackerAnimLineState
 ObjectiveTrackerFrame
+ObjectiveTrackerLineFont
 ObjectiveTrackerManager
 ObjectiveTrackerModuleMixin
 POIButtonUtil
@@ -101,6 +104,7 @@ SMART_NAV_INPUT_DIRECTION
 SOUNDKIT
 STOP_SUPER_TRACK_QUEST
 SUPER_TRACK_QUEST
+SecondsToClock
 SetItemButtonCount
 SetItemButtonTexture
 SetItemButtonTextureVertexColor

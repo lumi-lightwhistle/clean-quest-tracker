@@ -21,7 +21,8 @@ Usage: python tools/release.py                      preview the next release her
 - Nothing for players since the last release: exit code 3, unless --version is given.
 - --pr-title and --pr-body add a pull request that isn't merged yet (CI's "if you release after this").
 - --changelog writes the whole history, newest first: this version, every release tagged since CHANGELOG.md was frozen
-  (betas left out), then CHANGELOG.md's own versions. It goes in the zip, and CurseForge shows it.
+  (betas left out), then CHANGELOG.md's own versions, with a line across the page between one version and the next. It
+  goes in the zip, and CurseForge shows it.
 """
 import argparse
 import datetime
@@ -41,6 +42,7 @@ TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$")
 WRAPPED = re.compile(r"\r?\n[ \t]*(?![-*+] |#+ |\s|$)")  # a line break inside a paragraph or list entry, indented or not
 NOTHING = 3
 HEADING = re.compile(r"^## \[?(\d+\.\d+\.\d+)\b", re.M)
+DIVIDER = "\n\n---\n\n"  # a line across the page; right under text, without the empty line, it would mean a heading
 
 
 def git(*args, cwd):
@@ -102,11 +104,19 @@ def bump(last, lines, breaking):
 
 
 def frozen(cwd):
-    """CHANGELOG.md from its first version heading on: the versions written before this tool."""
-    path = Path(cwd) / "CHANGELOG.md"
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    """CHANGELOG.md from its first version heading on: the versions written before this tool. As committed, since the file
+    on disk may be this tool's own output."""
+    there = git("ls-tree", "--name-only", "HEAD", "CHANGELOG.md", cwd=cwd).strip()
+    text = git("show", "HEAD:CHANGELOG.md", cwd=cwd) if there else ""
     first = HEADING.search(text)
     return text[first.start():].strip() if first else ""
+
+
+def divided(changelog):
+    """The changelog with a line across the page between one version and the next."""
+    starts = [match.start() for match in HEADING.finditer(changelog)]
+    versions = [changelog[start:end].strip() for start, end in zip(starts, starts[1:] + [None])]
+    return changelog[:starts[0]] + DIVIDER.join(versions) + "\n"
 
 
 class Nothing(Exception):
@@ -152,8 +162,8 @@ def plan(cwd=ROOT, kind="release", version=None, pr_title=None, pr_body=None, to
         date = git("log", "-1", "--format=%cs", name, cwd=cwd).strip()
         parts.append(render(name[1:], date, notes(merged(before, name, cwd))[0]))
     if history:
-        parts.append(history + "\n")
-    return {"version": new, "tag": "v" + new, "notes": section, "changelog": "\n".join(parts)}
+        parts.append(history)
+    return {"version": new, "tag": "v" + new, "notes": section, "changelog": divided("\n".join(parts))}
 
 
 def self_test():
@@ -248,6 +258,14 @@ def self_test():
         check("a tagged release is rebuilt", "## 0.1.1 (2026-12-20)" in got["changelog"])
         check("its lines appear once", got["changelog"].count("* Zones"), 1)
         check("betas left out", "beta" in got["changelog"], False)
+        check("a line between versions, none before the first or after the last",
+              re.findall(r"^(?:---$|## \[?[\d.]+)", got["changelog"], re.M),
+              ["## 0.1.2", "---", "## 0.1.1", "---", "## [0.1.0"])
+        check("an empty line on both sides of it", got["changelog"].count("\n\n---\n\n"), 2)
+        check("no line in a version's own notes", "---" in got["notes"], False)
+        Path(folder, "CHANGELOG.md").write_text(got["changelog"], encoding="utf-8")
+        check("the same again over its own output",
+              plan(folder, pr_title="fix: Preview", pr_body="- feat: More")["changelog"] == got["changelog"])
         run("tag", "v1.0.0")
         check("fix from 1.0", plan(folder, pr_title="fix: A")["version"], "1.0.1")
         check("feat from 1.0", plan(folder, pr_title="feat: A")["version"], "1.1.0")

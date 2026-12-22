@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: Clean Quest Tracker (self-test)
-## Notes: Developer self-test for Clean Quest Tracker: type /cqttest. Not for players; never packaged.
+## Notes: Developer self-test for Clean Quest Tracker: type /cqttest, or /cqttest click to time a click on a quest. Not for players; never packaged.
 ## Author: Jack
 ## Version: dev
 ## Dependencies: CleanQuestTracker
 ## SavedVariables: CleanQuestTrackerTestsDB
 
 SelfTest.lua
+Timing.lua

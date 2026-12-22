@@ -227,11 +227,12 @@ function P.Members(questID)
 	return members, size
 end
 
--- How many other members have the quest, without building member records. For the once-a-second watchdog, so it
--- reuses one cache table and the unit names rather than making new ones for every quest each second.
+-- A number that changes when a member takes or drops the quest, without building member records. It is read on every
+-- quest event and once a second (TrackerWatch.lua), so it reuses one cache table and the unit names rather than making
+-- new ones for every quest. (Questie answers with a copy, but only for the quests it knows a member has.)
 local PARTY_UNITS = { "party1", "party2", "party3", "party4" }
-local countCache = {}
-function P.Count(questID)
+local keyCache = {}
+function P.MemberKey(questID)
 	if P.fake then
 		return P.fake
 	end
@@ -239,15 +240,15 @@ function P.Count(questID)
 		return 0
 	end
 	local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-	wipe(countCache)
-	local cache, count = countCache, 0
+	wipe(keyCache)
+	local cache, key = keyCache, 0
 	for index = 1, GetNumSubgroupMembers() do
 		local unit = PARTY_UNITS[index] or ("party" .. index)
 		if UnitExists(unit) and Check(unit, questID, logIndex, cache) then
-			count = count + 1
+			key = key + 2 ^ index
 		end
 	end
-	return count
+	return key
 end
 
 -- /cqt party: what every source reports for each tracked quest and party member, to see which one the client answers.
@@ -400,7 +401,7 @@ local function TextWidth(text)
 		frame:Hide()
 		measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	end
-	Q.Font(measure, LabelSize())
+	Q.Font(measure, LabelSize(), Q.TextEdge())
 	measure:SetText(text)
 	return math.ceil(measure:GetStringWidth() or 0)
 end
@@ -411,7 +412,7 @@ end
 -- most four other members, so only 1 to 4 are measured. A zero (the font not ready yet) is never kept.
 local slotKey, slotWidth
 local function SlotWidth()
-	local key = LabelSize() .. Label(1)
+	local key = LabelSize() .. Label(1) .. (Q.TextEdge() or "")
 	if key ~= slotKey then
 		local widest = 0
 		for count = 1, 4 do
@@ -423,6 +424,11 @@ local function SlotWidth()
 		slotKey, slotWidth = key, widest
 	end
 	return slotWidth
+end
+
+-- Whether that width is known yet.
+function P.Measured()
+	return SlotWidth() > 0
 end
 
 -- The shortest a quest's row may be, with a badge on it, so badges on neighbouring rows keep BADGE_GAP between them. A
@@ -506,9 +512,7 @@ function P.ProgressText(index, own, member)
 		label = ("%s %d"):format(Q.Text("OBJECTIVES_LABEL", "Objective"), index)
 	end
 	if have and need then
-		-- Match only between digits so the separator keeps whole UTF-8 non-breaking spaces.
-		local space = "[ \t\194\160\226\128\175]*"
-		local text, replaced = label:gsub("%d+(" .. space .. "/" .. space .. ")%d+", function(separator)
+		local text, replaced = label:gsub("%d+(" .. Q.Tracker.COUNT_SLASH .. ")%d+", function(separator)
 			return have .. separator .. need
 		end, 1)
 		return replaced > 0 and text or ("%d/%d %s"):format(have, need, label), finished
@@ -555,7 +559,13 @@ local function CanShare(questID, missing)
 end
 
 local function ShowTooltip(badge)
-	local questID, members, size = badge.questID, badge.members, badge.size
+	local questID = badge.questID
+	-- Read again: the badge itself is only redrawn when someone takes or drops the quest.
+	local now, sizeNow = P.Members(questID)
+	if now then
+		badge.members, badge.size = now, sizeNow
+	end
+	local members, size = badge.members, badge.size
 	local missing = Missing(members)
 	local onQuest = Q.Text("QUEST_PROGRESS_TOOLTIP_QUEST_ON_QUEST")
 	local summary = onQuest and ("%s: %d/%d"):format(onQuest, #members, size)
@@ -644,7 +654,8 @@ local function Paint(badge, count, style)
 	local tint = Q.Color("colorBadge")
 	local fill, edge, block, rim, icon, label = badge.fill, badge.edge, badge.block, badge.rim, badge.icon, badge.label
 
-	Q.Font(label, LabelSize())
+	-- Solid's number is dark on a light fill: a black outline would fill it in.
+	Q.Font(label, LabelSize(), style ~= "solid" and Q.TextEdge() or nil)
 	label:SetText(Label(count))
 	local width = P.BadgeWidth()
 	badge:SetWidth(width)
@@ -658,7 +669,7 @@ local function Paint(badge, count, style)
 	icon:ClearAllPoints()
 	label:ClearAllPoints()
 
-	local iconColor, textColor = tint, LIGHT_TEXT
+	local iconColor, textColor = tint, Q.HasThemeColor("badgeNumber") and Q.Color("badgeNumber") or LIGHT_TEXT
 	if style ~= "plain" then
 		SetShape(fill, style == "pill" and "pill" or "round")
 		fill:Show()
@@ -721,6 +732,7 @@ local function Paint(badge, count, style)
 	end
 end
 
+local hovered -- the badge under the mouse
 local function Create(block)
 	local badge = CreateFrame("Button", nil, block)
 	badge:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -728,8 +740,12 @@ local function Create(block)
 	local highlight = badge:CreateTexture(nil, "HIGHLIGHT")
 	highlight:SetAllPoints()
 	highlight:SetColorTexture(1, 1, 1, 0.1)
-	badge:SetScript("OnEnter", ShowTooltip)
+	badge:SetScript("OnEnter", function(self)
+		hovered = self
+		ShowTooltip(self)
+	end)
 	badge:SetScript("OnLeave", function()
+		hovered = nil
 		GameTooltip:Hide()
 	end)
 	badge:SetScript("OnClick", OnClick)
@@ -760,8 +776,12 @@ function P.Attach(block, members, size, offsetX)
 	badge:ClearAllPoints()
 	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX, 2)
 	badge:Show()
-	if GameTooltip:IsOwned(badge) then
-		ShowTooltip(badge)
+end
+
+-- A quest event that changes nothing on the list can still be a member's progress, which an open tooltip lists.
+function P.RefreshTooltip()
+	if hovered and hovered:IsVisible() and GameTooltip:IsOwned(hovered) then
+		ShowTooltip(hovered)
 	end
 end
 
@@ -791,7 +811,7 @@ local function HookQuestie()
 	end
 	P.questieHooked = true
 	local function Changed()
-		Q.Debounce("party", 0.25, Q.Refresh)
+		Q.Debounce("party", 0.25, Q.Tracker.CheckQuests)
 	end
 	for _, method in ipairs(QUESTIE_METHODS) do
 		if type(comms[method]) == "function" then

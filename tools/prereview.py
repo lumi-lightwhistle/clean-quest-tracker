@@ -4,7 +4,7 @@ Usage: python tools/prereview.py          about two seconds
        python tools/prereview.py --ci     the same, but a check that can't run here is a failure and not a skip
 
   1. Lua           every file compiles in Lua 5.1, and the add-on uses only known global names (tools/check_lua.py).
-  2. Load order    every Lua file is listed in the .toc and every .toc entry exists.
+  2. Load order    every Lua and XML file is listed in the .toc and every .toc entry exists.
   3. Dead settings keys in Q.defaults (Core/Core.lua) that no other line of Lua reads.
   4. Highlight keys `hl = "x"` in the settings pages that nothing handles (a hover would shade nothing).
   5. Stale words   page names or phrases that older versions used, left in Lua comments or text.
@@ -25,7 +25,11 @@ import check_lua
 
 ROOT = Path(__file__).resolve().parent.parent
 STALE = {
-    "Text & bars": "that page no longer exists (its settings are on Quests and Layout)",
+    **dict.fromkeys(("Text & bars", "Themes page", "Quests page", "Layout page", "Search page", "Animations page", "Extras page"),
+                    "that page no longer exists (docs/decisions/settings.md lists the pages)"),
+    "Also match zone names": "the setting is called Search zone names too",
+    "Show quest focus icons": "the setting is called Show quest icons",
+    "Always show header icons": "the setting is called Always show the Quests bar's icons",
     "POI_ROOM ": "replaced by T.PoiRoom()",
     "bandRim": "the bar's teal rim was removed",
     "box.rim": "the search box's own rim was removed",
@@ -54,9 +58,9 @@ def check_syntax():
 
 
 def check_toc():
-    """Every Lua file of the add-on (not tools/, tests/ or Dev/) is in the .toc, and the other way round."""
+    """Every Lua and XML file of the add-on (not tools/, tests/ or Dev/) is in the .toc, and the other way round."""
     listed = set(check_lua.toc_files())
-    on_disk = {n for n in check_lua.lua_files() if not n.startswith(NOT_ADDON)}
+    on_disk = {n for n in check_lua.lua_files() + check_lua.lua_files("*.xml") if not n.startswith(NOT_ADDON)}
     problems = [f"not in the .toc: {n}" for n in sorted(on_disk - listed)]
     problems += [f".toc lists a missing file: {n}" for n in sorted(listed - on_disk)]
     return problems

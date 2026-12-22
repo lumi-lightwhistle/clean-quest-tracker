@@ -1,4 +1,4 @@
-"""Draws the quest focus icon art the add-on draws itself (Tracker/TrackerIcons.lua) into Media/Poi*.tga. Run from the
+"""Draws the quest icon art the add-on draws itself (Tracker/TrackerIcons.lua) into Media/Poi*.tga. Run from the
 repository root (needs numpy, and Pillow for the previews):
 
     python tools/poi_icons.py [preview-folder]

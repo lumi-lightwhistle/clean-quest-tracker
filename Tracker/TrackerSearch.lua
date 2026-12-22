@@ -33,6 +33,7 @@ local function SameOffsets(text, lower)
 	return true
 end
 
+-- Lower case, in any language the client can do it for. Also for the settings window's search.
 local function Lower(text)
 	if not text:find("[\128-\255]") then
 		return text:lower()
@@ -46,6 +47,7 @@ local function Lower(text)
 	-- Lua's byte-wise lower can change the leading byte of a UTF-8 letter on some systems.
 	return (text:gsub("[A-Z]", string.lower))
 end
+T.Lower = Lower
 
 function T.SearchActive()
 	return needle ~= nil
@@ -223,6 +225,34 @@ function T.MarkSearch(text, resume)
 	end
 	out[#out + 1] = text:sub(from)
 	return table.concat(out)
+end
+
+-- The slash of a goal's count (3/9), with the spaces some languages put round it: plain or, as UTF-8, non-breaking. Match
+-- it only between digits, so whole characters stay whole. Party.lua reads it too.
+local SPACE = "[ \t\194\160\226\128\175]*"
+T.COUNT_SLASH = SPACE .. "/" .. SPACE
+local COUNT = "%d[%d,.]*" .. T.COUNT_SLASH .. "[%d,.]*%d" -- 1,200/5,000 is one count
+
+-- A goal's words with its search matches marked and, in a theme, its count (3/9) in a colour of its own. The words
+-- before and after the count are marked apart from it; where that would lose a match (one that touches the count), the
+-- count keeps the words' colour. `unsearched` leaves the search out, for a sample in the settings.
+function T.MarkGoal(text, unsearched)
+	local Mark = unsearched and function(words)
+		return words
+	end or T.MarkSearch
+	local marked = Mark(text)
+	if not Q.HasThemeColor("goalCount") or not ReadText(text) or text:find("|c", 1, true) then
+		return marked
+	end
+	local from, to = text:find(COUNT)
+	if not from then
+		return marked
+	end
+	local before, count, after = Mark(text:sub(1, from - 1)), text:sub(from, to), Mark(text:sub(to + 1))
+	if before .. count .. after ~= marked then
+		return marked
+	end
+	return before .. Hex(Q.Color("goalCount")) .. count .. "|r" .. after
 end
 
 -- The runs of MARK-coloured letters in a font string's text, as { first, last } letter positions, counted the way

@@ -98,8 +98,8 @@ local savedFocus, savedGrouping = db.focusZone, db.grouping
 db.focusZone, db.grouping = false, true
 local redraws = 0
 local focusCalls = 0
-local realMark, realFocus = T.MarkDirty, T.FocusCurrentZone
-T.MarkDirty = function()
+local realMark, realFocus = T.MarkChanged, T.FocusCurrentZone
+T.MarkChanged = function()
 	redraws = redraws + 1
 end
 T.FocusCurrentZone = function()
@@ -150,7 +150,7 @@ if not ok then
 	check("zone event tests ran without error", false, err)
 end
 T.zoneNames = savedNames
-T.MarkDirty, T.FocusCurrentZone = realMark, realFocus
+T.MarkChanged, T.FocusCurrentZone = realMark, realFocus
 WOW.zone = {}
 db.focusZone, db.grouping = savedFocus, savedGrouping
 WOW.timers = {}

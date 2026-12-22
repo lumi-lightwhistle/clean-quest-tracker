@@ -5,7 +5,7 @@ and party objective counts. The in-game checks cover real data, layout and inter
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR, and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.DimTitle`), themes: colours over saved ones, what they take over and the move from the old background (`Q.Look`, `Q.ThemeSets`, `Q.WithTheme`), backgrounds: one for each look, their speeds and their pictures (`Q.Background`, `Q.OpacityKey`, `Q.BackgroundSpeed`), the hover's default (`T.HoverStyle`), quest timers (`T.AddTimer`), what draws the list again and how much of it (`T.CheckQuests`, `T.MarkChanged`, `T.Update`), which rows a redraw draws or keeps (`M:LayoutContents`, `M:QCQuest`, on a small copy of the rules of Blizzard's tracker module), which quest log a click opens (`T.ShowOnMap`), the settings pages, their search and building each page when it is first opened (`O.PAGES`, `O.FindSettings`, `O.GoTo`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR, and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | Under a second |
 | 2. In-game self-test (`/cqttest`) | Drawn zones, re-tracking, focus mode, difficulty sorting and zone actions | In the game, by hand | About 30 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -15,6 +15,9 @@ and party objective counts. The in-game checks cover real data, layout and inter
 - **Quest order, zone grouping, sorting, where-you-are, focus mode or zone folding** (`Tracker/Tracker.lua` sections
   "Watched quests" and `M:LayoutContents`, `Tracker/TrackerZones.lua`, the zone events in `Core/Core.lua`): add or
   update an offline test for the new behaviour, run `/cqttest` in game, and walk the matching lines of the checklist.
+- **Anything new on a quest's row, or a new reason to redraw:** read it in `Tracker/TrackerWatch.lua`, add it to
+  `tests/test_redraws.lua` (R10), and walk the Progress line of the checklist. How a row is kept as it is:
+  `tests/test_rows.lua`.
 - **Layout, frames, animations, quest item buttons, party badges, settings window:** the checklist lines for what you
   touched. `/cqttest` is worth a run if the change touches the list's redraw.
 - **Menus, the abandon question, Show on map, shift-click, or any call into Blizzard's menu, dialog, map or chat
@@ -80,14 +83,28 @@ with this character's saved quest order, afterwards: also if a step errors or co
 a `/reload` or logout cuts the run short. Checks that need something you don't have (zones off, one zone only) are
 skipped with a note rather than failed.
 
+**How long a click takes:** with the same add-on installed, `/cqttest click`, then click a quest in the tracker. It
+says how long the frames after it were, what the tracker's list did, and which add-ons used the time (the client's own
+profiler). `/cqttest click old` does the same click the way it was before the list learned to look first (all but a
+redraw for every frame of a change in height, so it was a little worse still), for a before and after on one machine,
+and `/cqttest play` watches ten seconds of anything else. Close the quest log between clicks, and don't count the
+first click after a login.
+
+With nothing installed, and so also for the version players have now, this chat line gives the longest frame of the next
+five seconds: paste it, then click a quest (at 60 frames a second a frame is 17 ms).
+
+```
+/run local f,w,t=CreateFrame("Frame"),0,0 f:SetScript("OnUpdate",function(s,e)t=t+e if t>.5 then w=math.max(w,e)end if t>6 then s:Hide()print("Longest frame:",math.floor(w*1000+.5),"ms")end end)
+```
+
 ## 3. Manual checklist
 
 Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
       Automatic with the quest log. Fold a zone and switch the zone language under General. Check a city, a dungeon,
-      a class heading, the current-zone pin, the zone menu, a partial tracking message and both theme samples.
-      Search a displayed zone with Also match zone names on. Check accented letters, Cyrillic and East Asian text
+      a class heading, the current-zone pin, the zone menu, a partial tracking message and both theme cards.
+      Search a displayed zone with Search zone names too on. Check accented letters, Cyrillic and East Asian text
       in the heading, edit box and highlight. Titles and objectives should keep the client language. Verify
       the saved choice after a reload and with another client language. Return to Automatic and check the folds.
 - [ ] With quest 92343 or 97198 under Blackmaw Hold, switch from English to German and check for
@@ -95,10 +112,16 @@ Walk the lines that match the change. Note in the PR which ones you did.
       Automatic and verify the same quests are still folded.
 - [ ] **Quest completion on a real server:** finish an objective of a quest in the middle of a zone. The quest stays
       where it is (or moves only within its zone, per the finished-quests setting), and no zone moves.
+- [ ] **Progress:** kill, loot and collect for a quest: its count and bar follow at once, or within a second. So do a
+      quest finishing, money for one that asks for it, a party member taking it (the badge), focusing another quest
+      (both icons) and a level up (title colours). With Spoken on, its play buttons stay on the same quests.
+- [ ] **Clicking a quest with Clean Quest Log on:** its window opens at the quest with the map in it, also from the
+      right-click menu, while its window is open already, and in combat (the map joins after). With it off, the game's
+      quest log opens at the quest as before.
 - [ ] **Turn-in:** hand a quest in. It leaves the list; the others keep their order; a zone left empty disappears.
 - [ ] **Accepting and tracking:** with sorting and Show untracked quests off, a new quest appears on top of its zone. Untracking and re-tracking by hand after a
       few seconds puts it on top again.
-- [ ] **Untracked quests:** turn on Show untracked quests (Quests page, then off and on from the Quests bar's
+- [ ] **Untracked quests:** turn on Show untracked quests (Quest list page, then off and on from the Quests bar's
       right-click menu). Quests the game isn't tracking appear under their zones with a blue quest icon (blue with a "?"
       when finished; the normal focused look plus a small blue dot when focused) in every icon style, and a marker on
       the right in the chosen style (Chip, Dot, Eye button; Dimmed title darkens the title instead). Switching
@@ -113,18 +136,18 @@ Walk the lines that match the change. Note in the PR which ones you did.
       25 tracked, Track zone takes as many as fit and says so in chat; at 25 it is greyed out. With Show untracked
       quests off, a zone disappears when its last tracked quest leaves. A left-click still folds the zone. Hidden quests keep
       their watch state. A partial result reports how many actually changed. An empty menu never opens.
-- [ ] **Sort by difficulty** (Quests page, Sorting): compare unfinished quests by title colour and then level (Colour
+- [ ] **Sort by difficulty** (Quest list page, Sorting): compare unfinished quests by title colour and then level (Colour
       titles by difficulty on). Try both directions with grouping on and off. Off restores tracked order. Finished quests
       still go to the top or bottom when set to. Level up: the order follows the new colours.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Turning off Show quest type
-      (Quests page, greyed out while Show quest level is off) drops the letter; hovering the setting shades the titles.
-- [ ] **Show quest focus icons** (Quests page). Hide quest objectives on the world map. With tracker icons on,
+      (Quest style page, greyed out while Show quest level is off) drops the letter; hovering the setting shades the titles.
+- [ ] **Show quest icons** (Quest style page). Hide quest objectives on the world map. With tracker icons on,
       click an icon to focus its quest and click again to clear focus. Toggle tracker icons off and on and check
       that the map stays unchanged. Leave tracker icons off, show map objectives and `/reload`. The tracker should
       still use the plain quest indent and the map should still show objectives. Turn tracker icons back on
       before testing the styles.
-- [ ] **Quest icon styles:** try each style card under Quest focus icons (Quests page) on in-progress, finished,
+- [ ] **Quest icon styles:** try each style card under Quest icons (Quest style page) on in-progress, finished,
       focused and untracked quests. Blizzard's original is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the same art in blue (a focused one keeps the
       lit look plus a small blue ring-and-dot). Switch Blizzard's original, Clean,
@@ -135,6 +158,57 @@ Walk the lines that match the change. Note in the PR which ones you did.
       in, focus mode. Change the icon size slider. In combat with a quest item button showing, nothing errors.
       Hovering the Untracked marker settings shades only the marker (or the title, for Dimmed title), not the
       whole quest. The Chip marker is a pill with the same thin outline round its ends as along its sides.
+- [ ] **Themes** (Theme & background page). With your own colours, border and icon style set, choose Moonglow and then Original:
+      Original is exactly as before, with nothing silver or outlined left (Quests title, zone counts, arrow, minimise
+      button, header icons, scrollbar, search box, unlock strip). In Moonglow, look at Background and Border on and
+      off in every pairing, minimised, unlocked, searching, with segmented bars, a folded zone, and the smallest and
+      largest width: the frame's corners join its sides without a step, and no star sits on a word. Colours, Bold zone
+      headings, the icon style and the border's options are greyed out and say "Set by the theme" (finished, untracked and search
+      colours stay yours); Rounded corners only while Border is on. Hover a quest with a finished goal and leave: its
+      words fade back. Reset colours in Moonglow keeps your zone colour for Original. Reset to defaults in Moonglow,
+      with a width you chose, goes back to Original without an error. After Moonglow and back, Edit Mode's text size
+      for the game's tracker still resizes the Quests title.
+- [ ] **Text edge** (Theme & background page). In each look choose Game default, Deep shadow and Outline: every word of
+      the tracker follows at once (Quests title, zone names and counts, quests, goals, a timer, party badges), and Game
+      default in Original leaves no trace of the others. Each look keeps its own after switching and /reload. Original
+      with Bold zone headings: still bold with Deep shadow, greyed out with Outline. A zone name in another script
+      (General > Language of zone names) shows letters, not boxes, in all three.
+- [ ] **Backgrounds** (Theme & background page). Choose each card in turn: it shows on the tracker at once, moves, and stays
+      inside the rounded corners. Look for seams where the corners meet the sides (Milky Way and Northern lights show
+      them best; also after minimising for ten seconds, and after switching Rounded corners off and on in Original), a
+      jump when a picture comes round again, and words that are hard to read. Original and Moonglow each remember
+      their own, and going back to Plain dark is exactly the old panel. Everything holds in combat and carries on from
+      there after it, and stops with Background movement on Still, with Animation speed on None, and while the tracker is
+      hidden. With the mouse still over a card, press Escape and open the settings again: nothing moves until a card
+      is hovered. Autumn leaves: accept or abandon a quest while a leaf falls; it doesn't jump. Star dust: a star
+      falls every few seconds, inside the frame, also after minimising for ten seconds and opening the list. The card
+      under the mouse moves, and stops when the mouse leaves.
+- [ ] **Quest timers:** take a timed quest, in both looks. Its time counts down clear of its bar, with hours in it too, and
+      moves with the quest as zones fold. A timed delivery (Iverron's Antidote in Teldrassil) shows its time as soon as
+      it is accepted. Handing it in, or letting it run out, removes the time with no Lua error.
+- [ ] **Hovering a quest** (Quest style page), each style, in both looks, with Background on and off: the light is behind
+      the words and covers the whole quest, icon and party badge included, in the first and last quest in view too.
+      The title, the goals, the bars and the gaps between them all light it, without a flicker from one to the next,
+      and a click anywhere on them does what the title does: left opens the quest, right its menu, Shift-click links
+      it. A drag that starts on a quest and ends elsewhere opens nothing. It goes when the mouse leaves, and when the
+      quest is handed in or its zone folds under the mouse. After a /reload, hover a quest with an item button for the
+      first time in combat: no "blocked" message. A key binding on the middle or a side mouse button still works over
+      the goals; holding the right button there to turn the camera doesn't, as on the title. Zone names, the Quests bar and party badges hover as before. With
+      Show quest icons off, the goals brighten with the title and go back. Creatures behind the goals: note
+      whether their tooltip still shows.
+- [ ] **Settings window:** after a `/reload`, opening it doesn't hold the game up, nor does the first look at Theme
+      & background and at Colours, the two largest. Open every page, also out of order:
+      nothing is cut off, no row sits on another, and the last row can be scrolled
+      into view. Click a link beside a section (Zones, "Size"): its page opens with the setting lit in teal, fading after a
+      moment. Turn Show progress bars off: Progress bar style says what it needs, and clicking that lights the switch; hovering a
+      greyed row still shades the tracker.
+- [ ] **Searching the settings:** type "badge", "milky" and "opactiy" in the box. The list lies over the page, each page's
+      name once with what was found under it. **Click a result with the mouse:** its page opens there, lit, also from
+      another page that doesn't scroll (Party). Type "a": the wheel glides, the rows fade out at the bottom and, once
+      scrolled, at the top. Up and Down move the pick and keep it in view, Enter opens it; a mouse left lying on the
+      list changes nothing. Esc clears the box, then leaves it, and only the third closes the window. A click
+      elsewhere closes the list and keeps the words. While typing, movement keys don't move your character; after
+      choosing a result they do. The same with the gamepad interface on: a result can be chosen without an error.
 - [ ] **Quests bar menu:** right-click the bar. The ticks for Show untracked quests and Lock position and size are
       right, Settings opens the window, and left-click still folds the list.
 - [ ] **Gamepad UI** (#57): turn on the gamepad interface (`/run SetCVar("InputDeviceInterfaceStyle", 1)` reloads the
@@ -146,11 +220,11 @@ Walk the lines that match the change. Note in the PR which ones you did.
       "Interface action failed" message. With the gamepad interface off, Blizzard's own menus as before.
 - [ ] **Controller** (follow-up to #57), gamepad interface on, with a taint scan (`docs/agents/quirks.md`) after each
       step: hold the Shortcuts buttons (LB and RB by default) and press D-pad Up. The cursor lands on the first quest in
-      view, with A, Y, X and B prompts under the tracker. Move over 10 or more quests, with and without focus icons and
-      items. The list scrolls to follow, Right reaches an item and A uses it. A on a focus icon focuses the quest (again
+      view, with A, Y, X and B prompts under the tracker. Move over 10 or more quests, with and without quest icons and
+      items. The list scrolls to follow, Right reaches an item and A uses it. A on a quest icon focuses the quest (again
       unfocuses it). A on a zone heading folds it and the prompt says Expand; Left and Right walk the Quests bar's icons
       in order. A on the bar folds the list and again opens it. Y opens the quest menu and B returns to the quest.
-      X on a focus icon opens the map on the quest's zone. On a tracked quest without an icon, A opens the map
+      X on a quest icon opens the map on the quest's zone. On a tracked quest without an icon, A opens the map
       and X stops tracking when available. B leaves. While the cursor
       is in the list: a quest finishing or being added, a zone change and `/reload` leave no errors; combat starting
       gives the controller back, and D-pad Up in combat says it can't. With Blizzard's tracker shown, D-pad Up opens
@@ -162,7 +236,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Focus mode while travelling:** with the pin on, cross into another zone. The new zone opens, the old one folds.
 - [ ] **/reload and relog:** quest order and folds are the same afterwards, per character.
 - [ ] **Combat with a quest item button showing:** pull a mob while a quest with a usable item is listed. No errors;
-      the list holds still and catches up when combat ends; the item button works in combat.
+      the list holds still and catches up when combat ends; the item button works in combat. Minimise just as the fight
+      begins: the list stays in sight, and rolls up when it is over.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge keeps the
       same colour whether one member or the whole party has the quest, in every badge style.
 - [ ] **Animations:** quests glide, zones fade and fold smoothly at each animation speed; nothing flickers.

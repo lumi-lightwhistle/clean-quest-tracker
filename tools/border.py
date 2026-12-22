@@ -1,4 +1,4 @@
-"""Textures for the tracker's backdrop: the bronze border and the background themes (UI/FrameBorder.lua).
+"""Textures for the tracker's backdrop: the bronze border (UI/FrameBorder.lua) and a soft glow.
 python tools/border.py Media
 
   BorderRing.tga             512x256, white with alpha (tinted in game). 32 quarter rings in 64px cells, 8 across:
@@ -13,9 +13,10 @@ python tools/border.py Media
   BorderCrest<Finish>.tga    256x128, in colour: the crest on the header (a diamond with a curl on each side). It
                              covers art units -32..32 across and -16..16 down, centred on (0, 0).
   BackdropGlow.tga           128x128, white with alpha: a soft glow, opaque at the centre and fading straight down to
-                             nothing at an ellipse that fills the image (the Moonglow theme's moonlight, tinted in game).
+                             nothing at an ellipse that fills the image (in the Moonglow theme: the light at a
+                             progress bar's tip and behind the focused quest's icon, tinted in game).
   BackdropStars.tga          128x128, in colour, tiled: four one-pixel specks, two white at 30% and two pale blue at
-                             22% (the Moonglow theme's stars; about the preview's one of each per 95x85 pixels).
+                             22%. Not drawn since the Moonglow theme replaced the experimental background.
 
 The art follows the approved design preview (not in the repo), which drew it at 2x. The flourish and
 crest are coloured per finish rather than tinted, because each holds several colours (dark edge, metal gradient,

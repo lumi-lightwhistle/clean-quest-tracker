@@ -22,13 +22,42 @@ local function SpokenUI()
 	end
 end
 
+-- Spoken looks through its voice packs each time it is asked, and the list asks about every quest on every quest event.
+-- So its answers are kept, and one of them, a different one each time, is asked for again whenever the list is read
+-- (TrackerWatch.lua). A new answer (a pack loaded later, or its setting changed) has them all asked for again.
+local answers, last = {}, nil
+
+local function Ask(ui, questID)
+	local ok, shows = pcall(ui.ShowsTrackerButton, ui, questID)
+	return ok and shows and true or false
+end
+
 function T.SpokenShows(questID)
 	local ui = SpokenUI()
 	if not ui then
 		return false
 	end
-	local ok, shows = pcall(ui.ShowsTrackerButton, ui, questID)
-	return ok and shows and true or false
+	if answers[questID] == nil then
+		answers[questID] = Ask(ui, questID)
+	end
+	return answers[questID]
+end
+
+-- A quest that has left the list.
+function T.ForgetSpoken(questID)
+	answers[questID] = nil
+	if last == questID then
+		last = nil
+	end
+end
+
+function T.RecheckSpoken()
+	local ui = SpokenUI()
+	last = ui and next(answers, last)
+	if last and Ask(ui, last) ~= answers[last] then
+		wipe(answers)
+		last = nil
+	end
 end
 
 function T.DressSpoken(block, offsetX)

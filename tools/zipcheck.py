@@ -4,7 +4,7 @@ Usage: python tools/zipcheck.py ZIP [--summary FILE]     --summary adds a short 
        python tools/zipcheck.py --self-test
 
 - Everything sits in one CleanQuestTracker/ folder with the .toc in it, and the .toc has a real version (not "dev").
-- Every file the .toc names is there, and every Lua file there is named by the .toc.
+- Every file the .toc names is there, and every Lua and XML file there is named by the .toc.
 - Nothing else got in: only the .toc, CHANGELOG.md, LICENSE and the folders Core, Tracker, UI and Media.
 - Every texture in this checkout's Media/ is in it.
 Exit code 1 on any problem.
@@ -43,7 +43,7 @@ def check(path, media):
         problems.append(f"the .toc's version is {version!r}, not a release's")
     loads = set(check_lua.listed(toc))
     problems += [f"the .toc names {n}, which is missing" for n in sorted(loads - files)]
-    problems += [f"{n} is not in the .toc" for n in sorted(files - loads) if n.endswith(".lua")]
+    problems += [f"{n} is not in the .toc" for n in sorted(files - loads) if n.endswith((".lua", ".xml"))]
     problems += [f"texture missing: {n}" for n in sorted(media - files)]
     return problems, version, len(names)
 
@@ -57,6 +57,7 @@ def self_test():
         "a stray file": (good + ["README.md"], "0.2.0", "not part of the add-on: README.md"),
         "a missing Lua file": (good[1:], "0.2.0", "the .toc names Core/Core.lua, which is missing"),
         "an unlisted Lua file": (good + ["UI/New.lua"], "0.2.0", "UI/New.lua is not in the .toc"),
+        "an unlisted XML file": (good + ["UI/New.xml"], "0.2.0", "UI/New.xml is not in the .toc"),
         "a missing texture": (good[:2] + good[3:], "0.2.0", "texture missing: Media/A.tga"),
         "an unset version": (good, "dev", "the .toc's version is 'dev', not a release's"),
     }

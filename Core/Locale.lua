@@ -224,11 +224,46 @@ function Q.ZoneLabel(key)
 	return AreaName(id) or Text(names[client]) or header or names[column.enUS]
 end
 
+-- The tracker's own font with an outline, made once: SetFont could add one too, but would leave a single font file, and
+-- names in the other scripts would show as boxes. nil if the client can't make it; those names then keep their shadow.
+local ALPHABETS = { "roman", "korean", "simplifiedchinese", "traditionalchinese", "russian" }
+local outlined
+local function OutlinedFamily()
+	if outlined == nil then
+		local ok, family = pcall(function()
+			local members = {}
+			for index, alphabet in ipairs(ALPHABETS) do
+				local file, height = ObjectiveTrackerLineFont:GetFontObjectForAlphabet(alphabet):GetFont()
+				members[index] = { alphabet = alphabet, file = file, height = height, flags = "OUTLINE" }
+			end
+			local made = CreateFontFamily("CleanQuestTrackerOutlinedFont", members)
+			made:SetJustifyH("LEFT")
+			made:SetJustifyV("TOP")
+			made:SetShadowOffset(1, -1)
+			made:SetShadowColor(0, 0, 0, 1)
+			return made
+		end)
+		outlined = ok and family or false
+	end
+	return outlined or nil
+end
+
 -- A zone can be in a different script from the rest of the interface. Size the inherited font family in
 -- place so WoW can choose glyphs for each alphabet. Older clients can still use the normal sizing helper.
-function Q.ZoneFont(text, size)
+-- `edge` is the text's edge (Q.TextEdge): an outline swaps in an outlined family, and leaving it out later gives the text
+-- its own back: `own`, or a zone heading's. A bold heading keeps its shadow, which is what thickens it (T.PaintZone).
+function Q.ZoneFont(text, size, edge, own)
+	local family = edge == "OUTLINE" and OutlinedFamily() or nil
+	if text.qcFamily ~= family then
+		text.qcFamily, text.qcSize = family, nil
+		Q.Shadow(text) -- the font's own again, before the font is
+		text:SetFontObject(family or own or ObjectiveTrackerLineFont)
+	end
+	if text.qcShadowKind ~= "bold" then
+		Q.Shadow(text, edge == "SHADOW" and "deep" or nil)
+	end
 	if text.SetFontHeight and pcall(text.SetFontHeight, text, size) then
 		return
 	end
-	Q.Font(text, size)
+	Q.Font(text, size, edge == "SHADOW" and edge or nil)
 end

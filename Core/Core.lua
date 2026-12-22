@@ -10,10 +10,18 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 7
+Q.SCHEMA = 8
 
 Q.defaults = {
 	enabled = true,
+	theme = "original", -- a finished look laid over the settings below: "original" (none) or "moonglow" (Themes.lua)
+	-- What the Background shows (Q.BACKGROUNDS in Backgrounds.lua), while backdrop is on
+	background = "plain", -- in Original: "plain" is the dark panel by itself
+	themeBackground = "stardust", -- in any theme
+	textEdge = "game", -- the edge of the tracker's text on Original: "game", "shadow" or "outline" (Themes.lua)
+	themeTextEdge = "outline", -- in any theme
+	pictureOpacity = 0.84, -- the darkness behind every background but Plain dark, which uses opacity
+	backgroundSpeed = "normal", -- how fast they move: "still", "slow", "normal" or "lively"
 	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
 	grouping = true,
@@ -29,7 +37,8 @@ Q.defaults = {
 	untrackedMarker = true, -- while showUntracked is on: also mark untracked quests by their title
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
-	poiStyle = "game", -- the quest focus icon's look: "game", "button" or "glyph" (see T.POI_STYLES)
+	questHover = "words", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
+	poiStyle = "game", -- the quest icon's look: "game", "button" or "glyph" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -41,7 +50,7 @@ Q.defaults = {
 	fontSize = 13,
 	zoneSize = 15,
 	indent = 8, -- from the zone name to the quest title; 0 lines them up
-	poiIndent = 0, -- the same, while quest focus icons are on: from the list's left edge to the icon
+	poiIndent = 0, -- the same, while quest icons are on: from the list's left edge to the icon
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
@@ -63,7 +72,7 @@ Q.defaults = {
 	showSections = true, -- settings window: list the open page's sections under it in the side column
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
 	backdrop = false, -- dark panel behind the list
-	opacity = 0.6, -- its darkness, used while backdrop is on
+	opacity = 0.6, -- its darkness with Plain dark (pictureOpacity with a picture)
 	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
 	rounded = true, -- round the background's corners (the border follows them)
 	cornerSize = 10, -- their radius (range in FrameBorder.lua, F.BACKDROP_LIMITS)
@@ -89,10 +98,9 @@ Q.defaults = {
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"
 	colorSearch = "4fd1b5", -- the marker strip, or the letters in Letters style
 	searchZones = false, -- a zone name that matches shows all of that zone's quests
-	-- extras (optional; off until a player turns them on)
+	-- super focus mode (off until a player turns it on)
 	superFocus = false, -- show the focus mode target button in the Quests bar
 	focusQuest = false, -- the target button is lit (focus mode; only counts while superFocus is on)
-	bgTheme = "current", -- Experimental: the Background's theme, "current" (the plain panel) or "moonglow"
 	point = "TOPRIGHT",
 	x = -70,
 	y = -220,
@@ -165,8 +173,34 @@ function Q.HasAtlas(name)
 		and C_Texture.GetAtlasInfo(name) ~= nil or false
 end
 
--- Sets a FontString's size while keeping its font file. `flags` (such as "OUTLINE") replaces the flags it had first;
--- leave it out to keep them. Only touches the font when something changes.
+-- The shadow under text: its font's own (`kind` nil), "deep" (the same, further out; at twice as far the
+-- letters look doubled) or "bold" (in the text's own `color`, one pixel across, which thickens the letters). Only
+-- touches it when that changes, but for bold, whose colour can.
+function Q.Shadow(text, kind, color)
+	if text.qcShadowKind == kind and kind ~= "bold" then
+		return
+	end
+	text.qcShadowKind = kind
+	local own = text.qcShadow
+	if not own then
+		local x, y = text:GetShadowOffset()
+		local r, g, b, a = text:GetShadowColor()
+		own = { x = x or 1, y = y or -1, r = r or 0, g = g or 0, b = b or 0, a = a or 1 }
+		text.qcShadow = own
+	end
+	if kind == "bold" then
+		text:SetShadowColor(color.r, color.g, color.b, 1)
+		text:SetShadowOffset(1, 0)
+	else
+		local far = kind == "deep" and 1.5 or 1
+		text:SetShadowColor(own.r, own.g, own.b, own.a)
+		text:SetShadowOffset(own.x * far, own.y * far)
+	end
+end
+
+-- Sets a FontString's size while keeping its font file. `flags` ("OUTLINE", or "SHADOW" for the deeper shadow, which is
+-- ours and not a font's) replaces the flags it had first; leave it out to keep them. Only touches the font when
+-- something changes.
 function Q.Font(fontString, size, flags)
 	if not fontString then
 		return
@@ -175,7 +209,8 @@ function Q.Font(fontString, size, flags)
 		local _, _, baseFlags = fontString:GetFont()
 		fontString.qcBaseFlags = baseFlags or ""
 	end
-	flags = flags or fontString.qcBaseFlags
+	Q.Shadow(fontString, flags == "SHADOW" and "deep" or nil)
+	flags = flags ~= "SHADOW" and flags or fontString.qcBaseFlags
 	if fontString.qcSize == size and fontString.qcFlags == flags then
 		return
 	end
@@ -202,9 +237,11 @@ local function ParseHex(hex)
 end
 
 -- The colour for a colour setting (colorZone, colorBar...), as a table with r, g, b and a `reverse` (the lighter
--- shade Blizzard's line code uses while the mouse is over a quest).
+-- shade Blizzard's line code uses while the mouse is over a quest). A theme's own colour comes first (Themes.lua); it
+-- also has a few that aren't settings, which only code drawing a theme asks for.
 function Q.Color(key)
-	local hex = Q.db and Q.db[key] or Q.defaults[key]
+	local look = Q.Look()
+	local hex = look and look.colors[key] or Q.db and Q.db[key] or Q.defaults[key]
 	local cached = colorCache[key]
 	if cached and cached.hex == hex then
 		return cached
@@ -214,7 +251,8 @@ function Q.Color(key)
 		r, g, b = ParseHex(Q.defaults[key])
 	end
 	local color = { r = r, g = g, b = b, hex = hex }
-	color.reverse = { r = r + (1 - r) * 0.35, g = g + (1 - g) * 0.35, b = b + (1 - b) * 0.35 }
+	-- Each leads to the other: Blizzard's code also takes the `reverse` when the mouse leaves, to go back.
+	color.reverse = { r = r + (1 - r) * 0.35, g = g + (1 - g) * 0.35, b = b + (1 - b) * 0.35, reverse = color }
 	colorCache[key] = color
 	return color
 end
@@ -421,7 +459,7 @@ local function Migrate(saved)
 			end
 		end
 		if schema < 6 then
-			-- With quest focus icons on, the indent became its own setting, measured from the list's left edge to the
+			-- With quest icons on, the indent became its own setting, measured from the list's left edge to the
 			-- icon. Titles used to sit at the larger of the zone indent and 32 (a 28px icon plus 4); now they sit at the
 			-- icon's room plus this value. A long indent converts so its titles stay where they were; a shorter one
 			-- converts to 0, and those titles move left with the smaller icon.
@@ -431,6 +469,19 @@ local function Migrate(saved)
 				local start = saved.grouping == false and T.UNGROUPED_OFFSET_X or T.ZONE_OFFSET_X
 				saved.poiIndent = math.max(0, start + saved.indent - room)
 			end
+		end
+		if schema < 8 then
+			-- The experimental Moonglow background became the Moonglow theme. It only showed with Background on, so only
+			-- those players had it on screen; everyone else stays on the look they see.
+			if saved.bgTheme == "moonglow" and saved.backdrop then
+				saved.theme = "moonglow"
+				-- A darkness other than the default is kept for the pictures (their own, or 50%, the default before 0.8.8).
+				-- The default itself gives way to the pictures' darker one.
+				if type(saved.opacity) == "number" and saved.opacity ~= Q.defaults.opacity then
+					saved.pictureOpacity = saved.opacity
+				end
+			end
+			saved.bgTheme = nil
 		end
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -608,16 +659,16 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	elseif event == "UNIT_QUEST_LOG_CHANGED" then
 		-- Your own log changes already arrive as QUEST_LOG_UPDATE; only party members matter here.
 		-- A party member's quest log can arrive in pieces, so check again a little later too.
-		-- The unit can arrive restricted ("secret"); then it can't be read, so refresh anyway.
+		-- The unit can arrive restricted ("secret"); then it can't be read, so look anyway.
 		local unit = Q.Readable(arg1) and arg1 or nil
 		-- In a raid the same change can arrive as "raidN" rather than "partyN".
 		if not unit or (type(unit) == "string" and (unit:find("^party") or unit:find("^raid"))) then
-			Q.Debounce("party", 0.25, Q.Refresh)
-			Q.Debounce("party-late", 1.5, Q.Refresh)
+			Q.Debounce("party", 0.25, Q.Tracker.CheckQuests)
+			Q.Debounce("party-late", 1.5, Q.Tracker.CheckQuests)
 		end
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
-		Q.Debounce("party", 0.25, Q.Refresh)
-		Q.Debounce("party-late", 1.5, Q.Refresh)
+		Q.Debounce("party", 0.25, Q.Tracker.CheckQuests)
+		Q.Debounce("party-late", 1.5, Q.Tracker.CheckQuests)
 	elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
 		Q.Frame.Apply()
 		Q.Refresh() -- the lines under zone headings are sized in screen pixels
