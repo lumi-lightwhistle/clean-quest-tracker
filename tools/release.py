@@ -16,8 +16,8 @@ Usage: python tools/release.py                      preview the next release her
 - The version: below 1.0 every release raises the last number, and a breaking title (`feat!:`, or any type with `!`) the
   middle one. From 1.0: breaking raises the first, feat the middle, the rest the last. --version sets it by hand. A beta
   adds `-beta.N`. After a beta with a higher number, that number is next.
-- It refuses, with exit code 1: a number that isn't above every release so far (also one this history doesn't have, as
-  when an old run is started again), and a second beta of the same code.
+- It refuses, with exit code 1: a number that isn't above the last release, code older than a release or beta that is
+  already out (an old run started again), and a second beta of the same code.
 - Nothing for players since the last release: exit code 3, unless --version is given.
 - --pr-title and --pr-body add a pull request that isn't merged yet (CI's "if you release after this").
 - --changelog writes the whole history, newest first: this version, every release tagged since CHANGELOG.md was frozen
@@ -38,7 +38,7 @@ SECTIONS = [("feat", "✨ New"), ("fix", "🐛 Fixed"), ("perf", "⚡ Faster")]
 TITLE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?(?P<breaking>!)?:\s*(?P<text>.+?)\s*$")
 NUMBER = re.compile(r"\s*\(#(\d+)\)$")
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$")
-WRAPPED = re.compile(r"\r?\n(?![-*+] |#+ |\s|$)")  # a line break inside a paragraph or list entry
+WRAPPED = re.compile(r"\r?\n[ \t]*(?![-*+] |#+ |\s|$)")  # a line break inside a paragraph or list entry, indented or not
 NOTHING = 3
 HEADING = re.compile(r"^## \[?(\d+\.\d+\.\d+)\b", re.M)
 
@@ -129,10 +129,12 @@ def plan(cwd=ROOT, kind="release", version=None, pr_title=None, pr_body=None, to
         raise SystemExit(f"The version must look like 1.2.3, not {version!r}.")
     if not lines and not version:
         raise Nothing(f"Nothing for players since {last_tag}: no feat, fix or perf pull requests.")
+    newer = [t[0] for t in tags(cwd) if t not in every and t[1] > last]
+    if newer and not pr_title:  # a preview may be of an old branch
+        raise SystemExit(f"{newer[0]} was made from newer code than this. Start from main as it is now.")
     number = tuple(int(n) for n in version.split(".")) if version else max(bump(last, lines, breaking), every[0][1])
-    newest = last_tag if pr_title else next(t for t in tags(cwd) if t[2] is None)[0]  # a preview may be of an old branch
-    if number <= tuple(int(n) for n in newest[1:].split(".")):
-        raise SystemExit(f"{'%d.%d.%d' % number} is not newer than the last release, {newest}.")
+    if number <= last:
+        raise SystemExit(f"{'%d.%d.%d' % number} is not newer than the last release, {last_tag}.")
     new = "%d.%d.%d" % number
     if kind == "beta":
         used = [t for t in every if t[2] is not None and t[1] == number]
@@ -204,6 +206,8 @@ def self_test():
         wrapped = "Why it\r\nwas so.\r\n\r\n- feat: Sort by difficulty (Quests page,\r\nSorting)\r\n- fix: One\r\n## More"
         check("a wrapped line is read whole", notes([("docs: A", wrapped)])[0],
               {new: ["Sort by difficulty (Quests page, Sorting)"], fixed: ["One"]})
+        check("an indented line too, but not a list in the entry", notes([("docs: A", "- feat: One\n  (two)\n  - three")])[0],
+              {new: ["One (two)"]})
         check("below 1.0 the last number goes up", got["version"], "0.1.1")
         check("sections in order", re.findall(r"^### (.+)$", got["notes"], re.M), [new, fixed, faster])
         check("a capital, and the link", f"* Count wrong ([#3]({REPO}/pull/3))\n" in got["notes"])
@@ -231,8 +235,12 @@ def self_test():
         run("tag", "v0.4.0")
         run("switch", "-q", "-")
         refused("an old run after a newer release")
+        refused("an old run with a higher number typed in", version="0.5.0")
         check("a preview of an old branch", plan(folder, pr_title="fix: A")["version"], "0.1.1")
+        run("tag", "v0.4.0-beta.1", "v0.4.0")
         run("tag", "-d", "v0.4.0")
+        refused("an old run after a newer beta", version="0.5.0")
+        run("tag", "-d", "v0.4.0-beta.1")
         run("tag", "v0.1.1")
         got = plan(folder, pr_title="fix: Preview", pr_body="- feat: More")
         check("a pull request on top", [got["version"], "* Preview\n" in got["notes"], "* More\n" in got["notes"]],
