@@ -50,7 +50,10 @@ local function ZoneParts(block)
 	block.qcCount = count
 
 	local rule = block:CreateTexture(nil, "BACKGROUND")
-	rule:SetHeight(1)
+	if rule.SetSnapToPixelGrid then
+		rule:SetSnapToPixelGrid(true)
+		rule:SetTexelSnappingBias(0)
+	end
 	block.qcRule = rule
 
 	-- The whole row toggles, not just the words.
@@ -116,6 +119,10 @@ function T.StyleZone(block, group)
 	local countColor = Q.Color("colorCount")
 	block.qcCount:SetTextColor(countColor.r, countColor.g, countColor.b)
 
+	-- One unit, rounded up to whole screen pixels: a part pixel would draw some lines thinner than others, depending on
+	-- where each row lands. The small allowance keeps a scale that is a hair over a whole pixel from adding another.
+	local perUnit = T.PixelsPerUnit(block)
+	block.qcRule:SetHeight(math.max(1, math.ceil(perUnit - 0.01)) / perUnit)
 	block.qcRule:ClearAllPoints()
 	block.qcRule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 4, -4)
 	block.qcRule:SetPoint("RIGHT", block, "RIGHT")
