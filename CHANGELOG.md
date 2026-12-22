@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.5](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.4...v0.10.5) (2026-12-22)
+
+
+### 🐛 Fixed
+
+* Lines under zone headings are all the same thickness ([#72](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/72)) ([b1483dd](https://github.com/lumi-lightwhistle/clean-quest-tracker/commit/b1483ddfca4f33724c1a0c9510e2fefedc6fe867))
+
 ## [0.10.4](https://github.com/lumi-lightwhistle/clean-quest-tracker/compare/v0.10.3...v0.10.4) (2026-12-21)
 
 
