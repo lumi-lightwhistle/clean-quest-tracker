@@ -60,6 +60,7 @@ local function BlockFreeLine(self, line)
 	self.usedLines[line.objectiveKey] = nil
 	Pools.Release(line)
 	line:Hide()
+	T.StopFade(line) -- it may have been waiting for the row below (TrackerMotion.lua)
 	if line.OnFree then
 		line:OnFree(self)
 	end

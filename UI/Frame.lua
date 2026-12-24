@@ -126,8 +126,19 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Scrolling
 ------------------------------------------------------------------------------------------------------------------------
+local HEIGHT_TWEEN = "qc-host-height"
+
+-- How far the list can scroll. While the frame eases to a new height it counts as there already: measured on the way, a
+-- list that is going to fit would flash its scrollbar, and one that isn't would jump.
 local function ScrollRange()
-	return math.max(0, contentHeight + 8 - (scroll:GetHeight() or 0))
+	local height = Q.Motion.Target(HEIGHT_TWEEN)
+	local view = height and height - HEADER_HEIGHT or scroll:GetHeight() or 0
+	return math.max(0, contentHeight + 8 - view)
+end
+
+-- How far it is scrolled.
+function F.ScrollOffset()
+	return scroll and scroll:GetVerticalScroll() or 0
 end
 
 -- `gliding`: a step of a wheel glide, which places the quest item buttons once at its end instead.
@@ -195,6 +206,7 @@ function F.ScrollIntoView(region)
 	if not (scroll and region) or Locked() or not scroll:IsVisible() then
 		return
 	end
+	Q.Tracker.FinishGlide() -- go by where the region is going, not where it has got to
 	local top, bottom = Span(region)
 	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
 	if not (top and viewTop) then
@@ -207,7 +219,7 @@ function F.ScrollIntoView(region)
 	elseif bottom < viewBottom - 0.5 then
 		target = current + (viewBottom - bottom) + VIEW_MARGIN
 	end
-	-- Clamped first: a region that can't come further into view (the first or last, a block mid-glide) asks for nothing.
+	-- Clamped first: a region that can't come further into view (the first or last) asks for nothing.
 	target = target and Clamp(target, 0, ScrollRange())
 	if target and math.abs(target - current) >= 1 then
 		Q.Motion.Stop(SCROLL_TWEEN)
@@ -227,8 +239,6 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Height
 ------------------------------------------------------------------------------------------------------------------------
-local HEIGHT_TWEEN = "qc-host-height"
-
 -- Ends a minimise roll: the list is hidden for real and the tracker catches up.
 local function FinishRoll()
 	if not rolling then
@@ -1312,7 +1322,13 @@ function F.Create()
 
 	local combat = CreateFrame("Frame")
 	combat:RegisterEvent("PLAYER_REGEN_DISABLED")
-	combat:SetScript("OnEvent", StopGestures)
+	combat:SetScript("OnEvent", function()
+		StopGestures()
+		Q.Tracker.OnCombatStarting()
+		-- The frame can't be resized in the fight either: half way it would cut the list short, or leave it half minimised.
+		Q.Motion.Finish(scroll)
+		Q.Motion.Finish(HEIGHT_TWEEN)
+	end)
 
 	if Q.db.legacyPosition then
 		ConvertLegacyPosition()

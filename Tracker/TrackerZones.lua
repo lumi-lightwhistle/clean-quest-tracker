@@ -252,9 +252,7 @@ end
 -- Folding a zone by hand ends focus mode, so the list doesn't undo the player's choice on the next zone change.
 -- Folding fades the zone's quests out first; the rows below then glide up in the layout that follows.
 function T.ToggleZone(name)
-	if T.IsFolding() then
-		return
-	end
+	T.FinishFold()
 	local closing = not Q.db.collapsed[name]
 	TurnZoneArrow(name, closing)
 	local function Apply()
@@ -370,9 +368,7 @@ end
 -- The pin button: on, remember how the zones were folded and keep only the current zone open; off, put them back.
 function T.ToggleFocus()
 	local db = Q.db
-	if T.IsFolding() then
-		return db.focusZone
-	end
+	T.FinishFold()
 	if db.focusZone then
 		db.focusZone = false
 		wipe(db.collapsed)
@@ -415,9 +411,7 @@ end
 -- The arrows button: opens every zone, or folds them all when they're all open already. Either way it ends focus mode.
 function T.ToggleAll()
 	local db = Q.db
-	if T.IsFolding() then
-		return
-	end
+	T.FinishFold()
 	db.focusZone = false
 	db.collapsedBeforeFocus = nil
 	if not T.AllExpanded() then

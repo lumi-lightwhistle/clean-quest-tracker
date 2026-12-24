@@ -289,18 +289,26 @@ local function EaseOut(t)
 end
 
 local tweens = {}
+local running = {} -- the keys of one frame's tweens: an apply() may start or stop others, which would upset a walk of `tweens`
 local driver = CreateFrame("Frame")
 driver:Hide()
 driver:SetScript("OnUpdate", function(self, elapsed)
 	local finished
-	for key, tween in pairs(tweens) do
-		tween.time = tween.time + elapsed
-		local progress = math.min(1, tween.time / tween.duration)
-		tween.apply(tween.from + (tween.to - tween.from) * EaseOut(progress))
-		if progress >= 1 then
-			tweens[key] = nil
-			finished = finished or {}
-			finished[#finished + 1] = tween
+	wipe(running)
+	for key in pairs(tweens) do
+		running[#running + 1] = key
+	end
+	for _, key in ipairs(running) do
+		local tween = tweens[key]
+		if tween then
+			tween.time = tween.time + elapsed
+			local progress = math.min(1, tween.time / tween.duration)
+			tween.apply(tween.from + (tween.to - tween.from) * EaseOut(progress))
+			if progress >= 1 and tweens[key] == tween then
+				tweens[key] = nil
+				finished = finished or {}
+				finished[#finished + 1] = tween
+			end
 		end
 	end
 	for _, tween in ipairs(finished or {}) do
