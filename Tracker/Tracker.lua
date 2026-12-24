@@ -1828,7 +1828,7 @@ local CHANGED = 2 -- lay the list out again, drawing only the quests that change
 local ALL = 3 -- draw every quest again
 local queued -- the size of the redraw that is coming, if one is
 
-local function RunQueued()
+function T.RunQueued()
 	if queued then
 		T.Update(queued)
 	end
@@ -1836,7 +1836,7 @@ end
 
 local function Queue(size)
 	if not queued then
-		C_Timer.After(0, RunQueued)
+		C_Timer.After(0, T.RunQueued)
 	end
 	queued = math.max(queued or size, size)
 end
@@ -1898,6 +1898,7 @@ function T.Update(size)
 	local instant = instantNext
 	instantNext = false
 	local before = not instant and not Q.db.minimized and Motion.On() and T.Snapshot() or nil
+	T.HoldGlide()
 	module:Update(100000, false)
 	T.ApplySearchMarks()
 	local count = module.qcCount or 0
@@ -1909,8 +1910,8 @@ function T.Update(size)
 	Q.Frame.SetSearchCount(count, total)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()
+	T.PlaceItems() -- by where the rows end up, so before they start gliding there
 	T.Glide(before)
-	T.PlaceItems()
 	if T.HighlightActive() then
 		T.ApplyHighlight()
 	end
@@ -1932,6 +1933,14 @@ function T.Rebuild()
 		module:ForceRemoveBlock(block)
 	end
 	T.MarkDirty()
+end
+
+-- A fight is starting, and nothing is locked yet: what is still moving goes to its place, since the rows can't be moved
+-- in combat with an item button on screen, and quests half faded out would stay unseen until it is over.
+function T.OnCombatStarting()
+	T.FinishFold()
+	T.RunQueued() -- the fade may have ended just now, its layout still to come
+	T.FinishGlide()
 end
 
 function T.OnCombatEnded()

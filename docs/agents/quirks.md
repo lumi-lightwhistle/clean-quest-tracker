@@ -17,6 +17,11 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   a glow; if the row moves while it plays, the game draws them stretched and oversized. So a quest that moves as it
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
   `M:QCObjectives` and `M:QCQuest`).
+- **Never move rows with a Translation animation.** While the frame's height changes in the same moment, the game draws
+  some texts away from their row (zone names flew up over the rows above, seen 24 Dec 2026 by setting
+  `CleanQuestTracker.Motion.SPEEDS.snappy = 3` in game), and a scaled child (the quest icon) moves by its own scale, so it
+  leaves its title. `Tracker/TrackerMotion.lua` moves the rows themselves: it eases the gap above a row. What a row
+  slides off (a zone's quests, a new goal) stays unseen until it is uncovered.
 - **Redraws:** quest events alone are not enough. The watcher in `Tracker/TrackerWatch.lua` (including
   `QUEST_WATCH_UPDATE`) plus a once-a-second check keep the list current. Don't "optimise" either away
   without proving the list still updates.

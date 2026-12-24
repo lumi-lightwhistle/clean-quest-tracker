@@ -237,9 +237,13 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **/reload and relog:** quest order and folds are the same afterwards, per character.
 - [ ] **Combat with a quest item button showing:** pull a mob while a quest with a usable item is listed. No errors;
       the list holds still and catches up when combat ends; the item button works in combat. Minimise just as the fight
-      begins: the list stays in sight, and rolls up when it is over.
+      begins: the list is gone at once. Open a zone just as one begins: every quest is there, and the frame has its full
+      height.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge keeps the
       same colour whether one member or the whole party has the quest, in every badge style.
-- [ ] **Animations:** quests glide, zones fade and fold smoothly at each animation speed; nothing flickers.
+- [ ] **Animations:** quests glide, zones fade and fold smoothly at each animation speed; nothing flickers. To see it, slow
+      it down: `/run CleanQuestTracker.Motion.SPEEDS.snappy=3` (with Animation speed on Snappy; `/reload` ends it). Fold and
+      open a zone in the middle of the list, another while the first still moves, and one with the list scrolled: names,
+      arrows, lines and icons stay together, no text shows through another, and the scrollbar doesn't flash.
 - [ ] **Edit Mode taint:** open and close Edit Mode, then use a quest item and the world map. No "blocked action" or
       taint errors (turn on Lua errors with `/console scriptErrors 1`).
