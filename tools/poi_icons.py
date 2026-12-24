@@ -18,7 +18,7 @@ averaged down, so edges are smooth and every piece is centred on the same point 
   own art.
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
   centre (soft gold, or blue, when focused), shaded by the add-on.
-- PoiDot: the untracked dot (the Dot marker, and the corner of a focused untracked icon but Clean's): a ring with a dot in its
+- PoiDot: the untracked dot (the Dot marker, and the corner of Moonglow's focused untracked icon): a ring with a dot in its
   centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
 - PoiEye: the Eye button marker's crossed-out eye, white with a dark outline.

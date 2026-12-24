@@ -92,7 +92,7 @@ Q.defaults = {
 	colorBar = "1f9eff",
 	colorBadge = "d9b86e",
 	colorUntracked = "74c4ff", -- the untracked marker beside the title, and the tooltip's "Untracked" line
-	colorUntrackedIcon = "74c4ff", -- the untracked quest icon (the art greyed and tinted); focused, all of Clean's icon, else its dot
+	colorUntrackedIcon = "74c4ff", -- the untracked quest icon (the art greyed and tinted), focused or not
 	boldZones = false,
 	-- search (the search text itself is never saved; it starts empty each session)
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"

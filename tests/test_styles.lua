@@ -41,7 +41,7 @@ check("S4 an unknown icon style falls back to Game", T.PoiStyle() == "game", T.P
 local snap = T.SnapToPixels
 T.SnapToPixels = function(_, size) return size end -- there is no screen here
 local art = T.NewPoiArt(CreateFrame("Frame"))
-local ink, fill, glow, ring
+local ink, fill, glow, ring, disc
 local grey = {} -- [texture] = whether its own colours are taken out, so that the blue shows
 local function Hex(r, g, b)
 	return ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
@@ -55,7 +55,10 @@ end
 function art.ring:SetVertexColor(r, g, b)
 	ring = Hex(r, g, b)
 end
-for _, texture in ipairs({ art.glyph, art.glow, art.ring }) do
+function art.base:SetVertexColor(r, g, b)
+	disc = Hex(r, g, b)
+end
+for _, texture in ipairs({ art.glyph, art.glow, art.ring, art.base }) do
 	function texture:SetDesaturated(on)
 		grey[self] = on
 	end
@@ -80,6 +83,19 @@ check("S4d4 all of it follows the Untracked icon colour", ink == "241200" and fi
 db.colorUntrackedIcon = saved.colorUntrackedIcon
 art:Draw("button", { focused = true, untracked = true, complete = true }, 20)
 check("S4d3 and its ? is blue when finished", ink == blue and not art.corner:IsShown(), ink)
+-- Blizzard's original and Glyph only are all blue the same way: the game's own focused art greyed and tinted, and Glyph
+-- only's dots the dark blue of Clean's.
+for name, case in pairs({ ["Blizzard's original"] = { "game", blue }, ["Glyph only"] = { "glyph", "101b42" } }) do
+	for _, complete in ipairs({ false, true }) do
+		art:Draw(case[1], focused, 20)
+		art:Draw(case[1], { focused = true, untracked = true, complete = complete }, 20)
+		local wanted = complete and blue or case[2]
+		check(("S4i %s: a focused untracked quest is blue, glow too (finished: %s)"):format(name, tostring(complete)),
+			ink == wanted and glow == blue and grey[art.glow] and grey[art.glyph], ink .. " " .. glow)
+		check("S4i2 and so is Blizzard's disc: " .. name, case[1] ~= "game" or (disc == blue and grey[art.base]), disc)
+		check("S4j with no dot in the corner: " .. name, art.glow:IsShown() and art.glyph:IsShown() and not art.corner:IsShown())
+	end
+end
 for name, case in pairs({
 	["Blizzard's original"] = { "game", focused, WHITE },
 	["Glyph only"] = { "glyph", focused, BROWN },
@@ -87,19 +103,51 @@ for name, case in pairs({
 	["Clean, in progress"] = { "button", {}, WHITE },
 	["Clean, finished and focused"] = { "button", { focused = true, complete = true }, WHITE },
 	["Clean, untracked"] = { "button", { untracked = true }, blue },
-	["Blizzard's original, untracked and focused"] = { "game", both, WHITE, true },
-	["Glyph only, untracked and focused"] = { "glyph", both, BROWN, true },
 	["Moonglow, untracked and focused"] = { "moon", both, WHITE, true },
 }) do
 	for _, before in ipairs({ focused, both }) do
 		art:Draw("button", before, 20)
 		Q.WithTheme(case[1] == "moon" and "moonglow" or "original", art.Draw, art, case[1], case[2], 20)
 		check("S4e Clean's colours stay in Clean: " .. name, ink == case[3], ink)
-		check("S4f only the other styles' focused icon has the dot: " .. name, art.corner:IsShown() == (case[4] or false))
+		check("S4f only Moonglow's focused untracked icon has the dot: " .. name, art.corner:IsShown() == (case[4] or false))
 		check("S4g and their glow isn't blue: " .. name, case[1] == "moon" or not case[2].focused or glow == WHITE, glow)
 		check("S4h nor left without its colours: " .. name, not case[2].focused or not (grey[art.glow] or grey[art.glyph]))
 	end
 end
+
+-- Blizzard's own icon is never touched on a tracked quest, and it comes back as it was once a quest is tracked again.
+local function Part(alpha)
+	return { alpha = alpha, GetAlpha = function(self) return self.alpha end, SetAlpha = function(self, to) self.alpha = to end }
+end
+local button, ringPart, dotsPart = CreateFrame("Button"), Part(1), Part(0.8)
+button.UpdateButtonStyle, button.AddAnim = function() end, false
+function button:GetRegions() return ringPart end
+function button:GetChildren() return dotsPart end
+function button:IsMouseOver() return false end
+function button:GetFrameLevel() return 1 end
+function button:GetWidth() return 20 end
+local block = { poiIsSuperTracked = true }
+db.poiStyle = "game"
+T.DressPoi(block, button)
+check("S4k a focused tracked quest keeps Blizzard's own icon", button.qcArt == nil and ringPart.alpha == 1 and dotsPart.alpha == 0.8)
+local plainHook = hooksecurefunc
+hooksecurefunc = function(on, name, after) -- the stub's does nothing; the restyle below needs the real thing
+	local original = on[name]
+	on[name] = function(...)
+		original(...)
+		after(...)
+	end
+end
+block.qcUntracked = true
+T.DressPoi(block, button)
+hooksecurefunc = plainHook
+check("S4l a focused untracked one has the blue in its place", button.qcArt and button.qcArt:IsShown() and ringPart.alpha == 0 and dotsPart.alpha == 0)
+ringPart.alpha = 1 -- the game restyles the button and shows its art again
+button:UpdateButtonStyle()
+check("S4l2 and still has after the game restyles the button", ringPart.alpha == 0, ringPart.alpha)
+block.qcUntracked = nil
+T.DressPoi(block, button)
+check("S4m and Blizzard's own is back once it is tracked", not button.qcArt:IsShown() and ringPart.alpha == 1 and dotsPart.alpha == 0.8)
 T.SnapToPixels = snap
 
 db.untrackedMarker = true
