@@ -230,10 +230,10 @@ def full_moon():
 
 
 def dark_dots(media):
-    """The focused icon's dots from PoiIcons.tga (its third cell), almost black, to sit on the full moon."""
+    """The focused icon's dots from PoiIcons.tga (its third cell, white), almost black, to sit on the full moon."""
     data = np.frombuffer(open(os.path.join(media, "PoiIcons.tga"), "rb").read()[18:], np.uint8).reshape(64, 256, 4)
     cell = data[::-1, 128:192, [2, 1, 0, 3]] / 255
-    rgb = cell[..., :3] * .35
+    rgb = np.where(cell[..., 3:] > 0, hexes(["4a2a22"])[0], 0) * .35  # the brown of the game's own focused dots
     grey = rgb @ np.array([.2126, .7152, .0722])
     return np.dstack([grey[..., None] * .6 + rgb * .4, cell[..., 3]])
 
