@@ -4,7 +4,8 @@
 local T, Q, check = TEST.T, TEST.Q, TEST.check
 local db = Q.db
 local ROOT = rawget(_G, "CQT_ROOT") or "."
-local saved = { poiStyle = db.poiStyle, markerStyle = db.markerStyle, untrackedMarker = db.untrackedMarker }
+local saved = { poiStyle = db.poiStyle, markerStyle = db.markerStyle, untrackedMarker = db.untrackedMarker,
+	colorUntrackedIcon = db.colorUntrackedIcon }
 
 check("S1 new settings have defaults", Q.defaults.poiStyle == "game" and Q.defaults.markerStyle == "outline"
 	and Q.defaults.untrackedMarker == true and Q.defaults.colorUntracked == "74c4ff"
@@ -40,35 +41,65 @@ check("S4 an unknown icon style falls back to Game", T.PoiStyle() == "game", T.P
 local snap = T.SnapToPixels
 T.SnapToPixels = function(_, size) return size end -- there is no screen here
 local art = T.NewPoiArt(CreateFrame("Frame"))
-local ink, fill
+local ink, fill, glow, ring
+local grey = {} -- [texture] = whether its own colours are taken out, so that the blue shows
+local function Hex(r, g, b)
+	return ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+end
 function art.glyph:SetVertexColor(r, g, b)
-	ink = ("%.3f %.3f %.3f"):format(r, g, b)
+	ink = Hex(r, g, b)
+end
+function art.glow:SetVertexColor(r, g, b)
+	glow = Hex(r, g, b)
+end
+function art.ring:SetVertexColor(r, g, b)
+	ring = Hex(r, g, b)
+end
+for _, texture in ipairs({ art.glyph, art.glow, art.ring }) do
+	function texture:SetDesaturated(on)
+		grey[self] = on
+	end
 end
 function art.base:SetGradient(_, bottom, top)
-	fill = ("%.3f %.3f"):format(top.r, bottom.r)
+	fill = Hex(top.r, top.g, top.b) .. " " .. Hex(bottom.r, bottom.g, bottom.b)
 end
-local WHITE, CLEAN = "1.000 1.000 1.000", "0.351 0.381 0.147"
+local WHITE, CLEAN, BROWN = "ffffff", "1a1005", "4a2a22"
 local focused = { focused = true }
 art:Draw("button", focused, 20)
 check("S4b Clean's focused dots are near-black", ink == CLEAN, ink)
-check("S4c on soft gold", fill == ("%.3f %.3f"):format(0xf2 / 255, 0xd0 / 255), fill)
-art:Draw("button", { focused = true, untracked = true }, 20)
-check("S4d a focused untracked quest's too", ink == CLEAN, ink)
+check("S4c on soft gold, in the game's glow", fill == "f2d67c d0a038" and glow == WHITE, fill .. " " .. glow)
+local both, blue = { focused = true, untracked = true }, Q.defaults.colorUntrackedIcon
+art:Draw("button", both, 20)
+check("S4d a focused untracked quest's are dark blue, on blue, in a blue glow", ink == "101b42" and fill == "b1deff 5189b3" and glow == blue,
+	ink .. " " .. fill .. " " .. glow)
+check("S4d2 with a blue ring and no dot in the corner", ring == blue and grey[art.ring] and grey[art.glow] and not art.corner:IsShown(), ring)
+db.colorUntrackedIcon = "ff8000"
+art:Draw("button", both, 20)
+check("S4d4 all of it follows the Untracked icon colour", ink == "241200" and fill == "ffb870 b35a00" and glow == "ff8000" and ring == "ff8000",
+	ink .. " " .. fill .. " " .. glow .. " " .. ring)
+db.colorUntrackedIcon = saved.colorUntrackedIcon
+art:Draw("button", { focused = true, untracked = true, complete = true }, 20)
+check("S4d3 and its ? is blue when finished", ink == blue and not art.corner:IsShown(), ink)
 for name, case in pairs({
-	["Blizzard's original"] = { "game", focused },
-	["Glyph only"] = { "glyph", focused },
-	["Moonglow"] = { "moon", focused },
-	["Clean, in progress"] = { "button", {} },
-	["Clean, finished and focused"] = { "button", { focused = true, complete = true } },
+	["Blizzard's original"] = { "game", focused, WHITE },
+	["Glyph only"] = { "glyph", focused, BROWN },
+	["Moonglow"] = { "moon", focused, WHITE },
+	["Clean, in progress"] = { "button", {}, WHITE },
+	["Clean, finished and focused"] = { "button", { focused = true, complete = true }, WHITE },
+	["Clean, untracked"] = { "button", { untracked = true }, blue },
+	["Blizzard's original, untracked and focused"] = { "game", both, WHITE, true },
+	["Glyph only, untracked and focused"] = { "glyph", both, BROWN, true },
+	["Moonglow, untracked and focused"] = { "moon", both, WHITE, true },
 }) do
-	art:Draw("button", focused, 20)
-	Q.WithTheme(case[1] == "moon" and "moonglow" or "original", art.Draw, art, case[1], case[2], 20)
-	check("S4e the ink is only for Clean's focused dots: " .. name, ink == WHITE, ink)
+	for _, before in ipairs({ focused, both }) do
+		art:Draw("button", before, 20)
+		Q.WithTheme(case[1] == "moon" and "moonglow" or "original", art.Draw, art, case[1], case[2], 20)
+		check("S4e Clean's colours stay in Clean: " .. name, ink == case[3], ink)
+		check("S4f only the other styles' focused icon has the dot: " .. name, art.corner:IsShown() == (case[4] or false))
+		check("S4g and their glow isn't blue: " .. name, case[1] == "moon" or not case[2].focused or glow == WHITE, glow)
+		check("S4h nor left without its colours: " .. name, not case[2].focused or not (grey[art.glow] or grey[art.glyph]))
+	end
 end
-art:Draw("button", focused, 20)
-art:Draw("button", { untracked = true }, 20)
-local blue = Q.Color("colorUntrackedIcon")
-check("S4f an untracked quest's dots stay blue", ink == ("%.3f %.3f %.3f"):format(blue.r, blue.g, blue.b), ink)
 T.SnapToPixels = snap
 
 db.untrackedMarker = true

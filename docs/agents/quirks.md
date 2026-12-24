@@ -162,7 +162,8 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
-  `SetDesaturated(true)` and the Untracked icon colour. The untracked dot (a ring with a dot in it), the chip's round
+  `SetDesaturated(true)` and the Untracked icon colour. The focused dots' cell is white, because a vertex colour can
+  only darken: `LIT_DOTS` and `LitTint` colour it. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture

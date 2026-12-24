@@ -278,7 +278,7 @@ O.PAGES = {
 			} },
 			{ "Untracked quests", nil, {
 				{ "card", k = "colorUntracked", hl = "untrackedMarker", label = "Untracked marker", find = "Untracked marker colour", note = "The chip, dot or eye at the title, and the tooltip's Untracked line", enabledBy = "showUntracked" },
-				{ "card", k = "colorUntrackedIcon", hl = "untrackedPoi", label = "Untracked icon", find = "Untracked icon colour", note = "The quest icon of quests the game isn't tracking (blue by default), and its dot when focused", enabledBy = { "showUntracked", "showFocusIcons" } },
+				{ "card", k = "colorUntrackedIcon", hl = "untrackedPoi", label = "Untracked icon", find = "Untracked icon colour", note = "The icon of quests the game isn't tracking (blue by default). Focused: its dot, or in Clean all of it", enabledBy = { "showUntracked", "showFocusIcons" } },
 			} },
 		},
 	},

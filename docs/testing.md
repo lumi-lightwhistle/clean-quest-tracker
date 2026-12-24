@@ -123,7 +123,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       few seconds puts it on top again.
 - [ ] **Untracked quests:** turn on Show untracked quests (Quest list page, then off and on from the Quests bar's
       right-click menu). Quests the game isn't tracking appear under their zones with a blue quest icon (blue with a "?"
-      when finished; the normal focused look plus a small blue dot when focused) in every icon style, and a marker on
+      when finished) in every icon style; when focused, the normal focused look plus a small blue dot, or in Clean the
+      focused look all in blue with no dot. A marker is on
       the right in the chosen style (Chip, Dot, Eye button; Dimmed title darkens the title instead). Switching
       the marker off removes it; the Untracked marker and Untracked icon cards (Colours page) recolour the marker and the icon.
       With difficulty sorting off and finished position set to None, new untracked quests start below tracked ones. Hovering one
@@ -150,7 +151,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest icon styles:** try each style card under Quest icons (Quest style page) on in-progress, finished,
       focused and untracked quests. Blizzard's original is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the same art in blue (a focused one keeps the
-      lit look plus a small blue ring-and-dot). Switch Blizzard's original, Clean,
+      lit look plus a small blue ring-and-dot; in Clean it is all blue, glow included, with no dot). Switch Blizzard's original, Clean,
       Blizzard's original on existing rows: nothing of the other style is left behind. Look closely at each style at the
       smallest and largest icon size: the art is sharp, centred in its ring, the ring's thin dark edge even all
       round, and nothing cut off. Each icon still focuses its quest on
