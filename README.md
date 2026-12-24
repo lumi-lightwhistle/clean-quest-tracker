@@ -10,11 +10,13 @@ For WoW Forever. Works best with Questie.
 
 [Get it on CurseForge](https://www.curseforge.com/wow/addons/cleanquesttracker) · [Report a bug](https://github.com/lumi-lightwhistle/clean-quest-tracker/issues/new?template=bug_report.yml)
 
-![Clean Quest Tracker, one step at a time: your quests sorted by zone; a right-click untracks a whole zone; untracked quests shown in blue; a right-click tracks the zone again; bars filling under each goal; quests sorted by difficulty; finished quests moved to the top, then the bottom.](docs/readme/hero.webp)
+![Clean Quest Tracker, one step at a time: your quests sorted by zone; bars filling under each goal; a number on each quest for who in your party has it, and how far along they are; the list following you to the next zone.](docs/readme/hero.webp)
 
 </div>
 
-![Your zone always comes first. Quests are grouped by zone, and the list re-sorts itself as you travel. A right-click on a zone untracks all of it.](docs/readme/zones.webp)
+![See the quests you're not tracking. The game only lists the quests you track. One click shows the rest, in blue. A right-click untracks a whole zone, and another tracks it again.](docs/readme/untracked.webp)
+
+![Sort it your way. By difficulty, easiest or hardest first, and with finished quests at the top or the bottom.](docs/readme/sorting.webp)
 
 ![Find a quest in seconds. Type part of its name, or of what it asks for: the list shrinks to the matches, and closed zones with a match open by themselves.](docs/readme/search.webp)
 
