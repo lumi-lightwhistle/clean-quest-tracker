@@ -343,7 +343,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Badge styles. All but Plain draw the count in a small container, so it can't be mistaken for the zone's quest
 -- count. The containers are rounded images, nine-sliced so their corners keep their shape at any width. Every style
--- takes the Party badge colour from the Colours page, the same however many members share the quest.
+-- takes the theme's Party badge colour, the same however many members share the quest.
 ------------------------------------------------------------------------------------------------------------------------
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local HEIGHT = 18

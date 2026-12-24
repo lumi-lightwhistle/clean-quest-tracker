@@ -14,7 +14,8 @@ starts simple and steps through the features on a made-up list of three zones.
 - Search: the whole Quests bar becomes one dark band and the blue is painted into its bronze line, as in the game.
 - Your own look starts with the plain background and border; the flourishes are the last step. Each step shows the
   setting's real name, page and value. (`looks` and `hero` show the pages and names from before 22 Dec 2026, see
-  settings.md: render both again for the release that brings the new pages.)
+  settings.md, and `looks` ends on the corner flourishes, which went on 24 Dec: render both again for the release that
+  brings the Theme page.)
 - Quests in the films are real: levels and goals checked on 21 Dec 2026 for a level 15 character. The Coastal Menace
   replaced The Coast Isn't Clear, which has four goals.
 

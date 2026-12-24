@@ -1,8 +1,9 @@
--- Clean Quest Tracker: the Moonglow theme's border (Core/Themes.lua): plain silver, with its light on the dark beside
--- it, or with no border a hairline of light along the panel's top. The panel's colour and what moves over it are the
--- Background's (FrameBorder.lua, FrameSky.lua); the pictures are Media\Moon* (tools/moonglow.py).
+-- Clean Quest Tracker: the silver border, made for the Moonglow theme (Core/Themes.lua) and offered in any: plain silver,
+-- with its light on the dark beside it. In Moonglow with no border there is a hairline of light along the panel's top
+-- instead. The panel's colour and what moves over it are the Background's (FrameBorder.lua, FrameSky.lua); the pictures
+-- are Media\Moon* (tools/moonglow.py).
 --
--- The light only shows while Background is on and the silver only while Border is on.
+-- The light only shows on a background and the silver only while it is the border (Backdrop:Read in FrameBorder.lua).
 
 local _, Q = ...
 local F = Q.Frame
@@ -13,7 +14,7 @@ local Place = F.Place
 F.MOON_RADIUS = 10 -- the silver border's corners; its art is drawn for this radius only
 
 ------------------------------------------------------------------------------------------------------------------------
--- The pieces. A kit is one set of them on one frame: the tracker's own, and one for each theme card in the settings.
+-- The pieces. A kit is one set of them on one frame, for one backdrop (FrameBorder.lua), made when that first needs it.
 ------------------------------------------------------------------------------------------------------------------------
 local Kit = {}
 Kit.__index = Kit
@@ -117,8 +118,7 @@ end
 -- something for the light to fall on; `border`: the silver shows.
 function Kit:Layout(x0, y0, width, height, lit, border)
 	self:Hide()
-	-- The frame can change size between leaving the theme and being painted again; until then the theme's colour stays.
-	self.rule = Q.HasThemeColor("rule") and Q.Color("rule") or self.rule
+	self.rule = Q.Color("rule")
 	if lit and border then
 		self:PaintLight(x0, y0, width, height)
 	elseif lit then
@@ -127,19 +127,4 @@ function Kit:Layout(x0, y0, width, height, lit, border)
 	if border then
 		self:PaintSilver(x0, y0, width, height)
 	end
-end
-
-------------------------------------------------------------------------------------------------------------------------
--- The tracker's own, for FrameBorder.lua. A tracker that never had the theme on never makes any of it.
-------------------------------------------------------------------------------------------------------------------------
-local kit
-
-function F.LayoutMoonglow(host, x0, y0, width, height, lit, border)
-	if not kit then
-		if not (lit or border) then
-			return
-		end
-		kit = F.NewMoonglow(host)
-	end
-	kit:Layout(x0, y0, width, height, lit, border)
 end

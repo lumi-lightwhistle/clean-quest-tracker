@@ -25,8 +25,10 @@ import check_lua
 
 ROOT = Path(__file__).resolve().parent.parent
 STALE = {
-    **dict.fromkeys(("Text & bars", "Themes page", "Quests page", "Layout page", "Search page", "Animations page", "Extras page"),
+    **dict.fromkeys(("Text & bars", "Themes page", "Quests page", "Layout page", "Search page", "Animations page", "Extras page",
+                     "Theme & background", "Colours page"),
                     "that page no longer exists (docs/decisions/settings.md lists the pages)"),
+    **dict.fromkeys(("Reset colours", "Reset this theme"), "the Theme page puts things back by tab, or all at once (Put it all back)"),
     "Also match zone names": "the setting is called Search zone names too",
     "Show quest focus icons": "the setting is called Show quest icons",
     "Always show header icons": "the setting is called Always show the Quests bar's icons",

@@ -196,7 +196,7 @@ function T.ShowHover(block)
 	-- Below the block, so under the quest's words, icon and lines.
 	art:SetFrameLevel(math.max(0, block:GetFrameLevel() - 1))
 	art:Cover(block, block.offsetX or 0, Q.Frame.LIST_GAP, style) -- from the list's left edge, where the icon is
-	art:Draw(style, not Q.db.backdrop)
+	art:Draw(style, not Q.Get("backdrop"))
 	art:Show()
 	Fade(art, 1, FADE_IN)
 end

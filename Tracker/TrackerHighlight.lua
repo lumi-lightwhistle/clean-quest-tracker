@@ -11,6 +11,7 @@ local ZONE_OFFSET_X = T.ZONE_OFFSET_X
 local HL_COLOR = { r = 1, g = 0.82, b = 0, a = 0.3 }
 local highlightKey
 local overlay, overlayTextures = nil, {}
+local strength = 1 -- how much of the shading shows, as the settings window fades it in and out
 
 local function Shade(index)
 	local texture = overlayTextures[index]
@@ -110,11 +111,6 @@ end
 function SHADERS.done(block, index)
 	return (not block.qcZone and block.qcComplete) and Around(index, block.HeaderText) or 0
 end
--- The icon of quests shown by Show untracked quests (the Untracked icon colour).
-function SHADERS.untrackedPoi(block, index)
-	local button = block.poiButton
-	return (not block.qcZone and block.qcUntracked and button and button:IsShown()) and Around(index, button, 1) or 0
-end
 -- The untracked marker beside a title (or the title itself, for Dimmed title); with the marker off, the title.
 function SHADERS.untrackedMarker(block, index)
 	if block.qcZone or not block.qcUntracked then
@@ -159,6 +155,7 @@ function T.ApplyHighlight()
 		overlay = CreateFrame("Frame", nil, container)
 		overlay:SetAllPoints()
 		overlay:SetFrameLevel(container:GetFrameLevel() + 40)
+		overlay:SetAlpha(strength)
 	end
 	for _, texture in ipairs(overlayTextures) do
 		texture:Hide()
@@ -185,4 +182,12 @@ function T.SetHighlight(key)
 		frameKey = key
 	end
 	Q.Frame.SetHighlight(frameKey)
+end
+
+function T.FadeHighlight(alpha)
+	strength = alpha
+	if overlay then
+		overlay:SetAlpha(alpha)
+	end
+	Q.Frame.FadeHighlight(alpha)
 end

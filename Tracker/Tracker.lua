@@ -533,7 +533,7 @@ T._internal = {
 }
 
 ------------------------------------------------------------------------------------------------------------------------
--- The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.
+-- The untracked marker (Show untracked quests). Its colour is the theme's Untracked quests; its style a setting.
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.MARKER_STYLES = {
@@ -871,7 +871,7 @@ function T.Title(questID, info, isComplete, dim)
 	local color, highlight
 	if isComplete then
 		color = Q.CompleteColor()
-	elseif db.difficulty and GetDifficultyColor then
+	elseif Q.Get("difficulty") and GetDifficultyColor then
 		local difficulty = T.Rating(questID)
 		if difficulty and Q.HasThemeColor("difficulty" .. difficulty) then
 			color = Q.Color("difficulty" .. difficulty)
@@ -922,7 +922,7 @@ local function PaintLines(block)
 end
 
 -- Acquires the line first so its font size is right before Blizzard measures the text. Lines without a colour of
--- their own use the Objectives colour from the Colours page.
+-- their own use the Objectives colour from the Theme page.
 local function AddLine(block, key, text, dashStyle, color)
 	local line = block:GetLine(key)
 	Q.Font(line.Text, Q.db.fontSize, Q.TextEdge())

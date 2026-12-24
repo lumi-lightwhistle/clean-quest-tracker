@@ -1,12 +1,12 @@
 -- Clean Quest Tracker: the frame's backdrop. The dark panel behind the list (square or with rounded corners, padded out
--- from the list), and the optional bronze border with its corner flourishes and the crest on the header. The background
--- chosen (Core/Backgrounds.lua) shades the panel and moves over it (FrameSky.lua); a theme (Core/Themes.lua) puts its
--- own border in the bronze one's place (FrameMoonglow.lua).
+-- from the list) and its border: a bronze line, or the silver (FrameMoonglow.lua). The background chosen
+-- (Core/Backgrounds.lua) shades the panel and moves over it (FrameSky.lua).
 --
--- Everything here is drawn on the tracker's own frame from the add-on's own textures (Media\Border*, made by
--- tools/border.py), never on Blizzard's tracker. The padding grows the panel and border outward, so the list itself
--- never moves. Each piece is placed from the frame's current size, so it follows the height while it eases. These are
--- plain textures, not secure frames, so repainting them in combat is safe.
+-- A backdrop is one set of these pieces on one frame: the tracker's own, and one for each sample in the settings window.
+-- They are the add-on's own textures (Media\Border*, made by tools/border.py), never on Blizzard's tracker. The padding
+-- grows the panel and border outward, so the list itself never moves. Each piece is placed from the frame's current size,
+-- so it follows the height while it eases. These are plain textures, not secure frames, so repainting them in combat is
+-- safe.
 
 local _, Q = ...
 local F = Q.Frame
@@ -14,25 +14,29 @@ local F = Q.Frame
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local PANEL = { 0.03, 0.04, 0.06 }
 
--- The ranges of the sliders for these settings (OptionsPages.lua reads them from here).
-F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 2, 14 }, flourishSize = { 0.75, 1.5 } }
+-- The ranges of the sliders for these settings (the settings window reads them from here).
+F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 0, 14 }, backgroundStrength = { 0.1, 1 } }
 
 -- The padding and rounded corners belong to the background and the border, so they apply only while one shows.
 function F.Framed()
-	return (Q.db.backdrop or Q.db.border) and true or false
+	return (Q.Get("backdrop") or Q.Get("border")) and true or false
+end
+
+-- How dark the settings have the panel: 0 while there is no background.
+function F.Darkness()
+	return Q.Get("backdrop") and Q.Get(Q.OpacityKey()) or 0
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The look: line weights, finishes and the layers of the line
+-- The bronze: line weights, finishes and the layers of the line
 ------------------------------------------------------------------------------------------------------------------------
 local WEIGHTS = { fine = 1.5, standard = 2.5, heavy = 3.5 }
 
--- Each finish's five colours, as the approved preview has them. tools/border.py colours the flourish and crest
--- textures with the same ones.
+-- Each finish's five colours, as the approved preview has them.
 local FINISHES = {
-	polished = { file = "Polished", "f6e0ac", "c99456", "7b4b23", "d9a86a", "6a4120" },
-	aged = { file = "Aged", "dcc79b", "a7884f", "5d4a2f", "a18a5a", "463624" },
-	dark = { file = "Dark", "c48e5c", "80552f", "3a2412", "704828", "24160a" },
+	polished = { "f6e0ac", "c99456", "7b4b23", "d9a86a", "6a4120" },
+	aged = { "dcc79b", "a7884f", "5d4a2f", "a18a5a", "463624" },
+	dark = { "c48e5c", "80552f", "3a2412", "704828", "24160a" },
 }
 
 -- The line's metal runs diagonally across the frame, light at the top left: which finish colour, and where.
@@ -44,13 +48,6 @@ local RING = { file = MEDIA .. "BorderRing", width = 512, height = 256, cell = 6
 
 -- What fills the panel for the Plain dark background: one flat colour, top to bottom.
 local PLAIN = { top = PANEL, bottom = PANEL }
-
--- The flourish texture covers art units -16..52 from the corner; the crest -32..32 across and -16..16 down. One unit
--- is one pixel at 100% flourish size.
-local FLOURISH_SPAN, FLOURISH_BEFORE = 68, 16
-local FLOURISH_ROOM = 98 -- a side shorter than this many units shrinks the flourishes (each reaches 48.5 along it)
--- CREST_REACH: how far the crest's art reaches below its centre, edge softening included.
-local CREST_WIDTH, CREST_HEIGHT, CREST_REACH = 64, 32, 9.5
 
 local function Hex(value)
 	local function Byte(from)
@@ -64,6 +61,7 @@ end
 local function Layers(weight)
 	local bevel = weight / 2 + 0.2
 	return {
+		weight = weight,
 		{ offset = 0, width = weight + 3, color = { 10 / 255, 6 / 255, 2 / 255, 0.85 } },
 		{ offset = 0, width = weight, metal = true },
 		{ offset = bevel, width = 1.1, color = { 20 / 255, 12 / 255, 4 / 255, 0.9 } },
@@ -71,27 +69,31 @@ local function Layers(weight)
 	}
 end
 
+-- Worked out once: a line's layers by its weight, and its metal's gradient by its finish.
+local LAYERS, METALS = {}, {}
+for key, weight in pairs(WEIGHTS) do
+	LAYERS[key] = Layers(weight)
+end
+for key, finish in pairs(FINISHES) do
+	METALS[key] = {}
+	for index, stop in ipairs(STOPS) do
+		METALS[key][index] = { Hex(finish[stop[1]]), stop[2] }
+	end
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Drawing helpers
 ------------------------------------------------------------------------------------------------------------------------
-local host
-local panel = {} -- middle, left, right, corners = { 4 }
-local line = {} -- one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }
-local flourishes = {}
-local crest
-local look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false }
-local blank = false -- nothing is drawn and every piece is already hidden
 local gradients -- nil until the first gradient call; false once the client refuses one
 
--- Places a texture by its top-left corner, in pixels right of and below the top-left corner of `anchor` (the
--- tracker's frame unless given).
+-- Places a texture by its top-left corner, in pixels right of and below the top-left corner of `anchor`.
 local function Place(texture, x, y, width, height, anchor)
 	if width <= 0.01 or height <= 0.01 then
 		texture:Hide()
 		return
 	end
 	texture:ClearAllPoints()
-	texture:SetPoint("TOPLEFT", anchor or host, "TOPLEFT", x, -y)
+	texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, -y)
 	texture:SetSize(width, height)
 	texture:Show()
 end
@@ -159,11 +161,11 @@ local function FillPanel(texture, colors, alpha, from, to)
 	end
 end
 
--- The metal's colour at a point of the panel (x, y from its top-left corner; it is width by height).
-local function Metal(x, y, width, height)
+-- The metal's colour at a point of the panel (x, y from its top-left corner; it is width by height). `stops`: the
+-- finish's gradient.
+local function Metal(stops, x, y, width, height)
 	local t = (x * width + y * height) / (width * width + height * height)
 	t = math.max(0, math.min(1, t))
-	local stops = look.stops
 	for index = 2, #stops do
 		local stop = stops[index]
 		if t <= stop[2] then
@@ -177,54 +179,60 @@ local function Metal(x, y, width, height)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Building the pieces
+-- A backdrop's pieces: `panel` (middle, left, right, corners = { 4 }), and those of the rest once they first show. `look`
+-- is what to draw, from the settings (Backdrop:Read).
 ------------------------------------------------------------------------------------------------------------------------
-local function RingTexture(layer, sublevel)
-	local texture = host:CreateTexture(nil, layer, nil, sublevel)
-	texture:SetTexture(RING.file)
-	texture:Hide()
-	return texture
-end
+local Backdrop = {}
+Backdrop.__index = Backdrop
 
-local function Plain(layer, sublevel)
-	local texture = host:CreateTexture(nil, layer, nil, sublevel)
-	texture:Hide()
-	return texture
-end
-
-function F.CreateBackdrop(frame)
-	host = frame
-	panel.corners = {}
-	for corner = 1, 4 do
-		panel.corners[corner] = RingTexture("BACKGROUND", -8)
+local function Piece(owner, layer, sublevel, file)
+	local texture = owner:CreateTexture(nil, layer, nil, sublevel)
+	if file then
+		texture:SetTexture(file)
 	end
-	panel.middle, panel.left, panel.right = Plain("BACKGROUND", -8), Plain("BACKGROUND", -8), Plain("BACKGROUND", -8)
+	texture:Hide()
+	return texture
+end
+
+function F.NewBackdrop(owner)
+	local panel = { corners = {} }
+	for corner = 1, 4 do
+		panel.corners[corner] = Piece(owner, "BACKGROUND", -8, RING.file)
+	end
+	for _, key in ipairs({ "middle", "left", "right" }) do
+		panel[key] = Piece(owner, "BACKGROUND", -8)
+	end
+	return setmetatable({ owner = owner, panel = panel,
+		look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false } }, Backdrop)
+end
+
+-- The bronze line, one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
+local function NewLine(owner)
+	local line = {}
 	for index = 1, 4 do
 		local layer = { corners = {}, edges = {} }
 		for corner = 1, 4 do
-			layer.corners[corner] = RingTexture("BORDER", index)
+			layer.corners[corner] = Piece(owner, "BORDER", index, RING.file)
 		end
 		for _, side in ipairs({ "top", "bottom", "left", "right" }) do
 			local pieces = {}
 			for piece = 1, SEGMENTS do
-				pieces[piece] = Plain("BORDER", index)
+				pieces[piece] = Piece(owner, "BORDER", index)
 			end
 			layer.edges[side] = pieces
 		end
 		line[index] = layer
 	end
-	for corner = 1, 4 do
-		flourishes[corner] = Plain("ARTWORK", 1)
-	end
-	crest = Plain("ARTWORK", 2)
+	return line
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Painting: the panel, the line, the flourishes and the crest. x0, y0 is the panel's top-left corner (below and right
--- of the frame's own), width and height its size, radius its corners (0 for square).
+-- Painting: the panel and the line. x0, y0 is the panel's top-left corner (below and right of the frame's own), width and
+-- height its size, radius its corners (0 for square).
 ------------------------------------------------------------------------------------------------------------------------
-local function PaintPanel(x0, y0, width, height, radius)
-	local alpha, colors = look.darkness, look.colors
+function Backdrop:PaintPanel(x0, y0, width, height, radius)
+	local owner, panel = self.owner, self.panel
+	local alpha, colors = self.look.darkness, self.look.colors
 	if alpha <= 0 then
 		HideAll({ panel.middle, panel.left, panel.right })
 		HideAll(panel.corners)
@@ -232,7 +240,7 @@ local function PaintPanel(x0, y0, width, height, radius)
 	end
 	if radius <= 0 then
 		FillPanel(panel.middle, colors, alpha, 0, 1)
-		Place(panel.middle, x0, y0, width, height)
+		Place(panel.middle, x0, y0, width, height, owner)
 		panel.left:Hide()
 		panel.right:Hide()
 		HideAll(panel.corners)
@@ -242,26 +250,28 @@ local function PaintPanel(x0, y0, width, height, radius)
 	FillPanel(panel.middle, colors, alpha, 0, 1)
 	FillPanel(panel.left, colors, alpha, inner, 1 - inner)
 	FillPanel(panel.right, colors, alpha, inner, 1 - inner)
-	Place(panel.middle, x0 + radius, y0, width - 2 * radius, height)
-	Place(panel.left, x0, y0 + radius, radius, height - 2 * radius)
-	Place(panel.right, x0 + width - radius, y0 + radius, radius, height - 2 * radius)
+	Place(panel.middle, x0 + radius, y0, width - 2 * radius, height, owner)
+	Place(panel.left, x0, y0 + radius, radius, height - 2 * radius, owner)
+	Place(panel.right, x0 + width - radius, y0 + radius, radius, height - 2 * radius, owner)
 	local right, bottom = x0 + width - radius, y0 + height - radius
 	local spots = { { x0, y0 }, { right, y0 }, { x0, bottom }, { right, bottom } }
 	for corner, texture in ipairs(panel.corners) do
 		SetRing(texture, corner, 0)
 		local color = PanelColor(colors, alpha, corner <= 2 and inner / 2 or 1 - inner / 2)
 		texture:SetVertexColor(color[1], color[2], color[3], color[4])
-		Place(texture, spots[corner][1], spots[corner][2], radius, radius)
+		Place(texture, spots[corner][1], spots[corner][2], radius, radius, owner)
 	end
 end
 
 -- One straight run of a layer. The metal is cut into pieces, each shaded along the frame's diagonal gradient; the
--- other layers are one flat piece. `frame` (the panel's x0, y0, width and height) places a point on the gradient.
+-- other layers are one flat piece. `frame` (the backdrop's owner, its look's stops, and the panel's x0, y0, width and
+-- height) places a point on the gradient.
 local function Run(pieces, layer, x, y, width, height, vertical, frame)
+	local owner, stops = frame.owner, frame.stops
 	if not layer.metal then
 		local color = layer.color
 		pieces[1]:SetColorTexture(color[1], color[2], color[3], color[4])
-		Place(pieces[1], x, y, width, height)
+		Place(pieces[1], x, y, width, height, owner)
 		for index = 2, #pieces do
 			pieces[index]:Hide()
 		end
@@ -273,90 +283,158 @@ local function Run(pieces, layer, x, y, width, height, vertical, frame)
 		local from = (index - 1) * step
 		if vertical then
 			local cx = x + width / 2 - frame.x0
-			local top = Metal(cx, y + from - frame.y0, frame.width, frame.height)
-			local bottom = Metal(cx, y + from + step - frame.y0, frame.width, frame.height)
+			local top = Metal(stops, cx, y + from - frame.y0, frame.width, frame.height)
+			local bottom = Metal(stops, cx, y + from + step - frame.y0, frame.width, frame.height)
 			Shade(texture, "VERTICAL", bottom, top)
-			Place(texture, x, y + from, width, step)
+			Place(texture, x, y + from, width, step, owner)
 		else
 			local cy = y + height / 2 - frame.y0
-			local left = Metal(x + from - frame.x0, cy, frame.width, frame.height)
-			local right = Metal(x + from + step - frame.x0, cy, frame.width, frame.height)
+			local left = Metal(stops, x + from - frame.x0, cy, frame.width, frame.height)
+			local right = Metal(stops, x + from + step - frame.x0, cy, frame.width, frame.height)
 			Shade(texture, "HORIZONTAL", left, right)
-			Place(texture, x + from, y, step, height)
+			Place(texture, x + from, y, step, height, owner)
 		end
 	end
 end
 
-local function PaintLine(x0, y0, width, height, radius)
-	for index, layer in ipairs(line) do
-		local spec = look.layers and look.layers[index]
-		if not look.border or not spec then
-			HideAll(layer.corners)
-			for _, pieces in pairs(layer.edges) do
-				HideAll(pieces)
-			end
-		else
-			-- a: how far the layer reaches outside the panel's edge; b: where it starts (negative is inside).
-			local a, b = spec.offset + spec.width / 2, spec.offset - spec.width / 2
-			local thick = a - b
-			local frame = { x0 = x0, y0 = y0, width = width, height = height }
-			local edges = layer.edges
-			if radius > 0 then
-				local outer = radius + a
-				local ratio = math.max(0, radius + b) / outer
-				local right, bottom = x0 + width - radius, y0 + height - radius
-				local spots = { { x0 - a, y0 - a, 0, 0 }, { right, y0 - a, width, 0 }, { x0 - a, bottom, 0, height },
-					{ right, bottom, width, height } }
-				for corner, texture in ipairs(layer.corners) do
-					local spot = spots[corner]
-					SetRing(texture, corner, ratio)
-					if spec.metal then
-						local color = Metal(spot[3], spot[4], width, height)
-						texture:SetVertexColor(color[1], color[2], color[3], 1)
-					else
-						texture:SetVertexColor(spec.color[1], spec.color[2], spec.color[3], spec.color[4])
-					end
-					Place(texture, spot[1], spot[2], outer, outer)
-				end
-				Run(edges.top, spec, x0 + radius, y0 - a, width - 2 * radius, thick, false, frame)
-				Run(edges.bottom, spec, x0 + radius, y0 + height + b, width - 2 * radius, thick, false, frame)
-				Run(edges.left, spec, x0 - a, y0 + radius, thick, height - 2 * radius, true, frame)
-				Run(edges.right, spec, x0 + width + b, y0 + radius, thick, height - 2 * radius, true, frame)
-			else
+function Backdrop:PaintLine(x0, y0, width, height, radius)
+	local owner, look = self.owner, self.look
+	local bronze = look.border and not look.silver
+	local drawn = self.drawn -- what the line that is there was drawn for; nil while there is none
+	if not bronze then
+		if drawn then
+			self.drawn = nil
+			for _, layer in ipairs(self.line) do
 				HideAll(layer.corners)
-				Run(edges.top, spec, x0 - a, y0 - a, width + 2 * a, thick, false, frame)
-				Run(edges.bottom, spec, x0 - a, y0 + height + b, width + 2 * a, thick, false, frame)
-				Run(edges.left, spec, x0 - a, y0 - b, thick, height + 2 * b, true, frame)
-				Run(edges.right, spec, x0 + width + b, y0 - b, thick, height + 2 * b, true, frame)
+				for _, pieces in pairs(layer.edges) do
+					HideAll(pieces)
+				end
 			end
 		end
-	end
-end
-
-local function PaintOrnaments(x0, y0, width, height)
-	if not (look.border and look.flourish) then
-		HideAll(flourishes)
-	else
-		-- On a short frame (minimised, say) the flourishes shrink so the curls of opposite corners never meet.
-		local scale = math.min(look.flourishSize, width / FLOURISH_ROOM, height / FLOURISH_ROOM)
-		local size, before = FLOURISH_SPAN * scale, FLOURISH_BEFORE * scale
-		local after = size - before
-		local spots = { { x0 - before, y0 - before }, { x0 + width - after, y0 - before },
-			{ x0 - before, y0 + height - after }, { x0 + width - after, y0 + height - after } }
-		for corner, texture in ipairs(flourishes) do
-			Place(texture, spots[corner][1], spots[corner][2], size, size)
-		end
-	end
-	if not (look.border and look.crest) then
-		crest:Hide()
 		return
 	end
-	-- Centred on the top edge and lifted at least 3 units, more when the padding is small, so its lowest point stays
-	-- a pixel above the frame's own top and clear of the Quests title.
-	local scale = look.flourishSize
-	local lift = math.max(3 * scale, CREST_REACH * scale + 1 - look.pad)
-	Place(crest, x0 + width / 2 - CREST_WIDTH * scale / 2, y0 - lift - CREST_HEIGHT * scale / 2, CREST_WIDTH * scale,
-		CREST_HEIGHT * scale)
+	if drawn and drawn.layers == look.layers and drawn.stops == look.stops and drawn.radius == radius and drawn.x0 == x0
+		and drawn.y0 == y0 and drawn.width == width and drawn.height == height then
+		return -- most changes are to something else
+	end
+	local frame = { owner = owner, layers = look.layers, stops = look.stops, radius = radius, x0 = x0, y0 = y0, width = width,
+		height = height }
+	self.line, self.drawn = self.line or NewLine(owner), frame
+	for index, layer in ipairs(self.line) do
+		local spec = look.layers[index]
+		-- a: how far the layer reaches outside the panel's edge; b: where it starts (negative is inside).
+		local a, b = spec.offset + spec.width / 2, spec.offset - spec.width / 2
+		local thick = a - b
+		local edges = layer.edges
+		if radius > 0 then
+			local outer = radius + a
+			local ratio = math.max(0, radius + b) / outer
+			local right, bottom = x0 + width - radius, y0 + height - radius
+			local spots = { { x0 - a, y0 - a, 0, 0 }, { right, y0 - a, width, 0 }, { x0 - a, bottom, 0, height },
+				{ right, bottom, width, height } }
+			for corner, texture in ipairs(layer.corners) do
+				local spot = spots[corner]
+				SetRing(texture, corner, ratio)
+				if spec.metal then
+					local color = Metal(look.stops, spot[3], spot[4], width, height)
+					texture:SetVertexColor(color[1], color[2], color[3], 1)
+				else
+					texture:SetVertexColor(spec.color[1], spec.color[2], spec.color[3], spec.color[4])
+				end
+				Place(texture, spot[1], spot[2], outer, outer, owner)
+			end
+			Run(edges.top, spec, x0 + radius, y0 - a, width - 2 * radius, thick, false, frame)
+			Run(edges.bottom, spec, x0 + radius, y0 + height + b, width - 2 * radius, thick, false, frame)
+			Run(edges.left, spec, x0 - a, y0 + radius, thick, height - 2 * radius, true, frame)
+			Run(edges.right, spec, x0 + width + b, y0 + radius, thick, height - 2 * radius, true, frame)
+		else
+			HideAll(layer.corners)
+			Run(edges.top, spec, x0 - a, y0 - a, width + 2 * a, thick, false, frame)
+			Run(edges.bottom, spec, x0 - a, y0 + height + b, width + 2 * a, thick, false, frame)
+			Run(edges.left, spec, x0 - a, y0 - b, thick, height + 2 * b, true, frame)
+			Run(edges.right, spec, x0 + width + b, y0 - b, thick, height + 2 * b, true, frame)
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- What to draw, from the settings (of the look in use: a sample's is read and laid out inside Q.WithLook)
+------------------------------------------------------------------------------------------------------------------------
+-- A slider setting, held inside its range; a missing or hand-edited value falls back to the default.
+local function Setting(key)
+	local limits = F.BACKDROP_LIMITS[key]
+	return math.max(limits[1], math.min(limits[2], tonumber(Q.Get(key)) or Q.defaults[key]))
+end
+
+-- `darkness` is the panel's opacity (0 hides it).
+function Backdrop:Read(darkness)
+	local look = self.look
+	local shown = Q.Get("backdrop")
+	look.darkness = darkness
+	look.border = Q.Get("border") and true or false
+	look.silver = look.border and Q.Get("borderFinish") == "silver"
+	-- The chosen background colours the panel; the panel shown only while unlocked stays plain. Its pictures show in full
+	-- at their default darkness or more, and fade with the panel below that.
+	look.background = Q.Background()
+	look.colors = shown and look.background.layers and look.background or PLAIN
+	look.sky = look.colors ~= PLAIN and Setting("backgroundStrength") * math.min(1, darkness / Q.defaults.pictureOpacity) or 0
+	-- The silver's light falls on the panel; a theme's panel has a light of its own where there is no border.
+	look.lit = shown and darkness > 0 and (look.silver or not look.border and Q.Look() ~= nil)
+	local framed = shown or look.border
+	look.pad = framed and Setting("padding") or 0
+	look.radius = look.silver and F.MOON_RADIUS or framed and Setting("cornerSize") or 0
+	-- `inside` and `outside`: how far the border reaches either side of the panel's edge.
+	if look.silver then
+		look.inside, look.outside = 2, 3
+	elseif look.border then
+		look.layers = LAYERS[Q.Get("borderWeight")] or LAYERS[Q.defaults.borderWeight]
+		look.stops = METALS[Q.Get("borderFinish")] or METALS[Q.defaults.borderFinish]
+		look.inside, look.outside = look.layers.weight / 2 + 0.75, look.layers.weight / 2 + 1.5
+	else
+		look.inside, look.outside = 0, 0
+	end
+end
+
+local own -- the tracker's backdrop
+
+-- Draws it round a panel at (x0, y0) from the owner's top-left corner, width by height.
+function Backdrop:Layout(x0, y0, width, height)
+	local look = self.look
+	local visible = look.darkness > 0 or look.border
+	if not visible and self.blank then
+		return -- every piece is already hidden
+	end
+	self.blank = not visible
+	local radius = math.min(look.radius, width / 2, height / 2)
+	self:PaintPanel(x0, y0, width, height, radius)
+	self:PaintLine(x0, y0, width, height, radius)
+	if self == own then
+		F.LayoutSky(self.owner, look.background, x0, y0, width, height, radius, look.sky)
+	elseif self.sky or look.sky > 0 then
+		self.sky = self.sky or F.NewSky(self.owner)
+		self.sky:Layout(look.background, x0, y0, width, height, radius, look.sky)
+	end
+	if self.kit or look.lit or look.silver then
+		self.kit = self.kit or F.NewMoonglow(self.owner)
+		self.kit:Layout(x0, y0, width, height, look.lit, look.silver)
+	end
+end
+
+-- For a sample: moves its background as fast as the settings have it, or stops it. The tracker's own moves by itself
+-- (FrameSky.lua).
+function Backdrop:Move()
+	local speed = Q.BackgroundSpeed()
+	if speed <= 0 then
+		self:Rest()
+	elseif self.sky then
+		self.sky:Move(speed)
+	end
+end
+
+function Backdrop:Rest()
+	if self.sky then
+		self.sky:Stop()
+	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -401,16 +479,16 @@ end
 
 -- Lays the strip out for the current look and frame size, at its current opacity (hidden at 0).
 local function LayoutStrip()
-	if not strip then
+	if not (strip and own) then
 		return
 	end
 	HideAll(strip.all)
 	if stripAlpha <= 0 then
 		return
 	end
-	local header, middle, rule = strip.header, strip.middle, strip.rule
+	local header, middle, rule, look = strip.header, strip.middle, strip.rule, own.look
 	local width, height = header:GetWidth(), header:GetHeight()
-	local frameHeight = host and host:GetHeight()
+	local frameHeight = own.owner:GetHeight()
 	local light = Q.HasThemeColor("rule") and Q.Color("rule")
 	if light then
 		rule:SetColorTexture(light.r, light.g, light.b, STRIP_RULE[4])
@@ -481,137 +559,49 @@ function F.SearchStripAlpha()
 	return stripAlpha
 end
 
+------------------------------------------------------------------------------------------------------------------------
+-- The tracker's own
+------------------------------------------------------------------------------------------------------------------------
+function F.CreateBackdrop(frame)
+	own = F.NewBackdrop(frame)
+end
+
 -- Lays every piece out for the frame's current size. Runs after each setting change and whenever the frame resizes.
 function F.LayoutBackdrop()
-	if not host then
+	if not own then
 		return
 	end
 	LayoutStrip()
-	local frameWidth, frameHeight = host:GetWidth(), host:GetHeight()
-	if not frameWidth or frameWidth <= 0 or not frameHeight or frameHeight <= 0 then
-		return
+	local width, height = own.owner:GetWidth(), own.owner:GetHeight()
+	if width and width > 0 and height and height > 0 then
+		local pad = own.look.pad
+		own:Layout(-pad, -pad, width + 2 * pad, height + 2 * pad)
 	end
-	local visible = look.darkness > 0 or look.border
-	if not visible and blank then
-		return
-	end
-	blank = not visible
-	local pad = look.pad
-	local x0, y0 = -pad, -pad
-	local width, height = frameWidth + 2 * pad, frameHeight + 2 * pad
-	local radius = math.min(look.radius, width / 2, height / 2)
-	PaintPanel(x0, y0, width, height, radius)
-	PaintLine(x0, y0, width, height, radius)
-	PaintOrnaments(x0, y0, width, height)
-	F.LayoutSky(host, look.background, x0, y0, width, height, radius, look.sky)
-	F.LayoutMoonglow(host, x0, y0, width, height, look.lit, look.silver)
 end
 
--- A slider setting, held inside its range; a missing or hand-edited value falls back to the default.
-local function Setting(key)
-	local limits = F.BACKDROP_LIMITS[key]
-	return math.max(limits[1], math.min(limits[2], tonumber(Q.db[key]) or Q.defaults[key]))
-end
-
--- Reads the settings and repaints. `darkness` is the panel's opacity (0 hides it); Frame.lua decides it, since the
--- panel also shows while the frame is unlocked.
+-- Reads the settings and repaints. Frame.lua decides the darkness, since the panel also shows while the frame is
+-- unlocked.
 function F.PaintBackdrop(darkness)
-	if not host then
+	if not own then
 		return
 	end
-	local db = Q.db
-	look.darkness = darkness or 0
-	look.border = db.border and true or false
-	local framed = F.Framed()
-	-- The chosen background colours the panel; the panel shown only while unlocked stays plain. Its pictures show in full
-	-- at their default darkness or more, and fade with the panel below that.
-	local themed = Q.Look()
-	look.background = Q.Background()
-	look.colors = db.backdrop and look.background.layers and look.background or PLAIN
-	look.sky = look.colors ~= PLAIN and math.min(1, look.darkness / Q.defaults.pictureOpacity) or 0
-	look.lit = themed ~= nil and db.backdrop and look.darkness > 0
-	look.silver = themed ~= nil and look.border
-	look.pad = framed and Setting("padding") or 0
-	look.radius = (framed and db.rounded) and Setting("cornerSize") or 0
-	if look.silver then
-		look.radius = F.MOON_RADIUS
-	end
-	look.flourish = db.borderFlourish and not themed
-	look.crest = db.borderCrest and not themed
-	look.flourishSize = Setting("flourishSize")
-	local weight = WEIGHTS[db.borderWeight] or WEIGHTS[Q.defaults.borderWeight]
-	-- The line's layers, and how far they reach either side of the panel's edge (see Layers).
-	look.layers = Layers(weight)
-	look.inside, look.outside = weight / 2 + 0.75, weight / 2 + 1.5
-	if look.silver then
-		look.layers, look.inside, look.outside = {}, 2, 3
-	end
+	own:Read(darkness or 0)
 	-- Clamp to the screen by the panel and line, not the bare frame, so neither is cut off at a screen edge. Frame.lua
 	-- calls this only when the frame may move (no quest item button on screen in combat; see Locked() there).
+	local host, look = own.owner, own.look
 	local reach = look.pad + (look.border and look.outside + 0.5 or 0)
 	if host.qcReach ~= reach then
 		host.qcReach = reach
 		host:SetClampRectInsets(-reach, reach, reach, -reach)
 	end
-	local finish = FINISHES[db.borderFinish] or FINISHES[Q.defaults.borderFinish]
-	look.stops = {}
-	for index, stop in ipairs(STOPS) do
-		look.stops[index] = { Hex(finish[stop[1]]), stop[2] }
-	end
-	for corner, texture in ipairs(flourishes) do
-		texture:SetTexture(MEDIA .. "BorderCorner" .. finish.file)
-		Mirror(texture, corner, 0, 1, 0, 1)
-	end
-	crest:SetTexture(MEDIA .. "BorderCrest" .. finish.file)
 	F.LayoutBackdrop()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- A still panel for a theme's card in the settings window, at (x0, y0) on `owner`, width by height: the plain panel at
--- the default darkness or the background chosen for that theme, and a theme's border. panel:Paint() draws it for the
--- theme that is on (Q.WithTheme).
-------------------------------------------------------------------------------------------------------------------------
-function F.PanelSample(owner, x0, y0, width, height)
-	local radius = F.MOON_RADIUS
-	local pieces, sample = {}, {}
-	for index = 1, 7 do
-		pieces[index] = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
-	end
-	local sky, kit -- made when the card first needs them
-	function sample:Paint()
-		local background = Q.Background()
-		local colors = background.layers and background or PLAIN
-		local alpha = Q.defaults[Q.OpacityKey()]
-		local share = radius / height
-		local function Fill(index, x, y, w, h)
-			FillPanel(pieces[index], colors, alpha, y / height, (y + h) / height)
-			Place(pieces[index], x0 + x, y0 + y, w, h, owner)
-		end
-		Fill(1, radius, 0, width - 2 * radius, height)
-		Fill(2, 0, radius, radius, height - 2 * radius)
-		Fill(3, width - radius, radius, radius, height - 2 * radius)
-		for corner = 1, 4 do
-			local texture = pieces[3 + corner]
-			texture:SetTexture(RING.file)
-			SetRing(texture, corner, 0)
-			local color = PanelColor(colors, alpha, corner <= 2 and share / 2 or 1 - share / 2)
-			texture:SetVertexColor(color[1], color[2], color[3], color[4])
-			Place(texture, x0 + (corner % 2 == 0 and width - radius or 0), y0 + (corner > 2 and height - radius or 0), radius,
-				radius, owner)
-		end
-		sky = sky or F.NewSky(owner)
-		sky:Layout(background, x0, y0, width, height, radius, 1)
-		if Q.Look() then
-			kit = kit or F.NewMoonglow(owner)
-			kit:Layout(x0, y0, width, height, true, true)
-		end
-	end
-	return sample
-end
-
--- A window onto a background for its card in the settings, width by height, drawn on a panel as wide as the default
+-- A window onto a background for its picture in the settings, width by height, drawn on a panel as wide as the default
 -- tracker. sample:ShowStyle(key) draws that background, once it can be seen, so that its pictures aren't loaded before;
--- sample:Hover(on) moves it while the mouse is on the card.
+-- sample:Hover(on) moves it while the mouse is on the picture.
+------------------------------------------------------------------------------------------------------------------------
 local WINDOW = { width = 320, height = 420 }
 function F.BackgroundSample(parent, width, height)
 	local sample = CreateFrame("Frame", nil, parent)
@@ -647,7 +637,7 @@ function F.BackgroundSample(parent, width, height)
 			sky:Hold()
 		end
 	end
-	sample:SetScript("OnHide", function() -- the mouse never leaves a card when the window closes under it
+	sample:SetScript("OnHide", function() -- the mouse never leaves a picture when the window closes under it
 		sample:Hover(false)
 	end)
 	return sample
@@ -660,6 +650,7 @@ end
 -- How far the panel and the border's line reach outside the frame, the panel's corner radius (0 for square), and its
 -- padding (how far the panel alone reaches).
 function F.BackdropReach()
+	local look = own.look
 	return look.pad + (look.border and look.outside or 0), look.radius, look.pad
 end
 
