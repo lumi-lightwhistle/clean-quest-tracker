@@ -14,6 +14,7 @@
 --                  made from the numbers, GetQuestLogLeaderBoard
 -- WOW.superTracked the focused quest's ID (0 for none)
 -- WOW.combat       true while in combat
+-- WOW.hand         { x, y, down, keys }: the cursor, whether the left mouse button is down, and [key] = true for keys that are
 -- WOW.Fire(event, ...) sends an event to every stub frame that registered it.
 -- WOW.RunTimers()  runs every C_Timer.After callback that is due (and any they add that are due), earliest first.
 --                  C_Timer.NewTicker never fires.
@@ -39,12 +40,14 @@ WOW = {
 	secret = {}, -- [value] = true: issecretvalue(value) says it can't be read
 	objectives = {}, -- [questID] = { { fulfilled, required, finished }, ... }
 	superTracked = 0, -- the focused quest
+	hand = { x = 0, y = 0, keys = {} },
 }
 
 function WOW.Reset()
 	WOW.watches, WOW.log, WOW.complete, WOW.zone, WOW.maps = {}, {}, {}, {}, {}
 	WOW.timers, WOW.secret, WOW.printed = {}, {}, {}
 	WOW.objectives, WOW.superTracked = {}, 0
+	WOW.hand = { x = 0, y = 0, keys = {} }
 end
 
 function WOW.Advance(seconds)
@@ -162,6 +165,29 @@ function WOW.Fire(event, ...)
 		end
 	end
 end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Mouse and keyboard
+------------------------------------------------------------------------------------------------------------------------
+function GetCursorPosition()
+	return WOW.hand.x, WOW.hand.y
+end
+function IsMouseButtonDown()
+	return WOW.hand.down or false
+end
+function IsKeyDown(key)
+	return WOW.hand.keys[key] or false
+end
+function IsShiftKeyDown()
+	return WOW.hand.keys.SHIFT or false
+end
+function IsControlKeyDown()
+	return WOW.hand.keys.CTRL or false
+end
+function IsAltKeyDown()
+	return WOW.hand.keys.ALT or false
+end
+function GetCurrentKeyBoardFocus() end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Time and timers

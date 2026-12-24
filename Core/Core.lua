@@ -10,18 +10,13 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 8
+Q.SCHEMA = 9
 
 Q.defaults = {
 	enabled = true,
-	theme = "original", -- a finished look laid over the settings below: "original" (none) or "moonglow" (Themes.lua)
-	-- What the Background shows (Q.BACKGROUNDS in Backgrounds.lua), while backdrop is on
-	background = "plain", -- in Original: "plain" is the dark panel by itself
-	themeBackground = "stardust", -- in any theme
-	textEdge = "game", -- the edge of the tracker's text on Original: "game", "shadow" or "outline" (Themes.lua)
-	themeTextEdge = "outline", -- in any theme
-	pictureOpacity = 0.84, -- the darkness behind every background but Plain dark, which uses opacity
-	backgroundSpeed = "normal", -- how fast they move: "still", "slow", "normal" or "lively"
+	-- "original" or "moonglow". Themes.lua lists the settings that make up a look: here they are Original's, and any other
+	-- theme keeps its own of them. Read those with Q.Get and Q.Color, and save them with Q.Set.
+	theme = "original",
 	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
 	grouping = true,
@@ -38,7 +33,7 @@ Q.defaults = {
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
 	questHover = "words", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
-	poiStyle = "game", -- the quest icon's look: "game", "button" or "glyph" (see T.POI_STYLES)
+	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" or "moon" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -71,28 +66,29 @@ Q.defaults = {
 	maxHeight = 520,
 	showSections = true, -- settings window: list the open page's sections under it in the side column
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
-	backdrop = false, -- dark panel behind the list
-	opacity = 0.6, -- its darkness with Plain dark (pictureOpacity with a picture)
-	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
-	rounded = true, -- round the background's corners (the border follows them)
-	cornerSize = 10, -- their radius (range in FrameBorder.lua, F.BACKDROP_LIMITS)
-	-- bronze border around the frame (UI/FrameBorder.lua)
+	-- background: a panel behind the list (UI/FrameBorder.lua), and what it shows (Core/Backgrounds.lua)
+	backdrop = false,
+	background = "plain", -- its key in Q.BACKGROUNDS; "plain" is the dark panel by itself
+	opacity = 0.6, -- how dark the plain panel is
+	pictureOpacity = 0.84, -- and the panel under a picture
+	backgroundStrength = 1, -- how strongly a picture shows
+	backgroundSpeed = "normal", -- how fast it moves: "still", "slow", "normal" or "lively"
+	-- border, and what it shares with the background (ranges in FrameBorder.lua, F.BACKDROP_LIMITS)
 	border = false,
-	borderWeight = "fine", -- line weight: "fine", "standard" or "heavy"
-	borderFinish = "polished", -- "polished", "aged" or "dark"
-	borderFlourish = false, -- corner flourishes, while the border is on
-	flourishSize = 1, -- their size, and the crest's
-	borderCrest = false, -- a small crest centred on the top edge
+	borderFinish = "polished", -- bronze: "polished", "aged" or "dark"; or "silver", Moonglow's own
+	borderWeight = "fine", -- how thick the bronze is: "fine", "standard" or "heavy"
+	cornerSize = 10, -- the corners' radius, 0 for square (the silver has its own)
+	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
+	textEdge = "game", -- the edge of the tracker's text: "game", "shadow" or "outline" (Q.TEXT_EDGES)
 	-- colours (hex, without #); the defaults are the game's own tracker colours
 	colorZone = "d9b04a",
 	colorCount = "ede6d6", -- the number of quests at the right of a zone heading
-	colorTitle = "ffd100", -- titles while difficulty colours are off
+	colorTitle = "ffd100", -- titles while difficulty is off
 	colorObjective = "cccccc",
 	colorDone = "1aff1a",
 	colorBar = "1f9eff",
 	colorBadge = "d9b86e",
-	colorUntracked = "74c4ff", -- the untracked marker beside the title, and the tooltip's "Untracked" line
-	colorUntrackedIcon = "74c4ff", -- the untracked quest icon (the game's art greyed and tinted) and its dot when focused
+	colorUntracked = "74c4ff", -- untracked quests: their marker, icon and the tooltip's "Untracked" line
 	boldZones = false,
 	-- search (the search text itself is never saved; it starts empty each session)
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"
@@ -222,38 +218,27 @@ function Q.Font(fontString, size, flags)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Colours. Saved as hex strings; read as { r, g, b } tables, cached so a colour that hasn't changed is the same table
--- (Blizzard's line code only recolours text when it is handed a different table).
+-- Colours. Saved as hex strings; drawn with as { r, g, b } tables. One hex is one table for as long as anything uses it:
+-- Blizzard's line code only recolours text when it is handed a different table.
 ------------------------------------------------------------------------------------------------------------------------
-local colorCache = {}
+local colors = setmetatable({}, { __mode = "v" })
 
-local function ParseHex(hex)
-	hex = type(hex) == "string" and hex:gsub("^#", "") or ""
-	local r, g, b = hex:match("^(%x%x)(%x%x)(%x%x)$")
+-- The table for a hex string: r, g, b and a `reverse`, the lighter shade Blizzard's line code uses while the mouse is over
+-- a quest. nil for anything that isn't a colour. The one for a setting is Q.Color (Themes.lua).
+function Q.HexColor(hex)
+	local color = colors[hex or ""]
+	if color then
+		return color
+	end
+	local r, g, b = tostring(hex):match("^#?(%x%x)(%x%x)(%x%x)$")
 	if not r then
 		return nil
 	end
-	return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
-end
-
--- The colour for a colour setting (colorZone, colorBar...), as a table with r, g, b and a `reverse` (the lighter
--- shade Blizzard's line code uses while the mouse is over a quest). A theme's own colour comes first (Themes.lua); it
--- also has a few that aren't settings, which only code drawing a theme asks for.
-function Q.Color(key)
-	local look = Q.Look()
-	local hex = look and look.colors[key] or Q.db and Q.db[key] or Q.defaults[key]
-	local cached = colorCache[key]
-	if cached and cached.hex == hex then
-		return cached
-	end
-	local r, g, b = ParseHex(hex)
-	if not r then
-		r, g, b = ParseHex(Q.defaults[key])
-	end
-	local color = { r = r, g = g, b = b, hex = hex }
+	r, g, b = tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
+	color = { r = r, g = g, b = b }
 	-- Each leads to the other: Blizzard's code also takes the `reverse` when the mouse leaves, to go back.
 	color.reverse = { r = r + (1 - r) * 0.35, g = g + (1 - g) * 0.35, b = b + (1 - b) * 0.35, reverse = color }
-	colorCache[key] = color
+	colors[hex] = color
 	return color
 end
 
@@ -436,6 +421,35 @@ local function MigrateFrom06(saved)
 	saved.gutter = nil
 end
 
+-- In 1.0.0 a theme was laid over the settings, with a background and text edge that all themes shared. Now each theme has
+-- a look of its own (Themes.lua). One that is on takes over the rest of what it showed when it is put on (LoadSettings).
+local function MigrateFrom100(saved)
+	local changes = {}
+	if saved.themeBackground ~= "stardust" then
+		changes.background = saved.themeBackground
+	end
+	if saved.themeTextEdge ~= "outline" then
+		changes.textEdge = saved.themeTextEdge
+	end
+	if next(changes) then
+		saved.themes = { moonglow = { changes = changes } }
+	end
+	-- Corners are one size now, 0 for square, and the untracked colours are one: whichever the player had changed, the
+	-- marker's if they had changed both.
+	if saved.rounded == false then
+		saved.cornerSize = 0
+	end
+	local blue = Q.defaults.colorUntracked
+	if (saved.colorUntracked or blue) == blue then
+		saved.colorUntracked = saved.colorUntrackedIcon
+	end
+	-- The border's flourishes and crest went.
+	for _, key in ipairs({ "themeBackground", "themeTextEdge", "rounded", "colorUntrackedIcon", "borderFlourish", "borderCrest",
+		"flourishSize" }) do
+		saved[key] = nil
+	end
+end
+
 local function Migrate(saved)
 	local schema = saved.schema or 1
 	if schema < Q.SCHEMA and next(saved) ~= nil then
@@ -491,6 +505,9 @@ local function Migrate(saved)
 			end
 			saved.bgTheme = nil
 		end
+		if schema < 9 then
+			MigrateFrom100(saved)
+		end
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
 	Q.MigrateZones(saved)
@@ -538,7 +555,10 @@ local function LoadSettings()
 	-- Each character's quest order (Tracker.lua, Rank): name-realm -> { [questID] = place }.
 	db.questOrder = type(db.questOrder) == "table" and db.questOrder or {}
 	db.schema = Q.SCHEMA
+	-- What the player changed in each theme, and what it took over from Original (Themes.lua).
+	db.themes = type(db.themes) == "table" and db.themes or {}
 	Q.db = db
+	Q.SetTheme(db.theme)
 end
 
 -- Applies a layout preset's values and redraws.
@@ -572,11 +592,12 @@ function Q.UpdatePresetName()
 	db.preset = "custom"
 end
 
--- Restores every setting, including frame size and position, and unfolds every zone.
+-- Restores every setting, including frame size and position, every theme's look, and unfolds every zone.
 function Q.ResetSettings()
 	for key, value in pairs(Q.defaults) do
 		db[key] = value
 	end
+	db.themes = {}
 	db.collapsed = {}
 	db.collapsedBeforeFocus = nil
 	Q.Apply()
@@ -588,6 +609,7 @@ function Q.Apply(fromPanel)
 	if not Q.ready then
 		return
 	end
+	Q.ReadLook()
 	Q.Tracker.ApplyNativeVisibility()
 	Q.Frame.Apply()
 	-- Settings changes re-flow the list at once; gliding every row on each slider step would only get in the way.

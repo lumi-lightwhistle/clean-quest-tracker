@@ -907,12 +907,14 @@ end
 -- it. (The settings for the whole frame, its size, theme, background and border, shade nothing: they change the whole frame, which is plain
 -- to see.)
 local highlight
+local highlightAlpha = 1
 function F.SetHighlight(key)
 	if not host then
 		return
 	end
 	if not highlight then
 		highlight = CreateFrame("Frame", nil, host)
+		highlight:SetAlpha(highlightAlpha)
 		highlight:SetAllPoints()
 		highlight:SetFrameLevel(host:GetFrameLevel() + 60)
 		highlight.fill = highlight:CreateTexture(nil, "OVERLAY")
@@ -934,6 +936,13 @@ function F.SetHighlight(key)
 		highlight.fill:Show()
 	else
 		highlight.fill:Hide()
+	end
+end
+
+function F.FadeHighlight(alpha)
+	highlightAlpha = alpha
+	if highlight then
+		highlight:SetAlpha(alpha)
 	end
 end
 
@@ -1336,6 +1345,30 @@ function F.Create()
 	host:Hide()
 end
 
+-- The background's panel, as dark as it is set; while unlocked one always shows, so the frame's full size is visible while
+-- moving and resizing.
+local function PaintPanel(unlocked)
+	local darkness = F.Darkness()
+	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
+end
+
+-- Draws only the background and the border again, for a slider of theirs being dragged: that is all it changes, and it
+-- changes every frame. F.Apply does the rest once it is let go.
+function F.ApplyPanel()
+	if not host then
+		return
+	end
+	if Locked() then
+		F.pending = true
+		return
+	end
+	local unlocked = not Q.db.locked
+	PaintPanel(unlocked)
+	if unlocked then
+		PlaceUnlocked(true)
+	end
+end
+
 function F.Apply()
 	if not host then
 		return
@@ -1352,10 +1385,7 @@ function F.Apply()
 	host:SetWidth(db.width)
 	ApplyPosition()
 	local unlocked = not db.locked
-	-- The Background switch shows the dark panel at its chosen darkness; while unlocked it always shows, so the frame's
-	-- full size is visible while moving and resizing.
-	local darkness = db.backdrop and db[Q.OpacityKey()] or 0
-	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
+	PaintPanel(unlocked)
 	PaintLook()
 	PlaceUnlocked(unlocked)
 	F.UpdateHeader()

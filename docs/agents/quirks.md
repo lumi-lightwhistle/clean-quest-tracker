@@ -116,6 +116,11 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   fail silently. `GAME_PAD_BUTTON_DOWN` is not an event on this client; a frame with `EnableGamePadButton` sees
   presses (see above). With the gamepad interface on, the first line typed after Enter opens chat is often lost.
 
+## The game's colour wheel (`ColorPickerFrame`)
+- Read in Blizzard's code (Dec 2026): it calls `swatchFunc` as it opens, with the colour it was given a hair off for rounding,
+  so a first call is no pick (`OpenWheel` in `UI/OptionsTheme.lua`). Esc and a click anywhere beside it count as Cancel. It is
+  one of the game's own dialogs, so not while `Q.GamepadUI()` is true.
+
 ## Secrets and party data
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in
   `pcall`.
@@ -123,17 +128,18 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `C_QuestLog.IsUnitOnQuest`, then tooltip party data, then Questie's comms. Debug with `/cqt party`.
 
 ## Loading and saved settings
-- **New files (Lua or `.tga`) need a full game restart.** Edits to existing files need only `/reload`.
+- **`/reload` loads new files too,** Lua named in the `.toc` and `.tga` alike (seen on 24 Dec 2026). If one is missing or a
+  bright green box, restart the game.
 - **`Q.SCHEMA`** must be bumped whenever a saved value changes meaning, with a migration that keeps the player's
   layout. A player who changes nothing must see the same tracker as before.
 - **The `.toc` is the load order.** CI fails if a Lua or XML file is missing from it or it lists one that doesn't exist.
 
 ## Textures and fonts
-- TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. Exception: the border
-  flourish and crest (`Media/BorderCorner*`, `BorderCrest*`) are coloured per finish by `tools/border.py`, since each
-  holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are most of the Moonglow
-  theme's pictures (`Media/Moon*`, by `tools/moonglow.py`) and the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`); their docstrings say which are white.
+- TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. In colours of their own:
+  most of the Moonglow theme's pictures (`Media/Moon*`, by `tools/moonglow.py`), the backgrounds' (`Media/Sky*`, by
+  `tools/backgrounds.py`) and the Theme page's (`Media/Scene.tga`, by `tools/scene.py`); their docstrings say which are white.
+- **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
+  it. A picture on a sibling of the same level hid all of the Theme page's tracker: give the clipping frame the higher level.
 - **A gradient is vertex colour, so it stays on a texture:** a texture that a theme shades with `SetGradient` and
   Original paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
 - **Don't count on an animation on a hidden texture:** Blizzard stops and restarts its own on hiding, so ours may stand
@@ -152,7 +158,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **The list clips at its own left edge and at the scrollbar** (`F.Create`'s scroll frame), so light round a quest icon is
   cut there. Keep a glow faint by then (`MOON.halo` in `Tracker/TrackerIcons.lua`). On the right the list stops
   `F.LIST_GAP` before the clip, which is all the room there is behind a quest (`Tracker/TrackerHover.lua`).
-- **Quest icon art.** The Blizzard's original style (`game`) is the game's own icon (atlas names read from the POI button template in game:
+- **Quest icon art.** Blizzard's style (`game`) is the game's own icon (atlas names read from the POI button template in game:
   disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
   lit icon; "?" `UI-QuestIcon-TurnIn-Normal`; glows `UI-QuestPoi-OuterGlow` and `-InnerGlow`). Measured on the
   template: button 20 units (the visible ring), disc and glyph art 32, glow 64. The game's own dots sit a little high
@@ -162,7 +168,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
-  `SetDesaturated(true)` and the Untracked icon colour. The untracked dot (a ring with a dot in it), the chip's round
+  `SetDesaturated(true)` and the Untracked quests colour. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
@@ -181,13 +187,13 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   and the list. Redone after every restyle (a hook on the button's own `UpdateButtonStyle`: focusing another quest
   restyles the old one without a redraw), hover, press and add animation, and set both ways on every redraw since
   the pool reuses buttons. Each part's own alpha is saved and given back, and a button never hidden is never touched,
-  so the default Blizzard's original style is exactly the game's. Never touch the shared POI mixin.
+  so Blizzard's style is exactly the game's. Never touch the shared POI mixin.
 - Round shapes use circle masks or nine-slice. Overlapping see-through pieces stack visibly, so use solid premixed
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/moonglow.py`
-  and `tools/backgrounds.py` use it.
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/moonglow.py`,
+  `tools/backgrounds.py` and `tools/scene.py` use it.
 
 ## Look and settings window
 Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit
@@ -198,6 +204,12 @@ line under the search box while typing). Style reference: EllesmereUI's Forever 
   swallows the click on its rows: hide it there only when the mouse isn't on it (`UI/OptionsSearch.lua`).
 - **A scroll frame's own range can be a frame late** after its child's height changes. To open a page and scroll it at once,
   work the range out from the two heights (`ScrollRange` in `UI/Options.lua`).
+- **`SetPropagateKeyboardInput` is barred in combat** (found for Clean Quest Log, Dec 2026). So a frame that listens to keys and
+  passes on the ones it doesn't want must stop listening (`EnableKeyboard(false)`) as combat starts, on `PLAYER_REGEN_DISABLED`,
+  while `InCombatLockdown()` is still false (`Listen` in `UI/Options.lua`).
+- **`IsMouseOver` doesn't know of `SetHitRectInsets`:** a button whose place for the mouse is larger than it looks has to give it the
+  same offsets (`M.Reach` and `M.Over` in `UI/OptionsMotion.lua`).
+- **`SetClipsChildren` clips only what is in child frames,** not the frame's own textures and words.
 
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.

@@ -1,21 +1,22 @@
--- Clean Quest Tracker: the quest icon's styles (Quest style page > Quest icons, the style cards) and the blue icon
--- that untracked quests wear in every style. A theme brings an icon of its own in their place (MOON, below).
+-- Clean Quest Tracker: the quest icon's styles (Theme page, Icons) and the blue icon that untracked quests wear in
+-- every style.
 
 local _, Q = ...
 local T = Q.Tracker
 
 ------------------------------------------------------------------------------------------------------------------------
--- Styles (saved keys in brackets). Blizzard's original (game) is the game's own icon. Clean (button) and Glyph only
+-- Styles (saved keys in brackets). Blizzard's (game) is the game's own icon. Clean (button) and Glyph only
 -- (glyph) are our own art (Media\PoiIcons, drawn from exact shapes by tools/poi_icons.py): the game's look, in the same
--- 32-unit square as its art, but with every piece centred exactly (the game's own dots sit a little high). Untracked
--- quests use the same art, desaturated and tinted with the Untracked icon colour, so their icon is the style's icon in
--- blue (Clean's centre stays black).
+-- 32-unit square as its art, but with every piece centred exactly (the game's own dots sit a little high). Moonglow's
+-- (moon) is MOON, below. Untracked quests use the same art, desaturated and tinted with the Untracked quests colour, so
+-- their icon is the style's icon in blue (Clean's centre stays black).
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.POI_STYLES = {
-	{ key = "game", name = "Blizzard's original", note = "The game's own icon" },
-	{ key = "button", name = "Clean", note = "Clean Quest Tracker's own ring, sharp at any size" },
-	{ key = "glyph", name = "Glyph only", note = "Just the dots or the ?" },
+	{ key = "moon", name = "Moonglow's" },
+	{ key = "game", name = "Blizzard's" },
+	{ key = "button", name = "Clean" },
+	{ key = "glyph", name = "Glyph only" },
 }
 local POI_KNOWN = {}
 for _, style in ipairs(T.POI_STYLES) do
@@ -24,7 +25,7 @@ end
 
 -- The saved style, checked against the list.
 function T.PoiStyle()
-	local key = Q.db and Q.db.poiStyle
+	local key = Q.Get("poiStyle")
 	return POI_KNOWN[key] and key or "game"
 end
 
@@ -140,7 +141,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local Art = {}
 
--- The Moonglow theme's icon (see MOON). An untracked quest's is greyed and tinted like any other style's.
+-- Moonglow's icon (see MOON). An untracked quest's is greyed and tinted like any other style's.
 local function DrawMoon(art, state, size, tint)
 	local focused = state.focused
 	art.base:SetShown(focused)
@@ -171,7 +172,7 @@ end
 function Art.Draw(art, style, state, size, cornerOnly)
 	local focused = state.focused
 	-- A focused quest always has the game's lit look; the blue is for untracked quests that aren't focused.
-	local tint = state.untracked and not focused and Q.Color("colorUntrackedIcon") or nil
+	local tint = state.untracked and not focused and Q.Color("colorUntracked") or nil
 
 	if style == "moon" then
 		DrawMoon(art, state, size, tint)
@@ -232,7 +233,7 @@ function Art.Finish(art, state, size, cornerOnly)
 	local corner = state.focused and state.untracked and true or false
 	art.corner:SetShown(corner)
 	if corner then
-		T.PaintDot(art.corner, size * 0.5, Q.Color("colorUntrackedIcon"))
+		T.PaintDot(art.corner, size * 0.5, Q.Color("colorUntracked"))
 		art.corner:ClearAllPoints()
 		art.corner:SetPoint("CENTER", art, "CENTER", size * 0.4, size * 0.4)
 	end
@@ -264,11 +265,11 @@ end
 -- The tracker's quest icons (called by GetPOIButton in TrackerPools.lua after the game has styled the button).
 --
 -- The button stays the game's (it focuses the quest, shows the tooltip and opens the menu as before). For every look
--- but the game's own (and for the blue Blizzard's original icon), its art is made see-through, part by part, and ours
+-- but the game's own (and for the blue Blizzard's icon), its art is made see-through, part by part, and ours
 -- is drawn over it. The button itself keeps full alpha, so our art still fades with its row and with the list (folding a zone,
 -- minimising). The pool reuses buttons, so both ways are set on every call. Each part's own alpha is kept when it is
 -- hidden and given back when the game's art returns, and a button that was never hidden is never touched, so the
--- Blizzard's original style is exactly as before.
+-- Blizzard's style is exactly as before.
 ------------------------------------------------------------------------------------------------------------------------
 local function HidePart(part)
 	-- Saved again whenever the game has set it since (a restyle while hidden), so the latest value comes back.
@@ -341,16 +342,16 @@ local function Prepare(button)
 end
 
 function T.DressPoi(block, button)
-	local style = Q.Look() and "moon" or T.PoiStyle()
+	local style = T.PoiStyle()
 	local state = {
 		complete = block.poiIsComplete and true or false,
 		focused = block.poiIsSuperTracked and true or false,
 		untracked = block.qcUntracked and true or false,
 	}
-	-- The game's own art shows for the Blizzard's original style, except on an untracked quest that isn't focused
+	-- The game's own art shows for Blizzard's style, except on an untracked quest that isn't focused
 	-- (that one is blue).
 	local native = style == "game" and (not state.untracked or state.focused)
-	-- A tracked quest in the Blizzard's original style on a button this has never changed: nothing to do, nothing made.
+	-- A tracked quest in Blizzard's style on a button this has never changed: nothing to do, nothing made.
 	if native and not state.untracked and not button.qcArt then
 		return
 	end

@@ -1,6 +1,6 @@
 """Tiny pure-Python image helpers: read/write 32-bit TGA, write PNG, and draw anti-aliased shapes from distance
 functions. Most add-on textures are white with alpha so the add-on can tint them; write_tga_rgba writes coloured ones
-(border.py's flourish, crest and stars)."""
+(backgrounds.py's skies, moonglow.py's art)."""
 import math
 import struct
 import zlib
@@ -76,7 +76,7 @@ def polyline(points, width):
 
 def write_tga_rgba(path, rows):
     """Colour TGA from rows of (r, g, b, a) floats 0..1, straight (not premultiplied) alpha. For art that is drawn in
-    its own colours rather than tinted in game, such as the border flourishes."""
+    its own colours rather than tinted in game, such as the backgrounds."""
     h, w = len(rows), len(rows[0])
     # Bottom-up rows (descriptor 8), the same layout as the add-on's existing icons.
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8)

@@ -1,5 +1,74 @@
 # Decisions: the settings window
 
+## The Theme page: one line of choices under a real tracker (24 Dec 2026)
+Asked for: "it looks like you're trying to cram a lot of stuff into a small space ... I don't want you to be limited by the size ...
+a complete redesign of the style ... the best UI with the best kind of interactions, placement, elements, display ... keeping
+like the settings that we kind of have today", for the Theme page only. Picked from pictures over three rounds: **A, "One line
+of choices", with A1 for many backgrounds.** It takes the place of the page under "Six pages" below; every setting is still there.
+
+- **The window is 980 x 720,** was 790 x 640, on every page, so it never jumps. The other pages have wider rows. It opens beside
+  the tracker where the screen has room for both, so the real one stays in view.
+- **A tracker at its real size hangs over a picture of the game world,** the forest path behind the films on the add-on's page
+  (`tools/scene.py`). It was an opening in the window at first, with the player's own game showing through; seen in the game, that was
+  "a bit strange ... so transparent it looks broken". None shows a piece of the same picture. The small pictures of
+  themes, borders and words keep a plain ground, as leaves vied with what they show.
+- **Six words under it,** Theme, Background, Border, Colours, Icons and Text, and every one works the same way in the same
+  place: what to choose from on one line, the fine tuning on one line below it, and only what the choice has.
+- **Clicking a part of the tracker opens its colours.** In Colours the nine parts stand by name beside the tracker, each level with
+  a place it shows.
+- **Theme says what you changed,** each with a cross that puts just that back. "Put it all back" is at the right, and on the other
+  words "Put the border back" and so on, only while there is something to put back. No counts any more.
+- **Backgrounds are in sets by the theme they were made for** ("there might be, I don't know, Thunderbluff backgrounds"): the names
+  down the side, all of one set beside them, None in each. It opens at the set of the one in use, and a dot says where that is
+  while you look in another. Six names show, then the list scrolls. Any background still goes with any theme.
+- **Undo is always there,** dimmed while there is nothing to take back, so nothing beside it moves.
+
+Shown and not picked: B, one part at a time with a way back; C, a page without the side column and all of it in view; D, the themes
+first, then five steps. For many backgrounds,
+A2 (one long line with a map under it) and A3 (sets first, then their pictures). The page's list of parts, its cards with counts,
+the lines round the picked part on the tracker and the teal light in the window's lower corners went.
+
+## How it feels (24 Dec 2026)
+Asked for: "a very nice and smooth experience for the tracker settings as well", carried over from Clean Quest Log, where the user
+had just picked how settings should feel ("It must feel very tactile", no flickering, "smooth"). Playground:
+https://claude.ai/artifact/KFhLzT2AuqjqJD6cxdruE3. The look is unchanged and no setting was added. The numbers picked there
+(movement Crisp, the waits, how a slider catches) are at the top of what uses them in `UI/OptionsMotion.lua` and `UI/Options.lua`.
+
+- **It answers as the mouse goes down,** not as it is let go. Sliding off before letting go takes the change back; held down, the
+  mouse can go along a row of choices. Done, Reset to defaults and what puts things back still act when let go.
+- **What marks a choice glides** to the next one, from wherever it is, and can change its mind on the way. Nobody waits for it.
+- **Sliders go with the hand** and settle on a step. A small mark shows the usual value, where they catch lightly; a double click goes
+  back to it. The arrow keys turn what the mouse is on, but not in combat (the game bars add-ons from passing keys on there).
+- **Nothing flashes on the way past.** The tracker on the Theme page tries a choice once the mouse has rested on it for a tenth of a second, and goes
+  from one to the next without the saved look in between. Its backgrounds dissolve. So crossing the pictures is less work than before.
+- **Pages and tabs change softly:** the old words are gone before the new ones come. A link or a search result opens its page
+  at the setting, instead of at the top and then scrolling to it.
+- **One Undo for the last change,** beside Done, on every page, until the window closes; it took the place of one on the Theme
+  page. A drag, or a run of steps with the wheel or the arrow keys, is one change; what else happened between two steps (the
+  tracker moved, a zone pinned) stays. `/cqt compact`, `comfortable` and `reset` count too while the window is open.
+
+Different from the Log: **the wheel turns a slider only right on its track, knob or number,** since these pages scroll and its don't;
+elsewhere on the row, and while the page is rolling past under a still mouse, it scrolls. **The real tracker changes at once,** without
+blending: it is drawn from Blizzard's own parts, and drawing all of it each frame costs too much. Animation speed None (and combat)
+makes every movement instant.
+
+## Six pages, and a Theme page with tabs (24 Dec 2026)
+Asked for: things to take away and tidy round the themes, "potentially even adding in like horizontal tabs". What the themes
+do is in `themes.md`. Picked from pictures: **all six removals, and tabs on the Theme page only.** The page itself was redesigned the
+same day (above).
+
+- **Theme & background and Colours became one page, Theme.** It fits the window without scrolling, where the two were nearly
+  six windows long: the themes on top, a small tracker on the left, and Colours, Background and Border as tabs beside it. The
+  quest icon styles and Bold moved in. The other pages keep their rows and sections.
+- **Point to try, click to keep.** Pointing changes the small tracker only.
+- **Any colour** opens the game's colour wheel. An add-on can't open it while the gamepad interface is on, so there the page
+  has only its squares.
+- **Taken away:** the "Your own look is kept" notice; the Background switch and the warm and night groups; four of the border's
+  six rows; the Rounded corners switch; the second untracked colour; the second Colour titles by difficulty. With them went Set by
+  the theme (nothing is greyed out for a theme now) and Reset colours (Reset this theme).
+- **A part whose feature is off** can still be coloured, and has a link to its switch.
+- **The page does nothing while it isn't on screen,** and a tab's pictures are made when the tab is first opened.
+
 ## Seven pages and a search box (22 Dec 2026)
 Report and playground: https://claude.ai/artifact/79BKTWEn5VAeZUxurhHy2J. Asked for: a review of where each setting sits,
 and a search with a drop-down that shows the path to a setting. Picked: **the recommended layout, all of it.**

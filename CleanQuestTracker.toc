@@ -35,6 +35,8 @@ UI\FrameSky.xml
 UI\FrameSky.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua
+UI\OptionsMotion.lua
 UI\Options.lua
+UI\OptionsTheme.lua
 UI\OptionsPages.lua
 UI\OptionsSearch.lua

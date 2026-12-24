@@ -1,48 +1,41 @@
 -- Clean Quest Tracker: what each page of the settings window holds. Options.lua draws the window and the controls;
 -- this file only lists them, and OptionsSearch.lua finds settings from the same lists. Each page is a name, a short
 -- note, and groups of rows: { label, side note, rows }. The side column lists the open page's groups as links.
--- A row's first entry picks the control (toggle, slider, choice, language, card, presets, badges, poiStyles,
--- markerStyles, hovers, edges, backgrounds, themes, inset, notice; `card` is a colour as a card, two to a line, on the
--- Colours page; badges, poiStyles, markerStyles, hovers, edges and backgrounds are style pickers, cards drawn by the
--- tracker's own code); `k` is the setting it changes and `hl` the part of the tracker shaded while it's hovered (rows that
--- change the whole frame shade nothing).
+-- A row's first entry picks the control (toggle, slider, choice, language, presets, badges, markerStyles, hovers, inset;
+-- badges, markerStyles and hovers are style pickers, cards drawn by the tracker's own code); `k` is the setting it changes
+-- and `hl` the part of the tracker shaded while it's hovered (rows that change the whole frame shade nothing).
 -- Every setting has a name that reads on its own, since the search shows it away from its page: `label` on the row, or
--- `name` for a picker, whose cards show no label. `words` are other words people may type for it, or for a page. A label
--- or page name that is in the client's language needs its English ones there. `find` is a colour card's name in the
--- search, where "Progress bars" alone would be taken for the bars themselves.
+-- `name` where the page shows another word or none. `words` are other words people may type for it, or for a page. A label
+-- or page name that is in the client's language needs its English ones there.
 -- Other row options:
 --   rebuild      redraw the whole list after a change (toggle, slider, choice, the style pickers)
 --   min max step format   a slider's range, step and how its value is written
 --   options      a choice's { value, label } pairs
 --   onEnable     a toggle's extra work when it is switched on
 --   icon         a toggle's texture, drawn before its label
---   kFn          a slider or style picker that edits one of two saved settings, chosen by a function (the quest indent,
---                the text edge, the background and its darkness)
---   set          backgrounds: which group of them the row shows
---   turnsOn      a style picker: a switch that choosing a card also turns on
---   themed       the tooltip shown when a theme greys the row out, where the usual one would not be true
+--   kFn          a slider that edits one of two saved settings, chosen by a function (the quest indent, the darkness)
+--   colour       a colour: "Progress bars" in the search is the bars themselves, so it goes by its `name` there
 --   parts        an inset's labels, bullets and text
---   lead, text   a notice's opening words (pale blue) and the rest
---   switch       a colour card's two-way choice bound to a saved switch: { k, on, off, noteOn, noteOff }, the labels
---                and the note for each side (`note` is not used). While it's on, the palette gives way to the
---                difficulty colours (Quest titles only)
 -- A row that only matters while other settings are on carries `enabledBy`: a saved switch, or a list of them that must
 -- all be on, where a list inside the list needs only one of its own (and can carry `words` for the lot, where their
--- names are too long together). While it waits, the row is greyed out and a link names the switch and goes to it. For anything a switch can't say there is `needs = { what, key, met }`: the words
--- after "Needs", a function giving the setting the link goes to, and one saying whether it is met.
+-- names are too long together). While it waits, the row is greyed out and a link names the switch and goes to it. For
+-- anything a switch can't say there is `needs`, a list of { what, key, met }: the words after "Needs", the setting the link
+-- goes to, and a function saying whether it is met.
 --
 -- A group can carry `also = { { word, key }, ... }`, small links at the right of its label line to the same thing's
--- settings on other pages; they take the side note's place. Or `button = { label, run }`, a small button there (Reset
--- colours).
+-- settings on other pages; they take the side note's place.
+--
+-- The Theme page draws itself (`draw`, in OptionsTheme.lua) and has a `hint` at the foot of the window. Each group is a tab: a
+-- setting with `pictures` or, in Colours, one for each part, and then the tab's fine tuning. Its settings belong to the theme
+-- that is on (Q.Get and Q.Set in Core/Themes.lua), and nothing on it is ever greyed out for a theme.
 --
 -- How the pages are split (docs/decisions/settings.md):
---   General             the add-on itself
---   Theme & background  everything about the frame: a finished look over the player's own (the rows it sets elsewhere
---                       grey out by themselves, Q.ThemeSets), what moves behind the list, corners and border
---   Quest list          which quests show, and in what order
---   Quest style         how each quest looks
---   Size & spacing      where the tracker sits, sizes and gaps; the preset sets the groups marked as such
---   Colours, Party      as the names say
+--   General          the add-on itself
+--   Theme            how it all looks: colours, quest icons, text edge, background and border
+--   Quest list       which quests show, and in what order
+--   Quest style      what each quest shows
+--   Size & spacing   where the tracker sits, sizes and gaps; the preset sets the groups marked as such
+--   Party            as the name says
 
 local _, Q = ...
 local O = Q.Options
@@ -66,16 +59,32 @@ local function IndentKey()
 end
 
 local LIMITS = Q.Frame.BACKDROP_LIMITS
-local FRAMED = { { "backdrop", "border" } } -- the padding and rounded corners need the background or the border on
-local OpacityKey = Q.OpacityKey -- Plain dark and the pictures each keep their own darkness
 
-local function ResetDarkness()
-	Q.db[OpacityKey()] = Q.defaults[OpacityKey()]
+-- What the settings of the Background and Border tabs wait for.
+local BACKGROUND = { "a background", "background", function()
+	return Q.Get("backdrop")
+end }
+local PICTURE = { "a background picture", "background", function()
+	return Q.Get("backdrop") and Q.Background().layers ~= nil
+end }
+local FRAMED = { "a background or a border", "background", Q.Frame.Framed }
+local BRONZE = { "a bronze border", "borderFinish", function()
+	return Q.Get("border") and Q.Get("borderFinish") ~= "silver"
+end }
+local NOT_SILVER = { "a border other than Silver", "borderFinish", function()
+	return not Q.Get("border") or Q.Get("borderFinish") ~= "silver"
+end }
+
+-- A list of looks ({ key, name }) as a choice's options, after `first`.
+local function Named(list, first)
+	local options = { first }
+	for _, entry in ipairs(list) do
+		options[#options + 1] = { entry.key, entry.name }
+	end
+	return options
 end
 
 local TARGET_ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\FocusTarget" -- the Quests bar's focus mode button
-
-local COLOUR_KEYS = { "colorZone", "colorCount", "colorTitle", "colorObjective", "colorDone", "colorBar", "colorBadge", "colorSearch", "colorUntracked", "colorUntrackedIcon" }
 
 O.PAGES = {
 	{
@@ -112,43 +121,45 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Theme & background",
-		note = "The frame, and what moves behind the list",
+		name = "Theme",
+		words = "look skin style appearance colours colors reset background border",
+		hint = "Point at a choice to try it. Click to keep it.",
+		draw = O.DrawTheme,
 		groups = {
 			{ "Theme", nil, {
-				{ "themes", k = "theme", name = "Theme", words = "look skin style moon silver" },
-			} },
-			{ "", nil, {
-				{ "notice", lead = "Your own look is kept.", text = "A theme is laid over your colours, border and quest icons without changing them: choose Original and they are back. Background and Border stay on or off as you set them, and each look remembers its own text edge and background." },
-			} },
-			{ "Text edge", "Each look remembers its own", {
-				{ "edges", k = "textEdge", kFn = Q.EdgeKey, hl = "fs", name = "Text edge", words = "shadow outline drop font words letters readable default" },
+				{ "pictures", k = "theme", label = "Theme", options = Named(Q.THEMES), words = "look skin style reset put back undo changes" },
 			} },
 			{ L("BACKGROUND", "Background"), nil, {
-				{ "toggle", k = "backdrop", label = L("BACKGROUND", "Background"), note = "A panel behind the list. Choosing a picture below turns it on", onEnable = ResetDarkness, words = "background panel transparent picture" },
-				{ "slider", k = "opacity", kFn = OpacityKey, label = "Background darkness", note = "How dark the panel is", min = 0.05, max = 1, step = 0.05, format = Percent, enabledBy = "backdrop", words = "opacity transparency alpha see through brightness dim" },
-				{ "choice", k = "backgroundSpeed", label = "Background movement", note = "How fast the pictures move. They hold still in combat", options = { { "still", "Still" }, { "slow", "Slow" }, { "normal", "Normal" }, { "lively", "Lively" } }, enabledBy = { "backdrop", "animSpeed" }, needs = { "a background picture", Q.BackgroundKey, function()
-					return Q.Background().layers ~= nil
-				end }, words = "animated animation speed motion" },
-			}, also = { { "Animation speed", "animSpeed" } } },
-			{ "Warm backgrounds", "Made for Original", {
-				{ "backgrounds", set = "warm", k = "background", kFn = Q.BackgroundKey, turnsOn = "backdrop", name = "Warm backgrounds", words = "picture wallpaper animated" },
-			} },
-			{ "Night backgrounds", "Made for Moonglow", {
-				{ "backgrounds", set = "night", k = "themeBackground", kFn = Q.BackgroundKey, turnsOn = "backdrop", name = "Night backgrounds", words = "picture wallpaper animated sky stars moon" },
-			} },
-			{ "Corners and padding", nil, {
-				{ "toggle", k = "rounded", label = "Rounded corners", note = "The border follows them", enabledBy = FRAMED, words = "round square radius" },
-				{ "slider", k = "cornerSize", label = "Corner size", note = "How round the corners are", min = LIMITS.cornerSize[1], max = LIMITS.cornerSize[2], format = Pixels, enabledBy = { FRAMED[1], "rounded" }, words = "round radius" },
-				{ "slider", k = "padding", label = "Padding", note = "Room between the list and the edge of the background or border", min = LIMITS.padding[1], max = LIMITS.padding[2], format = Pixels, enabledBy = FRAMED, words = "spacing margin gap space" },
+				{ "pictures", k = "background", label = L("BACKGROUND", "Background"), options = Named(Q.BACKGROUNDS, { "none", "None" }), words = "background picture wallpaper panel animated sky transparent off" },
+				{ "slider", k = "backgroundStrength", label = "Strength", name = "Background strength", min = LIMITS.backgroundStrength[1], max = LIMITS.backgroundStrength[2], step = 0.05, format = Percent, needs = { PICTURE }, words = "picture fade faint bright visible" },
+				{ "slider", k = "opacity", kFn = Q.OpacityKey, label = "Darkness", name = "Background darkness", min = 0.05, max = 1, step = 0.05, format = Percent, needs = { BACKGROUND }, words = "opacity transparency alpha see through brightness dim" },
+				{ "choice", k = "backgroundSpeed", label = "Movement", name = "Background movement", options = { { "still", "Still" }, { "slow", "Slow" }, { "normal", "Normal" }, { "lively", "Lively" } }, enabledBy = "animSpeed", needs = { PICTURE }, words = "animated animation speed motion" },
 			} },
 			{ "Border", nil, {
-				{ "toggle", k = "border", label = "Border", note = "Original: a bronze line. Moonglow: a plain silver frame", words = "outline frame edge" },
-				{ "choice", k = "borderWeight", label = "Border thickness", note = "How thick the bronze line is", options = { { "fine", "Fine" }, { "standard", "Standard" }, { "heavy", "Heavy" } }, enabledBy = "border", words = "line weight thick thin width" },
-				{ "choice", k = "borderFinish", label = "Border finish", note = "Polished, aged or dark bronze", options = { { "polished", "Polished" }, { "aged", "Aged" }, { "dark", "Dark" } }, enabledBy = "border", words = "bronze metal colour color" },
-				{ "toggle", k = "borderFlourish", label = "Border corner flourishes", note = "Curls and leaves at each corner, reaching outward", enabledBy = "border", words = "ornament decoration" },
-				{ "toggle", k = "borderCrest", label = "Border crest", note = "A small bronze diamond centred on the top edge", enabledBy = "border", words = "ornament diamond header" },
-				{ "slider", k = "flourishSize", label = "Flourish size", note = "Also sizes the crest", min = LIMITS.flourishSize[1], max = LIMITS.flourishSize[2], step = 0.05, format = Percent, enabledBy = { "border", { "borderFlourish", "borderCrest", words = "flourishes or a crest" } }, words = "ornament border" },
+				{ "pictures", k = "borderFinish", label = "Border", options = { { "none", "None" }, { "silver", "Silver" }, { "polished", "Bronze" }, { "aged", "Aged bronze" }, { "dark", "Dark bronze" } }, words = "outline frame edge line metal finish off" },
+				{ "choice", k = "borderWeight", label = "Thickness", name = "Border thickness", options = { { "fine", "Fine" }, { "standard", "Standard" }, { "heavy", "Heavy" } }, needs = { BRONZE }, words = "line weight thick thin width" },
+				{ "slider", k = "cornerSize", label = "Corners", name = "Corner size", min = LIMITS.cornerSize[1], max = LIMITS.cornerSize[2], format = Pixels, needs = { FRAMED, NOT_SILVER }, words = "round rounded square radius" },
+				{ "slider", k = "padding", label = "Padding", min = LIMITS.padding[1], max = LIMITS.padding[2], format = Pixels, needs = { FRAMED }, words = "spacing margin gap space" },
+			} },
+			{ L("COLORS", "Colours"), nil, {
+				{ "part", k = "colorZone", hl = "zfs", label = "Zone headings", name = "Zone heading colour", colour = true, note = "Names, arrows and the line under them", enabledBy = "grouping" },
+				{ "part", k = "colorCount", hl = "zcount", label = "Zone quest count", name = "Zone quest count colour", colour = true, note = "The number at the right of each zone", enabledBy = "grouping" },
+				{ "part", k = "colorTitle", hl = "diff", label = "Quest titles", name = "Quest title colour", colour = true, note = "Every quest that isn't finished", options = { { "difficulty", "By difficulty" } }, words = "level yellow red green grey gray" },
+				{ "part", k = "colorObjective", hl = "obj", label = "Objectives", name = "Objective colour", colour = true, note = "The lines under each quest", words = "goals" },
+				{ "part", k = "colorBar", hl = "bars", label = "Progress bars", name = "Progress bar colour", colour = true, note = "Under counted objectives", enabledBy = "bars" },
+				{ "part", k = "colorDone", hl = "done", label = "Finished quests", name = "Finished quest colour", colour = true, note = "Title, (Complete) and full bars", words = "complete ready done" },
+				{ "part", k = "colorUntracked", hl = "untracked", label = "Untracked quests", name = "Untracked quest colour", colour = true, note = "Their marker and icon", enabledBy = "showUntracked" },
+				{ "part", k = "colorBadge", hl = "party", label = "Party badge", name = "Party badge colour", colour = true, note = "The person and its number", enabledBy = "party", words = "group" },
+				{ "part", k = "colorSearch", hl = "search", label = "Search highlight", name = "Search highlight colour", colour = true, note = "On the letters you typed", words = "find filter match" },
+			} },
+			{ "Icons", nil, {
+				{ "pictures", k = "poiStyle", hl = "poi", rebuild = true, label = "Icons", name = "Quest icon style", options = Named(Q.Tracker.POI_STYLES), enabledBy = "showFocusIcons", words = "focus poi" },
+			} },
+			{ "Text", nil, {
+				{ "pictures", k = "textEdge", label = "Text edge", options = Named(Q.TEXT_EDGES), words = "shadow outline drop font words letters readable default" },
+				{ "toggle", k = "boldZones", label = "Bold zone headings", needs = { { "a text edge other than Outline", "textEdge", function()
+					return Q.TextEdge() ~= "OUTLINE"
+				end } }, words = "font text thick" },
 			} },
 		},
 	},
@@ -159,11 +170,6 @@ O.PAGES = {
 			{ "Zones", nil, {
 				{ "toggle", k = "grouping", hl = "group", label = "Group quests by zone", note = "Click a zone heading to fold it, right-click it to track or untrack the whole zone", words = "category heading" },
 				{ "toggle", k = "currentFirst", hl = "first", label = "Show my current zone first", note = "Re-sorts as you travel", enabledBy = "grouping", words = "top order sort" },
-				{ "toggle", k = "boldZones", hl = "zfs", label = "Bold zone headings", note = "Thicker letters on zone names", enabledBy = "grouping", needs = { "a text edge other than Outline", function()
-					return "textEdge"
-				end, function()
-					return Q.TextEdge() ~= "OUTLINE"
-				end }, words = "font text thick" },
 			}, also = { { "Size", "zoneSize" }, { "Spacing", "zoneGap" }, { "Colour", "colorZone" }, { "Language", "zoneLanguage" } } },
 			{ "Untracked quests", nil, {
 				{ "toggle", k = "showUntracked", hl = "untracked", label = "Show untracked quests", note = ("Also lists quests the game isn't tracking (it tracks %d at most). With quest icons on, their icon turns blue. Right-click the Quests bar to switch it."):format(Q.Tracker.MAX_WATCHES), words = "all hidden missing limit" },
@@ -196,20 +202,18 @@ O.PAGES = {
 	},
 	{
 		name = "Quest style",
-		note = "How each quest looks",
+		note = "What each quest shows",
 		groups = {
 			{ "Titles", nil, {
 				{ "toggle", k = "levels", hl = "lvl", label = "Show quest level", note = "The [37] in front of each title", words = "number" },
 				{ "toggle", k = "questType", hl = "lvl", label = "Show quest type", note = "A letter after the level: D for dungeon, R for raid and + for group (Elite) quests, as in [60D]", enabledBy = "levels", words = "dungeon raid elite group letter" },
-				{ "toggle", k = "difficulty", hl = "diff", label = "Colour titles by difficulty", note = "Unfinished quests use the quest log's colours. Off: one colour for them all", words = "color yellow red green grey gray" },
 			}, also = { { "Text size", "fontSize" }, { "Text edge", "textEdge" }, { "Colour", "colorTitle" } } },
 			{ "Quest icons", nil, {
 				{ "toggle", k = "showFocusIcons", hl = "poi", rebuild = true, label = "Show quest icons", note = "Click the icon beside a quest to focus it. Works even when quest objectives are hidden on the world map", words = "focus supertrack arrow poi" },
-				{ "poiStyles", k = "poiStyle", rebuild = true, hl = "poi", name = "Quest icon style", enabledBy = "showFocusIcons", words = "focus poi" },
 				{ "toggle", k = "superFocus", hl = "target", icon = TARGET_ICON, onEnable = function()
 					Q.db.focusQuest = false -- starts unlit each time, so the list never folds before the button is clicked
 				end, label = "Super focus mode", note = "Adds a target button to the Quests bar. Click it to turn focus mode on or off. While on, every quest except the one you focus (its quest icon, or Focus in its right-click menu) folds down to its title", words = "target single one hide others" },
-			}, also = { { "Size", "poiSize" }, { "Untracked colour", "colorUntrackedIcon" } } },
+			}, also = { { "Style", "poiStyle" }, { "Size", "poiSize" }, { "Untracked colour", "colorUntracked" } } },
 			{ "Progress bars", nil, {
 				{ "toggle", k = "bars", hl = "bars", label = "Show progress bars", note = "A bar appears under an objective once it has some progress", words = "goal objective" },
 				{ "choice", k = "barStyle", hl = "bars", label = "Progress bar style", note = "Segmented: one segment per item needed, so 4/18 shows 18. Bars needing more than 30, or too narrow, stay smooth", options = { { "smooth", "Smooth" }, { "segmented", "Segmented" } }, enabledBy = "bars", words = "segments" },
@@ -245,40 +249,6 @@ O.PAGES = {
 				{ "slider", k = "spacing", hl = "lg", label = "Line spacing", note = "Gap between a title and its objectives", min = 0, max = 10, words = "gap space objectives" },
 				{ "slider", k = "barGap", hl = "bars", label = "Space above progress bar", note = "Gap between an objective and its bar", min = 0, max = 10, format = Pixels, enabledBy = "bars", words = "gap spacing" },
 				{ "slider", k = "indent", hl = "ind", label = "Quest indent", note = "Icons off: from the zone name (or the left edge without zones); 0 lines titles up under it. Icons on: from the left edge to the icon", min = 0, max = 40, kFn = IndentKey, words = "left offset margin spacing" },
-			} },
-		},
-	},
-	{
-		name = L("COLORS", "Colours"),
-		words = "colours colors reset",
-		note = "The tick marks your colour, the bronze dot the default",
-		groups = {
-			{ "Text", nil, {
-				{ "card", k = "colorZone", hl = "zfs", label = "Zone headings", find = "Zone heading colour", note = "Zone names, their arrows and the line under them", enabledBy = "grouping" },
-				{ "card", k = "colorCount", hl = "zcount", label = "Zone quest count", find = "Zone quest count colour", note = "The number at the right of each zone heading", enabledBy = "grouping" },
-				{ "card", k = "colorTitle", hl = "diff", label = "Quest titles", find = "Quest title colour", themed = "The theme you're using has its own title colours. Colour titles by difficulty still works", switch = { k = "difficulty", on = "By difficulty", off = "My colour", noteOn = "Each unfinished quest in its quest log colour", noteOff = "One colour for every unfinished quest" } },
-				{ "card", k = "colorObjective", hl = "obj", label = "Objectives", find = "Objective colour", note = "The lines under each quest", words = "goals" },
-				{ "card", k = "colorDone", hl = "done", label = "Finished quests", find = "Finished quest colour", note = "Title, (Complete) and full bars", words = "complete ready done" },
-			}, button = { label = "Reset colours", run = function()
-				for _, key in ipairs(COLOUR_KEYS) do
-					-- Not the ones a theme stands in for: they are out of sight, and kept for Original.
-					if not Q.ThemeSets(key) then
-						Q.db[key] = Q.defaults[key]
-					end
-				end
-				-- The Quest titles card's By difficulty / My colour choice lives on this page too.
-				if not Q.ThemeSets("colorTitle") then
-					Q.db.difficulty = Q.defaults.difficulty
-				end
-			end } },
-			{ "Bars, badges and search", nil, {
-				{ "card", k = "colorBar", hl = "bars", label = "Progress bars", find = "Progress bar colour", note = "The fill under counted objectives", enabledBy = "bars" },
-				{ "card", k = "colorBadge", hl = "party", label = "Party badge", find = "Party badge colour", note = "The person icon and its container", enabledBy = "party", words = "group" },
-				{ "card", k = "colorSearch", hl = "search", label = "Search highlight", find = "Search highlight colour", note = "The marker strip, or the letters themselves", words = "find filter match" },
-			} },
-			{ "Untracked quests", nil, {
-				{ "card", k = "colorUntracked", hl = "untrackedMarker", label = "Untracked marker", find = "Untracked marker colour", note = "The chip, dot or eye at the title, and the tooltip's Untracked line", enabledBy = "showUntracked" },
-				{ "card", k = "colorUntrackedIcon", hl = "untrackedPoi", label = "Untracked icon", find = "Untracked icon colour", note = "The quest icon of quests the game isn't tracking (blue by default), and its dot when focused", enabledBy = { "showUntracked", "showFocusIcons" } },
 			} },
 		},
 	},

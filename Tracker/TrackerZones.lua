@@ -15,7 +15,7 @@ local RULE_ALPHA = 0.35 -- the line under a zone heading, in the zone colour
 -- A theme's line: a picture (its own colours) reaching from just left of the zone arrow to the list's right edge, its
 -- line 3.5 units below the name. Fainter under a zone you're not in.
 local THEME_RULE = { file = "Interface\\AddOns\\CleanQuestTracker\\Media\\MoonZoneLine", height = 7, shade = 0.55 }
-T.RULE_ALPHA, T.THEME_RULE = RULE_ALPHA, THEME_RULE -- also for the theme cards (Options.lua)
+T.RULE_ALPHA, T.THEME_RULE = RULE_ALPHA, THEME_RULE -- also for the Theme page's samples (OptionsTheme.lua)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Zone heading rows
@@ -79,7 +79,7 @@ end
 function T.PaintZone(block, color)
 	local text, edge = block.HeaderText, Q.TextEdge()
 	text:SetTextColor(color.r, color.g, color.b)
-	if Q.db.boldZones and not Q.Look() and edge ~= "OUTLINE" then
+	if Q.Get("boldZones") and edge ~= "OUTLINE" then
 		Q.Shadow(text, "bold", color)
 	else
 		Q.Shadow(text, edge == "SHADOW" and "deep" or nil)
@@ -92,10 +92,10 @@ function T.PaintZone(block, color)
 end
 
 local function ThemeRule(block)
-	local rule = block.qcRule
+	local rule, color = block.qcRule, Q.Color("zoneLine")
 	block.qcThemeRule = true
 	rule:SetTexture(THEME_RULE.file)
-	rule:SetVertexColor(1, 1, 1, block.qcHere and 1 or THEME_RULE.shade)
+	rule:SetVertexColor(color.r, color.g, color.b, block.qcHere and 1 or THEME_RULE.shade)
 	rule:SetHeight(THEME_RULE.height)
 	rule:ClearAllPoints()
 	rule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 2.6, 0.5)

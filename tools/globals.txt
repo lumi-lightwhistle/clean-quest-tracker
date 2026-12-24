@@ -26,6 +26,7 @@ ChatEdit_GetActiveWindow
 ChatEdit_InsertLink
 ChatFrameUtil
 ChatFrame_OpenChat
+ColorPickerFrame
 Constants
 CooldownFrame_Set
 CreateColor
@@ -43,6 +44,7 @@ GameFontHighlightSmall
 GameTooltip
 GamepadMainActionBarFrame
 GamepadMode
+GetCurrentKeyBoardFocus
 GetCursorPosition
 GetDifficultyColor
 GetLocale
@@ -69,10 +71,15 @@ HideUIPanel
 InCombatLockdown
 InputIconTextureSetUtility
 InputUtil
+IsAltKeyDown
+IsControlKeyDown
 IsInGroup
+IsKeyDown
 IsModifiedClick
+IsMouseButtonDown
 IsQuestLogSpecialItemInRange
 IsQuestSequenced
+IsShiftKeyDown
 IsUnitOnQuest
 MAX_WATCHABLE_QUESTS
 MenuUtil

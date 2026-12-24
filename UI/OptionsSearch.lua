@@ -23,7 +23,6 @@ local function Words(text)
 	return words
 end
 
-local NOTES = { inset = true, notice = true }
 -- Of entries that fit equally well: the setting itself first, then a thing's colour, then the page, then one of a
 -- setting's choices.
 local BEHIND = { setting = 0, colour = 1, page = 3, choice = 12 }
@@ -49,13 +48,13 @@ local function ReadPages()
 		for _, group in ipairs(info.groups) do
 			local title = group[1]
 			for _, spec in ipairs(group[3]) do
-				if not NOTES[spec[1]] then
-					local name = spec.find or O.NameOf(spec)
+				if spec.k then -- the others are only words
+					local name = O.NameOf(spec)
 					local path = { info.name }
 					if title ~= "" and title ~= name and title ~= info.name then
 						path[2] = title
 					end
-					local others = (spec.words or "") .. (spec[1] == "card" and " colour color hex tint" or "")
+					local others = (spec.words or "") .. (spec.colour and " colour color hex tint" or "")
 					Entry("setting", name, path, path[2], page, { spec = spec, others = others, note = spec.note })
 					for _, choice in ipairs(O.Choices(spec)) do
 						local inside = { path[1], path[2] or name, path[2] and name }
@@ -131,7 +130,7 @@ end
 local function Fitting(typed, whole, loose)
 	local found, scores = {}, {}
 	for _, entry in ipairs(entries) do
-		local sum, named = -BEHIND[entry.spec and entry.spec.find and "colour" or entry.kind], false
+		local sum, named = -BEHIND[entry.kind == "setting" and entry.spec.colour and "colour" or entry.kind], false
 		for _, word in ipairs(typed) do
 			local score = Score(entry, word, loose)
 			if not score then

@@ -13,6 +13,7 @@ local needle -- the lowercased search text, or nil when there is no search
 -- again in the finished text.
 local MARK = "|cfffffffe"
 local MARK_ALPHA = 0.4
+T.MARK_ALPHA = MARK_ALPHA -- also for the Theme page's sample (OptionsTheme.lua)
 
 local Hex = T.Hex
 

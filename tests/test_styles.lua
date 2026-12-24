@@ -5,9 +5,8 @@ local db = Q.db
 local ROOT = rawget(_G, "CQT_ROOT") or "."
 local saved = { poiStyle = db.poiStyle, markerStyle = db.markerStyle, untrackedMarker = db.untrackedMarker }
 
-check("S1 new settings have defaults", Q.defaults.poiStyle == "game" and Q.defaults.markerStyle == "outline"
-	and Q.defaults.untrackedMarker == true and Q.defaults.colorUntracked == "74c4ff"
-	and Q.defaults.colorUntrackedIcon == "74c4ff")
+check("S1 a new player's icons and markers", Q.defaults.poiStyle == "game" and Q.defaults.markerStyle == "outline"
+	and Q.defaults.untrackedMarker == true and Q.defaults.colorUntracked == "74c4ff")
 
 local function Exists(name)
 	local file = io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
@@ -27,12 +26,12 @@ check("S2 every texture the styles and markers draw is in Media", #missing == 0,
 
 local keys = {}
 for _, style in ipairs(T.POI_STYLES) do
-	db.poiStyle = style.key
+	Q.Set("poiStyle", style.key)
 	keys[#keys + 1] = T.PoiStyle() == style.key and style.key or ("!" .. style.key)
 end
-check("S3 every listed icon style is accepted", table.concat(keys, " ") == "game button glyph", table.concat(keys, " "))
-db.poiStyle = "sparkly"
-check("S4 an unknown icon style falls back to Game", T.PoiStyle() == "game", T.PoiStyle())
+check("S3 every listed icon style is accepted, in any theme", table.concat(keys, " ") == "moon game button glyph", table.concat(keys, " "))
+Q.Set("poiStyle", "sparkly")
+check("S4 an unknown icon style falls back to Blizzard's", T.PoiStyle() == "game", T.PoiStyle())
 
 db.untrackedMarker = true
 keys = {}
@@ -67,4 +66,6 @@ for _, mapOn in ipairs({ false, true }) do
 end
 GetCVarBool, db.showFocusIcons = getCVarBool, showFocusIcons
 
-db.poiStyle, db.markerStyle, db.untrackedMarker = saved.poiStyle, saved.markerStyle, saved.untrackedMarker
+for key, value in pairs(saved) do
+	Q.Set(key, value)
+end

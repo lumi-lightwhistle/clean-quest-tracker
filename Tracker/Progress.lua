@@ -10,7 +10,7 @@ local SEGMENTS_MAX = 30 -- objectives needing more items than this keep a smooth
 local SEGMENT_MIN = 4 -- nor is a bar cut so fine that a segment and its gap are under this many pixels wide
 local GAP_MAX = 3 -- the gap between segments: 3 pixels, or a fifth of each item's share of the bar if less (at least 1)
 
--- Finished quests and full bars: the Finished quests colour from the Colours page (the game's green by default).
+-- Finished quests and full bars: the Finished quests colour from the Theme page (the game's green by default).
 function Q.CompleteColor()
 	return Q.Color("colorDone")
 end
@@ -221,10 +221,10 @@ local function DrawNow(bar)
 	end
 end
 
--- `bar.sample` holds a settings card's bar to the theme that card shows, whenever it is drawn again.
+-- `bar.sample` holds a bar in the settings window to the look it shows (Q.Resolve), whenever it is drawn again.
 local function Draw(bar)
 	if bar.sample then
-		Q.WithTheme(bar.sample, DrawNow, bar)
+		Q.WithLook(bar.sample, DrawNow, bar)
 	else
 		DrawNow(bar)
 	end

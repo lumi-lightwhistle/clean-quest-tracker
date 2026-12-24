@@ -1,5 +1,31 @@
 # Decisions: themes, backgrounds and hover
 
+## Themes you can change (24 Dec 2026)
+This comes before what is below, where a theme still lay over the player's settings and greyed out the ones it decided.
+Asked for: themes that are "more customizable in a very user-friendly way", since with Moonglow on "I can't actually change
+the text colors anymore", and "better ways to have the background being a background". Then: "Make sure performance does not
+take a hit." Picked from pictures: **click a part of a small tracker to change it, with the backgrounds beside it.**
+
+- **A theme is a starting point.** Everything in it can be changed, each theme remembers its own changes, and all of them or any
+  one can be put back; Undo (the settings window's own) brings them back until the next change. A theme's picture shows it as
+  the player has it. How the page is laid out: `settings.md`.
+- **The first time a theme is chosen it takes over from Original** what it has no say in: the Background and the Border being
+  on or off, the sizes round them, and the colours of finished and untracked quests and of the search. From then on neither
+  changes the other.
+- **After the update a tracker looks as it did, but for what went:** the corner flourishes and the crest, and an untracked marker
+  and icon in two colours. Those share one now: the one the player had changed, or the marker's if they had changed both.
+- **Every choice goes with every theme:** the silver border and the moon icons with Original, bronze with Moonglow.
+- **Colours that belong together move together:** a changed zone colour brings its shade and the line under it along, a bar's
+  colour both its ends.
+- **Backgrounds** have None first and are tried behind the page's tracker by pointing at them. (One line of them at first; in
+  sets by theme since the page's redesign, `settings.md`.) **Strength** fades
+  the picture itself. Darkness, as before, is how dark the panel under it is, which never made a picture quieter.
+- **Gone for good:** the border's corner flourishes and crest. The border is now five pictures and a thickness. Rounded corners
+  and their size are one slider (0 is square), and untracked quests have one colour for their marker and icon.
+
+Shown and not picked: every colour open in one long list; changing colours on the tracker itself; one wall of background
+pictures; the player's quests on every one of them.
+
 ## Moonglow (22 Dec 2026)
 Playground: https://claude.ai/artifact/BfxGntji3gnYbcgap6UtCq. Asked for: a Moonglow that is subtle, after the
 experimental background of that name was too much. It had to cover every part (zones, goals, bars, icons) with the
