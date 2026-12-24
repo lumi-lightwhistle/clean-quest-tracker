@@ -634,8 +634,7 @@ local function ColourChip(chip, color)
 	chip.label:SetTextColor(color.r, color.g, color.b)
 end
 
--- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it, as on a focused untracked icon in every style but Clean) in a
--- narrow slot.
+-- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it) in a narrow slot.
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local DOT_SLOT = 10 -- the slot's width
 local DOT_SIZE = 9 -- the dot's texture; the dot itself is 7/8 of it

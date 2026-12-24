@@ -9,8 +9,7 @@ local T = Q.Tracker
 -- (glyph) are our own art (Media\PoiIcons, drawn from exact shapes by tools/poi_icons.py): the game's look, in the same
 -- 32-unit square as its art, but with every piece centred exactly (the game's own dots sit a little high). Untracked
 -- quests use the same art, desaturated and tinted with the Untracked icon colour, so their icon is the style's icon in
--- blue (Clean's centre stays black). One you focus has its style's focused look with a small blue dot, or in Clean
--- the whole focused look in blue.
+-- blue (Clean's centre stays black), and one you focus has its style's focused look in blue, glow included.
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.POI_STYLES = {
@@ -65,8 +64,8 @@ end
 local LIT = { top = RGB("f2d67c"), bottom = RGB("d0a038") }
 -- The focused dots' colour in each of our styles (their cell is white): Glyph only has the game's brown.
 local LIT_DOTS = { button = RGB("1a1005"), glyph = RGB("4a2a22") }
--- Clean's focused icon for an untracked quest, worked out from the Untracked icon colour: the centre from a paler shade
--- to a deeper one, and very dark dots of the same colour.
+-- The focused icon of an untracked quest, worked out from the Untracked icon colour: Clean's centre, from a paler shade to
+-- a deeper one, and the very dark dots of Clean and Glyph only.
 local function LitTint(color)
 	local r, g, b = color.r, color.g, color.b
 	local function Pale(value)
@@ -135,7 +134,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The untracked dot: a ring with a dot in its centre, flat, in one colour, with no dark outline. The Dot marker beside
--- a title and the corner of a focused untracked icon (in every style but Clean) are the same dot.
+-- a title and the corner of Moonglow's focused untracked icon are the same dot.
 ------------------------------------------------------------------------------------------------------------------------
 function T.NewDot(parent, layer, sublevel)
 	local dot = parent:CreateTexture(nil, layer, nil, sublevel)
@@ -157,7 +156,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local Art = {}
 
--- The Moonglow theme's icon (see MOON). An untracked quest's is greyed and tinted like any other style's.
+-- The Moonglow theme's icon (see MOON). An untracked quest's is greyed and tinted like any
+-- other style's, unless it is focused: the full moon stays silver.
 local function DrawMoon(art, state, size, tint)
 	local focused = state.focused
 	art.base:SetShown(focused)
@@ -166,7 +166,6 @@ local function DrawMoon(art, state, size, tint)
 		Cell(art.base, MOON.full, size * MOON.fullSize, MOON.file)
 		Tint(art.base)
 	end
-	art.glyph:Show()
 	if state.complete then
 		Cell(art.glyph, CELLS.turnIn, size * (focused and MOON.onMoon or MOON.turnInSize))
 	elseif focused then
@@ -184,24 +183,23 @@ local function DrawMoon(art, state, size, tint)
 	art.glow:SetVertexColor(halo.r, halo.g, halo.b, MOON.haloAlpha)
 end
 
--- `state` holds complete, focused and untracked. `size` is the button's width (its visible ring). With `cornerOnly`,
--- only the small untracked dot shows (laid over the game's own focused icon).
-function Art.Draw(art, style, state, size, cornerOnly)
+-- `state` holds complete, focused and untracked. `size` is the button's width (its visible ring).
+function Art.Draw(art, style, state, size)
 	local focused = state.focused
-	-- The blue is for untracked quests. One that is focused has the lit look instead, but in Clean the lit look is blue.
-	local tint = state.untracked and (style == "button" or not focused) and Q.Color("colorUntrackedIcon") or nil
+	-- Untracked: every piece in blue, focused or not. Only Moonglow's full moon stays silver, with the untracked dot.
+	local tint = state.untracked and not (style == "moon" and focused) and Q.Color("colorUntrackedIcon") or nil
 	local lit = tint and focused and LitTint(tint) or LIT
 
 	if style == "moon" then
 		DrawMoon(art, state, size, tint)
-		Art.Finish(art, state, size, cornerOnly, tint)
+		Art.Finish(art, state, size, tint)
 		return
 	end
 
 	-- The shape behind the glyph.
 	local base, ring = art.base, art.ring
-	base:SetShown(not cornerOnly and style ~= "glyph")
-	ring:SetShown(not cornerOnly and style == "button")
+	base:SetShown(style ~= "glyph")
+	ring:SetShown(style == "button")
 	if style == "game" then
 		Atlas(base, focused and ATLAS.discFocused or ATLAS.disc, size * ART_SCALE)
 		Tint(base, tint)
@@ -221,7 +219,6 @@ function Art.Draw(art, style, state, size, cornerOnly)
 	-- The glyph: dots in progress, a "?" when finished; dark dots when focused, on the lit shape (or, for Glyph only,
 	-- on the glow), as the game's own focused icon has them.
 	local glyph = art.glyph
-	glyph:SetShown(not cornerOnly)
 	local glyphKey = state.complete and "turnIn" or "dots"
 	if focused and not state.complete then
 		glyphKey = "dotsFocused"
@@ -238,20 +235,18 @@ function Art.Draw(art, style, state, size, cornerOnly)
 	end
 
 	-- Focused: the game's light behind the icon.
-	art.glow:SetShown(not cornerOnly and focused)
+	art.glow:SetShown(focused)
 	Atlas(art.glow, ATLAS.glow, size * GLOW_SCALE)
 	Tint(art.glow, tint)
-	Art.Finish(art, state, size, cornerOnly, tint)
+	Art.Finish(art, state, size, tint)
 end
 
--- What every style shares: the hover light and the untracked dot. `tint`: the icon is blue already.
-function Art.Finish(art, state, size, cornerOnly, tint)
+-- What every style shares: the hover light, and the untracked dot, which only an icon that isn't blue (`tint`) needs.
+function Art.Finish(art, state, size, tint)
 	-- Hover: the game's own highlight.
 	Atlas(art.hover, ATLAS.hover, size * ART_SCALE)
-	art.qcHoverable = not cornerOnly
 	art.hover:Hide()
 
-	-- Focused and untracked: the lit look, plus the untracked dot at the top right (not in Clean, which is all blue).
 	local corner = state.focused and state.untracked and not tint and true or false
 	art.corner:SetShown(corner)
 	if corner then
@@ -262,7 +257,7 @@ function Art.Finish(art, state, size, cornerOnly, tint)
 end
 
 function Art.SetHover(art, on)
-	art.hover:SetShown(on and art.qcHoverable and art:IsShown() and true or false)
+	art.hover:SetShown(on and art:IsShown() and true or false)
 end
 
 -- Makes an art frame on `parent`, filling it. It takes no mouse, so clicks reach whatever is under it.
@@ -370,11 +365,10 @@ function T.DressPoi(block, button)
 		focused = block.poiIsSuperTracked and true or false,
 		untracked = block.qcUntracked and true or false,
 	}
-	-- The game's own art shows for the Blizzard's original style, except on an untracked quest that isn't focused
-	-- (that one is blue).
-	local native = style == "game" and (not state.untracked or state.focused)
+	-- The game's own art shows for the Blizzard's original style, except on an untracked quest (that one is blue).
+	local native = style == "game" and not state.untracked
 	-- A tracked quest in the Blizzard's original style on a button this has never changed: nothing to do, nothing made.
-	if native and not state.untracked and not button.qcArt then
+	if native and not button.qcArt then
 		return
 	end
 	local art = Prepare(button)
@@ -382,13 +376,13 @@ function T.DressPoi(block, button)
 	if native or not button.qcNativeHidden then -- else the restyle just before this has hidden it again (Prepare)
 		SetNativeShown(button, native)
 	end
-	if native and not state.untracked then
+	if native then
 		art:Hide()
 		return
 	end
 	-- The game sizes the button's visible ring to the button's own frame (measured in game).
 	local width = button:GetWidth()
-	art:Draw(style, state, (width and width > 0) and width or POI_RING, native)
+	art:Draw(style, state, (width and width > 0) and width or POI_RING)
 	art:Show()
 	-- A redraw while the mouse is over the icon (clicking it to focus the quest redraws) keeps it lit.
 	art:SetHover(button:IsMouseOver())
