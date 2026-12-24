@@ -27,10 +27,11 @@ local ICON_SIZE = 18 -- header icons share one size and centre line
 local ICON_GAP = 5 -- space between neighbouring header icons
 local GUARD_MARGIN = 6 -- how far the click guards reach past the outer icons
 
-local host, header, scroll, content, slider, strip, grip
+local host, header, scroll, sheet, content, slider, strip, grip
 local unlockEdges = {} -- the outline shown while unlocked
 local controls = {}
 local contentHeight, questCount = 0, 0
+local reach = 0 -- how far the view goes past the list's left side (F.PlaceList)
 local sizing, moving, syncing = false, false, false
 local rolling = false -- minimising with motion: the list stays drawn while the frame rolls up
 
@@ -127,13 +128,26 @@ end
 -- Scrolling
 ------------------------------------------------------------------------------------------------------------------------
 local HEIGHT_TWEEN = "qc-host-height"
+local endsFolded = false -- the last row is a zone's heading
+local under = 0 -- how far the list goes on below the frame's foot, to a theme's border
+
+-- How far the frame goes past the last row.
+local function Foot()
+	return F.ListFoot(F.BackdropLook(), endsFolded)
+end
 
 -- How far the list can scroll. While the frame eases to a new height it counts as there already: measured on the way, a
 -- list that is going to fit would flash its scrollbar, and one that isn't would jump.
 local function ScrollRange()
 	local height = Q.Motion.Target(HEIGHT_TWEEN)
-	local view = height and height - HEADER_HEIGHT or scroll:GetHeight() or 0
-	return math.max(0, contentHeight + 8 - view)
+	local view = height and height - HEADER_HEIGHT or (scroll:GetHeight() or under) - under
+	return math.max(0, contentHeight + Foot() - view)
+end
+
+-- The room under the list when it doesn't fill the frame.
+function F.SpareRoom()
+	local height = Q.Motion.Target(HEIGHT_TWEEN) or host:GetHeight()
+	return math.max(0, height - HEADER_HEIGHT - contentHeight - Foot())
 end
 
 -- How far it is scrolled.
@@ -229,6 +243,7 @@ end
 
 local function UpdateScroll()
 	content:SetHeight(math.max(contentHeight, 1))
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight())
 	local range = ScrollRange()
 	slider:SetMinMaxValues(0, range)
 	slider:SetShown(range > 1 and not Q.db.minimized)
@@ -239,14 +254,25 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Height
 ------------------------------------------------------------------------------------------------------------------------
+-- How much of the list shows; a theme's art behind it follows.
+local function FadeList(alpha)
+	scroll:SetAlpha(alpha)
+	F.FollowList()
+end
+
+local function ShowList(shown)
+	scroll:SetShown(shown)
+	F.FollowList()
+end
+
 -- Ends a minimise roll: the list is hidden for real and the tracker catches up.
 local function FinishRoll()
 	if not rolling then
 		return
 	end
 	rolling = false
-	scroll:SetAlpha(1)
-	scroll:SetShown(not Q.db.minimized)
+	FadeList(1)
+	ShowList(not Q.db.minimized)
 	Q.Tracker.MarkChanged()
 end
 
@@ -301,7 +327,7 @@ function F.Layout()
 	elseif db.minimized then
 		height = HEADER_HEIGHT
 	elseif db.autoHeight then
-		height = math.min(HEADER_HEIGHT + contentHeight + 8, db.maxHeight)
+		height = math.min(HEADER_HEIGHT + contentHeight + Foot(), db.maxHeight)
 	else
 		height = db.maxHeight
 	end
@@ -310,14 +336,15 @@ function F.Layout()
 		height = math.min(height, top - 4)
 	end
 	SetHostHeight(math.max(HEADER_HEIGHT, height), wasShown and db.locked)
-	scroll:SetShown(not db.minimized or rolling)
+	ShowList(not db.minimized or rolling)
 	UpdateScroll()
 	F.UpdateReadout()
 	F.PaintTitle()
 end
 
-function F.SetContent(height, count)
-	contentHeight, questCount = height or 0, count or 0
+-- folded: the list ends with a zone's heading.
+function F.SetContent(height, count, folded)
+	contentHeight, questCount, endsFolded = height or 0, count or 0, folded or false
 	F.Layout()
 end
 
@@ -332,7 +359,7 @@ function F.SetMinimized(minimized)
 		rolling = true
 		Q.Motion.Tween(scroll, scroll:GetAlpha(), 0, duration, function(alpha)
 			-- A fight that begins meanwhile keeps the list there (SetHostHeight), item buttons and all, so it must be seen.
-			scroll:SetAlpha(Locked() and 1 or alpha)
+			FadeList(Locked() and 1 or alpha)
 		end)
 		F.Layout()
 		return
@@ -343,9 +370,7 @@ function F.SetMinimized(minimized)
 	Q.Tracker.MarkChanged()
 	F.Layout()
 	if not minimized then
-		Q.Motion.Tween(scroll, fromAlpha, 1, duration, function(alpha)
-			scroll:SetAlpha(alpha)
-		end)
+		Q.Motion.Tween(scroll, fromAlpha, 1, duration, FadeList)
 	end
 end
 
@@ -745,14 +770,8 @@ local function CreateHeader()
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(HEADER_HEIGHT)
+	header:SetFrameLevel(host:GetFrameLevel() + 3) -- over a theme's bands (FrameTheme.lua) and the list
 	header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-	-- A theme's line under the title, in the place of the game's artwork (PaintLook).
-	header.themeLine = header:CreateTexture(nil, "BACKGROUND")
-	header.themeLine:SetPoint("TOPLEFT", 6.5, -21.4)
-	header.themeLine:SetPoint("TOPRIGHT", -6.5, -21.4)
-	header.themeLine:SetHeight(6)
-	header.themeLine:Hide()
 
 	local art = header:CreateTexture(nil, "BACKGROUND")
 	header.art = art
@@ -903,7 +922,7 @@ local function CreateHeader()
 	ShowControls(false)
 end
 
--- Settings highlight for the parts of the frame itself: the focus mode button or the search box. Other keys clear
+-- Settings highlight for the parts of the frame itself: the focus mode button, the title or the search box. Other keys clear
 -- it. (The settings for the whole frame, its size, theme, background and border, shade nothing: they change the whole frame, which is plain
 -- to see.)
 local highlight
@@ -929,8 +948,8 @@ function F.SetHighlight(key)
 		else
 			highlight.fill:Hide()
 		end
-	elseif key == "search" then
-		local region = F.SearchRegion()
+	elseif key == "search" or key == "title" then
+		local region = key == "title" and header.title or F.SearchRegion()
 		highlight.fill:SetPoint("TOPLEFT", region, "TOPLEFT", -3, 3)
 		highlight.fill:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 3, -3)
 		highlight.fill:Show()
@@ -959,14 +978,14 @@ function F.UpdateZoneTools()
 	end
 end
 
--- The Quests title in the theme that is on. Also after each layout: on Original the title follows the text size Edit Mode
+-- The Quests title in its colour and text edge. Also after each layout: on the plain tracker the title follows the text size Edit Mode
 -- gives the game's tracker by itself, but another text edge cuts that link, so there it catches up here.
 function F.PaintTitle()
-	local title, gold = header.title, Tone("title", GOLD)
+	local title, color = header.title, Q.Color("colorHead")
 	local alpha = title:GetAlpha() -- 0 while the search box is open
 	Q.PaintEdge(title, TITLE_FONT)
 	title:SetJustifyH("CENTER")
-	title:SetTextColor(gold.r, gold.g, gold.b)
+	title:SetTextColor(color.r, color.g, color.b)
 	title:SetAlpha(alpha)
 end
 
@@ -974,16 +993,12 @@ end
 -- the unlock controls. The icons that show a state (pin, focus mode, padlock) get theirs from F.UpdateHeader after this.
 local function PaintLook()
 	local look = Q.Look()
-	local gold, edge = Tone("title", GOLD), Tone("icon", EDGE)
+	local gold, edge = Tone("fold", GOLD), Tone("icon", EDGE)
 	for _, button in ipairs(controls) do
 		button.icon:SetVertexColor(edge.r, edge.g, edge.b)
 	end
 	F.PaintTitle()
-	header.art:SetShown(not look)
-	header.themeLine:SetShown(look ~= nil)
-	if look then
-		header.themeLine:SetTexture(MEDIA .. "MoonHeaderLine")
-	end
+	header.art:SetShown(not look) -- a theme has a picture there (FrameTheme.lua)
 	-- The game's minimise button is yellow art; a theme greys and tints it.
 	for _, texture in ipairs({ header.minimize.normal, header.minimize.pushed, header.minimize:GetHighlightTexture() }) do
 		texture:SetDesaturated(look ~= nil)
@@ -993,11 +1008,11 @@ local function PaintLook()
 			texture:SetVertexColor(1, 1, 1)
 		end
 	end
-	local bar, rail = look and edge or SCROLL_THUMB, look and edge or SCROLL_RAIL
+	local bar, rail = Tone("rule", SCROLL_THUMB), Tone("rule", SCROLL_RAIL)
 	slider:GetThumbTexture():SetVertexColor(bar.r, bar.g, bar.b, look and 0.75 or 0.9)
 	slider.rail:SetColorTexture(rail.r, rail.g, rail.b, look and 0.18 or 0.25)
 	strip.line:SetColorTexture(edge.r, edge.g, edge.b, 0.8)
-	local label = Tone("title", strip.labelColor)
+	local label = Tone("fold", strip.labelColor)
 	strip.label:SetTextColor(label.r, label.g, label.b)
 	for _, texture in ipairs(unlockEdges) do
 		texture:SetColorTexture(edge.r, edge.g, edge.b, 0.7)
@@ -1246,6 +1261,26 @@ local function PlaceUnlocked(unlocked)
 	F.PlaceGrip()
 end
 
+-- Lets the list be seen `past` units further to the left, where its view would cut off the light round a focused icon. The list itself stays
+-- where it is.
+function F.PlaceList(past)
+	if math.abs(past - reach) < 0.01 then
+		return
+	end
+	if Locked() then
+		F.pending = true
+		return
+	end
+	reach = past
+	scroll:SetPoint("TOPLEFT", -reach, -HEADER_HEIGHT)
+	content:SetPoint("TOPLEFT", reach, 0)
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight())
+end
+
+function F.ListReach()
+	return reach
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Build and apply
 ------------------------------------------------------------------------------------------------------------------------
@@ -1262,7 +1297,7 @@ function F.Create()
 	host:SetSize(Q.db.width, HEADER_HEIGHT)
 	F.host = host
 
-	-- The dark panel, its corners and padding, and the bronze border (FrameBorder.lua).
+	-- The dark panel, its corners and padding, and the border (FrameBorder.lua).
 	F.CreateBackdrop(host)
 
 	CreateHeader()
@@ -1271,16 +1306,21 @@ function F.Create()
 	scroll:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT)
 	scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0) -- it clips at the scrollbar; the list itself stops the gap before it
 	scroll:SetClipsChildren(true)
+	scroll:SetFrameLevel(host:GetFrameLevel() + 2) -- over a theme's bands
 	scroll:SetScript("OnMouseWheel", function(_, delta)
 		F.Scroll(delta)
 	end)
-	content = CreateFrame("Frame", nil, scroll)
+	sheet = CreateFrame("Frame", nil, scroll)
+	content = CreateFrame("Frame", nil, sheet)
+	content:SetPoint("TOPLEFT")
 	content:SetSize(Q.db.width - SCROLLBAR_WIDTH - F.LIST_GAP, 1)
-	scroll:SetScrollChild(content)
+	sheet:SetSize(content:GetSize())
+	scroll:SetScrollChild(sheet)
 	-- Quests only flow again at a new width. The height changes on every frame while the list grows or shrinks, and then
 	-- only the scroll bar and the item buttons have to follow.
 	local listWidth
 	scroll:SetScript("OnSizeChanged", function(_, width)
+		width = width and width - reach
 		if width and width > F.LIST_GAP and (not listWidth or math.abs(width - listWidth) > 0.01) then
 			listWidth = width
 			content:SetWidth(width - F.LIST_GAP)
@@ -1294,6 +1334,7 @@ function F.Create()
 	F.content = content
 
 	slider = CreateFrame("Slider", nil, host)
+	slider:SetFrameLevel(host:GetFrameLevel() + 3)
 	slider:SetOrientation("VERTICAL")
 	slider:SetWidth(SCROLLBAR_WIDTH)
 	slider:SetPoint("TOPRIGHT", 0, -HEADER_HEIGHT - 4)
@@ -1322,6 +1363,7 @@ function F.Create()
 	slider:Hide()
 
 	CreateUnlockControls()
+	F.CreateTheme(host, header, scroll)
 	-- For the controller set-up (FrameGamepad.lua), which says which of these the gamepad cursor can reach.
 	F.parts = { header = header, strip = strip, grip = grip }
 	host:SetScript("OnSizeChanged", function()
@@ -1350,6 +1392,12 @@ end
 local function PaintPanel(unlocked)
 	local darkness = F.Darkness()
 	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
+	-- In a theme the list is cut off at the border, as the bands behind it are.
+	local reach = F.ThemeUnder(F.BackdropLook())
+	if reach ~= under then
+		under = reach
+		scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -under)
+	end
 end
 
 -- Draws only the background and the border again, for a slider of theirs being dragged: that is all it changes, and it

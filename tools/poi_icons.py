@@ -9,15 +9,20 @@ averaged down, so edges are smooth and every piece is centred on the same point 
   game's quest icon art fills (2 texels a unit; the button's visible ring is 20 units, 40 texels), centred on (32, 32):
   1. the gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
   2. the three dots, gold with a dark outline, like the game's;
-  3. the three dots of a focused icon, dark brown with no outline (they sit on the lit cream);
+  3. the three dots of a focused icon, flat white with no outline: the add-on gives them each style's dark colour
+     (LIT, GLYPH_DOTS and LitTint in TrackerIcons.lua);
   4. the "?", traced from the game's own and gold with a dark outline.
   Glyphs leave even space inside the ring (inside the gold 33.6 texels across, 31.2 inside its dark line; the dots 27.8 wide, the "?" 25 tall).
   Glyph only draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
-  Coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's own art.
+  The others are coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's
+  own art.
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
-  centre (cream when focused), shaded by the add-on.
-- PoiDot: the untracked dot (the Dot marker, and the corner of a focused untracked icon): a ring with a dot in its
-  centre, flat white, 24x24.
+  centre (its theme's fill, or blue, when focused), shaded by the add-on.
+- PoiSun: Thunder Bluff's own two styles, in eight more such cells. Sun glyph only: the three dots in mint, which are all of it
+  until a quest is focused; then a blue-green ring with the eight points of a sun, the white middle under that ring, shaded
+  by the add-on, and white dots as big as the mint ones. Sun clean: smaller mint dots (Clean's size), a ring as big as
+  Clean's, that ring with the points, for a focused quest, and its middle. Their "?", and Sun clean's focused dots, are PoiIcons'.
+- PoiDot: the untracked dot (the Dot marker): a ring with a dot in its centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
 - PoiEye: the Eye button marker's crossed-out eye, white with a dark outline.
 With a preview folder, enlarged PNG copies (on grey) are written there too."""
@@ -40,7 +45,7 @@ def hexrgb(h):
 
 OUTLINE = hexrgb("1b0906")  # the game's glyph outline
 GOLD_TOP, GOLD_BOTTOM = hexrgb("ffe36a"), hexrgb("e0a417")  # the game's dots and "?", light at the top
-LIT_DOT = hexrgb("4a2a22")  # the focused icon's dark dots
+LIT_DOT = hexrgb("ffffff")  # the focused icon's dots, coloured by the add-on
 RING_LIGHT, RING_DARK = hexrgb("f3d77a"), hexrgb("9a7322")  # the minimap rings' gold, lit from the top left
 
 
@@ -66,13 +71,13 @@ def compose(layers):
     """Layers of (coverage, colour: one or per sample), bottom first, each painted over the last. Returns rgba texels
     with straight alpha (the colour is coverage-weighted, so edges don't darken or lighten)."""
     n = layers[0][0].shape[0]
-    rgb = np.zeros((n, n, 3))
+    rgb = np.zeros((n, n, 3))  # times alpha
     alpha = np.zeros((n, n))
     for cover, colour in layers:
         colour = np.broadcast_to(colour, (n, n, 3))
         rgb = rgb * (1 - cover[..., None]) + colour * cover[..., None]
         alpha = alpha * (1 - cover) + cover
-    premul = down(rgb * alpha[..., None])
+    premul = down(rgb)
     a = down(alpha)
     out = np.where(a[..., None] > 0, premul / np.maximum(a, 1e-9)[..., None], 0)
     return np.concatenate([out, a[..., None]], axis=2)
@@ -174,6 +179,67 @@ def question():
     return compose([((d <= Q_LINE).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
 
 
+# Thunder Bluff's Sun: its line is the theme's darkest blue-green, a little see-through.
+SUN_LINE = hexrgb("05292d")
+MINT_TOP, MINT_BOTTOM = hexrgb("e2fff0"), hexrgb("7fdcbc")  # the dots
+RAY_TOP, RAY_BOTTOM = hexrgb("f0f7c4"), hexrgb("9adf9c")  # the points
+SUN_RING_LIGHT, SUN_RING_DARK = hexrgb("dff6ea"), hexrgb("3f9088")
+SUN_DOTS = 12.2, 4.7  # Sun glyph only's dots: from one centre to the next, and their radius
+SUN_OUT, SUN_BAND = 23.8, 2.3  # its ring, round those dots: how far out it goes, and its band. Sun clean's is as big as Clean's
+SUN_POINTS = (4.6, 3.9)  # half the width of a straight point and of a slanting one, at the foot
+
+
+def sd_dots(x, y, step, r):
+    return np.minimum.reduce([np.hypot(x - C - i * step, y - C) - r for i in (-1, 0, 1)])
+
+
+def sd_point(x, y, angle, foot, tip, half):
+    """Distance to a triangle that points out from the cell's centre: `half` its width at the foot."""
+    c, s = math.cos(angle), math.sin(angle)
+    across, out = np.abs((x - C) * c + (y - C) * s), (x - C) * s - (y - C) * c
+    return np.maximum(foot - out, (across * (tip - foot) - (tip - out) * half) / math.hypot(tip - foot, half))
+
+
+def lined(d, colour, line, strength=0.92):
+    """The shape `d` with a dark line round it."""
+    return compose([((d <= line) * strength, SUN_LINE), ((d <= 0).astype(float), colour)])
+
+
+def points(x, y, foot, straight, slanting, shade):
+    """The eight points as a layer: from `foot` out, `straight` and `slanting` long, shaded from `shade` up to `shade` down."""
+    d = np.minimum.reduce([sd_point(x, y, i * math.pi / 4, foot, foot + (straight, slanting)[i % 2], SUN_POINTS[i % 2])
+                           for i in range(8)]) - 0.35  # a little round at the tips
+    return d, vertical(y, RAY_TOP, RAY_BOTTOM, C - shade, C + shade)
+
+
+def sun_ring(x, y, out=RING_OUT, band=RING_GOLD):
+    """A ring as layers."""
+    d = np.hypot(x - C, y - C)
+    outer, inner = out - RING_LINE, out - RING_LINE - band
+    dark = ((d <= out) & (d >= inner - RING_LINE)) * 0.95
+    t = np.clip(((x - C) + (y - C)) / (2 * out) + 0.5, 0, 1)[..., None]  # lit from the top left
+    return [(dark, SUN_LINE), (((d <= outer) & (d >= inner)).astype(float), SUN_RING_LIGHT * (1 - t) + SUN_RING_DARK * t)]
+
+
+def sun():
+    x, y = grid()
+    middle = lambda out, band: lined(np.hypot(x - C, y - C) - (out - RING_LINE - band / 2 + 0.8), np.ones(3), 1.5)  # under its ring
+
+    def shining(foot, straight, slanting, *size):
+        d, colour = points(x, y, foot, straight, slanting, 30)
+        return compose([((d <= 1.3) * 0.85, SUN_LINE), ((d <= 0).astype(float), colour)] + sun_ring(x, y, *size))
+    return np.concatenate([
+        lined(sd_dots(x, y, *SUN_DOTS), vertical(y, MINT_TOP, MINT_BOTTOM, C - 5, C + 5), 1.7),
+        shining(24.1, 6.7, 5.3, SUN_OUT, SUN_BAND),
+        middle(SUN_OUT, SUN_BAND),
+        compose([((sd_dots(x, y, *SUN_DOTS) <= 0).astype(float), np.ones(3))]),
+        lined(sd_dots(x, y, DOT_STEP, DOT_R), vertical(y, MINT_TOP, MINT_BOTTOM, C - 4, C + 4), 1.4),
+        compose(sun_ring(x, y)),
+        shining(22.6, 7.2, 5.4),
+        middle(RING_OUT, RING_GOLD),
+    ], axis=1)
+
+
 def white_disc(r, n=CELL):
     """A white disc of radius `r` texels, centred in an `n`-texel square."""
     x, y = grid(n)
@@ -241,6 +307,7 @@ def textures():
     return {
         "PoiIcons": np.concatenate([ring(), dots(False), dots(True), question()], axis=1),
         "PoiDiscFill": white_disc(FILL_R),
+        "PoiSun": sun(),
         "PoiDot": ring_dot(),
         "PoiPill": pill(),
         "PoiPillHole": pill_hole(),

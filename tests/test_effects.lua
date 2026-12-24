@@ -1,0 +1,376 @@
+-- A theme's effects: which is on (Core/Effects.lua), what draws them (UI/FrameEffects.lua) and what plays on a quest you focus
+-- (UI/FrameFocus.lua). How they look is for the eye; here: they run at any moment, use their pictures again, and leave nothing behind.
+local check = TEST.check
+local Q, T = TEST.Q, TEST.T
+local F, db = Q.Frame, Q.db
+local savedThemes, savedTheme, savedSpeed = db.themes, Q.ThemeKey(), db.animSpeed
+db.themes = {}
+
+------------------------------------------------------------------------------------------------------------------------
+-- Which one is on
+------------------------------------------------------------------------------------------------------------------------
+local function Names(list, theme)
+	local names = {}
+	for _, effect in ipairs(Q.EffectsOf(list, theme)) do
+		names[#names + 1] = effect.key
+	end
+	return table.concat(names, " ")
+end
+Q.SetTheme("original")
+check("E1 the plain tracker has no effects, whatever is saved", Q.Effect() == nil and Q.FocusEffect() == nil and Q.defaults.effect == "none"
+	and Q.defaults.focusEffect == "none")
+check("E1b each theme has its own, and three on a focused quest are for both",
+	Names(Q.EFFECTS, "adventurer") == "coast compass gryphon spyglass undiscovered"
+	and Names(Q.EFFECTS, "thunder") == "windmill kite kodo grass pipe thunder"
+	and Names(Q.FOCUS_EFFECTS, "adventurer") == "coin ink written pin ping level seal"
+	and Names(Q.FOCUS_EFFECTS, "thunder") == "wolf lightning drum feather sun ping level seal",
+	table.concat({ Names(Q.EFFECTS, "adventurer"), Names(Q.EFFECTS, "thunder"), Names(Q.FOCUS_EFFECTS, "adventurer"), Names(Q.FOCUS_EFFECTS, "thunder") }, "; "))
+Q.SetTheme("thunder")
+local start = Q.Effect().key .. " " .. Q.FocusEffect().key
+Q.SetTheme("adventurer")
+check("E1c what a theme starts with", start == "windmill wolf" and Q.Effect().key .. " " .. Q.FocusEffect().key == "coast coin", start)
+Q.SetTheme("thunder")
+Q.Set("effect", "grass")
+local _, behind = Q.Effect()
+Q.Set("effectPlace", "front")
+local _, front, over = Q.Effect()
+Q.Set("effect", "windmill")
+local _, _, under = Q.Effect()
+Q.SetTheme("adventurer")
+check("E2 in front of the words it is as strong as behind them, and only those made for it go there", behind == 1 and front == 1 and over == true
+	and under == false, behind .. " " .. front)
+Q.Set("effect", "windmill")
+Q.Set("focusEffect", "wolf")
+check("E2b another theme's effect is none", Q.Effect() == nil and Q.FocusEffect() == nil)
+db.themes = {}
+
+------------------------------------------------------------------------------------------------------------------------
+-- The drawing: a list of 313 by 370 units, on frames that know where they are and pictures that remember what they were told
+------------------------------------------------------------------------------------------------------------------------
+local WIDE, TALL, LEFT, TOP = 313, 370, 100, 500
+local savedCreate = CreateFrame
+local pictures, odd = {}, {}
+local function Number(x)
+	return type(x) == "number" and x == x and math.abs(x) < 1e5
+end
+local function Picture(frame)
+	local picture = savedCreate("Texture")
+	picture._shown = true
+	function picture:SetVertexOffset(corner, x, y)
+		odd[#odd + 1] = not (corner >= 1 and corner <= 4 and Number(x) and Number(y)) and tostring(x) .. " " .. tostring(y) or nil
+	end
+	function picture:SetAlpha(alpha)
+		self.alpha = alpha
+		odd[#odd + 1] = not (Number(alpha) and alpha >= 0 and alpha <= 1) and "alpha " .. tostring(alpha) or nil
+	end
+	function picture:SetVertexColor(_, _, _, alpha) self.paint = alpha end
+	picture.frame = frame
+	pictures[#pictures + 1] = picture
+	return picture
+end
+local function Place(frame, top, foot)
+	function frame:GetSize() return WIDE, top - foot end
+	function frame:GetWidth() return WIDE end
+	function frame:GetHeight() return top - foot end
+	function frame:GetLeft() return LEFT end
+	function frame:GetTop() return top end
+	function frame:GetBottom() return foot end
+	function frame:GetEffectiveScale() return 1 end
+	function frame:GetFrameLevel() return 1 end
+	function frame:GetAlpha() return 1 end
+	function frame:CreateTexture() return Picture(self) end
+	return frame
+end
+function CreateFrame(kind, _, parent)
+	local frame = Place(savedCreate(kind), TOP, TOP - TALL)
+	frame.on = parent
+	return frame
+end
+-- How many pictures show, on frames that do.
+local function Seen()
+	local count = 0
+	for _, picture in ipairs(pictures) do
+		local frame = picture._shown and picture.frame
+		while frame and frame._shown do
+			frame = rawget(frame, "on")
+			count = count + (frame and 0 or 1)
+		end
+	end
+	return count
+end
+
+local art
+local wanting, extra = {}, {}
+for _, effect in ipairs(Q.EFFECTS) do
+	wanting[#wanting + 1] = not F.EFFECTS[effect.key] and effect.key or nil
+	art = effect
+end
+for _, effect in ipairs(Q.FOCUS_EFFECTS) do
+	wanting[#wanting + 1] = not F.FOCUS_EFFECTS[effect.key] and effect.key or nil
+end
+for list, drawn in pairs({ [Q.EFFECTS] = F.EFFECTS, [Q.FOCUS_EFFECTS] = F.FOCUS_EFFECTS }) do
+	local listed = {}
+	for _, effect in ipairs(list) do
+		listed[effect.key] = true
+	end
+	for key in pairs(drawn) do
+		extra[#extra + 1] = not listed[key] and key or nil
+	end
+end
+check("E3 every effect on the lists can be drawn, and no other", art and #wanting == 0 and #extra == 0, table.concat(wanting, " ") .. "; " .. table.concat(extra, " "))
+
+-- Eastern Plaguelands, whose map is all one picture here.
+local savedMap = C_Map
+C_Map = setmetatable({
+	GetMapArtLayers = function()
+		return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } }
+	end,
+	GetMapArtLayerTextures = function()
+		return { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }
+	end,
+}, { __index = savedMap })
+local HERE = "zone:139"
+local bed = CreateFrame("Frame")
+bed.zone, bed.heading, bed.drew = { name = HERE, here = true }, 24, HERE
+local mapless
+local list = { beds = { bed }, HideMap = function(_, hidden) mapless = hidden end }
+local report = {}
+for _, effect in ipairs(Q.EFFECTS) do
+	pictures = {}
+	Q.SetTheme(effect.theme)
+	local stage = F.NewStage(CreateFrame("Frame"), CreateFrame("Frame"), 12)
+	stage:Set(effect, 1, false, false, 8)
+	if stage:NeedsBed() then
+		stage:TieTo((stage:Ground(list)))
+		if (mapless == bed) ~= (effect.key == "undiscovered") then
+			report[#report + 1] = effect.key .. " has the zone's map wrong"
+		end
+	end
+	stage:Show(stage.kind.still)
+	if Seen() == 0 then
+		report[#report + 1] = effect.key .. " shows nothing"
+	end
+	-- Two minutes of it, twice: the second time it needs no picture that it hasn't got.
+	local made
+	for _ = 1, 2 do
+		made = #pictures
+		stage.time = 0
+		for _ = 1, 600 do
+			stage:Step(0.2, 1)
+		end
+	end
+	if #pictures ~= made or made > 150 then
+		report[#report + 1] = ("%s: %d pictures, then %d"):format(effect.key, made, #pictures)
+	end
+	for _, picture in ipairs(pictures) do
+		if #(rawget(picture, "_masks") or {}) > 3 then
+			report[#report + 1] = effect.key .. " has more masks on a picture than the game takes"
+			break
+		end
+	end
+	stage:Set(nil)
+	if Seen() > 0 then
+		report[#report + 1] = effect.key .. " leaves " .. Seen() .. " behind"
+	end
+end
+check("E4 every effect on the list draws at any moment, uses its pictures again, and is gone when it is turned off", #report == 0 and #odd == 0,
+	table.concat(report, "; ") .. " " .. table.concat(odd, " ", 1, math.min(#odd, 5)))
+
+-- From one frame of a film to the next it stays as solid as in either: it flickers when what is behind it comes through halfway.
+local film = { file = "FxKodo", across = 7, count = 30, w = 0.14, h = 0.09, top = 0 }
+local least, most = 1, 0
+for _, light in ipairs({ false, true }) do
+	for step = 0, 20 do
+		pictures = {}
+		local canvas = F.NewCanvas(CreateFrame("Frame"))
+		canvas:Begin(0.9)
+		canvas:Film(1, film, 3 + step / 20, 50, 50, 100, 80, nil, { 1, 1, 1 }, 0.8, light)
+		canvas:End()
+		local all = 0
+		for _, picture in ipairs(pictures) do
+			all = light and all + picture.paint or all + picture.paint * (1 - all)
+		end
+		least, most = math.min(least, all), math.max(most, all)
+	end
+end
+check("E4b a film is as solid between two of its frames as in one", least > 0.71 and most < 0.73, least .. " " .. most)
+
+-- One effect after the other on the same list, as in the settings: nothing of the last one shows with the next.
+Q.SetTheme("adventurer")
+pictures, report = {}, {}
+local shared, alone = F.NewStage(CreateFrame("Frame"), CreateFrame("Frame"), 12), {}
+local function Shown(stage, effect)
+	stage:Set(effect, 1, false, false, 8)
+	if stage:NeedsBed() then
+		stage:TieTo((stage:Ground(list)))
+	end
+	stage:Show(stage.kind.still)
+	return Seen()
+end
+for _, effect in ipairs(Q.EffectsOf(Q.EFFECTS, "adventurer")) do
+	pictures = {}
+	alone[effect.key] = Shown(F.NewStage(CreateFrame("Frame"), CreateFrame("Frame"), 12), effect)
+end
+pictures = {}
+for _ = 1, 2 do
+	for _, effect in ipairs(Q.EffectsOf(Q.EFFECTS, "adventurer")) do
+		local seen = Shown(shared, effect)
+		if seen ~= alone[effect.key] then
+			report[#report + 1] = ("%s: %d, alone %d"):format(effect.key, seen, alone[effect.key])
+		end
+	end
+end
+check("E4c an effect that follows another shows only its own", #report == 0, table.concat(report, "; "))
+
+-- Any one after any other, inside a border, with nothing round the list and with square corners. A texture that is used again keeps the
+-- masks it has, and takes three (tests/wow.lua): too many stop what was being drawn, and the settings page with it.
+pictures, report = {}, {}
+local looks = { { false, 8 }, { true, 0 }, { false, 0 } }
+for _, look in ipairs(looks) do
+	for _, before in ipairs(Q.EFFECTS) do
+		for _, effect in ipairs(Q.EFFECTS) do
+			for _, one in ipairs({ before, effect }) do
+				local fine, why = pcall(function()
+					shared:Set(one, 1, one.front, look[1], look[2])
+					if shared:NeedsBed() then
+						shared:TieTo((shared:Ground(list)))
+					end
+					shared:Show(F.EFFECTS[one.key].still)
+				end)
+				if not fine then
+					report[#report + 1] = ("%s after %s: %s"):format(one.key, before.key, why)
+				end
+			end
+		end
+	end
+end
+check("E4d any effect can follow any other", #report == 0, #report .. " " .. (report[1] or ""))
+
+------------------------------------------------------------------------------------------------------------------------
+-- On a quest you focus, on the tracker itself: rows with a title, a goal and an icon
+------------------------------------------------------------------------------------------------------------------------
+local savedPoi, savedBorrow, savedCombat = T.DrawPoi, T.BorrowPoi, InCombatLockdown
+local fighting = false
+T.DrawPoi = function() end
+T.BorrowPoi = function(button, borrowed) button.borrowed = borrowed end
+function InCombatLockdown() return fighting end
+local function Row(id, top)
+	local block = Place(savedCreate("Frame"), top, top - 60)
+	local function Text(words, y)
+		local text = Place(savedCreate("FontString"), y, y - 14)
+		text.points = { "TOPLEFT", block, "TOPLEFT", 28, 0 }
+		function text:GetText() return words end
+		function text:GetStringWidth() return 120 end
+		function text:GetNumPoints() return 1 end
+		function text:GetNumLines() return 1 end
+		function text:GetPoint() return unpack(self.points) end
+		function text:SetPoint(...) self.points, self.moved = { ... }, true end
+		function text:SetAlphaGradient(from, length) self.gradient = from .. " " .. length end
+		return text
+	end
+	block.id, block.HeaderText = id, Text("[57] Skeletal Fragments", top)
+	local goal = savedCreate("Frame")
+	goal.Text = Text("9/15 Skeletal Fragments", top - 18)
+	block.usedLines = { [1] = goal }
+	block.poiButton = Place(savedCreate("Button"), top, top - 15)
+	function block.poiButton:GetCenter() return LEFT + 15, top - 7 end
+	function block.poiButton:GetWidth() return 15 end
+	return block
+end
+local host, field = CreateFrame("Frame"), CreateFrame("Frame")
+local rows = { [1] = Row(1, TOP - 40), [2] = Row(2, TOP - 110) }
+local function Focus(id)
+	F.NoteFocus(host, field, list, id, rows[id], false, 8)
+	local focus = F.FocusPlayer()
+	return focus ~= nil and focus:Playing()
+end
+db.animSpeed = "smooth"
+Q.SetTheme("adventurer")
+F.ForgetFocus()
+WOW.now = WOW.now + 100
+local first = Focus(1)
+local early = Focus(2)
+WOW.now = WOW.now + 10
+local same, plays = Focus(2), Focus(1)
+local focus, clock = F.FocusPlayer()
+check("E5 it plays on a quest that has just been focused, not on the one that was as you came", not first and not early and not same and plays
+	and focus.target.row == rows[1])
+fighting = true
+local combat = Focus(2)
+fighting = false
+db.animSpeed = "off"
+local still = Focus(1)
+db.animSpeed = "smooth"
+check("E5b not in combat, and not with animations off", not combat and not still)
+Focus(2)
+WOW.Fire("PLAYER_REGEN_DISABLED")
+check("E5c and combat ends it", not focus:Playing() and not clock:IsShown())
+
+report, pictures = {}, {}
+for _, effect in ipairs(Q.FOCUS_EFFECTS) do
+	Q.SetTheme(effect.theme or "thunder")
+	Q.Set("focusEffect", effect.key)
+	F.ForgetFocus()
+	Focus(1)
+	WOW.now = WOW.now + 10
+	if not Focus(2) then
+		report[#report + 1] = effect.key .. " doesn't play"
+	end
+	local row, steps, most = rows[2], 0, 0
+	local kind = F.FOCUS_EFFECTS[effect.key]
+	local borrowed = row.poiButton.borrowed
+	while focus:Playing() and steps < 1000 do
+		clock:GetScript("OnUpdate")(clock, 1 / 60)
+		steps, most = steps + 1, math.max(most, Seen())
+	end
+	local title = row.HeaderText
+	if title.moved then
+		report[#report + 1] = effect.key .. " moves the words"
+	end
+	if most == 0 or math.abs(steps / 60 - kind.length) > 0.05 then
+		report[#report + 1] = ("%s: %d pictures, %.2f seconds"):format(effect.key, most, steps / 60)
+	end
+	if (borrowed or false) ~= (kind.icon or false) or row.poiButton.borrowed or title.points[5] ~= 0 or (title.gradient or "1024 30") ~= "1024 30"
+		or (row.usedLines[1].Text.gradient or "1024 30") ~= "1024 30" or Seen() > 0 or clock:IsShown() then
+		report[#report + 1] = effect.key .. " leaves something behind"
+	end
+end
+check("E6 each plays to its end without moving the words, and then the icon and the words are as they were", #report == 0 and #odd == 0,
+	table.concat(report, "; ") .. " " .. table.concat(odd, " ", 1, math.min(#odd, 5)))
+
+-- The buttons at the right of a row (its item, or another add-on's) keep their place: what lands by the words lands before them.
+local button, hidden = Place(savedCreate("Button"), TOP - 110, TOP - 130), Place(savedCreate("Button"), TOP - 110, TOP - 130)
+function button:GetLeft() return LEFT + 230 end
+function hidden:GetLeft() return LEFT + 170 end
+hidden:Hide()
+local function Reach(key, file)
+	Q.Set("focusEffect", key)
+	F.ForgetFocus()
+	Focus(1)
+	WOW.now = WOW.now + 10
+	Focus(2)
+	focus:Show(1.5)
+	local reach = 0
+	for _, canvas in ipairs({ focus.under, focus.over }) do
+		for _, pool in pairs(canvas.files[file] or {}) do
+			for index = 1, pool.shown do
+				reach = math.max(reach, pool[index].at[3])
+			end
+		end
+	end
+	return reach
+end
+Q.SetTheme("adventurer")
+local pinBefore = Reach("pin", "FxPin")
+rows[2].GetChildren = function() return rows[2].poiButton, hidden, button end
+local pin, seal = Reach("pin", "FxPin"), Reach("seal", "Quest-Alliance-WaxSeal")
+rows[2].GetChildren = nil
+check("E6c what lands by the words lands before the buttons on the row", pinBefore > 230 and pin > 120 and pin <= 230 and seal > 120 and seal <= 230,
+	("%.0f %.0f %.0f"):format(pinBefore, pin, seal))
+Q.Set("focusEffect", "none")
+check("E6b with None nothing plays", not Focus(1))
+
+F.ForgetFocus()
+CreateFrame, C_Map, T.DrawPoi, T.BorrowPoi, InCombatLockdown = savedCreate, savedMap, savedPoi, savedBorrow, savedCombat
+db.themes, db.animSpeed = savedThemes, savedSpeed
+Q.SetTheme(savedTheme)

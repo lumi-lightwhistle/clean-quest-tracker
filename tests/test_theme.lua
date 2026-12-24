@@ -17,7 +17,7 @@ local saved, savedThemes = { theme = db.theme, questHover = db.questHover, fontS
 for _, key in ipairs(LOOK) do
 	saved[key] = db[key]
 end
--- Nothing changed in any theme, and Original on.
+-- Nothing changed in any theme, and none on.
 local function Fresh()
 	db.themes = {}
 	for _, key in ipairs(LOOK) do
@@ -34,7 +34,7 @@ local function Same(color, hex)
 	return Hex(color) == hex
 end
 
--- What makes up a theme on the settings' Theme page.
+-- What makes up a theme on the settings' Look page.
 local function Things()
 	local keys = {}
 	for _, page in ipairs(Q.Options.PAGES) do
@@ -60,101 +60,114 @@ local function Changes(add, theme)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Original
+-- The plain tracker
 ------------------------------------------------------------------------------------------------------------------------
-check("M1 a new player starts on Original", Q.defaults.theme == "original" and Q.THEMES[1].key == "original")
+check("M1 a new player has no theme on", Q.defaults.theme == "original" and Q.THEMES[1].key == "original" and Q.Look() == nil)
 Q.Set("colorZone", "abcdef")
-check("M2 Original draws the player's own settings", Q.Look() == nil and Same(Q.Color("colorZone"), "abcdef")
+check("M2 the plain tracker draws the player's own settings", Q.Look() == nil and Same(Q.Color("colorZone"), "abcdef")
 	and db.colorZone == "abcdef" and Q.TextEdge() == nil and Q.OpacityKey() == "opacity" and not Q.HasThemeColor("zoneShade"))
 check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background backgroundSpeed backgroundStrength "
-	.. "boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorObjective colorSearch colorTitle "
-	.. "colorUntracked colorZone cornerSize difficulty opacity padding pictureOpacity poiStyle textEdge", table.concat(LOOK, " "))
+	.. "boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorSearch colorTitle "
+	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect headMap opacity padding pictureOpacity poiStyle questMap textEdge titlePicture", table.concat(LOOK, " "))
 local wrong = {}
 for _, key in ipairs(LOOK) do
 	wrong[#wrong + 1] = Q.defaults[key] == nil and key or nil
 end
 check("M3b each has a default", #wrong == 0, table.concat(wrong, " "))
-check("M4 Original leaves a goal's words alone", T.MarkGoal("7/10 Crystals") == "7/10 Crystals")
+check("M4 the plain tracker leaves a goal's words alone", T.MarkGoal("7/10 Crystals") == "7/10 Crystals")
 
 ------------------------------------------------------------------------------------------------------------------------
--- Moonglow, and changing it
+-- A theme, and changing it
 ------------------------------------------------------------------------------------------------------------------------
-Q.SetAll({ colorDone = "123456", colorObjective = "654321", backdrop = true, borderWeight = "heavy", cornerSize = 4, difficulty = false })
-Q.SetTheme("moonglow")
-check("M5 Moonglow starts from its own colours, and Original's stay saved", Same(Q.Color("colorZone"), "f1f5ff")
-	and Same(Q.Color("colorObjective"), "b9c3da") and Q.Get("poiStyle") == "moon" and Q.Get("borderFinish") == "silver"
-	and db.colorZone == "abcdef" and db.colorObjective == "654321" and db.poiStyle == "game")
-check("M6 what it has no say in, it takes over from Original", Same(Q.Color("colorDone"), "123456") and Q.Get("backdrop") == true
-	and Q.Get("border") == false and Q.Get("borderWeight") == "heavy" and Q.Get("cornerSize") == 4 and Q.Get("difficulty") == false)
-Q.SetAll({ colorDone = "00ff00", border = true })
+Q.SetAll({ colorDone = "123456", colorObjective = "654321", border = false, borderWeight = "heavy", cornerSize = 4, difficulty = false })
+Q.SetTheme("adventurer")
+check("M5 a theme starts from its own look, and the plain tracker's stays saved", Same(Q.Color("colorZone"), "ffd100")
+	and Same(Q.Color("colorObjective"), "cccccc") and Q.Get("poiStyle") == "button" and Q.Get("borderFinish") == "polished"
+	and Q.Get("border") == true and Q.Get("borderWeight") == "standard" and Q.Get("cornerSize") == 10 and Q.Get("difficulty") == true
+	and db.colorZone == "abcdef" and db.colorObjective == "654321" and db.poiStyle == "game" and db.border == false
+	and db.borderWeight == "heavy" and db.cornerSize == 4 and db.difficulty == false)
+check("M6 what it has no say in, it takes over from the plain tracker", Same(Q.Color("colorDone"), "123456"))
+Q.SetAll({ colorDone = "00ff00", border = false })
 local kept = db.colorDone .. " " .. tostring(db.border)
 Q.SetTheme("original")
-Q.SetAll({ backdrop = false, cornerSize = 8 })
-Q.SetTheme("moonglow")
-check("M6b only the first time: from then on neither changes the other", kept == "123456 false" and Q.Get("backdrop") == true
-	and Q.Get("cornerSize") == 4 and Same(Q.Color("colorDone"), "00ff00") and Q.Get("border") == true, kept)
-check("M7 its background uses the darkness of the pictures", Q.OpacityKey() == "pictureOpacity" and Q.defaults.pictureOpacity == 0.84)
+Q.SetAll({ colorDone = "0000ff", colorUntracked = "0000ff" })
+Q.SetTheme("adventurer")
+check("M6b only the first time: from then on neither changes the other", kept == "123456 false" and Same(Q.Color("colorDone"), "00ff00")
+	and Same(Q.Color("colorUntracked"), Q.defaults.colorUntracked) and Q.Get("border") == false, kept)
+check("M7 its background uses the darkness of the pictures", Q.OpacityKey() == "pictureOpacity" and Q.Get("pictureOpacity") == 0.86)
+Q.SetTheme("thunder")
+check("M7b the other one has its own", Same(Q.Color("colorZone"), "fff7d9") and Q.Get("borderFinish") == "bluff" and Q.Get("border") == true
+	and Q.Background().key == "plains" and Same(Q.Color("colorDone"), "0000ff"))
 
 Fresh()
 Q.Set("colorZone", "abcdef")
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 Q.Set("colorZone", "ff8800")
 local seen = { Hex(Q.Color("colorZone")), db.colorZone }
 Q.SetTheme("original")
 seen[3] = Hex(Q.Color("colorZone"))
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 seen[4] = Hex(Q.Color("colorZone"))
 check("M8 every colour can be changed, and each theme remembers its own", table.concat(seen, " ") == "ff8800 abcdef abcdef ff8800",
 	table.concat(seen, " "))
 Q.Set("fontSize", 15)
 check("M8b other settings are the same in every theme", db.fontSize == 15 and Q.Get("fontSize") == 15)
 Q.Set("fontSize", saved.fontSize)
-Q.Set("colorZone", "f1f5ff")
-check("M8c choosing the theme's own is no change", next(db.themes.moonglow.changes) == nil and Changes(Q, "moonglow") == 0
-	and Q.Own("colorZone") == "f1f5ff")
+Q.Set("colorZone", "ffd100")
+check("M8c choosing the theme's own is no change", next(db.themes.adventurer.changes) == nil and Changes(Q, "adventurer") == 0
+	and Q.Own("colorZone") == "ffd100")
 
 -- Everything a theme says can be read: Q.Color falls back quietly for a colour it can't.
-local colours, wrong = 0, {}
-for name, hex in pairs(Q.Look().colors) do
-	colours = colours + 1
-	wrong[#wrong + 1] = not Same(Q.Color(name), hex) and name or nil
-end
-for _, name in ipairs({ "zoneShade", "zoneLine", "goalCount", "goalDone", "badgeNumber", "title", "icon", "iconLit", "rule",
-	"barStart", "barTip", "barTrack", "strip", "hoverLight", "hoverBright", "difficulty0", "difficulty1", "difficulty2",
-	"difficulty3", "difficulty4" }) do
-	wrong[#wrong + 1] = not Q.HasThemeColor(name) and name or nil
-end
-check("M9 every colour a theme draws with is there and can be read", colours == 20 and #wrong == 0,
-	colours .. " colours, wrong: " .. table.concat(wrong, ", "))
-wrong = {}
-for key, value in pairs(Q.Look().starts) do
-	local fine = Q.Resolve("original")[key] ~= nil and type(value) == type(Q.defaults[key])
-	if key:find("^color") then
-		fine = fine and Same(Q.Color(key), value)
+for _, theme in ipairs({ "adventurer", "thunder" }) do
+	Q.SetTheme(theme)
+	local colours, wrong = 0, {}
+	for name, hex in pairs(Q.Look().colors) do
+		colours = colours + 1
+		wrong[#wrong + 1] = not Same(Q.Color(name), hex) and name or nil
 	end
-	wrong[#wrong + 1] = not fine and key or nil
+	for _, name in ipairs({ "zoneShade", "zoneLine", "goalCount", "goalDone", "badgeNumber", "fold", "icon", "iconLit", "rule",
+		"barStart", "barTip", "barTrack", "strip", "hoverLight", "hoverBright", "difficulty0", "difficulty1", "difficulty2",
+		"difficulty3", "difficulty4" }) do
+		wrong[#wrong + 1] = not Q.HasThemeColor(name) and name or nil
+	end
+	check("M9 every colour a theme draws with is there and can be read, " .. theme, colours == 20 and #wrong == 0,
+		colours .. " colours, wrong: " .. table.concat(wrong, ", "))
+	wrong = {}
+	for key, value in pairs(Q.Look().starts) do
+		local fine = Q.Resolve("original")[key] ~= nil and type(value) == type(Q.defaults[key])
+		if key:find("^color") then
+			fine = fine and Same(Q.Color(key), value)
+		end
+		wrong[#wrong + 1] = not fine and key or nil
+	end
+	check("M9b and every setting it starts from, " .. theme, #wrong == 0 and T.PoiStyle() == Q.Look().starts.poiStyle
+		and Q.Background().key == Q.Look().starts.background and F.BorderFinish() == Q.Look().starts.borderFinish
+		and Q.TextEdge() == "SHADOW", table.concat(wrong, " "))
 end
-check("M9b and every setting it starts from", #wrong == 0 and T.PoiStyle() == Q.Look().starts.poiStyle
-	and Q.Background().key == Q.Look().starts.background and Q.TextEdge() == "OUTLINE", table.concat(wrong, " "))
 local lit = Q.Color("colorObjective")
 check("M9c a hovered goal can go back to its own colour", lit.reverse.reverse == lit)
 
 -- Some of a theme's colours go with one of the player's: the theme's own until that one is changed, then made from it.
-local follow, stuck = { zoneShade = "colorZone", zoneLine = "colorZone", goalCount = "colorObjective", goalDone = "colorObjective",
-	badgeNumber = "colorBadge", barStart = "colorBar", barTip = "colorBar" }, {}
-for name, key in pairs(follow) do
-	local before = Hex(Q.Color(name))
-	Q.Set(key, "cc2211")
-	local red = Q.Color(name)
-	if Hex(red) == before or red.r <= red.b then
-		stuck[#stuck + 1] = name
+for theme, done in pairs({ adventurer = "colorDone", thunder = "colorObjective" }) do
+	local stuck = {}
+	Q.SetTheme(theme)
+	-- A finished goal in Adventurer is always in the player's own colour for finished quests.
+	for name, key in pairs({ zoneShade = "colorZone", zoneLine = "colorZone", goalCount = "colorObjective", goalDone = done,
+		badgeNumber = "colorBadge", barStart = "colorBar", barTip = "colorBar" }) do
+		local before, own = Hex(Q.Color(name)), Q.IsFollowing(name)
+		Q.Set(key, "cc2211")
+		local red = Q.Color(name)
+		if Hex(red) == before or red.r <= red.b or own ~= (key == "colorDone") or not Q.IsFollowing(name) then
+			stuck[#stuck + 1] = name
+		end
+		Q.Set(key, Q.Own(key))
+		if key ~= "colorDone" and Hex(Q.Color(name)) ~= before then
+			stuck[#stuck + 1] = name .. " stays"
+		end
 	end
-	Q.Set(key, Q.Own(key))
-	if Hex(Q.Color(name)) ~= before then
-		stuck[#stuck + 1] = name .. " stays"
-	end
+	check("M9d the colours beside one follow it, and go back with it, " .. theme, #stuck == 0, table.concat(stuck, ", "))
 end
-check("M9d the colours beside one follow it, and go back with it", #stuck == 0, table.concat(stuck, ", "))
+Q.SetTheme("adventurer")
 Q.Set("colorZone", "cc2211")
 check("M9e the line under a zone is its heading's colour", Same(Q.Color("zoneLine"), "cc2211"), Hex(Q.Color("zoneLine")))
 Fresh()
@@ -166,25 +179,25 @@ end
 local function PutBack()
 	Q.SetAll(Q.OwnValues(Things()))
 end
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 Q.SetAll({ colorZone = "cc2211", colorBar = "cc2211" })
-local counts = { Count("moonglow") }
+local counts = { Count("adventurer") }
 Q.SetAll({ difficulty = false, colorTitle = "cc2211", backdrop = true, background = "embers", border = true, borderFinish = "dark" })
-counts[2] = Count("moonglow")
+counts[2] = Count("adventurer")
 counts[3] = Count("original")
 check("M10o changes are counted as the player makes them: a colour or by difficulty is one, as is a background or none",
 	table.concat(counts, "; ") == "2 of them colours: 2; 5 of them colours: 3; 0 of them colours: 0", table.concat(counts, "; "))
 Q.SetTheme("original")
 Q.Set("colorZone", "abcdef")
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 local before = Q.Snapshot()
 PutBack()
-local reset = Count("moonglow") .. " " .. Hex(Q.Color("colorZone")) .. " " .. Q.Get("background") .. " " .. tostring(Q.Get("border"))
+local reset = Count("adventurer") .. " " .. Hex(Q.Color("colorZone")) .. " " .. Q.Get("background") .. " " .. tostring(Q.Get("border"))
 	.. " " .. db.colorZone
-check("M10p all of it can be put back, in that theme only", reset == "0 of them colours: 0 f1f5ff stardust false abcdef", reset)
+check("M10p all of it can be put back, in that theme only", reset == "0 of them colours: 0 ffd100 lamplight true abcdef", reset)
 Q.PutBack(Q.ChangedSince(before))
-check("M10q and that can be undone", Count("moonglow") == "5 of them colours: 3" and Same(Q.Color("colorTitle"), "cc2211")
-	and Q.Get("background") == "embers" and Q.Get("borderFinish") == "dark", Count("moonglow"))
+check("M10q and that can be undone", Count("adventurer") == "5 of them colours: 3" and Same(Q.Color("colorTitle"), "cc2211")
+	and Q.Get("background") == "embers" and Q.Get("borderFinish") == "dark", Count("adventurer"))
 Q.SetTheme("original")
 Q.SetAll({ poiStyle = "button", backdrop = true })
 Q.Set("fontSize", 15)
@@ -192,11 +205,11 @@ before = Q.Snapshot()
 PutBack()
 reset = Count("original") .. " " .. db.colorZone .. " " .. db.poiStyle .. " " .. tostring(db.backdrop) .. " " .. db.fontSize
 Q.PutBack(Q.ChangedSince(before))
-check("M10r the same in Original, whose other settings stay", reset == "0 of them colours: 0 d9b04a game false 15"
-	and db.colorZone == "abcdef" and db.poiStyle == "button" and db.backdrop == true and Count("moonglow") == "5 of them colours: 3", reset)
+check("M10r the same on the plain tracker, whose other settings stay", reset == "0 of them colours: 0 d9b04a game false 15"
+	and db.colorZone == "abcdef" and db.poiStyle == "button" and db.backdrop == true and Count("adventurer") == "5 of them colours: 3", reset)
 Fresh()
 Q.Set("fontSize", saved.fontSize)
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 
 -- A goal's count is brighter than its words, wherever the count stands; words without one are left alone.
 local function Marked(text)
@@ -218,6 +231,7 @@ function text:SetFontObject(name) made, self.size = name, name == "CQT_TEST_FONT
 function text:SetFont(_, size, flags) made, self.size = size .. flags, size end
 function text:GetFont() return "file", self.size or 14, "" end
 font.size = 14
+Q.Set("textEdge", "outline")
 Q.PaintEdge(text, "CQT_TEST_FONT")
 local first = made
 font.size = 18
@@ -227,7 +241,7 @@ Q.SetTheme("original")
 Q.PaintEdge(text, "CQT_TEST_FONT")
 check("M10c a theme's text edge follows its font and comes off after", first == "14OUTLINE" and second == "18OUTLINE"
 	and made == "CQT_TEST_FONT", ("%s %s %s"):format(tostring(first), tostring(second), tostring(made)))
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 Q.PaintEdge(text, "CQT_TEST_FONT")
 check("M10e and goes back on at the same size", made == "18OUTLINE", tostring(made))
 Q.SetTheme("original")
@@ -236,21 +250,21 @@ Q.PaintEdge(CreateFrame("Frame"), "CQT_TEST_NO_FONT")
 check("M10d text that never had one is not touched", made == nil)
 
 -- The Text edge setting: one for each theme, and what each choice does to a line of text.
-local function Edges(original, moonglow)
+local function Edges(original, adventurer)
 	local out = {}
-	for index, theme in ipairs({ "original", "moonglow" }) do
+	for index, theme in ipairs({ "original", "adventurer" }) do
 		Q.SetTheme(theme)
-		Q.Set("textEdge", ({ original, moonglow })[index] or Q.Own("textEdge"))
+		Q.Set("textEdge", ({ original, adventurer })[index] or Q.Own("textEdge"))
 		out[index] = Q.Get("textEdge") .. "=" .. tostring(Q.TextEdge())
 	end
 	return table.concat(out, " ")
 end
 local edges = Edges()
-check("M10f each theme starts with the edge it always had", edges == "game=nil outline=OUTLINE", edges)
-edges = Edges("outline", "shadow")
-check("M10g and keeps its own", edges == "outline=OUTLINE shadow=SHADOW", edges)
+check("M10f each theme starts with the edge it always had", edges == "game=nil shadow=SHADOW", edges)
+edges = Edges("shadow", "outline")
+check("M10g and keeps its own", edges == "shadow=SHADOW outline=OUTLINE", edges)
 edges = Edges("sparkly", "sparkly")
-check("M10h one this version doesn't know is the theme's usual", edges == "game=nil outline=OUTLINE", edges)
+check("M10h one this version doesn't know is the theme's usual", edges == "game=nil shadow=SHADOW", edges)
 
 local line = CreateFrame("Frame")
 line.flags, line.offset, line.color, line.sets = "", { 1, -1 }, { 0, 0, 0, 1 }, 0
@@ -297,32 +311,32 @@ check("M10n without bold they have the edge of the rest", Drawn() == "plain 1.5,
 Fresh()
 Q.Set("colorZone", "abcdef")
 Q.SetTheme("sparkly")
-check("M11 a theme this version doesn't know draws as Original", Q.Look() == nil and Q.ThemeKey() == "original"
+check("M11 a theme this version doesn't know is the plain tracker", Q.Look() == nil and Q.ThemeKey() == "original"
 	and Same(Q.Color("colorZone"), "abcdef"))
 Q.SetTheme("original")
 
 -- A sample in the settings is drawn in a look of its own, and the one in use comes back even if the drawing fails.
 local inside
-Q.WithLook(Q.Resolve("moonglow"), function(what)
+Q.WithLook(Q.Resolve("adventurer"), function(what)
 	inside = Q.ThemeKey() .. " " .. what .. " " .. Hex(Q.Color("colorZone")) .. " " .. Q.Get("poiStyle") .. " " .. tostring(Q.TextEdge())
 end, "sample")
-local fails = not pcall(Q.WithLook, Q.Resolve("moonglow"), function()
+local fails = not pcall(Q.WithLook, Q.Resolve("adventurer"), function()
 	error("stop")
 end)
-check("M12 a sample's look ends with the sample", inside == "moonglow sample f1f5ff moon OUTLINE" and fails and Q.Look() == nil
+check("M12 a sample's look ends with the sample", inside == "adventurer sample ffd100 button SHADOW" and fails and Q.Look() == nil
 	and Same(Q.Color("colorZone"), "abcdef"), inside)
-local trying = Q.Resolve("moonglow", { colorZone = "cc2211", backdrop = true, border = false })
+local trying = Q.Resolve("adventurer", { colorZone = "cc2211", backdrop = true, border = false })
 check("M12b trying something saves nothing", Same(trying.colors.colorZone, "cc2211") and Same(trying.colors.zoneLine, "cc2211")
-	and trying.backdrop == true and trying.poiStyle == "moon" and db.themes.moonglow == nil and db.backdrop == false)
+	and trying.backdrop == true and trying.poiStyle == "button" and db.themes.adventurer == nil and db.backdrop == false)
 local outer, inner, after
-Q.WithLook(Q.Resolve("moonglow"), function()
+Q.WithLook(Q.Resolve("adventurer"), function()
 	outer = Q.ThemeKey()
 	Q.WithLook(Q.Resolve("original"), function()
 		inner = Q.ThemeKey()
 	end)
 	after = Q.ThemeKey()
 end)
-check("M12c one sample can hold another", outer == "moonglow" and inner == "original" and after == "moonglow" and Q.ThemeKey() == "original")
+check("M12c one sample can hold another", outer == "adventurer" and inner == "original" and after == "adventurer" and Q.ThemeKey() == "original")
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Settings from older versions
@@ -337,15 +351,15 @@ local function Loaded(settings, schema)
 	return client.db, client
 end
 local shown = Loaded({ bgTheme = "moonglow", backdrop = true, opacity = 0.6, colorZone = "ffd100" })
-check("M13 a Moonglow background that showed becomes the theme", shown.theme == "moonglow" and shown.bgTheme == nil
-	and shown.schema == Q.SCHEMA and shown.opacity == 0.6 and shown.colorZone == "ffd100"
-	and shown.pictureOpacity == Q.defaults.pictureOpacity and shown.backdrop == true and shown.border == Q.defaults.border)
+check("M13 the first Moonglow background, where it showed, is the night sky now", shown.theme == "original" and shown.bgTheme == nil
+	and shown.background == "stardust" and shown.schema == Q.SCHEMA and shown.opacity == 0.6 and shown.colorZone == "ffd100"
+	and shown.pictureOpacity == Q.defaults.pictureOpacity and shown.backdrop == true and shown.moonglowNote == nil)
 local chosen = Loaded({ bgTheme = "moonglow", backdrop = true, border = true, opacity = 0.3 }, 6)
-check("M13b also from older versions, with a darkness and border the player chose", chosen.theme == "moonglow"
+check("M13b also from older versions, with a darkness and border the player chose", chosen.background == "stardust"
 	and chosen.pictureOpacity == 0.3 and chosen.opacity == 0.3 and chosen.border == true)
 local hidden = Loaded({ bgTheme = "moonglow", backdrop = false })
-check("M14 one that never showed changes nothing", hidden.theme == "original" and hidden.bgTheme == nil)
-check("M15 everyone else stays on Original", Loaded({ bgTheme = "current", backdrop = true }).theme == "original"
+check("M14 one that never showed changes nothing", hidden.background == Q.defaults.background and hidden.bgTheme == nil)
+check("M15 nobody gets a theme they didn't turn on", Loaded({ bgTheme = "current", backdrop = true }).theme == "original"
 	and Loaded({}).theme == "original")
 
 -- From 1.0.0 (schema 8), where a theme lay over the settings, with a background and a text edge that all themes shared.
@@ -359,29 +373,45 @@ local function Shows(client, keys)
 	end
 	return table.concat(out, " ")
 end
-local moon, client = From100({ theme = "moonglow", background = "embers", themeBackground = "moonwell", themeTextEdge = "game", textEdge = "shadow",
-	backdrop = true, border = true, borderWeight = "standard", borderFinish = "aged", padding = 12, pictureOpacity = 0.45, colorZone = "abcdef",
-	colorDone = "123456", poiStyle = "glyph", boldZones = true, difficulty = false })
-local shows = Shows(client, { "background", "textEdge", "backdrop", "border", "borderFinish", "padding", "pictureOpacity", "colorZone", "colorDone",
-	"poiStyle", "boldZones", "difficulty" })
-check("M13c Moonglow looks as it did, with the background and text edge it had", client.ThemeKey() == "moonglow"
-	and shows == "moonwell game true true silver 12 0.45 f1f5ff 123456 moon false false" and moon.schema == Q.SCHEMA, shows)
-check("M13d those two are what the player changed in it", table.concat({ Changes(client, "moonglow") }, " ") == "2 0")
-client.SetTheme("original")
-shows = Shows(client, { "background", "textEdge", "backdrop", "border", "borderFinish", "borderWeight", "padding", "colorZone", "poiStyle", "boldZones" })
-check("M13e and Original is as they left it", shows == "embers shadow true true aged standard 12 abcdef glyph true", shows)
-client.SetAll({ padding = 3, backdrop = false, colorDone = "654321" })
-client.SetTheme("moonglow")
-shows = Shows(client, { "padding", "backdrop", "colorDone" })
-check("M13k changing one leaves the other alone from the first login on", shows == "12 true 123456", shows)
+-- Moonglow went: whoever had it on is back to their plain tracker as they left it, and is told once.
+local LEFT = { "background", "textEdge", "backdrop", "border", "borderFinish", "borderWeight", "padding", "pictureOpacity", "colorZone",
+	"colorDone", "poiStyle", "boldZones", "difficulty" }
+local function Player(theme, more)
+	local settings = { theme = theme, background = "embers", themeBackground = "moonwell", themeTextEdge = "game", textEdge = "shadow",
+		backdrop = true, border = true, borderWeight = "standard", borderFinish = "aged", padding = 12, pictureOpacity = 0.45,
+		colorZone = "abcdef", colorDone = "123456", poiStyle = "glyph", boldZones = true, difficulty = false }
+	for key, value in pairs(more or {}) do
+		settings[key] = value
+	end
+	return settings
+end
+local AS_LEFT = "embers shadow true true aged standard 12 0.45 abcdef 123456 glyph true false"
+local moon, client = From100(Player("moonglow"))
+local shows = Shows(client, LEFT)
+check("M13c a Moonglow player from 1.0.0 has their plain tracker as they left it", client.ThemeKey() == "original" and client.Look() == nil
+	and shows == AS_LEFT and moon.schema == Q.SCHEMA and next(moon.themes) == nil, shows)
+check("M13d and there is a line for them", moon.moonglowNote == true)
 local plain
+plain, client = From100(Player("original"))
+shows = Shows(client, LEFT)
+check("M13e everyone else from 1.0.0 sees no change and gets no line", client.ThemeKey() == "original" and shows == AS_LEFT
+	and plain.moonglowNote == nil and next(plain.themes) == nil, shows)
 plain, client = From100({ theme = "original", themeBackground = "stardust", themeTextEdge = "outline", background = "plain", textEdge = "game" })
-check("M13f someone who changed nothing has changed nothing", plain.themes.moonglow == nil and Changes(client, "moonglow") == 0
-	and Changes(client, "original") == 0)
-plain, client = From100({ theme = "original", themeBackground = "wisps", themeTextEdge = "outline", border = true, backdrop = true })
-client.SetTheme("moonglow")
-check("M13g a background chosen in Moonglow waits there", client.Get("background") == "wisps" and client.Get("textEdge") == "outline"
-	and client.Get("border") == true and Changes(client, "moonglow") == 1)
+check("M13f someone who changed nothing has changed nothing", next(plain.themes) == nil and Changes(client, "original") == 0
+	and Changes(client, "adventurer") == 0 and Changes(client, "thunder") == 0)
+plain, client = Loaded(Player("moonglow", { themeBackground = false, themes = { moonglow = { changes = { colorZone = "ff8800" }, base = {} } } }), 9)
+shows = Shows(client, LEFT)
+check("M13g the same from a test copy of the changeable themes", client.ThemeKey() == "original" and shows == AS_LEFT
+	and plain.moonglowNote == true and next(plain.themes) == nil, shows)
+plain, client = From100({ theme = "original", poiStyle = "moon", borderFinish = "silver", border = true })
+check("M13k Moonglow's icon went with it; its silver is a border like the others", client.Tracker.PoiStyle() == "game"
+	and plain.poiStyle == Q.defaults.poiStyle and client.Frame.BorderFinish() == "silver" and client.Get("border") == true)
+client.SetTheme("thunder")
+client.SetAll({ colorZone = "ff8800", border = false })
+local again
+again, client = Loaded(client.db, Q.SCHEMA)
+check("M13l a theme and its changes are there the next time", client.ThemeKey() == "thunder" and client.Get("colorZone") == "ff8800"
+	and client.Get("border") == false and again.border == true and again.moonglowNote == nil)
 local square = From100({ rounded = false, cornerSize = 14 })
 local round = From100({ rounded = true, cornerSize = 14 })
 check("M13h corners that weren't rounded are square, by their one setting", square.cornerSize == 0 and round.cornerSize == 14)
@@ -407,16 +437,38 @@ check("M17 a new player has the plain panel", Q.defaults.background == "plain" a
 	and Q.defaults.backgroundStrength == 1 and not Q.FindBackground("plain").layers)
 Q.Set("background", "embers")
 local own = Q.Background().key .. " " .. Q.OpacityKey()
-Q.SetTheme("moonglow")
+Q.SetTheme("adventurer")
 Q.Set("background", "wisps")
 own = own .. " " .. Q.Background().key .. " " .. Q.OpacityKey()
 Q.SetTheme("original")
-check("M18 Original and a theme remember their own", own == "embers pictureOpacity wisps pictureOpacity" and Q.Background().key == "embers", own)
+check("M18 the plain tracker and a theme remember their own", own == "embers pictureOpacity wisps pictureOpacity" and Q.Background().key == "embers", own)
 Q.Set("background", "plain")
 own = Q.Background().key .. " " .. Q.OpacityKey()
 Q.Set("background", "sparkly")
 check("M19 one this version doesn't know shows as Plain dark, with its darkness", own == "plain opacity"
 	and Q.Background().key == "plain" and Q.OpacityKey() == "opacity", own)
+Q.SetAll({ background = "plains", backdrop = true })
+own = Q.Background().key
+Q.SetTheme("adventurer")
+Q.Set("background", Q.Own("background"))
+own = own .. " " .. Q.Background().key .. " " .. tostring(Q.BACKGROUND_SETS[Q.ThemeSet()].name)
+Q.Set("background", "plains")
+own = own .. " " .. Q.Background().key
+Q.SetTheme("thunder")
+own = own .. " " .. Q.Background().key .. " " .. tostring(Q.BACKGROUND_SETS[Q.ThemeSet()].name)
+Q.SetTheme("original")
+check("M19c a theme's own background shows in that theme only, and is all it offers", own
+	== "plain lamplight Adventurer plain plains Thunder Bluff" and Q.ThemeSet() == nil, own)
+Q.Set("borderFinish", "bluff")
+own = F.BorderFinish()
+Q.SetTheme("thunder")
+own = own .. " " .. F.BorderFinish()
+Q.SetTheme("original")
+Q.Set("borderFinish", "silver")
+own = own .. " " .. F.BorderFinish()
+Q.Set("borderFinish", "sparkly")
+own = own .. " " .. F.BorderFinish()
+check("M19d the blue-green border comes with Thunder Bluff; the others are for all", own == "polished bluff silver polished", own)
 check("M19b the darkness of one that isn't on can be asked too", Q.OpacityKey(Q.FindBackground("wisps")) == "pictureOpacity")
 
 -- The scrolling animations, which the client only makes from XML: each template moves the way its name says.
@@ -453,7 +505,7 @@ for _, background in ipairs(Q.BACKGROUNDS) do
 		broken[#broken + 1] = background.key
 	end
 end
-check("M20 every background can be drawn", #Q.BACKGROUNDS == 17 and #broken == 0, table.concat(broken, ", "))
+check("M20 every background can be drawn", #Q.BACKGROUNDS == 19 and #broken == 0, table.concat(broken, ", "))
 for name, used in pairs(templates) do
 	if used ~= "used" then
 		misnamed[#misnamed + 1] = name .. " (unused)"
@@ -461,6 +513,407 @@ for name, used in pairs(templates) do
 end
 check("M20b the scrolling templates are named for the way they move, and all used", next(templates) and #misnamed == 0,
 	table.concat(misnamed, ", "))
+
+------------------------------------------------------------------------------------------------------------------------
+-- What draws a theme (UI/FrameTheme.lua)
+------------------------------------------------------------------------------------------------------------------------
+local pixelsPerUnit = T.PixelsPerUnit
+T.PixelsPerUnit = function()
+	return 1.875 -- 1440 pixels high at scale 1
+end
+
+-- A frame that remembers the pictures made on it: which file, which part of it, where and how large.
+local function Canvas()
+	local canvas = CreateFrame("Frame")
+	canvas.pictures = {}
+	function canvas:CreateTexture()
+		local picture = CreateFrame("Texture")
+		function picture:SetTexture(file) self.file = file end
+		function picture:SetTexCoord(...) self.part = { ... } end
+		function picture:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+		function picture:SetSize(width, height) self.width, self.height = width, height end
+		self.pictures[#self.pictures + 1] = picture
+		return picture
+	end
+	return canvas
+end
+
+-- The title picture covers its bar once, whatever the width and the corners, and never leaves the part of the game's file it may
+-- show: on the wide map, the characters who stand on it would come in from the sides.
+local MAY_SHOW = { adventurer = { 656 / 2048, 1540 / 2048 }, thunder = { 0, 1 } }
+local off = {}
+for theme, may in pairs(MAY_SHOW) do
+	Q.SetTheme(theme)
+	for _, width in ipairs({ 220, 306, 460, 700 }) do
+		for _, radius in ipairs({ 0, 10, 20 }) do
+			for _, folded in ipairs({ false, true }) do
+				local canvas = Canvas()
+				F.NewThemeTitle(canvas):Layout(F.ThemeArt(), 0, 0, width, 30, radius, folded, 1)
+				local covered, inside = 0, true
+				for _, picture in ipairs(canvas.pictures) do
+					if type(picture.file) == "number" then
+						covered = covered + picture.width * picture.height
+						inside = inside and picture.part[1] >= may[1] - 1e-6 and picture.part[2] <= may[2] + 1e-6 and picture.part[3] >= 0
+							and picture.part[4] <= 1 and picture.part[1] < picture.part[2] and picture.part[3] < picture.part[4]
+					end
+				end
+				if not inside or math.abs(covered - width * 30) > 0.5 then
+					off[#off + 1] = ("%s %d/%d%s"):format(theme, width, radius, folded and " folded" or "")
+				end
+			end
+		end
+	end
+end
+check("M21 the title picture fills its bar once, within what it may show", #off == 0, table.concat(off, ", "))
+
+-- The bands: one behind each heading, tied to its row so that both fade together, and let go when the row is used elsewhere.
+local field, rows = CreateFrame("Frame"), {}
+for index = 1, 4 do
+	rows[index] = CreateFrame("Frame")
+end
+local list = F.NewThemeList(field)
+local foot = { rows[4], "BOTTOM", 8 }
+list:Layout(F.ThemeArt(), { { row = rows[1], open = true, here = true, gap = 9 }, { row = rows[2] }, { row = rows[3] } }, foot, false, false)
+check("M21b a band goes with its heading's row", #list.bands == 3 and rows[2].qcBand == list.bands[2] and #list.beds == 1
+	and rows[4].qcBand == nil)
+list:Layout(F.ThemeArt(), { { row = rows[3] } }, foot, false, false)
+check("M21c and lets go of rows that are no heading any more", rows[1].qcBand == nil and rows[2].qcBand == nil
+	and rows[3].qcBand == list.bands[1] and list.bands[1]:IsShown() and not list.bands[2]:IsShown() and not list.beds[1]:IsShown())
+list:Follow(F.ThemeArt(), rows[4], false)
+local lit = rows[4].qcBand == list.glow and list.glow:IsShown()
+list:Hide()
+check("M21d the light on a quest goes with its row too, and all of it can go", lit and rows[4].qcBand == nil and rows[3].qcBand == nil
+	and not list.glow:IsShown() and not list.bands[1]:IsShown())
+local ends = {}
+function list.glow:SetPoint(point, _, _, _, y) ends[#ends + 1] = point .. " " .. tostring(y) end
+for _, past in ipairs({ {}, { 0, 0 }, { 7, 5 } }) do
+	list:Follow(F.ThemeArt(), rows[4], false, past[1], past[2])
+end
+check("M21d2 it goes a little past the quest, or as far as its icon needs", table.concat(ends, ", ")
+	== "TOP 3, BOTTOM -3, TOP 3, BOTTOM -3, TOP 7, BOTTOM -5", table.concat(ends, ", "))
+list.glow.SetPoint = nil
+list:Hide()
+
+-- A zone keeps the band and the ground that have its map on them, wherever in the list it goes.
+local function Zones(...)
+	local zones = {}
+	for index, name in ipairs({ ... }) do
+		zones[index] = { row = rows[index], name = name:lower(), open = name:upper() == name }
+	end
+	list:Layout(F.ThemeArt(), zones, foot, false, false)
+	local out = {}
+	for index in ipairs(zones) do
+		out[index] = rows[index].qcBand
+	end
+	return out
+end
+local first = Zones("ZONE:12", "ZONE:40", "ZONE:44")
+local bedOf = { list.beds[1], list.beds[2], list.beds[3] }
+local gone = Zones("ZONE:40", "ZONE:44")
+local bedsStay = list.beds[1] == bedOf[2] and list.beds[2] == bedOf[3] and not list.beds[3]:IsShown()
+local come = Zones("ZONE:33", "zone:40", "ZONE:44")
+check("M21c2 a zone keeps the frames with its map as others come and go", gone[1] == first[2] and gone[2] == first[3] and bedsStay
+	and come[2] == first[2] and come[3] == first[3] and come[1] == first[1] and list.beds[2] == bedOf[3] and #list.bands == 3 and #list.beds == 3)
+check("M21c3 no map, no shade under the count", come[1].shade == nil or not come[1].shade:IsShown())
+-- Its ground goes with the quests of a zone that folds, and is whole again once the list is laid out.
+local fades = {}
+for index, bed in ipairs({ list.beds[1], list.beds[2] }) do
+	function bed:SetAlpha(alpha) fades[index] = alpha end
+end
+list:Fold({ ["zone:33"] = true }, 0.4)
+local seen = tostring(fades[1]) .. " " .. tostring(fades[2])
+Zones("ZONE:33", "zone:40", "ZONE:44")
+seen = seen .. ", " .. fades[1] .. " " .. fades[2]
+list:Fold()
+Zones("ZONE:33", "zone:40", "ZONE:44")
+seen = seen .. ", " .. fades[1] .. " " .. fades[2]
+check("M21c4 the ground of a zone that folds fades with its quests", seen == "0.4 nil, 0.4 1, 1 1", seen)
+list:Hide()
+
+-- The plain tracker makes none of it.
+local made = #WOW.frames
+Q.SetTheme("original")
+F.CreateTheme(CreateFrame("Frame"), CreateFrame("Frame"), CreateFrame("Frame"))
+local own = #WOW.frames - made
+F.LayoutTheme({ shown = true, border = true, inside = 1, pad = 6, radius = 10 })
+F.LayoutThemeList({ { row = rows[1] } }, rows[4], nil)
+F.DimTheme(1)
+F.FollowList()
+check("M21e the plain tracker makes nothing of a theme's", F.ThemeArt() == nil and #WOW.frames - made == own and rows[1].qcBand == nil
+	and F.ThemeLineDrop() == 0)
+-- A closed zone's map comes up under the mouse, one that is open is there already.
+Q.SetTheme("adventurer")
+list:Layout(F.ThemeArt(), { { row = rows[1], name = "zone:139" }, { row = rows[2], name = "zone:139", open = true } }, foot, false, false)
+local function Strength(row, over)
+	local band, strength = row.qcBand, nil
+	band.map.Draw = function(_, _, _, alpha)
+		strength = alpha
+	end
+	row.isHighlighted = over
+	list:DrawHeadMap(band)
+	band.map.Draw, row.isHighlighted = nil, nil
+	return strength
+end
+local over, away, open = Strength(rows[1], true), Strength(rows[1]), Strength(rows[2])
+check("M21f a closed zone's map comes up under the mouse", over == open and away < over and Strength(rows[2], true) == open, over .. " " .. away)
+list:Hide()
+-- The title picture is a setting: the other theme's, or none, where the line under the title stays.
+Q.SetTheme("adventurer")
+local function TitleFile()
+	local canvas, line = Canvas(), 0
+	F.NewThemeTitle(canvas):Layout(F.ThemeArt(), 0, 0, 306, 30, 10, false, 1)
+	for _, picture in ipairs(canvas.pictures) do
+		if type(picture.file) == "number" and picture:IsShown() then
+			return picture.file
+		end
+		line = line + (picture:IsShown() and tostring(picture.file):find("ThemeLines", 1, true) and 1 or 0)
+	end
+	return "none, " .. line .. " line"
+end
+local files = { TitleFile() }
+for _, choice in ipairs({ "thunder", "none", "adventurer" }) do
+	Q.Set("titlePicture", choice)
+	files[#files + 1] = tostring(TitleFile())
+end
+check("M29 the title has either theme's picture, or none and its line", files[1] == 1498773 and files[2] ~= "1498773" and tonumber(files[2])
+	and files[3] == "none, 1 line" and files[4] == "1498773", table.concat(files, "; "))
+T.PixelsPerUnit = pixelsPerUnit
+Q.Set("headMap", 1)
+Q.Set("colorHead", "8ec9f0")
+local kept = { Q.Get("headMap"), Q.Get("questMap") }
+Q.SetTheme("thunder")
+kept[3], kept[4] = Q.Get("headMap"), Q.Get("colorHead")
+Q.SetTheme("original")
+kept[5], kept[6] = Q.Get("headMap"), Q.Get("colorHead")
+check("M29b each theme remembers its own maps and title, and the plain tracker has none", table.concat(kept, " ") == "1 0.3 0.6 fffbe6 0 ffd100",
+	table.concat(kept, " "))
+check("M29c the theme that was on last is the one to come back", db.lastTheme == "thunder" and Q.defaults.lastTheme == "adventurer")
+
+------------------------------------------------------------------------------------------------------------------------
+-- The zone's map (Core/ZoneArt.lua, UI/FrameMap.lua)
+------------------------------------------------------------------------------------------------------------------------
+local odd, zones, paintings = {}, 0, 0
+local code = assert(io.open(ROOT .. "/Core/ZoneArt.lua", "rb"))
+local text = code:read("*a")
+code:close()
+for area in text:gmatch("\n\t%[(%d+)%] = {") do
+	local art = Q.ZoneArt("zone:" .. area)
+	local light = art and art.head > 0.1 and art.head < 0.8 and art.quests > 0.1 and art.quests < 0.8
+	local place = art and (art.painting and art.y >= 16 and art.y <= 229 and not art.map
+		or art.map and art.x > -450 and art.x < 423 and art.y > 24 and art.y < 644 and (not art.from or art.from < 0.9))
+	odd[#odd + 1] = not (light and place) and area or nil
+	zones, paintings = zones + 1, paintings + (art and art.painting and 1 or 0)
+end
+check("M30 every zone and dungeon has a place on its map or painting", zones == 76 and paintings == 26 and #odd == 0,
+	zones .. " " .. paintings .. " " .. table.concat(odd, " "))
+local inside, astray = text:match("INSIDE = (%b{})"), {}
+for area, zone in inside:gmatch("%[(%d+)%] = (%d+)") do
+	local art = Q.ZoneArt("zone:" .. area)
+	astray[#astray + 1] = (not art or art ~= Q.ZoneArt("zone:" .. zone)) and area or nil
+end
+check("M30b a smaller place has the map of the zone it is in", #astray == 0, table.concat(astray, " "))
+check("M30c a heading that is no place has none", Q.ZoneArt("zone:99999") == nil and Q.ZoneArt("Epic") == nil and Q.ZoneArt(nil) == nil)
+
+-- Seen in game on 24 Dec 2026: Blackmaw Hold, which is two areas of Azshara, had no map.
+do
+	local hold, art = "Blackmaw Hold", Q.ZoneArt("zone:16")
+	local unsaid = Q.ZoneArt(hold)
+	Q.LogZone(hold, 2^30 + 16554)
+	local dungeon = Q.ZoneArt(hold)
+	Q.BeginZoneScan()
+	Q.LogZone(hold, 2^30 + 1216)
+	local outdoor = Q.ZoneArt(hold)
+	Q.BeginZoneScan()
+	Q.LogZone(hold)
+	check("M30e a name two places share has their map, whether the quest log says which or not", art and unsaid == art and dungeon == art
+		and outdoor == art and Q.ZoneArt(hold) == art)
+	Q.BeginZoneScan()
+end
+
+-- A client's map of 1002x668 in files of 256, and one part of it that was explored.
+local savedMap, savedExplored = C_Map, C_MapExplorationInfo
+local asked = 0
+C_Map = setmetatable({
+	GetMapArtLayers = function(map)
+		asked = asked + 1
+		return map == 1423 and { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } or {}
+	end,
+	GetMapArtLayerTextures = function()
+		return { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }
+	end,
+}, { __index = savedMap })
+C_MapExplorationInfo = { GetExploredMapTextures = function()
+	return { { textureWidth = 300, textureHeight = 200, offsetX = 200, offsetY = 300, fileDataIDs = { 101, 102 }, isShownByMouseOver = false },
+		{ textureWidth = 128, textureHeight = 128, offsetX = 300, offsetY = 300, fileDataIDs = { 103 }, isShownByMouseOver = true },
+		{ textureWidth = 40, textureHeight = 200, offsetX = 700, offsetY = 300, fileDataIDs = { 104 }, isDrawOnTopLayer = true } }
+end }
+local function MapCanvas(width, height)
+	local canvas = Canvas()
+	canvas.width, canvas.height, canvas.drawn = width, height, 0
+	function canvas:GetWidth() return self.width end
+	function canvas:GetHeight() return self.height end
+	local create = canvas.CreateTexture
+	function canvas:CreateTexture()
+		local picture = create(self)
+		function picture:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+		function picture:SetGradient(_, from, to) self.from, self.to = from, to end
+		function picture:SetBlendMode(mode) self.mode = mode end
+		function picture:SetDrawLayer(_, level) self.level = level end
+		function picture:AddMaskTexture(mask) self.masks = self.masks or {} self.masks[mask] = true end
+		function picture:RemoveMaskTexture(mask) self.masks[mask] = nil end
+		function picture:SetTexture(file) self.file, canvas.drawn = file, canvas.drawn + 1 end
+		return picture
+	end
+	return canvas
+end
+-- What of a canvas is covered, by the map itself and by what was explored: { left, right, area } each.
+local function Covered(canvas)
+	local seen = { { 1e9, -1e9, 0 }, { 1e9, -1e9, 0 } }
+	for _, picture in ipairs(canvas.pictures) do
+		if picture:IsShown() and picture.mode == "BLEND" then
+			local one = seen[picture.file > 100 and 2 or 1]
+			one[1], one[2] = math.min(one[1], picture.x), math.max(one[2], picture.x + picture.width)
+			one[3] = one[3] + picture.width * picture.height
+		end
+	end
+	return seen[1], seen[2]
+end
+local function Near(one, other)
+	return math.abs(one - other) < 0.01
+end
+-- What the client had no map of before now, as it was without any above, is asked again once more of the world is explored.
+local drawn, layout = 0, T.LayoutTheme
+T.LayoutTheme = function() drawn = drawn + 1 end
+WOW.Fire("MAP_EXPLORATION_UPDATED")
+WOW.Fire("MAP_EXPLORATION_UPDATED")
+WOW.Advance(1)
+WOW.RunTimers()
+T.LayoutTheme = layout
+check("M30d the list is drawn once when more is explored", drawn == 1, drawn)
+local white = { 1, 1, 1 }
+local plague = Q.ZoneArt("zone:139") -- from pixel 91 to 670 of its map, so 200 to 500 is explored of it
+local scale = 315.2 / 579
+local canvas = MapCanvas(315.2, 29)
+local map = F.NewZoneMap(canvas, false)
+map:Draw(plague, 29, 0.8, 0.1, white, 0.46, false)
+local base, explored = Covered(canvas)
+check("M31 a heading is covered by its map once, from side to side", Near(base[1], 0) and Near(base[2], 315.2) and Near(base[3], 315.2 * 29),
+	table.concat(base, " "))
+check("M31b with what was explored over it, and nothing that only shows under the mouse", Near(explored[1], (200 - 91) * scale)
+	and Near(explored[2], (500 - 91) * scale) and Near(explored[3], 300 * scale * 29), table.concat(explored, " "))
+local strong, faint = 0, 1
+for _, picture in ipairs(canvas.pictures) do
+	if picture:IsShown() and picture.mode == "BLEND" and picture.file <= 100 then
+		strong = Near(picture.x + picture.width, 315.2) and picture.to.a or strong
+		faint = Near(picture.x, 0) and picture.from.a or faint
+	end
+end
+check("M31c it comes up from faint under the name to as strong as asked", faint < 0.05 and strong >= 0.8 and strong <= 1, faint .. " " .. strong)
+local over, under = 0, -8
+local wide = MapCanvas(700, 29)
+F.NewZoneMap(wide, false):Draw({ map = 1423, x = 250, y = 400, head = 0.4, quests = 0.4 }, 29, 0.8, 0.1, white, 0.46, false)
+for _, picture in ipairs(wide.pictures) do
+	if picture.mode == "BLEND" and picture.file == 104 then
+		over = picture.level
+	elseif picture.file ~= 104 then
+		under = math.max(under, picture.level)
+	end
+end
+check("M31d what the client wants on top is over all the rest, and under our own lines", over > under and over + 1 < 0, over .. " " .. under)
+local before = canvas.drawn
+map:Draw(plague, 29, 0.8, 0.1, white, 0.46, false)
+canvas.height = 29
+map:Fit()
+check("M32 the same again draws nothing", canvas.drawn == before and asked == 1, canvas.drawn - before .. " " .. asked)
+map:Draw(plague, 29, 0.4, 0.1, white, 0.46, false)
+local again = canvas.drawn
+map:Draw(plague, 29, 0, 0.1, white, 0.46, false)
+local shown = 0
+for _, picture in ipairs(canvas.pictures) do
+	shown = shown + (picture:IsShown() and 1 or 0)
+end
+check("M32b another strength does, and none of it is nothing", again > before and shown == 0, shown)
+for _, width in ipairs({ 220, 460, 700 }) do
+	canvas = MapCanvas(width, 29)
+	F.NewZoneMap(canvas, false):Draw(plague, 29, 0.8, 0.1, white, 0.46, false)
+	base = Covered(canvas)
+	astray[#astray + 1] = not (Near(base[1], 0) and Near(base[2], width) and Near(base[3], width * 29)) and width or nil
+end
+check("M32c at any width", #astray == 0, table.concat(astray, " "))
+
+-- Behind the quests it goes on where the heading's ends, as far down as they go and no further than the map.
+canvas = MapCanvas(315.2, 100)
+map = F.NewZoneMap(canvas, true)
+map:Draw(plague, 29, 0.3, 0.25, white, 0.44, false)
+local top, foot = 1, 0
+for _, picture in ipairs(canvas.pictures) do
+	if picture:IsShown() and picture.file <= 100 then
+		top, foot = math.max(top == 1 and -1e9 or top, picture.y), math.max(foot, picture.height - picture.y)
+	end
+end
+check("M33 behind the quests it goes from the heading down past the last of them", Near(top, 0) and foot >= 100 and foot < 141, top .. " " .. foot)
+before = canvas.drawn
+canvas.height = 110
+map:Fit()
+local small = canvas.drawn
+canvas.height = 400
+map:Fit()
+check("M33b a little taller needs no more of it, much taller does", small == before and canvas.drawn > small)
+-- As its zone opens the ground behind the quests grows from nothing to where it was drawn for.
+before = canvas.drawn
+local function Shown()
+	local count = 0
+	for _, picture in ipairs(canvas.pictures) do
+		count = count + (picture:IsShown() and 1 or 0)
+	end
+	return count
+end
+local whole, steps = Shown(), {}
+for _, height in ipairs({ 0, 0.5, 60, 200, 400 }) do
+	canvas.height = height
+	map:Fit()
+	steps[#steps + 1] = Shown() == whole and "all" or Shown()
+end
+check("M33c opening a zone draws its map once, for all of the way", canvas.drawn == before and table.concat(steps, " ") == "0 0 all all all",
+	canvas.drawn - before .. " " .. table.concat(steps, " "))
+-- With nothing round the list its ends are soft, and not any more when there is.
+local function Masks()
+	local least, most = 9, 0
+	for _, picture in ipairs(canvas.pictures) do
+		if picture:IsShown() then
+			local count = 0
+			for _ in pairs(picture.masks or {}) do
+				count = count + 1
+			end
+			least, most = math.min(least, count), math.max(most, count)
+		end
+	end
+	return least .. most
+end
+local masks = { Masks() }
+map:Draw(plague, 29, 0.3, 0.25, white, 0.44, true)
+masks[2] = Masks()
+map:Draw(plague, 29, 0.3, 0.25, white, 0.44, false)
+masks[3] = Masks()
+check("M33d soft ends come and go on the same pieces", table.concat(masks, " ") == "11 22 11", table.concat(masks, " "))
+canvas = MapCanvas(315.2, 29)
+F.NewZoneMap(canvas, false):Draw(Q.ZoneArt("zone:36"), 29, 0.8, 0.1, white, 0.46, false) -- the stub has only the one map
+local gone = #canvas.pictures
+C_Map = savedMap
+canvas = MapCanvas(315.2, 29)
+F.NewZoneMap(canvas, false):Draw(Q.ZoneArt("zone:12"), 29, 0.8, 0.1, white, 0.46, false)
+F.NewZoneMap(canvas, false):Draw(nil, 29, 0.8, 0.1, white, 0.46, false)
+check("M34 a client without that map, or without maps, has a plain band", gone == 0 and #canvas.pictures == 0)
+F.NewZoneMap(canvas, false):Draw(Q.ZoneArt("zone:1584"), 29, 0.8, 0.1, white, 0.46, false)
+check("M34b a dungeon has its painting", #canvas.pictures > 0 and tostring(canvas.pictures[1].file):find("BlackrockDepths", 1, true) ~= nil)
+canvas = MapCanvas(315.2, 29)
+F.NewZoneMap(canvas, false):Draw(Q.ZoneArt("zone:1581"), 29, 0.8, 0.1, white, 0.46, false)
+local fromRight = true
+for _, picture in ipairs(canvas.pictures) do
+	fromRight = fromRight and picture.part and picture.part[1] > picture.part[2]
+end
+check("M34c and one that is turned is drawn from its right to its left", #canvas.pictures > 0 and fromRight)
+C_MapExplorationInfo = savedExplored
 
 local speeds = {}
 for _, speed in ipairs({ "still", "slow", "normal", "lively", "sparkly" }) do
@@ -541,7 +994,72 @@ check("M26 the goals light the quest as its title does, and the title's own hove
 	table.concat(seen, ", "))
 
 ------------------------------------------------------------------------------------------------------------------------
--- Pictures: every Moon*, Sky* and Hover* picture the code names is there, and every one named after MEDIA
+-- The foot of the list: where it ends with a zone's heading, that heading's band ends at the border, whatever the border is
+------------------------------------------------------------------------------------------------------------------------
+do
+	local feet = {}
+	Q.SetTheme("adventurer")
+	for _, look in ipairs({
+		{ shown = true, border = true, pad = 6, inside = 1.5, radius = 10 },
+		{ shown = true, border = true, pad = 12, inside = 2.5, radius = 0 },
+		{ shown = true, border = false, pad = 6, inside = 0, radius = 14 },
+		{ shown = true, border = true, pad = 0, inside = 2.5, radius = 14 },
+	}) do
+		local border = look.pad - (look.border and look.inside or 0)
+		local gap = border + F.ListFoot(look, true) -- the band goes this much less far below the frame than the border's inside
+		local open = F.ListFoot(look, false)
+		if border > 0.5 and (gap < 0 or gap > 0.5) or border <= 0 and F.ListFoot(look, true) ~= open or open ~= 8 then
+			feet[#feet + 1] = ("pad %d: %.1f %.1f"):format(look.pad, gap, open)
+		end
+	end
+	local loose = { shown = false, border = false, pad = 0, inside = 0, radius = 0 }
+	check("M17 a list that ends with a zone's heading ends at the border", #feet == 0, table.concat(feet, "; "))
+	check("M17b with nothing round it, it keeps the room it has under quests", F.ListFoot(loose, true) == 8 and F.ThemeUnder(loose) == 0)
+
+	-- With nothing round the list the ground of a zone goes a little under both headings beside it, where it ends softly: else the world
+	-- shows between them as a gap.
+	local create, perUnit = CreateFrame, T.PixelsPerUnit
+	function T.PixelsPerUnit() return 1 end
+	local list = F.NewThemeList(create("Frame"))
+	local function Joins(edges)
+		local first, next = create("Frame"), create("Frame")
+		function first:GetHeight() return 28 end
+		next.GetHeight = first.GetHeight
+		CreateFrame = function(...)
+			local frame = create(...)
+			frame.SetPoint = function(self, point, _, _, _, y)
+				self.hung = self.hung or {}
+				self.hung[point] = y or 0
+			end
+			return frame
+		end
+		list:Layout(F.ThemeArt(), { { row = first, open = true, name = "one" }, { row = next, name = "two" } }, { next, "BOTTOM", 14 }, edges, false)
+		CreateFrame = create
+		return list.beds[1].hung.TOP, list.beds[1].hung.BOTTOM
+	end
+	local over, under = Joins(true)
+	check("M17d with nothing round the list there is no gap between a zone's quests and the headings", over == 3 and under == -3, tostring(over) .. " "
+		.. tostring(under))
+	over, under = Joins(false)
+	check("M17e with a border they only touch", over == 0 and under == 0, tostring(over) .. " " .. tostring(under))
+	T.PixelsPerUnit = perUnit
+
+	local savedFirst = T.module and T.module.firstBlock
+	local own = T.module
+	T.module = own or {}
+	local quest, zone = { template = "a quest's" }, { template = T.ZONE_TEMPLATE }
+	T.module.firstBlock, zone.nextBlock = zone, quest
+	local quests = T.EndsFolded()
+	quest.nextBlock = { template = T.ZONE_TEMPLATE }
+	local folded = T.EndsFolded()
+	T.module.firstBlock = nil
+	check("M17c and it knows which it ends with", not quests and folded and not T.EndsFolded())
+	T.module.firstBlock = savedFirst
+	T.module = own
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Pictures: every Moon*, Theme*, Sky*, Hover* and Fx* picture the code names is there, and every one named after MEDIA
 ------------------------------------------------------------------------------------------------------------------------
 local missing, named = {}, {}
 for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
@@ -549,13 +1067,13 @@ for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
 	if path:match("%.lua$") then
 		local file = assert(io.open(ROOT .. "/" .. path, "rb"))
 		local code = file:read("*a")
-		for _, kind in ipairs({ "Moon", "Sky", "Hover" }) do
-			for name in code:gmatch('[\\"](' .. kind .. '%u%a+)"') do
+		for _, kind in ipairs({ "Moon", "Theme", "Sky", "Hover", "Fx" }) do
+			for name in code:gmatch('[\\"](' .. kind .. '%u%a+%d?)"') do
 				named[name] = true
 			end
 		end
 		if code:find([[local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"]], 1, true) then
-			for name in code:gmatch('MEDIA %.%. "(%a+)"') do
+			for name in code:gmatch('MEDIA %.%. "(%a+%d?)"') do
 				named[name] = true
 			end
 		end
@@ -572,7 +1090,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 59 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 92 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

@@ -13,6 +13,7 @@ C_ClassColor
 C_Intl
 C_Item
 C_Map
+C_MapExplorationInfo
 C_PlayerInfo
 C_QuestInfoSystem
 C_QuestLog
@@ -53,6 +54,7 @@ GetMoneyString
 GetNumQuestLeaderBoards
 GetNumSubgroupMembers
 GetPhysicalScreenSize
+GetPlayerFacing
 GetQuestLink
 GetQuestLogLeaderBoard
 GetQuestLogRequiredMoney
@@ -133,6 +135,7 @@ UISpecialFrames
 USE
 UnitClass
 UnitExists
+UnitFactionGroup
 UnitGUID
 UnitName
 UnregisterStateDriver

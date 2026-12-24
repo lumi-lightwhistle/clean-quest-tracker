@@ -63,17 +63,25 @@ local function SetGap(row, extra)
 	end
 end
 
+-- How much of a row, or a part of one, shows; a theme's art behind the row (UI/FrameTheme.lua) goes with it.
+local function SetAlpha(region, alpha)
+	region:SetAlpha(alpha)
+	if region.qcBand then
+		region.qcBand:SetAlpha(alpha)
+	end
+end
+
 -- A row, or a part of one, waits unseen until the row below has slid off it, then fades in.
 local function Conceal(region)
 	region.qcHidden = true
 	Motion.Stop(region)
-	region:SetAlpha(0)
+	SetAlpha(region, 0)
 end
 
 local function Reveal(region, duration)
 	region.qcHidden = nil
 	Motion.Tween(region, 0, 1, duration, function(alpha)
-		region:SetAlpha(alpha)
+		SetAlpha(region, alpha)
 	end)
 end
 
@@ -81,7 +89,7 @@ end
 function T.StopFade(region)
 	Motion.Stop(region)
 	region.qcHidden = nil
-	region:SetAlpha(1)
+	SetAlpha(region, 1)
 end
 
 -- One step of the glide, with `left` of the way to go.
@@ -237,7 +245,7 @@ function T.RestoreFaded()
 	T.module:EnumerateActiveBlocks(function(block)
 		if block.qcFaded and not (folding and folding[block]) then
 			block.qcFaded = nil
-			block:SetAlpha(1)
+			SetAlpha(block, 1)
 		end
 	end)
 end
@@ -270,11 +278,13 @@ function T.FadeOutThen(zones, apply)
 	Motion.Tween(FOLD, 1, 0, duration, function(alpha)
 		for block, from in pairs(fading) do
 			if block.qcFaded then -- not let go meanwhile, and drawing another quest by now
-				block:SetAlpha(from * alpha)
+				SetAlpha(block, from * alpha)
 			end
 		end
+		Q.Frame.FoldThemeZones(zones, alpha)
 	end, function()
 		folding = nil
+		Q.Frame.FoldThemeZones()
 		apply()
 	end)
 end

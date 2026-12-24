@@ -4,7 +4,7 @@
 -- The window is drawn by the add-on itself in WoW Forever's modern style, the same palette EllesmereUI Forever uses:
 -- warm charcoal panels, thin bronze edges, a faint teal rim light and a bronze accent. Every page follows one pattern:
 -- small section labels, then rows of settings in a bordered list, each with a short note. Hovering over a row shades
--- the part of the real tracker that setting changes (Tracker.SetHighlight). Only the Theme page is set out in a way of
+-- the part of the real tracker that setting changes (Tracker.SetHighlight). Only the Look page is set out in a way of
 -- its own (OptionsTheme.lua).
 -- The side column has a search box (OptionsSearch.lua) and lists the pages; under the open one, links to its sections
 -- jump the page to them (the Show sections switch at the column's foot turns them off). Teal links lead to a setting on
@@ -1727,8 +1727,8 @@ local BUILD = {
 	inset = Inset,
 }
 
--- For the Theme page and the search (OptionsTheme.lua, OptionsSearch.lua): how things are drawn, what a setting is called
--- away from its page, and the choices it offers, each with a key and a name.
+-- For the Look page and the search (OptionsTheme.lua, OptionsSearch.lua): how things are drawn, what a setting is called
+-- away from its page, and the choices it offers, each with a key, a name and the theme it comes with, if only with one.
 O.Draw = { C = C, TEXT = TEXT, NOTE = NOTE, ROOM_WIDTH = ROOM_WIDTH, ROOM_HEIGHT = ROOM_HEIGHT,
 	Solid = Solid, Outline = Outline, Recolor = Recolor,
 	Round = Round, Mix = Mix, Text = Text, Glow = Glow, Arrow = Arrow, Cross = Cross, Link = Link, Pill = Pill,
@@ -1744,7 +1744,7 @@ function O.Choices(spec)
 	if spec.options then
 		local choices = {}
 		for index, option in ipairs(spec.options) do
-			choices[index] = { key = option[1], name = option[2] }
+			choices[index] = { key = option[1], name = option[2], theme = option.theme }
 		end
 		return choices
 	end

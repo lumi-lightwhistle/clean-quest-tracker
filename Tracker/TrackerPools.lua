@@ -110,7 +110,7 @@ local function BlockGetPOIButton(self, style)
 end
 
 -- Height of the first line of the title (a long title wraps, and the icon belongs beside its first line).
-local function FirstLineHeight(text)
+function T.FirstLineHeight(text)
 	local height = text:GetStringHeight() or 0
 	local lines = text.GetNumLines and text:GetNumLines() or 1
 	if lines and lines > 1 then
@@ -135,7 +135,7 @@ local function BlockAddPOIButton(self)
 	local scale = button:GetScale()
 	button:ClearAllPoints()
 	-- Offsets count in the button's own (scaled) units.
-	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -POI_GAP / scale, -(FirstLineHeight(self.HeaderText) / 2) / scale)
+	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -POI_GAP / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
 	button:SetPingWorldMap(nil)
 end
 

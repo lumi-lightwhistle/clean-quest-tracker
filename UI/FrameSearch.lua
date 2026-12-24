@@ -179,10 +179,10 @@ function F.PlaceSearch()
 	local find = header.find
 	find:ClearAllPoints()
 	find:SetPoint("LEFT", LeftOffset(), 0)
-	-- The box is as tall as the bar, so its bottom edge is the bar's own rule.
+	-- The box is as tall as the bar, so its bottom edge is the bar's own rule, or a theme's line just under it.
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", header, "TOPLEFT", LeftOffset() - 2, 0)
-	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, 0)
+	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, -F.ThemeLineDrop())
 	-- The text field keeps its full width while the box grows open around it (the box clips it). If it grew with the
 	-- box, letters typed straight after the click would scroll the text sideways, and the game doesn't scroll it back,
 	-- so "or" could show as "r".

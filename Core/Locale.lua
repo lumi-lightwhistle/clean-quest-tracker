@@ -135,6 +135,16 @@ function Q.LogZone(name, sortKey)
 	return key
 end
 
+-- The area ID of a zone's key; nil for a name that is no area's, or that several have and the quest log doesn't say which.
+function Q.ZoneArea(key)
+	return byKey[key] or resolved[key] or nil
+end
+
+-- The areas (as keys) that share a name, while the quest log doesn't say which one it means; nil for any other key.
+function Q.SharedAreas(key)
+	return not resolved[key] and shared[key] or nil
+end
+
 function Q.MigrateZones(saved)
 	local function Folds(old)
 		if type(old) ~= "table" then

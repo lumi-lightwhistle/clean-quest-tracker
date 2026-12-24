@@ -10,13 +10,15 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 9
+Q.SCHEMA = 10
 
 Q.defaults = {
 	enabled = true,
-	-- "original" or "moonglow". Themes.lua lists the settings that make up a look: here they are Original's, and any other
-	-- theme keeps its own of them. Read those with Q.Get and Q.Color, and save them with Q.Set.
+	-- "original" is no theme, the plain tracker; or "adventurer" or "thunder". Themes.lua lists the settings that make up a
+	-- look: here they are the plain tracker's, and each theme keeps its own of them. Read those with Q.Get and Q.Color, and
+	-- save them with Q.Set.
 	theme = "original",
+	lastTheme = "adventurer", -- the one that turning themes on brings back
 	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
 	grouping = true,
@@ -33,7 +35,7 @@ Q.defaults = {
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
 	questHover = "words", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
-	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" or "moon" (see T.POI_STYLES)
+	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph", "sunclean" or "sun" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -73,14 +75,23 @@ Q.defaults = {
 	pictureOpacity = 0.84, -- and the panel under a picture
 	backgroundStrength = 1, -- how strongly a picture shows
 	backgroundSpeed = "normal", -- how fast it moves: "still", "slow", "normal" or "lively"
+	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
+	titlePicture = "none", -- behind the Quests title: a theme's key, for that one's, or "none"
+	headMap = 0, -- how strongly the zone's map shows on its heading, 0 to 1
+	questMap = 0, -- and behind its quests
+	effect = "none", -- what moves behind the quests or in front of them: a key in Q.EFFECTS (Core/Effects.lua), or "none"
+	effectStrength = 1, -- how strongly it shows
+	effectPlace = "behind", -- "behind" the words, or in "front" of them, for one that can be
+	focusEffect = "none", -- what happens on a quest as you focus it: a key in Q.FOCUS_EFFECTS, or "none"
 	-- border, and what it shares with the background (ranges in FrameBorder.lua, F.BACKDROP_LIMITS)
 	border = false,
-	borderFinish = "polished", -- bronze: "polished", "aged" or "dark"; or "silver", Moonglow's own
-	borderWeight = "fine", -- how thick the bronze is: "fine", "standard" or "heavy"
-	cornerSize = 10, -- the corners' radius, 0 for square (the silver has its own)
+	borderFinish = "polished", -- its metal: "polished", "aged", "dark", "silver" or "bluff" (F.BORDERS in FrameBorder.lua)
+	borderWeight = "fine", -- how thick it is: "fine", "standard" or "heavy"
+	cornerSize = 10, -- the corners' radius, 0 for square
 	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
 	textEdge = "game", -- the edge of the tracker's text: "game", "shadow" or "outline" (Q.TEXT_EDGES)
 	-- colours (hex, without #); the defaults are the game's own tracker colours
+	colorHead = "ffd100", -- the Quests title
 	colorZone = "d9b04a",
 	colorCount = "ede6d6", -- the number of quests at the right of a zone heading
 	colorTitle = "ffd100", -- titles while difficulty is off
@@ -88,7 +99,7 @@ Q.defaults = {
 	colorDone = "1aff1a",
 	colorBar = "1f9eff",
 	colorBadge = "d9b86e",
-	colorUntracked = "74c4ff", -- untracked quests: their marker, icon and the tooltip's "Untracked" line
+	colorUntracked = "74c4ff", -- untracked quests: their marker, icon (the art greyed and tinted), and the tooltip's "Untracked" line
 	boldZones = false,
 	-- search (the search text itself is never saved; it starts empty each session)
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"
@@ -422,18 +433,8 @@ local function MigrateFrom06(saved)
 end
 
 -- In 1.0.0 a theme was laid over the settings, with a background and text edge that all themes shared. Now each theme has
--- a look of its own (Themes.lua). One that is on takes over the rest of what it showed when it is put on (LoadSettings).
+-- a look of its own (Themes.lua).
 local function MigrateFrom100(saved)
-	local changes = {}
-	if saved.themeBackground ~= "stardust" then
-		changes.background = saved.themeBackground
-	end
-	if saved.themeTextEdge ~= "outline" then
-		changes.textEdge = saved.themeTextEdge
-	end
-	if next(changes) then
-		saved.themes = { moonglow = { changes = changes } }
-	end
 	-- Corners are one size now, 0 for square, and the untracked colours are one: whichever the player had changed, the
 	-- marker's if they had changed both.
 	if saved.rounded == false then
@@ -447,6 +448,18 @@ local function MigrateFrom100(saved)
 	for _, key in ipairs({ "themeBackground", "themeTextEdge", "rounded", "colorUntrackedIcon", "borderFlourish", "borderCrest",
 		"flourishSize" }) do
 		saved[key] = nil
+	end
+end
+
+-- Moonglow, the theme of 1.0.0, made way for two others. Themes are off until they are turned on, so whoever had it on is back
+-- to their plain tracker as they left it, and hears about it once (Start).
+local function MigrateFromMoonglow(saved)
+	if saved.theme == "moonglow" then
+		saved.moonglowNote = true
+	end
+	saved.theme, saved.themes = nil, nil
+	if saved.poiStyle == "moon" then -- its quest icon, which any look could have
+		saved.poiStyle = nil
 	end
 end
 
@@ -493,10 +506,10 @@ local function Migrate(saved)
 			end
 		end
 		if schema < 8 then
-			-- The experimental Moonglow background became the Moonglow theme. It only showed with Background on, so only
+			-- The experimental Moonglow background is one of the backgrounds now. It only showed with Background on, so only
 			-- those players had it on screen; everyone else stays on the look they see.
 			if saved.bgTheme == "moonglow" and saved.backdrop then
-				saved.theme = "moonglow"
+				saved.background = "stardust"
 				-- A darkness other than the default is kept for the pictures (their own, or 50%, the default before 0.8.8).
 				-- The default itself gives way to the pictures' darker one.
 				if type(saved.opacity) == "number" and saved.opacity ~= Q.defaults.opacity then
@@ -507,6 +520,9 @@ local function Migrate(saved)
 		end
 		if schema < 9 then
 			MigrateFrom100(saved)
+		end
+		if schema < 10 then
+			MigrateFromMoonglow(saved)
 		end
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -555,7 +571,7 @@ local function LoadSettings()
 	-- Each character's quest order (Tracker.lua, Rank): name-realm -> { [questID] = place }.
 	db.questOrder = type(db.questOrder) == "table" and db.questOrder or {}
 	db.schema = Q.SCHEMA
-	-- What the player changed in each theme, and what it took over from Original (Themes.lua).
+	-- What the player changed in each theme, and what it took over from the plain tracker (Themes.lua).
 	db.themes = type(db.themes) == "table" and db.themes or {}
 	Q.db = db
 	Q.SetTheme(db.theme)
@@ -653,6 +669,10 @@ local function Start()
 	Q.Frame.SetUpGamepad()
 	if Q.pausedBy then
 		Print(("Paused because %s is enabled on this character. Turn one of them off in the AddOns list."):format(Q.pausedBy))
+	end
+	if db.moonglowNote then
+		db.moonglowNote = nil
+		Print("The Moonglow theme is gone, so this is your plain tracker again. Two new themes are on the Look page of the settings.")
 	end
 end
 

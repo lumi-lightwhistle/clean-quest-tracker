@@ -1,11 +1,11 @@
--- Clean Quest Tracker: themes, and the look the tracker is drawn in (the Theme page). A theme is a starting point: its own
--- colours, border, background, text edge and quest icons. The player can change any of it, and each theme keeps what was
--- changed in it, so trying another never loses anything. Choosing one never turns the Background or the Border on or off:
--- a theme has to look right with both, either or neither.
+-- Clean Quest Tracker: themes, and the look the tracker is drawn in (the Look page). A theme is a ready-made kit: a title
+-- picture, headings, colours, a border, a background and quest icons that belong together. The player can change any part of it,
+-- and each theme keeps what was changed in it, so trying another never loses anything.
 --
--- Original is the add-on itself: its settings are the plain ones in Q.db, and it starts from Q.defaults. Another theme has
--- an entry in LOOKS, and one in Q.db.themes once it is used: `changes`, what the player changed in it, and `base`, what it
--- took over from Original the first time it was chosen, for everything it has no say in itself.
+-- Themes are off until the player turns one on. Without one it is the plain tracker ("original" in the saved settings): its
+-- settings are the plain ones in Q.db, it starts from Q.defaults, and no theme changes them. A theme has an entry in LOOKS, and
+-- one in Q.db.themes once it is used: `changes`, what the player changed in it, and `base`, what it took over from the plain
+-- tracker the first time it was chosen, for everything it has no say in itself.
 --
 -- Drawing works none of that out. The look in use is one ready table, made again only when a setting changes
 -- (Q.ReadLook). Ask Q.Get(key) for a setting and Q.Color(key) for a colour; the settings window draws its samples in other
@@ -16,10 +16,11 @@ local _, Q = ...
 ------------------------------------------------------------------------------------------------------------------------
 -- What belongs to a look: each theme has its own of these. Every other setting is the same in all of them.
 ------------------------------------------------------------------------------------------------------------------------
-local COLORS = { "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
+local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge", "colorSearch" }
-local OTHERS = { "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background", "opacity", "pictureOpacity",
-	"backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding" }
+local OTHERS = { "titlePicture", "headMap", "questMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
+	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
+	"effect", "effectStrength", "effectPlace", "focusEffect" }
 local KEYS, IN_LOOK = {}, {}
 for _, list in ipairs({ COLORS, OTHERS }) do
 	for _, key in ipairs(list) do
@@ -33,69 +34,150 @@ local TOGETHER = { colorTitle = { "difficulty", true }, background = { "backdrop
 	opacity = { "pictureOpacity" } }
 
 ------------------------------------------------------------------------------------------------------------------------
--- Moonglow: moonlight on silver over a night sky. Its art is Media\Moon* (tools/moonglow.py). What was picked and why:
--- docs/decisions/themes.md.
+-- The themes. What was picked and why: docs/decisions/themes.md. The pictures and lines that come with them (title, headings,
+-- light) are in UI/FrameTheme.lua, by the same keys.
 --
--- `starts` are its own values for the settings above. The colours that carry meaning (finished, untracked and searched
--- for) it leaves as the player had them. `colors` answer Q.Color too, but only a theme has them: they aren't settings.
+-- `starts` are a theme's own values for the settings above; the colours it leaves out stay as the player had them. `colors`
+-- answer Q.Color too, but only a theme has them: they aren't settings. `follows`: see FOLLOWS.
 ------------------------------------------------------------------------------------------------------------------------
 local LOOKS = {
-	moonglow = {
+	-- An old map of the world: gold on near-black brown.
+	adventurer = {
 		starts = {
-			colorZone = "f1f5ff", -- the zone you're in, lit
-			colorCount = "aab8d8",
-			colorTitle = "e6ecfb",
-			colorObjective = "b9c3da",
-			colorBar = "a9bff5",
-			colorBadge = "b7c6ea",
+			titlePicture = "adventurer",
+			headMap = 0.6,
+			questMap = 0.3,
+			colorHead = "ffd100",
+			colorZone = "ffd100", -- the zone you're in
+			colorCount = "ede6d6",
+			colorTitle = "ffd100",
+			colorObjective = "cccccc",
+			colorBar = "1f9eff",
+			colorBadge = "d9b86e",
+			colorSearch = "4fd1b5",
+			difficulty = true,
 			boldZones = false,
-			poiStyle = "moon",
-			textEdge = "outline",
-			background = "stardust",
-			borderFinish = "silver",
+			poiStyle = "button",
+			textEdge = "shadow",
+			backdrop = true,
+			background = "lamplight",
+			pictureOpacity = 0.86,
+			backgroundStrength = 1,
+			border = true,
+			borderFinish = "polished",
+			borderWeight = "standard",
+			cornerSize = 10,
+			padding = 6,
+			effect = "coast",
+			effectStrength = 1,
+			effectPlace = "behind",
+			focusEffect = "coin",
 		},
 		colors = {
-			zoneShade = "b4c2e4", -- every other zone, in shade
-			zoneLine = "ffffff", -- the line under a zone, over a silver picture
-			goalCount = "eef3ff", -- the 3/9 in a goal, brighter than its words
-			goalDone = "767e92", -- a finished goal's words, beside the game's tick
-			badgeNumber = "eef3ff",
-			title = "f1f5ff", -- the Quests title
-			icon = "c3d0f0", -- the Quests bar's icons, the scrollbar and the unlock controls
-			iconLit = "ffffff",
-			rule = "bed0f5", -- thin lines, halos and the silver border's light
-			barStart = "4a68c4", -- a progress bar rises from this, through colorBar, to barTip
-			barTip = "ffffff",
-			barTrack = "03060f",
-			strip = "0e162c", -- behind the Quests bar while searching
-			hoverLight = "a9c0f8", -- behind the quest under the mouse (TrackerHover.lua)
-			hoverBright = "e6eeff",
+			zoneShade = "d9b04a", -- every other zone, and the arrows
+			zoneLine = "ffffff", -- the line under a zone, over a picture in its own colours
+			goalCount = "cccccc", -- the 3/9 in a goal
+			goalDone = "1aff1a", -- a finished goal's words, beside the game's tick
+			badgeNumber = "ffffff",
+			fold = "ffd100", -- the minimise button, and the words over the list while the tracker is unlocked
+			icon = "f0dcae", -- the Quests bar's icons and the unlock controls
+			iconLit = "fff0b8",
+			rule = "d9b04a", -- thin lines: the search box and the scrollbar
+			barStart = "1f9eff", -- a progress bar goes from this, through colorBar, to barTip
+			barTip = "1f9eff",
+			barTrack = "14202c",
+			strip = "050506", -- the bar that shows while the tracker is unlocked
+			hoverLight = "ffd98a", -- behind the quest under the mouse (TrackerHover.lua), and the one your arrow points to
+			hoverBright = "ffffff",
 			-- Quest names, by the game's own difficulty (Enum.RelativeContentDifficulty, 0 to 4).
-			difficulty0 = "9aa0ad",
-			difficulty1 = "8fd9a4",
-			difficulty2 = "f5e08e",
-			difficulty3 = "ffab78",
-			difficulty4 = "ff8088",
+			difficulty0 = "808080",
+			difficulty1 = "40bf40",
+			difficulty2 = "ffd100",
+			difficulty3 = "ff8040",
+			difficulty4 = "ff1a1a",
+		},
+		-- One colour through a bar and through a goal, as the plain tracker has them.
+		follows = {
+			goalCount = { "colorObjective", "ffffff", 0 },
+			goalDone = { "colorDone", "ffffff", 0 },
+			barStart = { "colorBar", "ffffff", 0 },
+			barTip = { "colorBar", "ffffff", 0 },
+		},
+	},
+	-- Mulgore: blue and green on near-black.
+	thunder = {
+		starts = {
+			titlePicture = "thunder",
+			headMap = 0.6,
+			questMap = 0.3,
+			colorHead = "fffbe6",
+			colorZone = "fff7d9",
+			colorCount = "b2e4cc",
+			colorTitle = "ffe354",
+			colorObjective = "dcebe2",
+			colorBar = "45c6b4",
+			colorBadge = "9fdcc8",
+			colorSearch = "8fdcff",
+			difficulty = true,
+			boldZones = false,
+			poiStyle = "sun", -- only there with this theme (TrackerIcons.lua)
+			textEdge = "shadow",
+			backdrop = true,
+			background = "plains",
+			pictureOpacity = 0.86,
+			backgroundStrength = 1,
+			border = true,
+			borderFinish = "bluff",
+			borderWeight = "standard",
+			cornerSize = 10,
+			padding = 6,
+			effect = "windmill",
+			effectStrength = 1,
+			effectPlace = "behind",
+			focusEffect = "wolf",
+		},
+		colors = {
+			zoneShade = "d3eee2",
+			zoneLine = "ffffff",
+			goalCount = "ffffff",
+			goalDone = "97c0ab",
+			badgeNumber = "ffffff",
+			fold = "fffbe6",
+			icon = "d5f2e4",
+			iconLit = "ffffff",
+			rule = "b4e07c",
+			barStart = "1c7fd0",
+			barTip = "dcf98c",
+			barTrack = "06222c",
+			strip = "03161f",
+			hoverLight = "e4f79a",
+			hoverBright = "ffffff",
+			difficulty0 = "c6d4cc",
+			difficulty1 = "9ff05e",
+			difficulty2 = "ffe354",
+			difficulty3 = "ffa84a",
+			difficulty4 = "ff907c",
 		},
 	},
 }
 
 -- Theme colours that go with one of the player's. While that one is the theme's own, so are these; once it is changed
--- they are made from it: { which, a colour to mix in, how much of that }.
+-- they are made from it: { which, a colour to mix in, how much of that }. A theme can have its own way for some (`follows`).
 local FOLLOWS = {
-	zoneShade = { "colorZone", "1a2038", 0.26 },
+	zoneShade = { "colorZone", "0c0c0e", 0.2 },
 	zoneLine = { "colorZone", "ffffff", 0 },
 	goalCount = { "colorObjective", "ffffff", 0.75 },
-	goalDone = { "colorObjective", "0e162c", 0.4 },
+	goalDone = { "colorObjective", "0c0c0e", 0.4 },
 	badgeNumber = { "colorBadge", "ffffff", 0.75 },
-	barStart = { "colorBar", "060a18", 0.45 },
+	barStart = { "colorBar", "0c0c0e", 0.45 },
 	barTip = { "colorBar", "ffffff", 0.7 },
 }
 
 -- In the order the settings show them; `note` is what a card says while nothing is changed.
 Q.THEMES = {
-	{ key = "original", name = "Original", note = "Gold and bronze" },
-	{ key = "moonglow", name = "Moonglow", note = "Moonlit silver" },
+	{ key = "original", name = "Your plain tracker", note = "No theme" },
+	{ key = "adventurer", name = "Adventurer", note = "An old map, in gold" },
+	{ key = "thunder", name = "Thunder Bluff", note = "Mulgore, blue and green" },
 }
 
 -- The edge of the tracker's text, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the
@@ -121,7 +203,7 @@ local function Saved(theme, part)
 	return entry and entry[part] or NOTHING
 end
 
--- A setting as it is in Original.
+-- A setting as the plain tracker has it.
 local function Plain(key)
 	local value = Q.db and Q.db[key]
 	if value == nil then
@@ -155,8 +237,15 @@ local function Mix(color, hex, share)
 	return Q.HexColor(("%02x%02x%02x"):format(Part("r"), Part("g"), Part("b")))
 end
 
+-- How a theme's own colour is made (FOLLOWS) in `look`, once the player changed the one it goes with; nil until then.
+local function Followed(look, key)
+	local own = look.own
+	local follow = own and (own.follows and own.follows[key] or FOLLOWS[key])
+	return follow and look[follow[1]] ~= own.starts[follow[1]] and follow or nil
+end
+
 -- The look of `theme`, ready to draw with: every setting above by its key, `theme` (its key), `own` (its entry in LOOKS;
--- nil for Original), `flags` (the text edge's) and `colors`, tables as Q.Color hands them out. `trial` is a table of
+-- nil for the plain tracker), `flags` (the text edge's) and `colors`, tables as Q.Color hands them out. `trial` is a table of
 -- settings to try in it.
 function Q.Resolve(theme, trial)
 	local own = LOOKS[theme or ""]
@@ -184,15 +273,9 @@ function Q.Resolve(theme, trial)
 	end
 	if own then
 		for key, hex in pairs(own.colors) do
-			local follow = FOLLOWS[key]
-			if follow and look[follow[1]] ~= own.starts[follow[1]] then
-				colors[key] = Mix(colors[follow[1]], follow[2], follow[3])
-			else
-				colors[key] = Q.HexColor(hex)
-			end
+			local follow = Followed(look, key)
+			colors[key] = follow and Mix(colors[follow[1]], follow[2], follow[3]) or Q.HexColor(hex)
 		end
-	else
-		colors.rule = Q.HexColor(LOOKS.moonglow.colors.rule) -- for the silver border and the moon icons, which any theme can have
 	end
 	look.colors = colors
 	return look
@@ -223,7 +306,7 @@ function Q.Color(key)
 	return now.colors[key]
 end
 
--- The theme that is on, or nil for Original (and for a name this version doesn't know). Its `colors` say what it draws in
+-- The theme that is on, or nil for the plain tracker (and for a name this version doesn't know). Its `colors` say what it draws in
 -- a way of its own; everything else about a look is a setting.
 function Q.Look()
 	return now.own
@@ -237,6 +320,11 @@ end
 -- Whether a theme is on that has a colour of its own for `key`.
 function Q.HasThemeColor(key)
 	return now.own ~= nil and now.own.colors[key] ~= nil
+end
+
+-- Whether a theme's colour is made from one the player changed (FOLLOWS), so its art in its own colours no longer fits.
+function Q.IsFollowing(key)
+	return Followed(now, key) ~= nil
 end
 
 -- The edge of the tracker's text: what Q.Font and Q.ZoneFont take as `flags`.
@@ -271,8 +359,8 @@ local function Entry(theme)
 	return themes[theme]
 end
 
--- Puts a theme on. The first time, it takes over from Original what it has no say in itself, such as the Background and
--- the Border being on or off. From then on neither changes the other.
+-- Puts a theme on. The first time, it takes over from the plain tracker what it has no say in itself, such as the colours of
+-- finished and untracked quests. From then on neither changes the other.
 function Q.SetTheme(theme)
 	if LOOKS[theme or ""] then
 		local entry = Entry(theme)
@@ -284,6 +372,7 @@ function Q.SetTheme(theme)
 				end
 			end
 		end
+		Q.db.lastTheme = theme
 	end
 	Q.db.theme = theme
 	Q.ReadLook()

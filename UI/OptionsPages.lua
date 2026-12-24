@@ -25,13 +25,14 @@
 -- A group can carry `also = { { word, key }, ... }`, small links at the right of its label line to the same thing's
 -- settings on other pages; they take the side note's place.
 --
--- The Theme page draws itself (`draw`, in OptionsTheme.lua) and has a `hint` at the foot of the window. Each group is a tab: a
+-- The Look page draws itself (`draw`, in OptionsTheme.lua) and has a `hint` at the foot of the window. Each group is a tab: a
 -- setting with `pictures` or, in Colours, one for each part, and then the tab's fine tuning. Its settings belong to the theme
--- that is on (Q.Get and Q.Set in Core/Themes.lua), and nothing on it is ever greyed out for a theme.
+-- that is on (Q.Get and Q.Set in Core/Themes.lua), and nothing on it is ever greyed out for a theme. Title & maps and
+-- Effects are what only a theme has, so those tabs are there while one is on.
 --
 -- How the pages are split (docs/decisions/settings.md):
 --   General          the add-on itself
---   Theme            how it all looks: colours, quest icons, text edge, background and border
+--   Look             how it all looks: themes on or off, title and maps, background, effects, border, colours, quest icons, text edge
 --   Quest list       which quests show, and in what order
 --   Quest style      what each quest shows
 --   Size & spacing   where the tracker sits, sizes and gaps; the preset sets the groups marked as such
@@ -68,18 +69,24 @@ local PICTURE = { "a background picture", "background", function()
 	return Q.Get("backdrop") and Q.Background().layers ~= nil
 end }
 local FRAMED = { "a background or a border", "background", Q.Frame.Framed }
-local BRONZE = { "a bronze border", "borderFinish", function()
-	return Q.Get("border") and Q.Get("borderFinish") ~= "silver"
-end }
-local NOT_SILVER = { "a border other than Silver", "borderFinish", function()
-	return not Q.Get("border") or Q.Get("borderFinish") ~= "silver"
+local BORDER = { "a border", "borderFinish", function()
+	return Q.Get("border")
 end }
 
--- A list of looks ({ key, name }) as a choice's options, after `first`.
+-- And of the Effects tab.
+local EFFECT = { "a background effect", "effect", function()
+	return Q.Effect() ~= nil
+end }
+local FRONT = { "an effect that can go in front", "effect", function()
+	local effect = Q.Effect()
+	return effect ~= nil and effect.front == true
+end }
+
+-- A list of looks ({ key, name }) as a choice's options, after `first`. One with a `theme` is only offered while that is on.
 local function Named(list, first)
 	local options = { first }
 	for _, entry in ipairs(list) do
-		options[#options + 1] = { entry.key, entry.name }
+		options[#options + 1] = { entry.key, entry.name, theme = entry.theme }
 	end
 	return options
 end
@@ -121,13 +128,18 @@ O.PAGES = {
 		},
 	},
 	{
-		name = "Theme",
-		words = "look skin style appearance colours colors reset background border",
+		name = "Look",
+		words = "theme skin style appearance colours colors reset background border",
 		hint = "Point at a choice to try it. Click to keep it.",
 		draw = O.DrawTheme,
 		groups = {
-			{ "Theme", nil, {
-				{ "pictures", k = "theme", label = "Theme", options = Named(Q.THEMES), words = "look skin style reset put back undo changes" },
+			{ "Themes", nil, {
+				{ "pictures", k = "theme", label = "Theme", options = Named(Q.THEMES), words = "themes look skin style on off reset put back undo changes" },
+			} },
+			{ "Title & maps", nil, {
+				{ "pictures", k = "titlePicture", label = "Title picture", options = { { "adventurer", "Old map" }, { "thunder", "Mulgore" }, { "none", "None" } }, words = "header top bar image off" },
+				{ "slider", k = "headMap", label = "On headings", name = "Map on zone headings", min = 0, max = 1, step = 0.05, format = Percent, enabledBy = "grouping", words = "zone maps strength faint bright picture off" },
+				{ "slider", k = "questMap", label = "Behind quests", name = "Map behind quests", min = 0, max = 1, step = 0.05, format = Percent, enabledBy = "grouping", words = "zone maps strength faint bright picture off" },
 			} },
 			{ L("BACKGROUND", "Background"), nil, {
 				{ "pictures", k = "background", label = L("BACKGROUND", "Background"), options = Named(Q.BACKGROUNDS, { "none", "None" }), words = "background picture wallpaper panel animated sky transparent off" },
@@ -135,13 +147,20 @@ O.PAGES = {
 				{ "slider", k = "opacity", kFn = Q.OpacityKey, label = "Darkness", name = "Background darkness", min = 0.05, max = 1, step = 0.05, format = Percent, needs = { BACKGROUND }, words = "opacity transparency alpha see through brightness dim" },
 				{ "choice", k = "backgroundSpeed", label = "Movement", name = "Background movement", options = { { "still", "Still" }, { "slow", "Slow" }, { "normal", "Normal" }, { "lively", "Lively" } }, enabledBy = "animSpeed", needs = { PICTURE }, words = "animated animation speed motion" },
 			} },
+			{ "Effects", nil, {
+				{ "pictures", k = "effect", label = "Background effect", options = Named(Q.EFFECTS, { "none", "None" }), enabledBy = "animSpeed", words = "effects animated animation moving motion behind quests off" },
+				{ "slider", k = "effectStrength", label = "Strength", name = "Background effect strength", min = 0.3, max = 1.5, step = 0.05, format = Percent, needs = { EFFECT }, words = "effects fade faint bright visible" },
+				{ "choice", k = "effectPlace", label = "Place", name = "Background effect place", options = { { "behind", "Behind the words" }, { "front", "In front" } }, needs = { FRONT }, words = "effects over under text" },
+				{ "pictures", k = "focusEffect", label = "Quest focus effect", options = Named(Q.FOCUS_EFFECTS, { "none", "None" }), enabledBy = "animSpeed", words = "effects animated animation click arrow supertrack off" },
+			} },
 			{ "Border", nil, {
-				{ "pictures", k = "borderFinish", label = "Border", options = { { "none", "None" }, { "silver", "Silver" }, { "polished", "Bronze" }, { "aged", "Aged bronze" }, { "dark", "Dark bronze" } }, words = "outline frame edge line metal finish off" },
-				{ "choice", k = "borderWeight", label = "Thickness", name = "Border thickness", options = { { "fine", "Fine" }, { "standard", "Standard" }, { "heavy", "Heavy" } }, needs = { BRONZE }, words = "line weight thick thin width" },
-				{ "slider", k = "cornerSize", label = "Corners", name = "Corner size", min = LIMITS.cornerSize[1], max = LIMITS.cornerSize[2], format = Pixels, needs = { FRAMED, NOT_SILVER }, words = "round rounded square radius" },
+				{ "pictures", k = "borderFinish", label = "Border", options = Named(Q.Frame.BORDERS, { "none", "None" }), words = "outline frame edge line metal finish off" },
+				{ "choice", k = "borderWeight", label = "Thickness", name = "Border thickness", options = { { "fine", "Fine" }, { "standard", "Standard" }, { "heavy", "Heavy" } }, needs = { BORDER }, words = "line weight thick thin width" },
+				{ "slider", k = "cornerSize", label = "Corners", name = "Corner size", min = LIMITS.cornerSize[1], max = LIMITS.cornerSize[2], format = Pixels, needs = { FRAMED }, words = "round rounded square radius" },
 				{ "slider", k = "padding", label = "Padding", min = LIMITS.padding[1], max = LIMITS.padding[2], format = Pixels, needs = { FRAMED }, words = "spacing margin gap space" },
 			} },
 			{ L("COLORS", "Colours"), nil, {
+				{ "part", k = "colorHead", hl = "title", label = "Title", name = "Title colour", colour = true, note = "The word Quests at the top", words = "header" },
 				{ "part", k = "colorZone", hl = "zfs", label = "Zone headings", name = "Zone heading colour", colour = true, note = "Names, arrows and the line under them", enabledBy = "grouping" },
 				{ "part", k = "colorCount", hl = "zcount", label = "Zone quest count", name = "Zone quest count colour", colour = true, note = "The number at the right of each zone", enabledBy = "grouping" },
 				{ "part", k = "colorTitle", hl = "diff", label = "Quest titles", name = "Quest title colour", colour = true, note = "Every quest that isn't finished", options = { { "difficulty", "By difficulty" } }, words = "level yellow red green grey gray" },

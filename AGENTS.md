@@ -51,7 +51,7 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   controller navigation, settings window); textures in `Media/`. Files share state through namespaces on the add-on
   table: `Q`, `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`; each theme keeps its own of
   the ones that make up a look, so read those with `Q.Get` and `Q.Color` and save them with `Q.Set` (`Core/Themes.lua`).
-- Settings window: `UI/Options.lua` draws it, and `UI/OptionsTheme.lua` its Theme page; `UI/OptionsMotion.lua` is how it moves and
+- Settings window: `UI/Options.lua` draws it, and `UI/OptionsTheme.lua` its Look page; `UI/OptionsMotion.lua` is how it moves and
   answers the mouse (springs, page turns, presses); `UI/OptionsPages.lua` lists what each
   page holds, `UI/OptionsSearch.lua` finds settings from that list. Add or move a setting in the pages file, with a name
   that reads on its own (the side column's Show sections switch is the one exception, drawn in `Options.lua`); a setting

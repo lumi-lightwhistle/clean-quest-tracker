@@ -1,5 +1,28 @@
 # Decisions: the settings window
 
+## The Look page: themes on a switch, and Title & maps (24 Dec 2026)
+Asked for: to "customize basically anything around these new themes", their header and the strength of the maps too, and a preview that
+is what the tracker really looks like. Picked from pictures. It is the page below with these changes:
+
+- **The page is called Look,** with the name of the look that is on under it, since the plain tracker is no theme.
+- **Themes, the first tab, has a switch.** Off is the plain tracker; on brings back the theme that was on last. Beside it are the two
+  themes, and what you changed.
+- **Title & maps is a tab of its own:** the title's picture, and a slider each for the zone's map on headings and behind quests. Only a theme
+  has these, so the tab is there while one is on. Found by the search without one, they lead to the switch.
+- **Title is one more part in Colours.**
+- **The page's tracker has the real one's heights, line by line,** in every look.
+
+Shown and not picked: the title and the maps on the Background tab; Off, Faint and Clear for the maps.
+
+### Effects, a tab of its own (24 Dec 2026)
+Picked from a picture, with the effects themselves (`themes.md`).
+
+- **After Background, and only with a theme on,** like Title & maps: the plain tracker has no effects.
+- **Two lists down its side,** Background and Quest focus, as the plain tracker's backgrounds are in sets; every effect of the theme is in view.
+- **The tracker above shows it moving:** pointing at one tries it. In Quest focus its quests can be clicked, to see it play there, and
+  one is played as you point at it.
+- **Few settings:** Strength, and Place (Behind the words or In front) for those that can go in front. What plays on a quest has none.
+
 ## The Theme page: one line of choices under a real tracker (24 Dec 2026)
 Asked for: "it looks like you're trying to cram a lot of stuff into a small space ... I don't want you to be limited by the size ...
 a complete redesign of the style ... the best UI with the best kind of interactions, placement, elements, display ... keeping
@@ -16,11 +39,15 @@ of choices", with A1 for many backgrounds.** It takes the place of the page unde
   place: what to choose from on one line, the fine tuning on one line below it, and only what the choice has.
 - **Clicking a part of the tracker opens its colours.** In Colours the nine parts stand by name beside the tracker, each level with
   a place it shows.
-- **Theme says what you changed,** each with a cross that puts just that back. "Put it all back" is at the right, and on the other
-  words "Put the border back" and so on, only while there is something to put back. No counts any more.
+- **Theme says what you changed,** each with a cross that puts just that back. "Put it all back", and on the other
+  words "Put the border back" and so on, stands in the bottom right corner of the picture, only while there is something to put back.
+  It was at the right of the words until a theme's one word more left no room (seen in game 24 Dec 2026). Their question then, "is there a better
+  place for that text to go?": the corner was picked over inside the section, where Border, Colours and the plain tracker's
+  Background are full, and over under the look's name, where it ran into the names in Colours. No counts any more.
 - **Backgrounds are in sets by the theme they were made for** ("there might be, I don't know, Thunderbluff backgrounds"): the names
   down the side, all of one set beside them, None in each. It opens at the set of the one in use, and a dot says where that is
-  while you look in another. Six names show, then the list scrolls. Any background still goes with any theme.
+  while you look in another. Six names show, then the list scrolls. Any background still went
+  with any theme then; now a theme shows only its own and Plain dark, and the plain tracker's are in two sets (`themes.md`).
 - **Undo is always there,** dimmed while there is nothing to take back, so nothing beside it moves.
 
 Shown and not picked: B, one part at a time with a way back; C, a page without the side column and all of it in view; D, the themes

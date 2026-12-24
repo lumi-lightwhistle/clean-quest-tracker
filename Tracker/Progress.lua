@@ -10,7 +10,7 @@ local SEGMENTS_MAX = 30 -- objectives needing more items than this keep a smooth
 local SEGMENT_MIN = 4 -- nor is a bar cut so fine that a segment and its gap are under this many pixels wide
 local GAP_MAX = 3 -- the gap between segments: 3 pixels, or a fifth of each item's share of the bar if less (at least 1)
 
--- Finished quests and full bars: the Finished quests colour from the Theme page (the game's green by default).
+-- Finished quests and full bars: the Finished quests colour from the Look page (the game's green by default).
 function Q.CompleteColor()
 	return Q.Color("colorDone")
 end
@@ -98,7 +98,7 @@ local function PaintSegments(bar, list, layer, count, width, height, filled, r, 
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Themes: the fill brightens along its length, like moonrise, to a white tip with a soft light round it, on a darker
+-- Themes: the fill brightens along its length to a light tip with a soft light round it, on a darker
 -- track with a hairline rim. The extra pieces are made the first time a bar needs them.
 ------------------------------------------------------------------------------------------------------------------------
 local RISE = 0.72 -- how far along the fill the middle colour is reached

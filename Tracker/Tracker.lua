@@ -634,7 +634,7 @@ local function ColourChip(chip, color)
 	chip.label:SetTextColor(color.r, color.g, color.b)
 end
 
--- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it, as on a focused untracked icon) in a narrow slot.
+-- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it) in a narrow slot.
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local DOT_SLOT = 10 -- the slot's width
 local DOT_SIZE = 9 -- the dot's texture; the dot itself is 7/8 of it
@@ -922,7 +922,7 @@ local function PaintLines(block)
 end
 
 -- Acquires the line first so its font size is right before Blizzard measures the text. Lines without a colour of
--- their own use the Objectives colour from the Theme page.
+-- their own use the Objectives colour from the Look page.
 local function AddLine(block, key, text, dashStyle, color)
 	local line = block:GetLine(key)
 	Q.Font(line.Text, Q.db.fontSize, Q.TextEdge())
@@ -1388,6 +1388,7 @@ end
 function M:OnBlockHeaderEnter(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block).reverse)
+		Q.Frame.HoverThemeZone(block)
 		return
 	end
 	if block.qcTitleHi then
@@ -1420,6 +1421,7 @@ end
 function M:OnBlockHeaderLeave(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block))
+		Q.Frame.HoverThemeZone(block)
 		return
 	end
 	if block.qcTitle then
@@ -1657,7 +1659,7 @@ function M:QCQuest(quest, grouped)
 	end
 
 	block.qcTitle, block.qcTitleHi = T.Title(questID, info, isComplete, markerStyle == "dim")
-	Q.Font(block.HeaderText, db.fontSize, Q.TextEdge())
+	Q.Font(block.HeaderText, db.fontSize + (Q.Look() and 1 or 0), Q.TextEdge()) -- a theme's titles stand out more
 	block:SetHeader(block.isHighlighted and block.qcTitleHi or block.qcTitle)
 	local measured = block.height > 0 and (not members or Q.Party.Measured())
 	-- Flare once when a quest seen in progress turns complete (not for quests already complete at login).
@@ -1782,10 +1784,17 @@ function M:LayoutContents()
 		self.qcCount = shown
 	end
 	-- Blizzard's module puts one fixed gap (fromBlockOffsetY) above every block. Setting it just before each block
-	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment.
+	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment. In a theme the
+	-- headings are bands, which touch each other and the title, with room above and below the quests between them.
+	local spacing = Q.Look() and Q.Frame.ThemeSpacing()
+	self.fromHeaderOffsetY = -6
+	if spacing then
+		self.fromHeaderOffsetY = groups[1] and groups[1].name and 0 or -spacing.zone
+	end
+	local open = false -- the zone above shows its quests
 	for _, group in ipairs(groups) do
 		if group.name then
-			self.fromBlockOffsetY = -db.zoneGap
+			self.fromBlockOffsetY = -(not spacing and db.zoneGap or open and spacing.zone or 0)
 			local block = self:GetBlock("qczone:" .. group.name, ZONE_TEMPLATE)
 			block.offsetX = ZONE_OFFSET_X
 			self:AnchorBlock(block)
@@ -1795,12 +1804,16 @@ function M:LayoutContents()
 			end
 		end
 		if not (group.name and db.collapsed[group.name] and not searching) then
-			self.fromBlockOffsetY = -db.questGap
+			self.fromBlockOffsetY = -(spacing and spacing.zone or db.questGap)
 			for _, quest in ipairs(group.quests) do
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
+				self.fromBlockOffsetY = -(spacing and spacing.quest or db.questGap)
 			end
+			open = true
+		else
+			open = false
 		end
 	end
 end
@@ -1906,7 +1919,8 @@ function T.Update(size)
 	local height = Q.Frame.ShowNoMatch(T.SearchActive() and count == 0, module:GetContentsHeight())
 	-- The frame hides only when no quests are tracked at all, never because a search matched nothing.
 	local total = module.qcTotal or count
-	Q.Frame.SetContent(height, total)
+	Q.Frame.SetContent(height, total, T.EndsFolded())
+	T.LayoutTheme()
 	Q.Frame.SetSearchCount(count, total)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()

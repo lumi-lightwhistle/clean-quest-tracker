@@ -10,7 +10,7 @@
 -- or, without Lua installed:                   python tools/runtests.py   (uses Lua if found, else the lupa package)
 -- Exit code 0 when every check passes, 1 otherwise.
 
-local SUITES = { "test_rank.lua", "test_group.lua", "test_where.lua", "test_collect.lua", "test_title.lua", "test_untracked.lua", "test_zonemenu.lua", "test_styles.lua", "test_theme.lua", "test_watch.lua", "test_redraws.lua", "test_rows.lua", "test_glide.lua", "test_click.lua", "test_timers.lua", "test_gamepad.lua", "test_controller.lua", "test_search.lua", "test_motion.lua", "test_settings.lua", "test_party.lua", "test_locale.lua" }
+local SUITES = { "test_rank.lua", "test_group.lua", "test_where.lua", "test_collect.lua", "test_title.lua", "test_untracked.lua", "test_zonemenu.lua", "test_styles.lua", "test_theme.lua", "test_effects.lua", "test_watch.lua", "test_redraws.lua", "test_rows.lua", "test_glide.lua", "test_click.lua", "test_timers.lua", "test_gamepad.lua", "test_controller.lua", "test_search.lua", "test_motion.lua", "test_settings.lua", "test_party.lua", "test_locale.lua" }
 
 local ROOT = rawget(_G, "CQT_ROOT") or "."
 local write = io.write

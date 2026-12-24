@@ -136,12 +136,23 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 
 ## Textures and fonts
 - TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. In colours of their own:
-  most of the Moonglow theme's pictures (`Media/Moon*`, by `tools/moonglow.py`), the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`) and the Theme page's (`Media/Scene.tga`, by `tools/scene.py`); their docstrings say which are white.
+  the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), the backgrounds' (`Media/Sky*`, by
+  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`) and the Look page's (`Media/Scene.tga`, by `tools/scene.py`); their docstrings say which are white.
 - **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
-  it. A picture on a sibling of the same level hid all of the Theme page's tracker: give the clipping frame the higher level.
+  it. A picture on a sibling of the same level hid all of the Look page's tracker: give the clipping frame the higher level.
+- **The pictures in the themes' title bars are the game's own files, used by number** (`UI/FrameTheme.lua`): cropped with
+  `SetTexCoord`, tinted with `SetDesaturation` and `SetVertexColor`, which can only darken (it stops at 1). Our repo holds no copy.
+- **A zone's map comes in 12 files of 256 pixels** (`C_Map.GetMapArtLayerTextures`; the map is 1002 x 668 of that), blank parchment under
+  names and all. What was explored is more files over it (`C_MapExplorationInfo.GetExploredMapTextures`), whose last column and row are cut
+  to the next power of two, and which lap over each other. So a half see-through map shows the parchment through the explored part, which
+  takes the colours and names off it: explored parts are drawn more solid, and darker by as much (`Solidity` in `UI/FrameMap.lua`). Cities have
+  no such parts. The outer 24 pixels are torn paper. A few parts are marked `isDrawOnTopLayer`: Blizzard's map draws those over the rest.
+- **Zones differ in how light their map is,** from 0.33 to 0.64, so each has its own numbers in `Core/ZoneArt.lua`. A vertex colour can only
+  darken: a map that has to be lighter than it is gets a second, added layer (`SetBlendMode("ADD")`).
+- **A line thinner than two screen pixels blurs or vanishes at some scales.** The themes' lines are drawn in the middle of a taller
+  picture whose height is an odd number of screen pixels, on whole pixels (`Crisp` in `UI/FrameTheme.lua`).
 - **A gradient is vertex colour, so it stays on a texture:** a texture that a theme shades with `SetGradient` and
-  Original paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
+  the plain tracker paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
 - **Don't count on an animation on a hidden texture:** Blizzard stops and restarts its own on hiding, so ours may stand
   still there and never finish. Give the group to a shown frame, aim it with `SetTarget`, and make the texture unlit
   instead.
@@ -151,12 +162,24 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Make that animation in XML, not Lua.** `CreateAnimation("TextureCoordTranslation")` gives a bare animation without
   `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too). Ours come
   from the templates in `UI/FrameSky.xml`, one for each direction.
+- **The effects are drawn from a moment, not animated** (`UI/FrameEffects.lua`, `UI/FrameFocus.lua`): each is a function of the time that
+  says where its pictures are, so any moment can be drawn by itself (the settings' pictures, a still with animations off), and
+  a frame only sets what changed. What turns or bends is one picture with its corners moved (`SetVertexOffset`), whose anchor stays put.
+- **Two see-through pictures fading into each other flicker:** half of each is darker or lighter than either. A film's next frame comes in
+  over the last one, which stays solid until it is covered (`Canvas:Film`).
+- **A texture takes three masks. A fourth is an error,** which the game doesn't show, and whatever was being drawn stops there: Windmill after
+  Distant thunder left the settings page half updated. `tests/wow.lua` counts them, and E4d in `test_effects.lua` puts every effect after every
+  other. A mask works on textures of other frames too.
+- **A frame on a parent with no point yet has no size,** so what is worked out from its size as it is made comes to nothing. Give a grid its
+  place before filling it: the Effects tab's pictures were blank until then.
+- **A light that fades is one picture (`FxRamp`), not steps:** eight bands of the same colour showed as stripes.
+- **`GetPlayerFacing` is nil in dungeons and raids.** The compass sways by itself there.
 - **A mask hides what is outside it only with `CLAMPTOBLACKADDITIVE`** for both wraps, and there is no sign that masks
   can be sliced, so the panel's rounded pictures are seven pieces with a circle on each corner.
 - **A colour table's `reverse` needs a `reverse` of its own.** Blizzard's lines swap to `reverse` when the mouse arrives
   and again when it leaves (`Q.Color` links the two).
 - **The list clips at its own left edge and at the scrollbar** (`F.Create`'s scroll frame), so light round a quest icon is
-  cut there. Keep a glow faint by then (`MOON.halo` in `Tracker/TrackerIcons.lua`). On the right the list stops
+  cut there. Keep a glow faint by then. In a theme the view goes out to the border on the left (`F.PlaceList`). On the right the list stops
   `F.LIST_GAP` before the clip, which is all the room there is behind a quest (`Tracker/TrackerHover.lua`).
 - **Quest icon art.** Blizzard's style (`game`) is the game's own icon (atlas names read from the POI button template in game:
   disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
@@ -168,7 +191,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
-  `SetDesaturated(true)` and the Untracked quests colour. The untracked dot (a ring with a dot in it), the chip's round
+  `SetDesaturated(true)` and the Untracked quests colour. The focused dots' cell is white, because a vertex colour can
+  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it, and Thunder Bluff's suns (`Media/PoiSun`, eight cells; `SUNS` says which each
+  one draws, and how far it goes when focused: `T.PoiPast` makes the room) the same way. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
@@ -192,8 +217,8 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/moonglow.py`,
-  `tools/backgrounds.py` and `tools/scene.py` use it.
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/theme_art.py`,
+  `tools/stars.py`, `tools/backgrounds.py` and `tools/scene.py` use it.
 
 ## Look and settings window
 Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit

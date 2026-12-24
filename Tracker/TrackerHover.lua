@@ -16,7 +16,7 @@ T.HOVER_STYLES = {
 	{ key = "card", name = "Card", note = "A thin outline round the quest" },
 }
 
--- Original's colours; a theme has its own.
+-- The plain tracker's colours; a theme has its own.
 local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
 local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
 local OUT = 2 -- units above and below the quest
@@ -81,12 +81,13 @@ function Art.Draw(art, style, open)
 	end
 end
 
--- Lays it behind `region`, reaching `left` and `right` units past its sides.
-function Art.Cover(art, region, left, right, style)
+-- Lays it behind `region`, reaching `left` and `right` units past its sides. `above` and `below` are how far a theme's light goes past the
+-- quest you focus, where its icon needs more than usual (T.PoiPast): this stays just inside that.
+function Art.Cover(art, region, left, right, style, above, below)
 	local inset = style == "card" and CARD.inset or 0
 	art:ClearAllPoints()
-	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, OUT)
-	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -OUT)
+	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(OUT, (above or 0) - 1))
+	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(OUT, (below or 0) - 1))
 	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
 		local cap = math.min(BAR, region:GetHeight() / 2 + OUT)
 		art.edge[1]:SetHeight(cap)
@@ -181,6 +182,25 @@ local function Fade(art, to, seconds, done)
 	end, done)
 end
 
+local function Fit(block, art, style)
+	local left, above, below = block.offsetX or 0, nil, nil -- from the list's left edge, where the icon is
+	if T.PoiReach() then -- icons that need room made for them
+		left = left + math.max(0, Q.Frame.ListReach() - 1)
+		if block.poiIsSuperTracked then
+			above, below = T.PoiPastBlock(block)
+		end
+	end
+	art:Cover(block, left, Q.Frame.LIST_GAP, style, above, below)
+end
+
+-- After the list is laid out again: a quest that was focused with the mouse on it needs more room than it did.
+function T.FitHover(block)
+	local art = block.qcHover
+	if art and art:IsShown() then
+		Fit(block, art, T.HoverStyle())
+	end
+end
+
 function T.ShowHover(block)
 	local style = T.HoverStyle()
 	local art = block.qcHover
@@ -195,7 +215,7 @@ function T.ShowHover(block)
 	end
 	-- Below the block, so under the quest's words, icon and lines.
 	art:SetFrameLevel(math.max(0, block:GetFrameLevel() - 1))
-	art:Cover(block, block.offsetX or 0, Q.Frame.LIST_GAP, style) -- from the list's left edge, where the icon is
+	Fit(block, art, style)
 	art:Draw(style, not Q.Get("backdrop"))
 	art:Show()
 	Fade(art, 1, FADE_IN)

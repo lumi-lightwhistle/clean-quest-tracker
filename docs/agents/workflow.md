@@ -15,8 +15,12 @@
 - `zone_names.py`: rebuilds `Core/ZoneNames.lua` from the game's data; the daily Zone names workflow runs it.
 - `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
 - `border.py`: the rounded corners of the border and the background, and a soft glow (`python tools/border.py Media`).
-- `moonglow.py`: the Moonglow theme's pictures (`python tools/moonglow.py Media`; needs numpy) and its star list.
-- `scene.py`: the picture of the game world on the Theme page (`python tools/scene.py Media`; needs Pillow), cut from
+- `theme_art.py`: the shades, light and lines of the two themes (`python tools/theme_art.py Media`; needs numpy). The pictures in
+  their title bars are the game's own files, not ours.
+- `effects_art.py`: the pictures of the themes' effects (`python tools/effects_art.py Media [name ...]`; needs numpy and Pillow), from the
+  lossless sources in `tools/art-src/effects`. Its docstring has every picture's size and cells; `UI/FrameEffects.lua` counts on them.
+- `stars.py`: the star dust and stars of the night backgrounds (`python tools/stars.py Media`; needs numpy) and their star list.
+- `scene.py`: the picture of the game world on the Look page (`python tools/scene.py Media`; needs Pillow), cut from
   `tools/art-src/scene.webp`.
 - `backgrounds.py`: the moving backgrounds' pictures and the light behind a hovered quest (`python tools/backgrounds.py
   Media`; needs numpy). A new background is an entry in `Core/Backgrounds.lua`, whose header explains the fields (a new

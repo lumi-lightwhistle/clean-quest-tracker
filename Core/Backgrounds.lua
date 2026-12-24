@@ -1,9 +1,9 @@
--- Clean Quest Tracker: the pictures the Background can show (the Theme page), and which one is on. Plain dark is the panel
+-- Clean Quest Tracker: the pictures the Background can show (the Look page), and which one is on. Plain dark is the panel
 -- the add-on always had. Every other one is a few flat pictures over a dark panel that move slowly by themselves;
 -- UI\FrameSky.lua draws them, the pictures are Media\Sky* (tools/backgrounds.py), with the star dust and stars from
--- tools/moonglow.py. What was picked and why: docs/decisions/themes.md.
+-- tools/stars.py. What was picked and why: docs/decisions/themes.md.
 --
--- Any of them works in any theme, and each theme remembers its own (Themes.lua).
+-- These are the plain tracker's. A theme offers only its own ground and Plain dark, and remembers which (Themes.lua).
 
 local _, Q = ...
 
@@ -26,6 +26,7 @@ local _, Q = ...
 --   breathe       { low, seconds }: fades between this share of its light and all of it, so many seconds each way
 --   rise          it fades out towards the top of the panel
 --   zoom          it grows with a panel larger than it was drawn for
+--   hold          above its top, its first row carries on to the panel's own top
 --   alpha, color  how strong it is (1 if left out), and its tint
 -- With `glow` it is a round light instead: glow = { x, y } is its centre as shares of the panel, moved by dx, dy units;
 -- ry is how far it reaches up and down, and rx (units) or across (a share of the width) sideways.
@@ -47,6 +48,11 @@ local STARS = { tint = RGB(255, 255, 255), light = 1 }
 
 local function Dust(alpha)
 	return { art = "MoonDust", w = 330, h = 660, right = 0, top = 0, zoom = true, alpha = alpha }
+end
+
+-- The light under a theme's title (tools/theme_art.py): from the picture's foot down, as wide as the panel.
+local function Light(art)
+	return { art = art, h = 480, top = 30.4, hold = true, alpha = 0.245 }
 end
 
 local function River(art, tint)
@@ -79,8 +85,11 @@ local function Leaf(cell, size, x, y, seconds, sideways)
 	return { art = "SkyLeaves", cell = cell, size = size, at = { x, y }, fall = { sideways, seconds }, alpha = 0.85 }
 end
 
+-- `theme`: a theme's own, made for it: a dark ground with a still light under the title. Only that theme has it.
 Q.BACKGROUNDS = {
-	-- Warm, made for Original
+	{ key = "lamplight", name = "Adventurer", theme = "adventurer", top = RGB(26, 19, 12), bottom = RGB(11, 9, 7), layers = { Light("ThemeLightA") } },
+	{ key = "plains", name = "Thunder Bluff", theme = "thunder", top = RGB(18, 18, 20), bottom = RGB(9, 9, 11), layers = { Light("ThemeLightT") } },
+	-- Warm
 	{ key = "plain", name = "Plain dark" },
 	{ key = "embers", name = "Embers", top = WARM.top, bottom = WARM.bottom, shade = 0.1, view = 240, layers = {
 		{ glow = { 0.62, 1 }, across = 0.7, ry = 150, color = RGB(255, 112, 30), alpha = 0.42, breathe = { 0.62, 3.6 } },
@@ -119,7 +128,7 @@ Q.BACKGROUNDS = {
 		Leaf(4, 10, 0.78, 0.88, 31, 32),
 	} },
 
-	-- Night skies, made for Moonglow
+	-- Night skies
 	{ key = "stardust", name = "Star dust", top = NIGHT.top, bottom = NIGHT.bottom, stars = STARS, falling = true, view = 0,
 		layers = { Dust(1) } },
 	{ key = "milkyway", name = "Milky Way", top = NIGHT.top, bottom = NIGHT.bottom, shade = 0.34, stars = STARS, falling = true,
@@ -166,12 +175,14 @@ Q.BACKGROUNDS = {
 	} },
 }
 
--- The settings show them in sets, by the theme they were made for: each has a name and, one after the other, its backgrounds
--- from `first` to the next set's. background.set is the number of the set it is in. Nine at most, since a set shows all at
--- once with None. A new theme's go at the end of the list above, with a set for them here.
+-- The settings show them in sets: each has a name and, one after the other, its backgrounds from `first` to the next set's.
+-- background.set is the number of the set it is in. Nine at most, since a set shows all at once with None. `theme`: only with
+-- that theme on, and then alone: a theme's ground is part of it, so it offers that and Plain dark (`plain`).
 Q.BACKGROUND_SETS = {
-	{ name = "Original", first = "plain" },
-	{ name = "Moonglow", first = "stardust" },
+	{ name = "Adventurer", first = "lamplight", theme = "adventurer" },
+	{ name = "Thunder Bluff", first = "plains", theme = "thunder" },
+	{ name = "Warm", first = "plain" },
+	{ name = "Night sky", first = "stardust" },
 }
 
 local BY_KEY = {}
@@ -198,9 +209,22 @@ function Q.FindBackground(key)
 	return BY_KEY[key or ""] or BY_KEY.plain
 end
 
--- The chosen one's.
+-- The chosen one's. A theme's own shows in no other: there it is Plain dark.
 function Q.Background()
-	return Q.FindBackground(Q.Get("background"))
+	local background = Q.FindBackground(Q.Get("background"))
+	if background.theme and background.theme ~= Q.ThemeKey() then
+		return BY_KEY.plain
+	end
+	return background
+end
+
+-- The number of the set to choose from while a theme is on, or nil for all of them but the themes' own.
+function Q.ThemeSet()
+	for index, set in ipairs(Q.BACKGROUND_SETS) do
+		if set.theme == Q.ThemeKey() then
+			return index
+		end
+	end
 end
 
 -- How fast it moves now; 0 holds it still.

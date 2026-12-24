@@ -169,11 +169,12 @@ end
 function Sky:PaintSlot(slot)
 	local layer, panel, pieces = slot.layer, self.panel, slot.pieces
 	local left, top, w, h = Spread(layer, panel.width, panel.height)
+	local from = layer.hold and 0 or top
 	for index, cut in ipairs(panel.cuts) do
 		local x, y, cutWidth, cutHeight = cut[1], cut[2], cut[3], cut[4]
 		-- A piece the picture doesn't reach has nothing to draw. One that scrolls is clear past its ends, and its pieces
 		-- all stay, so none can fall out of step with the others while it is hidden.
-		if layer.tile or x < left + w and x + cutWidth > left and y < top + h and y + cutHeight > top then
+		if layer.tile or x < left + w and x + cutWidth > left and y < top + h and y + cutHeight > from then
 			pieces[index]:SetTexCoord((x - left) / w, (x + cutWidth - left) / w, (y - top) / h, (y + cutHeight - top) / h)
 			Place(pieces[index], panel.x + x, panel.y + y, cutWidth, cutHeight, self.owner)
 		else
@@ -395,7 +396,7 @@ function Sky:PaintSprite(sprite)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The stars, from `python tools/moonglow.py stars`: units left of the panel's right edge, units below its top, radius,
+-- The stars, from `python tools/stars.py stars`: units left of the panel's right edge, units below its top, radius,
 -- brightness, tint. Few, and away from the words: on the empty right-hand side and in the left margin.
 ------------------------------------------------------------------------------------------------------------------------
 local STARS_WIDTH, STARS_HEIGHT = 330, 660 -- the size they were laid out for; a larger panel spreads them

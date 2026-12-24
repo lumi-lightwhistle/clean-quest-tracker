@@ -1,4 +1,4 @@
-"""Draws Media/Scene.tga (1024x512): the forest path that stands in for the game world on the settings window's Theme page.
+"""Draws Media/Scene.tga (1024x512): the forest path that stands in for the game world on the settings window's Look page.
 It is the picture behind the films on the add-on's page (tools/art-src/scene.webp), cut to the shape of the page's upper
 part. Coloured, not tinted in game. Needs Pillow. Run from the repository root:
 

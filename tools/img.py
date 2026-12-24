@@ -1,6 +1,6 @@
 """Tiny pure-Python image helpers: read/write 32-bit TGA, write PNG, and draw anti-aliased shapes from distance
 functions. Most add-on textures are white with alpha so the add-on can tint them; write_tga_rgba writes coloured ones
-(backgrounds.py's skies, moonglow.py's art)."""
+(backgrounds.py's skies, stars.py's stars)."""
 import math
 import struct
 import zlib

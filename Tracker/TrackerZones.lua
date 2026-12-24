@@ -1,6 +1,7 @@
 -- Clean Quest Tracker: zone heading rows (arrow, name, quest count and the line under it), which zone you're in, and
 -- the zone tools: folding a zone, focus on the current zone, and expand or collapse all. The list (Tracker.lua) lays
--- out a heading row for each zone with T.StyleZone and sorts your zone first with T.CurrentZone.
+-- out a heading row for each zone with T.StyleZone and sorts your zone first with T.CurrentZone. In a theme a heading is a band
+-- with its words in the middle; what is behind them and the line under them is drawn by UI/FrameTheme.lua.
 
 local _, Q = ...
 local T = Q.Tracker
@@ -12,10 +13,8 @@ local ZONE_TEMPLATE = T.ZONE_TEMPLATE
 local ZONE_COUNT_WIDTH = 24
 local COUNT_FONT = "GameFontDisableSmall"
 local RULE_ALPHA = 0.35 -- the line under a zone heading, in the zone colour
--- A theme's line: a picture (its own colours) reaching from just left of the zone arrow to the list's right edge, its
--- line 3.5 units below the name. Fainter under a zone you're not in.
-local THEME_RULE = { file = "Interface\\AddOns\\CleanQuestTracker\\Media\\MoonZoneLine", height = 7, shade = 0.55 }
-T.RULE_ALPHA, T.THEME_RULE = RULE_ALPHA, THEME_RULE -- also for the Theme page's samples (OptionsTheme.lua)
+local ARROW_LIFT = 1.25 -- how much lighter a theme's arrows are than their colour, at most
+T.RULE_ALPHA = RULE_ALPHA -- also for the Look page's samples (OptionsTheme.lua)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Zone heading rows
@@ -84,22 +83,13 @@ function T.PaintZone(block, color)
 	else
 		Q.Shadow(text, edge == "SHADOW" and "deep" or nil)
 	end
-	-- The arrow is the game's gold art: a theme greys it before tinting it, and lights every zone's alike.
+	-- The arrow is the game's gold art: a theme greys it before tinting it, and has every zone's alike.
 	local look = Q.Look()
-	local arrow = look and Q.Color("colorZone") or color
+	local arrow = look and Q.Color("zoneShade") or color
+	-- Greyed it is darker than the tint is meant to be, so that is as light as the client takes it.
+	local lift = look and math.min(ARROW_LIFT, 1 / math.max(arrow.r, arrow.g, arrow.b, 0.01)) or 1
 	block.qcChevron:SetDesaturated(look ~= nil)
-	block.qcChevron:SetVertexColor(arrow.r, arrow.g, arrow.b)
-end
-
-local function ThemeRule(block)
-	local rule, color = block.qcRule, Q.Color("zoneLine")
-	block.qcThemeRule = true
-	rule:SetTexture(THEME_RULE.file)
-	rule:SetVertexColor(color.r, color.g, color.b, block.qcHere and 1 or THEME_RULE.shade)
-	rule:SetHeight(THEME_RULE.height)
-	rule:ClearAllPoints()
-	rule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 2.6, 0.5)
-	rule:SetPoint("RIGHT", block, "RIGHT", 1, 0)
+	block.qcChevron:SetVertexColor(arrow.r * lift, arrow.g * lift, arrow.b * lift)
 end
 
 -- While searching, every zone in the list is open (it has matches) and its count reads matches/total. `here`: it is the
@@ -119,12 +109,14 @@ function T.StyleZone(block, group, here)
 	T.RowDrawn(block.id, height > 0)
 	local zoneColor = T.ZoneColor(block)
 	local color = block.isHighlighted and zoneColor.reverse or zoneColor
-	block.qcRule:SetColorTexture(zoneColor.r, zoneColor.g, zoneColor.b, RULE_ALPHA)
-	if block.qcThemeRule then -- a theme's picture was here
-		block.qcThemeRule = nil
-		block.qcRule:SetVertexColor(1, 1, 1, 1)
-	end
+	local themed = Q.Look() ~= nil
+	local middle = height / 2 -- of the words, down from the row's top
 	block.height = height + 7
+	if themed then
+		block.height = math.max(height, Q.Frame.ThemeSpacing().band)
+		middle = block.height / 2
+	end
+	block.HeaderText:SetPoint("TOPLEFT", 0, height / 2 - middle)
 
 	block.qcChevron:ClearAllPoints()
 	block.qcChevron:SetPoint("RIGHT", block.HeaderText, "LEFT", -4, 0)
@@ -134,7 +126,7 @@ function T.StyleZone(block, group, here)
 
 	Q.PaintEdge(block.qcCount, COUNT_FONT)
 	block.qcCount:ClearAllPoints()
-	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -(height / 2))
+	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -middle)
 	if searching and group.total then
 		block.qcCount:SetFormattedText("%d/%d", #group.quests, group.total)
 	else
@@ -145,15 +137,52 @@ function T.StyleZone(block, group, here)
 
 	-- One unit, rounded up to whole screen pixels: a part pixel would draw some lines thinner than others, depending on
 	-- where each row lands. The small allowance keeps a scale that is a hair over a whole pixel from adding another.
+	block.qcRule:SetShown(not themed)
+	if themed then
+		return
+	end
 	local perUnit = T.PixelsPerUnit(block)
+	block.qcRule:SetColorTexture(zoneColor.r, zoneColor.g, zoneColor.b, RULE_ALPHA)
 	block.qcRule:SetHeight(math.max(1, math.ceil(perUnit - 0.01)) / perUnit)
 	block.qcRule:ClearAllPoints()
 	block.qcRule:SetPoint("TOPLEFT", block.HeaderText, "BOTTOMLEFT", -ZONE_OFFSET_X + 4, -4)
 	block.qcRule:SetPoint("RIGHT", block, "RIGHT")
-	if Q.Look() then
-		ThemeRule(block)
+end
+
+-- Whether the list ends with a zone's heading, and not with quests.
+function T.EndsFolded()
+	local row, last = T.module.firstBlock, nil
+	while row do
+		last, row = row, row.nextBlock
 	end
-	block.qcRule:Show()
+	return last ~= nil and last.template == ZONE_TEMPLATE
+end
+
+-- A theme's art behind the list (UI/FrameTheme.lua), for the rows as they were just laid out.
+function T.LayoutTheme()
+	if not Q.Look() or not T.module then -- the settings can ask for it while the tracker is off
+		return
+	end
+	local zones, last, focused = {}, nil, nil
+	local target = C_SuperTrack.GetSuperTrackedQuestID()
+	local row = T.module.firstBlock
+	while row do
+		if row.template == ZONE_TEMPLATE then
+			zones[#zones + 1] = { row = row, name = row.qcZone, here = row.qcHere }
+		else
+			if not zones[1] then -- a list that isn't grouped by zone
+				zones[1] = { top = row, gap = Q.Frame.ThemeSpacing().zone }
+			end
+			zones[#zones].open = true
+			if Q.Readable(target) and row.id == target then
+				focused = row
+			end
+			T.FitHover(row)
+		end
+		last, row = row, row.nextBlock
+	end
+	-- Which quest that is: 0 for none, nil when the client won't say.
+	Q.Frame.LayoutThemeList(zones, last, focused, Q.Readable(target) and target or type(target) == "nil" and 0 or nil)
 end
 
 ------------------------------------------------------------------------------------------------------------------------

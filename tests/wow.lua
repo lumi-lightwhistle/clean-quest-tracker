@@ -92,6 +92,26 @@ function methods:HookScript(handler, fn)
 		return fn(...)
 	end
 end
+-- A texture takes three masks: a fourth is an error in the game, which stops whatever was being drawn.
+function methods:AddMaskTexture(mask)
+	local masks = rawget(self, "_masks") or {}
+	self._masks = masks
+	for _, one in ipairs(masks) do
+		if one == mask then
+			return
+		end
+	end
+	assert(#masks < 3, "AddMaskTexture(): the texture already has the maximum number of mask textures (3)")
+	masks[#masks + 1] = mask
+end
+function methods:RemoveMaskTexture(mask)
+	for index, one in ipairs(rawget(self, "_masks") or {}) do
+		if one == mask then
+			table.remove(self._masks, index)
+			return
+		end
+	end
+end
 function methods:RegisterEvent(event)
 	self._events[event] = true
 end
@@ -146,7 +166,7 @@ Frame.__index = function(_, key)
 			return NewFrame(key:sub(7))
 		end
 	end
-	if key:sub(1, 2) == "qc" then
+	if key:find("^%l") then
 		return nil -- the add-on's own fields, unset until it sets them
 	end
 	return function() end
@@ -371,6 +391,9 @@ function UnitName(unit)
 end
 function GetRealmName()
 	return WOW.player.realm
+end
+function UnitFactionGroup()
+	return "Alliance"
 end
 function UnitExists(unit)
 	return unit == "player"

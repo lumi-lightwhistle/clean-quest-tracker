@@ -37,7 +37,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from img import write_tga_rgba  # noqa: E402
-from moonglow import fit  # noqa: E402
+from stars import fit  # noqa: E402
 
 WHITE = (255, 255, 255)
 PICTURES = {}  # name: the function that paints it

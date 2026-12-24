@@ -31,7 +31,8 @@ local INSIDE = 25 -- how well a choice fits the name of its setting; not enough 
 local entries
 
 -- `path` is where it is, from the page down; `under` the part of it that also finds the entry. A page's name doesn't
--- find everything on the page, but a section's does, and a setting's name finds its choices.
+-- find everything on the page, but a section's does, and a setting's name finds its choices. One with a `theme` is only
+-- found while that is on, since it isn't on its page without it.
 local function Entry(kind, label, path, under, page, more)
 	local entry = more or {}
 	entry.kind, entry.label, entry.path, entry.page, entry.order = kind, label, path, page, #entries + 1
@@ -58,7 +59,9 @@ local function ReadPages()
 					Entry("setting", name, path, path[2], page, { spec = spec, others = others, note = spec.note })
 					for _, choice in ipairs(O.Choices(spec)) do
 						local inside = { path[1], path[2] or name, path[2] and name }
-						Entry("choice", choice.name, inside, name, page, { spec = spec, choice = choice.key })
+						-- The backgrounds that move are the plain tracker's (Q.BACKGROUND_SETS).
+						local theme = choice.theme or spec.k == "background" and Q.FindBackground(choice.key).layers and "original" or nil
+						Entry("choice", choice.name, inside, name, page, { spec = spec, choice = choice.key, theme = theme })
 					end
 				end
 			end
@@ -131,8 +134,9 @@ local function Fitting(typed, whole, loose)
 	local found, scores = {}, {}
 	for _, entry in ipairs(entries) do
 		local sum, named = -BEHIND[entry.kind == "setting" and entry.spec.colour and "colour" or entry.kind], false
+		local there = not entry.theme or entry.theme == Q.ThemeKey()
 		for _, word in ipairs(typed) do
-			local score = Score(entry, word, loose)
+			local score = there and Score(entry, word, loose)
 			if not score then
 				sum = nil
 				break

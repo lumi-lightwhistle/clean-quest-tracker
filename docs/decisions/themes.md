@@ -1,5 +1,63 @@
 # Decisions: themes, backgrounds and hover
 
+## Adventurer and Thunder Bluff (24 Dec 2026)
+Asked for: themes with an idea of their own instead of recolours of one design, made from the game's art, where "content is king".
+Locked from pictures after thirteen rounds, and the maps' strengths and their settings after a fourteenth. Built in steps, and all
+of it is in.
+
+- **Your plain tracker is no theme.** It stays exactly as it is, and themes are off until a player turns one on. What was called
+  Original is called "Your plain tracker" now; its saved name is still `original`.
+- **The same layout, darkness and bands in both.** Only the title's picture, the border, the colours and the icons differ. Quest titles
+  are a size larger than the plain tracker's and coloured by difficulty.
+- **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Clean icons.
+- **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Sun icons (`icons.md`).
+- **The title pictures are the game's own files,** cropped and tinted while playing: the Eastern Kingdoms loading screen, and the scene
+  behind the Tauren as a character is made. On a wide tracker the map stops short of the characters who stand on that loading screen.
+- **Nothing in a theme's light moves.** Lamplight, embers, passing sun and seeds were tried and dropped. What moves is its effects (below).
+- **Backgrounds in a theme:** None, its own (a still, soft light under the title) and Plain dark, with only Darkness beside them. The
+  moving ones stay with the plain tracker, in two sets, Warm and Night sky.
+- **Borders:** Bronze, Silver, Aged and Dark bronze everywhere, Blue-green with Thunder Bluff only. Silver became a line like the
+  others, so every border has Fine, Standard and Heavy, and corners.
+- **Moonglow is gone.** Whoever had it on is back on their plain tracker as they left it, and one line in the chat says so, once. Its
+  star dust stays as a background, its moon icons went with it.
+- **Each zone's own map** is on its heading, from faint under the name to strong at the right, and goes on behind an open zone's quests.
+  It is the game's map with what you have explored on it, cut where a well-known place of the zone stands between its name and its count.
+  Dungeons and raids have their painting from the Adventure Guide there. Every zone is made as light as the next.
+- **How strong the maps are is the player's:** "The user should have full control over everything. Instead of off, faint, and clear, offer
+  the user a slider." On headings starts at 60%, which is the look that was picked, and goes on from there to the map in all its colours,
+  on closed zones too. Behind quests starts at 30%. The shade under a heading's count stays at any strength. A closed zone's map is
+  fainter, and comes up while the mouse is on its heading.
+- **The title's picture and colour are the player's too:** either theme's picture, or none, in either theme.
+- **A closed zone's heading is as tall as an open one's.** It was a little lower at first: "I don't think that's intended."
+
+## Effects in the two themes (24 Dec 2026)
+Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or
+in front of them; and a choice of what plays on a quest as it is focused, each with an off. Picked from films of 27 of them, then built.
+
+- **Behind the quests, one at a time.** Adventurer: Coastline (its start), Compass, Gryphon, Spyglass, Undiscovered. Thunder Bluff:
+  Windmill (its start), Eagle kite, Kodo caravan, Prairie grass, Peace pipe, Distant thunder.
+- **On a quest you focus.** Adventurer: Coin flip (its start), Red ink, Written in, Pin drop. Thunder Bluff: Spirit wolf (its start, "I love the
+  spirit wolf"), Lightning, Drum beat, Feather, An'she's rays. Both: Map ping, Level up, Wax seal.
+- **Dropped for good:** Sand painting, Sacred wells, Night sky, Ley lines ("a little bit too busy"), Rain on the road ("no one wants
+  rain"), and Unfolded map on a focused quest.
+- **Compass is quieter than it was shown:** "a little bit too in your face". It was one big dial at the lower right; now a quarter of a
+  larger one is let into the bottom corner, in fine lines at under a third of full strength.
+- **Only the themes have them.** The plain tracker has none, whatever is saved, and each theme keeps its own.
+- **Behind the words is the start.** Only Prairie grass and Peace pipe can go in front of them. There they are plainly in front, as strong as
+  behind, with the grass a little lower and thinner so that the last words still read through it. Coastline could too at first, but nobody
+  could see the difference; the others would hide words.
+- **Nothing on the list moves for an effect.** The seal's press and the drum shook the quest's words at first ("causes the whole quest row to
+  shake up and down"). What lands beside the title lands before the buttons on its row, also another add-on's.
+- **Spyglass stays on its own zone's map,** and its lens doesn't wait there once another effect is picked.
+- **The foot of the list is flush with the border** where it ends with a zone's heading, at every corner size, padding and thickness.
+- **With nothing round the list** the ground behind the quests and the headings' join: the world showed between them as a gap.
+- **Nothing moves in combat:** what is behind the quests fades out, what plays on a quest ends. With Animation speed on None what is behind them
+  stands still (Gryphon and Kodo caravan, which come and go, aren't there), and nothing plays on a quest.
+- **It plays when the focus changes,** not on the quest that was in focus as you came, or twice for one click.
+- **Where the pictures come from:** the gryphon, kodo, wolf, windmill, kite and feather are the game's own models drawn flat, the
+  coast is its map of the Eastern Kingdoms, the seals and map ping are game files used by number. The compass and the pin are drawn for this. The sources are in
+  `tools/art-src/effects`, lossless; the films the pick was made from had been squeezed too hard, which showed.
+
 ## Themes you can change (24 Dec 2026)
 This comes before what is below, where a theme still lay over the player's settings and greyed out the ones it decided.
 Asked for: themes that are "more customizable in a very user-friendly way", since with Moonglow on "I can't actually change
@@ -26,7 +84,7 @@ take a hit." Picked from pictures: **click a part of a small tracker to change i
 Shown and not picked: every colour open in one long list; changing colours on the tracker itself; one wall of background
 pictures; the player's quests on every one of them.
 
-## Moonglow (22 Dec 2026)
+## Moonglow (22 Dec 2026, gone since 24 Dec)
 Playground: https://claude.ai/artifact/BfxGntji3gnYbcgap6UtCq. Asked for: a Moonglow that is subtle, after the
 experimental background of that name was too much. It had to cover every part (zones, goals, bars, icons) with the
 background and border on or off. Picked over three rounds:

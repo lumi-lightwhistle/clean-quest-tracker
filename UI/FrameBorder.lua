@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: the frame's backdrop. The dark panel behind the list (square or with rounded corners, padded out
--- from the list) and its border: a bronze line, or the silver (FrameMoonglow.lua). The background chosen
--- (Core/Backgrounds.lua) shades the panel and moves over it (FrameSky.lua).
+-- from the list) and its border, a metal line. The background chosen (Core/Backgrounds.lua) shades the panel and moves over it
+-- (FrameSky.lua). What else a theme draws on it is in FrameTheme.lua.
 --
 -- A backdrop is one set of these pieces on one frame: the tracker's own, and one for each sample in the settings window.
 -- They are the add-on's own textures (Media\Border*, made by tools/border.py), never on Blizzard's tracker. The padding
@@ -28,16 +28,38 @@ function F.Darkness()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The bronze: line weights, finishes and the layers of the line
+-- The metal: line weights, finishes and the layers of the line
 ------------------------------------------------------------------------------------------------------------------------
 local WEIGHTS = { fine = 1.5, standard = 2.5, heavy = 3.5 }
 
--- Each finish's five colours, as the approved preview has them.
+-- Each finish's five colours, as the approved preview has them. The blue-green comes with Thunder Bluff only (F.BORDERS).
 local FINISHES = {
 	polished = { "f6e0ac", "c99456", "7b4b23", "d9a86a", "6a4120" },
 	aged = { "dcc79b", "a7884f", "5d4a2f", "a18a5a", "463624" },
 	dark = { "c48e5c", "80552f", "3a2412", "704828", "24160a" },
+	silver = { "e6edfb", "bcc9e8", "8294c2", "b4c2e4", "6f80ad" },
+	bluff = { "e6f7ec", "7fcfc0", "24666f", "8ed08a", "2a5a40" },
 }
+
+-- In the order the settings show them, after None. `theme`: only with that one.
+F.BORDERS = {
+	{ key = "polished", name = "Bronze" },
+	{ key = "bluff", name = "Blue-green", theme = "thunder" },
+	{ key = "silver", name = "Silver" },
+	{ key = "aged", name = "Aged bronze" },
+	{ key = "dark", name = "Dark bronze" },
+}
+
+-- The finish of the border: the saved one, unless this version doesn't know it or it belongs to another theme.
+function F.BorderFinish()
+	local key = Q.Get("borderFinish")
+	for _, border in ipairs(F.BORDERS) do
+		if border.key == key and (not border.theme or border.theme == Q.ThemeKey()) then
+			return key
+		end
+	end
+	return Q.defaults.borderFinish
+end
 
 -- The line's metal runs diagonally across the frame, light at the top left: which finish colour, and where.
 local STOPS = { { 1, 0 }, { 2, 0.18 }, { 3, 0.42 }, { 4, 0.6 }, { 2, 0.8 }, { 5, 1 } }
@@ -97,7 +119,7 @@ local function Place(texture, x, y, width, height, anchor)
 	texture:SetSize(width, height)
 	texture:Show()
 end
-F.Place = Place -- also for FrameMoonglow.lua and FrameSky.lua
+F.Place = Place -- also for FrameTheme.lua and FrameSky.lua
 
 local function HideAll(list)
 	for _, texture in ipairs(list) do
@@ -206,7 +228,7 @@ function F.NewBackdrop(owner)
 		look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false } }, Backdrop)
 end
 
--- The bronze line, one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
+-- The metal line, one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
 local function NewLine(owner)
 	local line = {}
 	for index = 1, 4 do
@@ -299,9 +321,8 @@ end
 
 function Backdrop:PaintLine(x0, y0, width, height, radius)
 	local owner, look = self.owner, self.look
-	local bronze = look.border and not look.silver
 	local drawn = self.drawn -- what the line that is there was drawn for; nil while there is none
-	if not bronze then
+	if not look.border then
 		if drawn then
 			self.drawn = nil
 			for _, layer in ipairs(self.line) do
@@ -366,33 +387,38 @@ local function Setting(key)
 	return math.max(limits[1], math.min(limits[2], tonumber(Q.Get(key)) or Q.defaults[key]))
 end
 
+-- Reads into `look` which of them show (`shown`, the background, and `border`), and how far they go: `pad`, from the list to the
+-- panel's edge, its corners' `radius`, and `inside` and `outside`, how far the border reaches either side of that edge.
+function F.ReadShape(look)
+	look.shown = Q.Get("backdrop") and true or false
+	look.border = Q.Get("border") and true or false
+	local framed = look.shown or look.border
+	look.pad = framed and Setting("padding") or 0
+	look.radius = framed and Setting("cornerSize") or 0
+	look.inside, look.outside = 0, 0
+	if look.border then
+		look.layers = LAYERS[Q.Get("borderWeight")] or LAYERS[Q.defaults.borderWeight]
+		look.stops = METALS[F.BorderFinish()]
+		look.inside, look.outside = look.layers.weight / 2 + 0.75, look.layers.weight / 2 + 1.5
+	end
+	return look
+end
+
 -- `darkness` is the panel's opacity (0 hides it).
 function Backdrop:Read(darkness)
-	local look = self.look
-	local shown = Q.Get("backdrop")
-	look.darkness = darkness
-	look.border = Q.Get("border") and true or false
-	look.silver = look.border and Q.Get("borderFinish") == "silver"
+	local look = F.ReadShape(self.look)
+	local shown = look.shown
 	-- The chosen background colours the panel; the panel shown only while unlocked stays plain. Its pictures show in full
 	-- at their default darkness or more, and fade with the panel below that.
 	look.background = Q.Background()
 	look.colors = shown and look.background.layers and look.background or PLAIN
 	look.sky = look.colors ~= PLAIN and Setting("backgroundStrength") * math.min(1, darkness / Q.defaults.pictureOpacity) or 0
-	-- The silver's light falls on the panel; a theme's panel has a light of its own where there is no border.
-	look.lit = shown and darkness > 0 and (look.silver or not look.border and Q.Look() ~= nil)
-	local framed = shown or look.border
-	look.pad = framed and Setting("padding") or 0
-	look.radius = look.silver and F.MOON_RADIUS or framed and Setting("cornerSize") or 0
-	-- `inside` and `outside`: how far the border reaches either side of the panel's edge.
-	if look.silver then
-		look.inside, look.outside = 2, 3
-	elseif look.border then
-		look.layers = LAYERS[Q.Get("borderWeight")] or LAYERS[Q.defaults.borderWeight]
-		look.stops = METALS[Q.Get("borderFinish")] or METALS[Q.defaults.borderFinish]
-		look.inside, look.outside = look.layers.weight / 2 + 0.75, look.layers.weight / 2 + 1.5
-	else
-		look.inside, look.outside = 0, 0
+	-- A theme's border is never empty: with no background, its own dark fills it.
+	local art = F.ThemeArt()
+	if art and look.border and not shown then
+		darkness, look.colors = F.THEME_PANEL, art.panel
 	end
+	look.darkness = darkness
 end
 
 local own -- the tracker's backdrop
@@ -413,10 +439,6 @@ function Backdrop:Layout(x0, y0, width, height)
 	elseif self.sky or look.sky > 0 then
 		self.sky = self.sky or F.NewSky(self.owner)
 		self.sky:Layout(look.background, x0, y0, width, height, radius, look.sky)
-	end
-	if self.kit or look.lit or look.silver then
-		self.kit = self.kit or F.NewMoonglow(self.owner)
-		self.kit:Layout(x0, y0, width, height, look.lit, look.silver)
 	end
 end
 
@@ -441,21 +463,17 @@ end
 -- The search strip: the dark band behind the Quests bar while a search is open (FrameSearch.lua fades it in and out).
 -- With the panel or the border showing, it fills the top of the panel inside the line and its rounded corners, tinted
 -- from the panel's colour, so it reads as part of the frame. With neither, it is the plain band players have always
--- had, as wide as the bar's own artwork. It is drawn on the header, so the bar's icons and the search box sit above it.
+-- had, as wide as the bar's own artwork. It is drawn on the header, so the bar's icons and the search box sit above it. A theme has
+-- its title picture there, which is dimmed instead (FrameTheme.lua).
 ------------------------------------------------------------------------------------------------------------------------
 local STRIP_PLAIN = { 0.071, 0.059, 0.047, 0.93 }
 local STRIP_RULE = { 0.863, 0.655, 0.498, 0.6 }
-local THEME_STRIP_ALPHA = 0.94
 local strip -- { header, middle, left, right, corners = { top-left, top-right }, rule, all }
 local stripAlpha = 0
 
--- The strip's colour inside a frame: the panel's top colour lifted a little or a theme's own, and more opaque than the
--- panel, so the bar stays solid over a bright world even when the panel is faint.
+-- The strip's colour inside a frame: the panel's top colour lifted a little, and more opaque than the panel, so the bar stays
+-- solid over a bright world even when the panel is faint.
 local function StripColor(colors, darkness)
-	if Q.Look() then
-		local color = Q.Color("strip")
-		return color.r, color.g, color.b, THEME_STRIP_ALPHA
-	end
 	local top = colors.top
 	local function Lift(value)
 		return math.min(1, value * 1.6 + 6 / 255)
@@ -483,25 +501,17 @@ local function LayoutStrip()
 		return
 	end
 	HideAll(strip.all)
-	if stripAlpha <= 0 then
+	F.DimTheme(stripAlpha)
+	if stripAlpha <= 0 or Q.Look() then
 		return
 	end
 	local header, middle, rule, look = strip.header, strip.middle, strip.rule, own.look
 	local width, height = header:GetWidth(), header:GetHeight()
 	local frameHeight = own.owner:GetHeight()
-	local light = Q.HasThemeColor("rule") and Q.Color("rule")
-	if light then
-		rule:SetColorTexture(light.r, light.g, light.b, STRIP_RULE[4])
-	else
-		rule:SetColorTexture(STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
-	end
+	rule:SetColorTexture(STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
 	if not (look.darkness > 0 or look.border) or not width or width <= 0 or not frameHeight or frameHeight <= 0 then
 		local overhang = Q.HasAtlas("UI-QuestTracker-Secondary-Objective-Header") and 10 or 0
-		if Q.Look() then
-			middle:SetColorTexture(StripColor())
-		else
-			middle:SetColorTexture(STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
-		end
+		middle:SetColorTexture(STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
 		middle:ClearAllPoints()
 		middle:SetPoint("TOPLEFT", -overhang, 0)
 		middle:SetPoint("BOTTOMRIGHT", overhang, 0)
@@ -550,6 +560,7 @@ function F.SetSearchStrip(alpha)
 		LayoutStrip()
 		return
 	end
+	F.DimTheme(alpha)
 	for _, texture in ipairs(strip.all) do
 		texture:SetAlpha(alpha)
 	end
@@ -566,17 +577,22 @@ function F.CreateBackdrop(frame)
 	own = F.NewBackdrop(frame)
 end
 
+function F.BackdropLook()
+	return own.look
+end
+
 -- Lays every piece out for the frame's current size. Runs after each setting change and whenever the frame resizes.
 function F.LayoutBackdrop()
 	if not own then
 		return
 	end
-	LayoutStrip()
 	local width, height = own.owner:GetWidth(), own.owner:GetHeight()
 	if width and width > 0 and height and height > 0 then
 		local pad = own.look.pad
+		F.LayoutTheme(own.look)
 		own:Layout(-pad, -pad, width + 2 * pad, height + 2 * pad)
 	end
+	LayoutStrip()
 end
 
 -- Reads the settings and repaints. Frame.lua decides the darkness, since the panel also shows while the frame is

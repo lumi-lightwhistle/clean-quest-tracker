@@ -7,10 +7,10 @@ python tools/border.py Media
                              for 2px past that, so texture filtering at the 62px edge samples the line rather than
                              empty space. Used for the rounded corners of the background and of each border layer.
   BackdropGlow.tga           128x128, white with alpha: a soft glow, opaque at the centre and fading straight down to
-                             nothing at an ellipse that fills the image (in the Moonglow theme: the light at a
+                             nothing at an ellipse that fills the image (in a theme: the light at a
                              progress bar's tip and behind the focused quest's icon, tinted in game).
   BackdropStars.tga          128x128, in colour, tiled: four one-pixel specks, two white at 30% and two pale blue at
-                             22%. Not drawn since the Moonglow theme replaced the experimental background.
+                             22%. Not drawn any more.
 """
 import math
 import os

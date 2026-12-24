@@ -296,6 +296,29 @@ Expect("R19 it grows taller: not drawn", "0:-", function()
 end)
 Expect("R20 a new width: every row", "1:123", resized, scroll, 300, 130)
 
+-- With a theme on the list is seen further to the left, as far as the bands go: its view would cut off the light round a focused icon.
+do
+	local F, at, wide = Q.Frame, {}, nil
+	function scroll:SetPoint(point, x) at.view = point == "TOPLEFT" and x or at.view end
+	function F.content:SetPoint(_, x) at.list = x end
+	function F.content:SetWidth(width) wide = width end
+	F.PlaceList(6)
+	check("R20b the view goes further to the left, and the list stays where it is", at.view == -6 and at.list == 6 and F.ListReach() == 6)
+	Expect("R20c and as wide as it was: nothing to draw", "0:-", resized, scroll, 306, 130)
+	Expect("R20d a new width counts without what it goes further", "1:123", resized, scroll, 296, 130)
+	check("R20e", wide == 290 - F.LIST_GAP, wide)
+	local inUse, pending = T.ItemsInUse, F.pending
+	T.ItemsInUse = function() return true end
+	WOW.combat, F.pending = true, false
+	F.PlaceList(9)
+	check("R20f in a fight with a quest item on the list, not until it is over", F.ListReach() == 6 and at.list == 6 and F.pending)
+	WOW.combat, T.ItemsInUse, F.pending = nil, inUse, pending
+	F.PlaceList(0)
+	check("R20g the plain tracker's view ends where the list does", at.view == 0 and at.list == 0 and F.ListReach() == 0)
+	scroll.SetPoint, F.content.SetPoint, F.content.SetWidth = nil, nil, nil
+	resized(scroll, 300, 130)
+end
+
 -- A fight that begins while the list rolls up under its header. With an item button on the list the game refuses to hide
 -- or resize it then, so it stays, no longer faded, and is hidden when the fight is over.
 local driver -- eases everything (Q.Motion)
