@@ -9,13 +9,14 @@ averaged down, so edges are smooth and every piece is centred on the same point 
   game's quest icon art fills (2 texels a unit; the button's visible ring is 20 units, 40 texels), centred on (32, 32):
   1. the gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
   2. the three dots, gold with a dark outline, like the game's;
-  3. the three dots of a focused icon, dark brown with no outline (they sit on the lit cream);
+  3. the three dots of a focused icon, one flat dark brown with no outline (Clean colours them near-black on its lit
+     gold: LIT_DOTS in TrackerIcons.lua, worked out from this brown);
   4. the "?", traced from the game's own and gold with a dark outline.
   Glyphs leave even space inside the ring (inside the gold 33.6 texels across, 31.2 inside its dark line; the dots 27.8 wide, the "?" 25 tall).
   Glyph only draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
   Coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's own art.
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
-  centre (cream when focused), shaded by the add-on.
+  centre (soft gold when focused), shaded by the add-on.
 - PoiDot: the untracked dot (the Dot marker, and the corner of a focused untracked icon): a ring with a dot in its
   centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.

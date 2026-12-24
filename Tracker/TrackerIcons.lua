@@ -58,9 +58,12 @@ local MOON = { file = MEDIA .. "MoonIcons", dots = 0, full = 1, dotsOnFull = 2, 
 local function RGB(hex)
 	return { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
 end
--- The focused (lit) centre: the game's cream and gold (ffffc4 to f2dd64), toned down a little, less bright and less
--- saturated, so it is easier on the eyes; the ring, glyphs and glow keep the game's colours.
-local LIT = { top = RGB("f4ecc6"), bottom = RGB("d9c27a") }
+-- Clean's focused (lit) centre: a soft gold, deeper than the game's cream (ffffc4 to f2dd64), with near-black dots
+-- (1a1005) on it; the ring, the "?" and the glow keep the game's colours (docs/decisions/icons.md).
+local LIT = { top = RGB("f2d67c"), bottom = RGB("d0a038") }
+-- What turns the dotsFocused cell's one flat brown (4a2a22) into that near-black. Glyph only shares the cell and keeps
+-- the brown.
+local LIT_DOTS = { r = 0x1a / 0x4a, g = 0x10 / 0x2a, b = 0x05 / 0x22 }
 local MINIMAP_FILL = { top = RGB("1c1612"), bottom = RGB("050403") } -- the minimap buttons' black centre
 
 -- A top-to-bottom shade; plain vertex colour where gradients aren't available (as Party.lua's badges do).
@@ -213,6 +216,9 @@ function Art.Draw(art, style, state, size, cornerOnly)
 		Cell(glyph, CELLS[glyphKey], size * ART_SCALE * (style == "glyph" and GLYPH_ONLY_SCALE or 1))
 	end
 	Tint(glyph, tint)
+	if style == "button" and glyphKey == "dotsFocused" then
+		glyph:SetVertexColor(LIT_DOTS.r, LIT_DOTS.g, LIT_DOTS.b, 1) -- after Tint, which sets every glyph's colour afresh
+	end
 
 	-- Focused: the game's light behind the icon.
 	art.glow:SetShown(not cornerOnly and focused)

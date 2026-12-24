@@ -1,5 +1,6 @@
 -- Quest icon styles and untracked marker styles (TrackerIcons.lua, Tracker.lua): saved values are checked against the
--- lists, every icon style has its art in Media, and a dimmed title is darker than a normal one.
+-- lists, every icon style has its art in Media, Clean's focused icon has its own colours, and a dimmed title is darker
+-- than a normal one.
 local T, Q, check = TEST.T, TEST.Q, TEST.check
 local db = Q.db
 local ROOT = rawget(_G, "CQT_ROOT") or "."
@@ -33,6 +34,42 @@ end
 check("S3 every listed icon style is accepted", table.concat(keys, " ") == "game button glyph", table.concat(keys, " "))
 db.poiStyle = "sparkly"
 check("S4 an unknown icon style falls back to Game", T.PoiStyle() == "game", T.PoiStyle())
+
+-- Clean's focused icon: near-black dots on soft gold. The pool draws the same textures again for other quests and
+-- styles, so each case is drawn right after Clean's and has to put the dots' colour back.
+local snap = T.SnapToPixels
+T.SnapToPixels = function(_, size) return size end -- there is no screen here
+local art = T.NewPoiArt(CreateFrame("Frame"))
+local ink, fill
+function art.glyph:SetVertexColor(r, g, b)
+	ink = ("%.3f %.3f %.3f"):format(r, g, b)
+end
+function art.base:SetGradient(_, bottom, top)
+	fill = ("%.3f %.3f"):format(top.r, bottom.r)
+end
+local WHITE, CLEAN = "1.000 1.000 1.000", "0.351 0.381 0.147"
+local focused = { focused = true }
+art:Draw("button", focused, 20)
+check("S4b Clean's focused dots are near-black", ink == CLEAN, ink)
+check("S4c on soft gold", fill == ("%.3f %.3f"):format(0xf2 / 255, 0xd0 / 255), fill)
+art:Draw("button", { focused = true, untracked = true }, 20)
+check("S4d a focused untracked quest's too", ink == CLEAN, ink)
+for name, case in pairs({
+	["Blizzard's original"] = { "game", focused },
+	["Glyph only"] = { "glyph", focused },
+	["Moonglow"] = { "moon", focused },
+	["Clean, in progress"] = { "button", {} },
+	["Clean, finished and focused"] = { "button", { focused = true, complete = true } },
+}) do
+	art:Draw("button", focused, 20)
+	Q.WithTheme(case[1] == "moon" and "moonglow" or "original", art.Draw, art, case[1], case[2], 20)
+	check("S4e the ink is only for Clean's focused dots: " .. name, ink == WHITE, ink)
+end
+art:Draw("button", focused, 20)
+art:Draw("button", { untracked = true }, 20)
+local blue = Q.Color("colorUntrackedIcon")
+check("S4f an untracked quest's dots stay blue", ink == ("%.3f %.3f %.3f"):format(blue.r, blue.g, blue.b), ink)
+T.SnapToPixels = snap
 
 db.untrackedMarker = true
 keys = {}
