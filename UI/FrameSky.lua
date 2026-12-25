@@ -11,7 +11,8 @@ local F = Q.Frame
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local Place = F.Place
+local Paint = Q.Paint
+local Place = Paint.Place
 
 -- Drawing order, all in the BACKGROUND layer over the panel's own -8: the pictures take one step each, from the first.
 local FIRST, SPRITES, STAR, FALLING, SHADE = -7, -1, -1, 0, 1
@@ -21,11 +22,7 @@ local PIECES = 7 -- a picture behind the whole list (see Sky:Slot)
 local Sky = {}
 Sky.__index = Sky
 
-local function HideAll(list)
-	for _, texture in pairs(list) do
-		texture:Hide()
-	end
-end
+local HideAll = Paint.HideAll
 
 -- `falls`: a falling star crosses it now and then, on the backgrounds that have one. `square`: it is only ever drawn
 -- with square corners, so each picture is a single piece.
@@ -38,7 +35,7 @@ function Sky:Texture(sublevel, file, wrapAcross, wrapDown)
 	if file then
 		texture:SetTexture(MEDIA .. file, wrapAcross, wrapDown)
 	end
-	texture:Hide()
+	Paint.Hide(texture)
 	return texture
 end
 
@@ -175,14 +172,14 @@ function Sky:PaintSlot(slot)
 		-- A piece the picture doesn't reach has nothing to draw. One that scrolls is clear past its ends, and its pieces
 		-- all stay, so none can fall out of step with the others while it is hidden.
 		if layer.tile or x < left + w and x + cutWidth > left and y < top + h and y + cutHeight > from then
-			pieces[index]:SetTexCoord((x - left) / w, (x + cutWidth - left) / w, (y - top) / h, (y + cutHeight - top) / h)
+			Paint.Crop(pieces[index], (x - left) / w, (x + cutWidth - left) / w, (y - top) / h, (y + cutHeight - top) / h)
 			Place(pieces[index], panel.x + x, panel.y + y, cutWidth, cutHeight, self.owner)
 		else
-			pieces[index]:Hide()
+			Paint.Hide(pieces[index])
 		end
 	end
 	for index = #panel.cuts + 1, self.count do
-		pieces[index]:Hide()
+		Paint.Hide(pieces[index])
 	end
 	local light = (layer.alpha or 1) * panel.strength
 	if slot.light ~= light then
@@ -190,6 +187,7 @@ function Sky:PaintSlot(slot)
 		local breathe = layer.breathe
 		if breathe then
 			slot.breath:Stop()
+			self.moving = nil
 			for _, fade in ipairs(slot.breath.parts) do
 				fade:SetFromAlpha(light * breathe[1])
 				fade:SetToAlpha(light)
@@ -373,14 +371,17 @@ function Sky:PaintSprite(sprite)
 	local x = panel.x + (spec.right and panel.width - spec.right or spec.at[1] * panel.width)
 	local y = panel.y + (spec.top or spec.at[2] * panel.height)
 	if sprite.Place then
-		sprite:Place(x, y)
+		if sprite.x ~= x or sprite.y ~= y then
+			sprite.x, sprite.y = x, y
+			sprite:Place(x, y)
+		end
 	else
-		sprite.textures[1]:ClearAllPoints()
-		sprite.textures[1]:SetPoint("CENTER", self.owner, "TOPLEFT", x, -y)
+		Paint.Center(sprite.textures[1], x, y, self.owner)
 	end
 	local light = (spec.alpha or 1) * panel.strength
 	if sprite.light ~= light and sprite.blinks then
 		sprite.blink:Stop()
+		self.moving = nil
 		for index, fade in ipairs(sprite.blinks) do
 			fade:SetFromAlpha(light * BLINK[index][1])
 			fade:SetToAlpha(light * BLINK[index][2])
@@ -390,7 +391,7 @@ function Sky:PaintSprite(sprite)
 		if sprite.light ~= light then
 			texture:SetAlpha(light)
 		end
-		texture:Show()
+		Paint.Show(texture)
 	end
 	sprite.light = light
 end
@@ -479,14 +480,16 @@ function Sky:PaintStars(look)
 			end
 			changed = changed or texture.light ~= lit[index]
 			if shows then
-				texture:ClearAllPoints()
-				texture:SetPoint("CENTER", self.owner, "TOPLEFT", panel.x + x, -(panel.y + y))
+				Paint.Center(texture, panel.x + x, panel.y + y, self.owner)
+				Paint.Show(texture)
+			else
+				Paint.Hide(texture)
 			end
-			texture:SetShown(shows)
 		end
 		if changed then
 			if group then
 				group:Stop()
+				self.moving = nil
 			end
 			for index, star in ipairs(list) do
 				local texture, tint, bright = textures[index], look.tint, lit[index]
@@ -541,7 +544,7 @@ function Sky:NextFall()
 	fall.furthest = x + length * across + FALL.margin
 	fall.fits = fall.lowest <= panel.height and x - distance * across >= FALL.margin
 	local texture = fall.texture
-	texture:Show()
+	Paint.Show(texture)
 	texture:SetSize(length, FALL.height)
 	texture:SetRotation(angle)
 	texture:ClearAllPoints()
@@ -563,7 +566,7 @@ end
 function Sky:StopFall()
 	if self.fall then
 		self.fall.group:Stop()
-		self.fall.texture:Hide()
+		Paint.Hide(self.fall.texture)
 	end
 end
 
@@ -644,15 +647,14 @@ function Sky:Layout(background, x, y, width, height, radius, strength)
 	panel.x, panel.y, panel.width, panel.height, panel.radius, panel.strength = x, y, width, height, radius, strength
 	panel.cuts = Cuts(width, height, radius)
 	for corner, mask in ipairs(self.corners or {}) do -- the circle each corner is a quarter of
-		mask:ClearAllPoints()
-		mask:SetPoint("CENTER", self.owner, "TOPLEFT", x + (corner % 2 == 0 and width - radius or radius),
-			-(y + (corner > 2 and height - radius or radius)))
-		mask:SetSize(math.max(0.01, 2 * radius), math.max(0.01, 2 * radius))
+		Paint.Center(mask, x + (corner % 2 == 0 and width - radius or radius), y + (corner > 2 and height - radius or radius), self.owner)
+		Paint.Size(mask, math.max(0.01, 2 * radius), math.max(0.01, 2 * radius))
 	end
-	for _, mask in ipairs({ self.rise or false, self.outline or false }) do
-		if mask then
-			Place(mask, x, y, width, height, self.owner)
-		end
+	if self.rise then
+		Place(self.rise, x, y, width, height, self.owner)
+	end
+	if self.outline then
+		Place(self.outline, x, y, width, height, self.owner)
 	end
 	for _, slot in pairs(self.slots) do
 		if slot.layer then
@@ -712,10 +714,16 @@ function Sky:Move(speed)
 	if not background then
 		return
 	end
-	self.moving = true
+	-- What moves at this speed already carries on. Only what depends on the panel's height may have to fit it anew.
+	local goes = self.moving == speed
+	self.moving = speed
 	for _, group in ipairs(self.groups) do
-		group:SetAnimationSpeedMultiplier(speed)
-		if group.Fit and group:IsPlaying() and not group.Fits() then
+		if not goes then
+			group:SetAnimationSpeedMultiplier(speed)
+		end
+		if goes and not group.Fit then
+			-- nothing to do
+		elseif group.Fit and group:IsPlaying() and not group.Fits() then
 			-- The panel's height glides frame by frame, and each fit starts the fall anew: one is enough, when it is there.
 			Q.Debounce(group, 0.3, function()
 				if self.moving and group:IsPlaying() and not group.Fits() then

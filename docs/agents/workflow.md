@@ -13,9 +13,12 @@
 - `runtests.py`: only the offline tests (`tests/run.lua`), with Lua 5.1 or the `lupa` package; exit 77 without either.
 - `commit_gate.py`: Claude Code hook that blocks `git commit` while `prereview.py` fails. Needs `python` on the path.
 - `zone_names.py`: rebuilds `Core/ZoneNames.lua` from the game's data; the daily Zone names workflow runs it.
+- `measure/run.py`: what each thing the tracker does asks of the game, counted offline; the size of everything; and the timing kit for the
+  running game. How to use them for a before and after: `docs/rework.md`, Measuring again.
+- `pictures.py`: how a picture is saved, for the scripts below: a large one compressed (BLP), a small one as an exact TGA.
 - `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
 - `border.py`: the rounded corners of the border and the background, and a soft glow (`python tools/border.py Media`).
-- `theme_art.py`: the shades, light and lines of the two themes (`python tools/theme_art.py Media`; needs numpy). The pictures in
+- `theme_art.py`: the shades, light and lines of the themes (`python tools/theme_art.py Media`; needs numpy). The pictures in
   their title bars are the game's own files, not ours.
 - `effects_art.py`: the pictures of the themes' effects (`python tools/effects_art.py Media [name ...]`; needs numpy and Pillow), from the
   lossless sources in `tools/art-src/effects`. Its docstring has every picture's size and cells; `UI/FrameEffects.lua` counts on them.

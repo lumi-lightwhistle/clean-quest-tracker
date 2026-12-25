@@ -122,11 +122,11 @@ local card = O.FindSettings("milky")[1]
 check("O6b with where they are", card.spec.k == "background" and card.choice == "milkyway"
 	and table.concat(card.path, " > ") == "Look > Background", table.concat(card.path, " > "))
 do
-	local found = Find("blue-green") .. ", " .. Find("sun", 9)
+	local found = Find("blue-green") .. ", " .. Find("horns")
 	Q.SetTheme("thunder")
-	found = found .. "; " .. Find("blue-green") .. ", " .. Find("sun", 9)
+	found = found .. "; " .. Find("blue-green") .. ", " .. Find("horns")
 	Q.SetTheme("original")
-	check("O6b what comes with a theme, or without one, is found while it is there", found == ", Sunset; Blue-green, Sun clean, Sun glyph only", found)
+	check("O6b what comes with a theme, or without one, is found while it is there", found == ", ; Blue-green, Horns", found)
 end
 check("O7 other words for a setting", Find("opacity") == "Background darkness" and Find("dungeon") == "Show quest type"
 	and Find("outline", 3) == "Outline, Border, Text edge" and Find("shadow", 3) == "Deep shadow, Text edge",
@@ -558,7 +558,7 @@ do
 	local pointed = tried == nil and client.ThemeKey() == "thunder"
 	Switch():Run("OnClick")
 	check("W4 the switch turns themes off, for the plain tracker with its own colours", pointed and client.ThemeKey() == "original" and client.Get("colorBar") == Q.defaults.colorBar
-		and chips == "Progress bars" and Chips() == "" and Words("Two themes") ~= nil, chips)
+		and chips == "Progress bars" and Chips() == "" and Words("Themes are off") ~= nil, chips)
 	Switch():Run("OnClick")
 	check("W4b and on again with the one that was on last, and what was changed in it", client.ThemeKey() == "thunder"
 		and client.Get("colorBar") == "8ec9f0" and Chips() == "Progress bars")
@@ -644,7 +644,7 @@ do
 	local before = #Quests()
 	Click("Quest focus")
 	check("W21 the other list is for a quest you focus, and there the tracker's quests can be clicked", before == 0 and #Quests() == 5
-		and Choices() == "none wolf lightning drum feather sun ping level seal" and Words("Click a quest on the tracker above to see it") ~= nil, Choices())
+		and Choices() == "none wolf lightning feather sun ping level" and Words("Click a quest on the tracker above to see it") ~= nil, Choices())
 	client.SetTheme("adventurer")
 	window.Refresh()
 	Settle()
@@ -666,7 +666,7 @@ do
 		and Words("Click a quest on the tracker above to see it") == nil and quest.part.slot:GetAlpha() == 1)
 	client.db.animSpeed = "smooth"
 	client.SetTheme("thunder")
-	client.Set("focusEffect", "drum")
+	client.Set("focusEffect", "wolf")
 	Tab("Themes")
 	check("W22 a change there says what it is by itself", Chips() == "Map behind quests, Background effect, Quest focus effect, Progress bars", Chips())
 	client.SetTheme("original")
@@ -736,13 +736,13 @@ do
 	window.Refresh()
 	check("W7c and gone after it", Button("bluff") == nil and Button("silver") ~= nil)
 	window.GoTo("poiStyle")
-	local others = tostring(Button("sun") == nil and Button("sunclean") == nil and Button("button") ~= nil)
+	local others = tostring(Button("horns") == nil and Button("compass") == nil and Button("button") ~= nil)
 	client.SetTheme("thunder")
 	window.Refresh()
-	check("W7d so are its suns among the icons", others == "true" and Button("sun") ~= nil and Button("sunclean") ~= nil and Button("glyph") ~= nil and client.Tracker.PoiStyle() == "sun")
+	check("W7d so are its Horns among the icons", others == "true" and Button("horns") ~= nil and Button("compass") == nil and Button("glyph") ~= nil and client.Tracker.PoiStyle() == "horns")
 	client.SetTheme("original")
 	window.Refresh()
-	check("W7e and gone after it", Button("sun") == nil and Button("sunclean") == nil and Button("game") ~= nil)
+	check("W7e and gone after it", Button("horns") == nil and Button("game") ~= nil)
 	window.GoTo("boldZones")
 	local free = Words("Not with Outline")
 	client.Set("textEdge", "outline")
@@ -787,6 +787,13 @@ do
 		page = self and self.open and self.rows and self or page
 		return draw(look, part, self, ...)
 	end
+	-- A closed zone under an open one's quests leaves the line there its room.
+	local function Under(lines, rows, spacing)
+		local last = lines[#lines]
+		local above = lines[#lines - 1]
+		local foot = rows[#lines - 1] + above.text:GetStringHeight() + (above.bar and page.sizes.barGap + page.sizes.bar or 0)
+		return last.kind == "zone" and rows[#lines] + last.top - foot >= spacing.after and spacing.after == spacing.zone + 2
+	end
 	local function Spaced(theme)
 		client.SetTheme(theme)
 		window.Refresh()
@@ -797,9 +804,9 @@ do
 			return first.tall == height + 7 and last.tall == height + 7 and rows[3] - rows[2] == height + 7 + client.db.questGap
 		end
 		return first.tall == math.max(height, spacing.band) and last.tall == math.max(height, spacing.band)
-			and rows[3] - rows[2] == first.tall - (first.tall - height) / 2 + spacing.zone
+			and rows[3] - rows[2] == first.tall - (first.tall - height) / 2 + spacing.zone and Under(lines, rows, spacing)
 	end
-	check("W13g the settings' tracker has the tracker's own heights, with a theme and without", Spaced("adventurer") and Spaced("thunder")
+	check("W13g the settings' tracker has the tracker's own heights, with a theme and without", Spaced("adventurer") and Spaced("thunder") and Spaced("darnassus")
 		and Spaced("original"))
 	client.WithLook = function(look, part, self, ...)
 		drawn = drawn .. (type(self) == "table" and (part == self.DrawLayer and "panel " or part == self.DrawLines and "lines ") or "")
@@ -813,7 +820,7 @@ do
 	Page():Run("OnHide")
 	drawn = ""
 	window.Refresh()
-	check("W13e opened again, everything is drawn, and its background moves again", drawn == "lines panel lines panel lines panel ", drawn)
+	check("W13e opened again, everything is drawn, and its background moves again", drawn == "lines panel lines panel lines panel lines panel ", drawn)
 	window.GoTo("background", "embers")
 	local embers = Button("embers")
 	embers:Run("OnEnter")
@@ -901,23 +908,24 @@ do
 	window.Refresh()
 	check("W12b nor while the window is closed", times == 0, times)
 
-	-- A border (FrameBorder.lua): `backdrop.drawn` is a new table each time its line is drawn.
+	-- A border (FrameBorder.lua): `backdrop.drawn` is written anew each time its line is drawn, which takes the mark off.
 	local backdrop = client.Frame.NewBackdrop(Stub("Frame"))
-	local last
 	local function New(values, size)
 		client.SetAll(values)
 		backdrop:Read(1)
 		backdrop:Layout(0, 0, size or 200, 300)
-		local new = backdrop.drawn ~= last
-		last = backdrop.drawn
+		local new = not (backdrop.drawn and backdrop.drawn.mark)
+		if backdrop.drawn then
+			backdrop.drawn.mark = true
+		end
 		return new
 	end
 	New({ border = true, borderFinish = "polished", borderWeight = "standard", cornerSize = 6 })
 	local others = New({ background = "wisps", opacity = 0.3 })
 	local own = New({ borderFinish = "dark" }) and New({ borderWeight = "heavy" }) and New({ cornerSize = 0 }) and New({}, 220)
 	check("W14 the metal line is drawn again when it changes, and only then", not others and own)
-	check("W14b as with another metal, and after none", New({ borderFinish = "silver" }) and New({ border = false }) and last == nil
-		and New({ border = true }) and last ~= nil)
+	check("W14b as with another metal, and after none", New({ borderFinish = "silver" }) and New({ border = false }) and backdrop.drawn == nil
+		and New({ border = true }) and backdrop.drawn ~= nil)
 
 	-- What the lines under the pictures wait for, and where their link goes: Strength, Darkness, Movement, then Thickness,
 	-- Corners, Padding.
@@ -1068,26 +1076,26 @@ do
 	window.GoToPage(2)
 	check("X2 the page opens at the themes", Button("adventurer") ~= nil and Button("thunder") ~= nil and Button("northern") == nil)
 	Tab("background")
-	check("X3 Background opens at the set of the one in use", Set() == 4 and Button("northern") ~= nil and Button("embers") == nil
+	check("X3 Background opens at the set of the one in use", Set() == 5 and Button("northern") ~= nil and Button("embers") == nil
 		and Button("none") ~= nil and Dots() == "")
 	Click("Warm")
-	check("X3b the other set is a click away, and a dot says where the one in use is", Set() == 3 and Button("embers") ~= nil
-		and Button("northern") == nil and Dots() == "4" and client.Get("background") == "northern" and not CanUndo())
+	check("X3b the other set is a click away, and a dot says where the one in use is", Set() == 4 and Button("embers") ~= nil
+		and Button("northern") == nil and Dots() == "5" and client.Get("background") == "northern" and not CanUndo())
 	Button("embers"):Run("OnClick")
 	local set = Set()
 	Click("Undo")
-	check("X3c Undo goes back to the set of the one it brings back", set == 3 and Set() == 4 and Dots() == "")
+	check("X3c Undo goes back to the set of the one it brings back", set == 4 and Set() == 5 and Dots() == "")
 	Click("Warm")
 	client.db.levels = not client.db.levels
 	window.Refresh()
-	check("X3d a change of something else leaves the player where they are", Set() == 3)
+	check("X3d a change of something else leaves the player where they are", Set() == 4)
 	Button("none"):Run("OnClick")
-	check("X3e None is in every set", client.Get("backdrop") == false and Set() == 3 and Words("Strength") == nil)
+	check("X3e None is in every set", client.Get("backdrop") == false and Set() == 4 and Words("Strength") == nil)
 	Tab("theme")
 	Tab("background")
-	check("X3f and with none in use it opens at the usual one's", Set() == 3 and Dots() == "")
+	check("X3f and with none in use it opens at the usual one's", Set() == 4 and Dots() == "")
 	window.GoTo("background", "embers")
-	check("X3g search goes to a background in any set", Set() == 3 and Button("embers") ~= nil)
+	check("X3g search goes to a background in any set", Set() == 4 and Button("embers") ~= nil)
 	window.GoTo("background", "lamplight")
 	check("X3i one that comes with a theme isn't offered without it, nor a list of the themes", Button("lamplight") == nil and Button("plain") ~= nil
 		and Words("Adventurer") == nil and Words("Night sky") ~= nil)

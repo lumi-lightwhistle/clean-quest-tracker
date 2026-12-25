@@ -19,16 +19,21 @@ end
 Q.SetTheme("original")
 check("E1 the plain tracker has no effects, whatever is saved", Q.Effect() == nil and Q.FocusEffect() == nil and Q.defaults.effect == "none"
 	and Q.defaults.focusEffect == "none")
-check("E1b each theme has its own, and three on a focused quest are for both",
+check("E1b each theme has its own, and two on a focused quest are for all",
 	Names(Q.EFFECTS, "adventurer") == "coast compass gryphon spyglass undiscovered"
 	and Names(Q.EFFECTS, "thunder") == "windmill kite kodo grass pipe thunder"
 	and Names(Q.FOCUS_EFFECTS, "adventurer") == "coin ink written pin ping level seal"
-	and Names(Q.FOCUS_EFFECTS, "thunder") == "wolf lightning drum feather sun ping level seal",
+	and Names(Q.EFFECTS, "darnassus") == "wisp pond butterflies boughs nightsaber"
+	and Names(Q.FOCUS_EFFECTS, "thunder") == "wolf lightning feather sun ping level"
+	and Names(Q.FOCUS_EFFECTS, "darnassus") == "wispfall star lily stag portal ping level",
 	table.concat({ Names(Q.EFFECTS, "adventurer"), Names(Q.EFFECTS, "thunder"), Names(Q.FOCUS_EFFECTS, "adventurer"), Names(Q.FOCUS_EFFECTS, "thunder") }, "; "))
-Q.SetTheme("thunder")
-local start = Q.Effect().key .. " " .. Q.FocusEffect().key
-Q.SetTheme("adventurer")
-check("E1c what a theme starts with", start == "windmill wolf" and Q.Effect().key .. " " .. Q.FocusEffect().key == "coast coin", start)
+local starts = {}
+for index, on in ipairs({ "adventurer", "thunder", "darnassus" }) do
+	Q.SetTheme(on)
+	starts[index] = Q.Effect().key .. " " .. Q.FocusEffect().key
+end
+starts = table.concat(starts, ", ")
+check("E1c what a theme starts with", starts == "undiscovered coin, kite lightning, wisp wispfall", starts)
 Q.SetTheme("thunder")
 Q.Set("effect", "grass")
 local _, behind = Q.Effect()

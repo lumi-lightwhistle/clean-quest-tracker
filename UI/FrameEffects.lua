@@ -11,7 +11,7 @@
 
 local _, Q = ...
 local F = Q.Frame
-local min, max, floor, sin, cos, exp, abs, pi = math.min, math.max, math.floor, math.sin, math.cos, math.exp, math.abs, math.pi
+local min, max, floor, sin, cos, atan2, exp, abs, pi = math.min, math.max, math.floor, math.sin, math.cos, math.atan2, math.exp, math.abs, math.pi
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -26,7 +26,11 @@ local WHITE, BLACK = RGB("ffffff"), RGB("000000")
 -- Numbers. All of them are pure: the same in, the same out. (FrameFocus.lua uses them as F.Ease.)
 ------------------------------------------------------------------------------------------------------------------------
 local function Clamp(x, low, high)
-	return min(high or 1, max(low or 0, x))
+	low, high = low or 0, high or 1
+	if x < low then
+		x = low
+	end
+	return x > high and high or x
 end
 
 local function Mix(one, other, share)
@@ -35,8 +39,9 @@ end
 
 -- 0 up to `low`, 1 from `high` on, and soft at both.
 local function Smooth(x, low, high)
-	x = Clamp((x - (low or 0)) / ((high or 1) - (low or 0)))
-	return x * x * (3 - 2 * x)
+	low = low or 0
+	x = (x - low) / ((high or 1) - low)
+	return x <= 0 and 0 or x >= 1 and 1 or x * x * (3 - 2 * x)
 end
 
 -- Fast at first, then slower and slower: from 0 to 1.
@@ -51,11 +56,21 @@ local function Chance(a, b, c)
 	return x - floor(x)
 end
 
--- Wanders between -1 and 1 as x goes on; each `path` goes its own way.
+-- Wanders between -1 and 1 as x goes on; each `path` goes its own way. It goes from one chance to the next, and most calls are between
+-- the same two as the one before.
+local between = {} -- [path] = { the whole number it was past, the chance there, the chance at the next }
 local function Wander(x, path)
 	local whole = floor(x)
 	local part = x - whole
-	return Mix(Chance(whole, path), Chance(whole + 1, path), part * part * part * (part * (part * 6 - 15) + 10)) * 2 - 1
+	local two = between[path]
+	if not two then
+		two = {}
+		between[path] = two
+	end
+	if two[1] ~= whole then
+		two[1], two[2], two[3] = whole, Chance(whole, path), Chance(whole + 1, path)
+	end
+	return (two[2] + (two[3] - two[2]) * part * part * part * (part * (part * 6 - 15) + 10)) * 2 - 1
 end
 
 F.Ease = { Clamp = Clamp, Mix = Mix, Smooth = Smooth, Out = Out, Chance = Chance, Wander = Wander, RGB = RGB }
@@ -176,9 +191,9 @@ local function NewPiece(canvas, layer, file)
 	return piece
 end
 
--- The next texture with this picture on this layer. file: one of ours (Fx...), the number of one of the game's, one of its atlases, or
+-- The textures with this picture on this layer. file: one of ours (Fx...), the number of one of the game's, one of its atlases, or
 -- "white".
-function Canvas:Take(layer, file)
+local function Pool(self, layer, file)
 	local layers = self.files[file]
 	if not layers then
 		layers = {}
@@ -190,6 +205,11 @@ function Canvas:Take(layer, file)
 		layers[layer] = pool
 		self.pools[#self.pools + 1] = pool
 	end
+	return pool
+end
+
+-- The next one of them.
+local function Next(self, pool, layer, file)
 	local index = pool.used + 1
 	pool.used = index
 	local piece = pool[index]
@@ -207,14 +227,23 @@ end
 -- Its corners: top left, top right, bottom left, bottom right.
 local function Corners(piece, x1, y1, x2, y2, x3, y3, x4, y4)
 	local at = piece.at
-	if at[1] == x1 and at[2] == y1 and at[3] == x2 and at[4] == y2 and at[5] == x3 and at[6] == y3 and at[7] == x4 and at[8] == y4 then
-		return
+	-- UPPER_LEFT_VERTEX, LOWER_LEFT_VERTEX, UPPER_RIGHT_VERTEX, LOWER_RIGHT_VERTEX
+	if at[1] ~= x1 or at[2] ~= y1 then
+		at[1], at[2] = x1, y1
+		piece:SetVertexOffset(1, x1, -y1)
 	end
-	at[1], at[2], at[3], at[4], at[5], at[6], at[7], at[8] = x1, y1, x2, y2, x3, y3, x4, y4
-	piece:SetVertexOffset(1, x1, -y1) -- UPPER_LEFT_VERTEX, LOWER_LEFT_VERTEX, UPPER_RIGHT_VERTEX, LOWER_RIGHT_VERTEX
-	piece:SetVertexOffset(2, x3, 1 - y3)
-	piece:SetVertexOffset(3, x2 - 1, -y2)
-	piece:SetVertexOffset(4, x4 - 1, 1 - y4)
+	if at[5] ~= x3 or at[6] ~= y3 then
+		at[5], at[6] = x3, y3
+		piece:SetVertexOffset(2, x3, 1 - y3)
+	end
+	if at[3] ~= x2 or at[4] ~= y2 then
+		at[3], at[4] = x2, y2
+		piece:SetVertexOffset(3, x2 - 1, -y2)
+	end
+	if at[7] ~= x4 or at[8] ~= y4 then
+		at[7], at[8] = x4, y4
+		piece:SetVertexOffset(4, x4 - 1, 1 - y4)
+	end
 end
 
 -- light: it adds to what is under it.
@@ -224,7 +253,7 @@ local function Paint(piece, color, alpha, light)
 		piece.light = light
 		piece:SetBlendMode(light and "ADD" or "BLEND")
 	end
-	alpha = Clamp(alpha)
+	alpha = alpha > 1 and 1 or alpha
 	if piece.color ~= color or piece.alpha ~= alpha then
 		piece.color, piece.alpha = color, alpha
 		piece:SetVertexColor(color[1], color[2], color[3], alpha)
@@ -247,7 +276,7 @@ function Canvas:Pic(layer, file, x, y, w, h, turn, color, alpha, light)
 	if alpha < FAINT then
 		return
 	end
-	local piece = self:Take(layer, file)
+	local piece = Next(self, Pool(self, layer, file), layer, file)
 	w, h = w / 2, h / 2
 	if not turn or turn == 0 then
 		Corners(piece, x - w, y - h, x + w, y - h, x - w, y + h, x + w, y + h)
@@ -301,61 +330,93 @@ function Canvas:Shade(layer, x, y, w, h, color, alpha, down, light)
 	self:Part(layer, "FxRamp", 0, 1, from, to, x + w / 2, y + h / 2, w, h, nil, color, alpha, light)
 end
 
--- Four corners of your own.
-function Canvas:Quad(layer, file, color, alpha, light, ...)
+-- Four corners of your own: top left, top right, bottom left, bottom right.
+function Canvas:Quad(layer, file, color, alpha, light, x1, y1, x2, y2, x3, y3, x4, y4)
 	alpha = alpha * self.strength
 	if alpha < FAINT then
 		return
 	end
-	local piece = self:Take(layer, file)
-	Corners(piece, ...)
+	local piece = Next(self, Pool(self, layer, file), layer, file)
+	Corners(piece, x1, y1, x2, y2, x3, y3, x4, y4)
 	Paint(piece, color, alpha, light)
 	return piece
 end
 
--- A line through points: `line` is { x, y, width, x, y, width ... }. from, to: which part of it, 0 to 1. thin: how much narrower.
--- Each joint is cut at the angle between its two sides, so nothing lies double.
-function Canvas:Line(layer, line, color, alpha, light, from, to, thin)
-	local last = #line / 3 - 1
-	from, to = Clamp(from or 0) * last, Clamp(to or 1) * last
-	if to <= from or alpha * self.strength < FAINT then
-		return
-	end
-	local px, py, plx, ply, prx, pry
-	local first = floor(from)
-	local count = math.ceil(to)
-	-- The point `at` steps along, and its two sides.
-	local function Sides(at)
-		local index = min(last - 1, floor(at))
-		local part = at - index
-		local a, b = index * 3 + 1, index * 3 + 4
-		local x, y = Mix(line[a], line[b], part), Mix(line[a + 1], line[b + 1], part)
-		local half = max(0.1, Mix(line[a + 2], line[b + 2], part) - (thin or 0)) -- the picture is twice as wide as the line
-		-- The way it goes: along its piece, and between the two at a joint.
-		local dx, dy = line[b] - line[a], line[b + 1] - line[a + 1]
-		local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
-		dx, dy = dx / length, dy / length
-		local other = part < 0.001 and index > 0 and a - 3 or part > 0.999 and index + 2 <= last and b or nil
-		if other then
-			local ex, ey = line[other + 3] - line[other], line[other + 4] - line[other + 1]
-			length = max(0.0001, (ex * ex + ey * ey) ^ 0.5)
-			local mx, my = dx + ex / length, dy + ey / length
-			length = (mx * mx + my * my) ^ 0.5
+-- A line through points: `line` is { x, y, width, x, y, width ... }. Bend it after its points are set: that works out which way each
+-- joint is cut, at the angle between its two sides, so nothing lies double. A line that stays as it is needs that only once.
+local function Bend(line, points)
+	local last = points - 1
+	local bends = line.bends or {}
+	line.bends, line.last = bends, last
+	local ex, ey -- the way the piece before goes
+	for index = 0, last do
+		local dx, dy = ex, ey
+		if index < last then
+			local a = index * 3 + 1
+			dx, dy = line[a + 3] - line[a], line[a + 4] - line[a + 1]
+			local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
+			dx, dy = dx / length, dy / length
+		end
+		local x, y = dx, dy
+		if index > 0 and index < last then
+			local mx, my = dx + ex, dy + ey
+			local length = (mx * mx + my * my) ^ 0.5
 			if length > 0.5 then
-				dx, dy = mx / length, my / length
-				half = half * min(1.6, 2 / length)
+				local far = min(1.6, 2 / length) / length
+				x, y = mx * far, my * far
 			end
 		end
-		return x, y, x + dy * half, y - dx * half, x - dy * half, y + dx * half
+		bends[index * 2 + 1], bends[index * 2 + 2] = x, y
+		ex, ey = dx, dy
 	end
-	px, py, plx, ply, prx, pry = Sides(from)
-	for index = first + 1, count do
-		local x, y, lx, ly, rx, ry = Sides(min(index, to))
+	return line
+end
+F.Bend = Bend
+
+-- A place between two of its points: the place, and how far its two sides are from it across and down.
+local function Between(line, at, thin)
+	local index = min(line.last - 1, floor(at))
+	local part = at - index
+	local a, b = index * 3 + 1, index * 3 + 4
+	local half = max(0.1, Mix(line[a + 2], line[b + 2], part) - thin)
+	local dx, dy
+	if part < 0.001 or part > 0.999 then
+		local bends, whole = line.bends, part < 0.5 and index or index + 1
+		dx, dy = bends[whole * 2 + 1], bends[whole * 2 + 2]
+	else
+		dx, dy = line[b] - line[a], line[b + 1] - line[a + 1]
+		local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
+		dx, dy = dx / length, dy / length
+	end
+	return Mix(line[a], line[b], part), Mix(line[a + 1], line[b + 1], part), dy * half, dx * half
+end
+
+-- Draws a line that is bent. from, to: which part of it, 0 to 1. thin: how much narrower.
+function Canvas:Line(layer, line, color, alpha, light, from, to, thin)
+	local last = line.last
+	from, to, thin = Clamp(from or 0) * last, Clamp(to or 1) * last, thin or 0
+	alpha = alpha * self.strength
+	if to <= from or alpha < FAINT then
+		return
+	end
+	local pool, bends = Pool(self, layer, "FxStroke"), line.bends
+	local px, py, pw, ph = Between(line, from, thin)
+	for index = floor(from) + 1, math.ceil(to) do
+		local x, y, w, h
+		if index <= to then
+			local a = index * 3 + 1
+			local half = max(0.1, line[a + 2] - thin) -- the picture is twice as wide as the line
+			x, y, w, h = line[a], line[a + 1], bends[index * 2 + 2] * half, bends[index * 2 + 1] * half
+		else
+			x, y, w, h = Between(line, to, thin)
+		end
 		if abs(x - px) + abs(y - py) > 0.001 then
 			-- Across the picture is across the line: its left side the picture's left.
-			self:Quad(layer, "FxStroke", color, alpha, light, lx, ly, rx, ry, plx, ply, prx, pry)
+			local piece = Next(self, pool, layer, "FxStroke")
+			Corners(piece, x + w, y - h, x - w, y + h, px + pw, py - ph, px - pw, py + ph)
+			Paint(piece, color, alpha, light)
 		end
-		px, py, plx, ply, prx, pry = x, y, lx, ly, rx, ry
+		px, py, pw, ph = x, y, w, h
 	end
 end
 
@@ -369,7 +430,8 @@ end
 --   build   makes what it needs besides the canvases, once, on `stage`; tie: draws its map copies for the zone it is on now
 --
 -- They were drawn for a list USUAL.w by USUAL.h; what stands at the right or at the foot stays there in any other.
--- A stage has two canvases, `low` and `top`, with the map copies between them (`maps`, a frame where the ground of the zone is).
+-- A stage has two canvases, `low` and `top`, with the map copies between them (`maps`, a frame where the ground of the zone is); `kept`,
+-- a table of the effect's own for what it works out only now and then; and Words(add), which calls `add` with each text on the list.
 ------------------------------------------------------------------------------------------------------------------------
 local USUAL = { w = 313.6, h = 377.3 }
 local EFFECTS = {}
@@ -592,7 +654,7 @@ EFFECTS.kite = { start = 0, still = 0.6, draw = function(stage, t)
 		local a, b, c, d = (1 - u) ^ 3, 3 * u * (1 - u) ^ 2, 3 * u * u * (1 - u), u ^ 3
 		line[step * 3 + 1], line[step * 3 + 2], line[step * 3 + 3] = a * ox + b * bend1 + c * bend2 + d * ex, a * oy + b * down1 + c * down2 + d * ey, 0.7
 	end
-	stage.top:Line(1, line, STRING, 0.5)
+	stage.top:Line(1, Bend(line, 17), STRING, 0.5)
 	-- It hangs from a little above its middle.
 	local mx, my = x - sin(turn) * h * 0.073, y + cos(turn) * h * 0.073
 	stage.top:Part(2, "FxKite", 0, 1, 0.5, 1, mx + 5, my + 7.8, w, h, turn, BLACK, 0.42)
@@ -631,41 +693,79 @@ local TUFTS = {
 }
 local BLADES = 3 -- pieces of a tuft, one over the other
 local FAR, NEAR = RGB("6f9c86"), RGB("c2d68c")
--- How hard the wind blows at x: gusts that run across, each followed by a flutter.
-local function Gust(x, t)
-	local blow = 0
+-- Gusts run across, each followed by a flutter. Which are on their way at a moment, once for all the tufts.
+local gusts = { {}, {}, {}, {} } -- { its middle, how far it reaches, how hard it blows }
+local function Blow(t)
 	for back = -1, 2 do
 		local index = floor(t / 5.2) - back
 		local since = t - index * 5.2 - Chance(index, 51) * 1.4
-		local middle = -89 + since * (117 + 50 * Chance(index, 52))
-		local d = (x - middle) / (67 + 44 * Chance(index, 53))
+		local gust = gusts[back + 2]
+		gust[1], gust[2], gust[3] = -89 + since * (117 + 50 * Chance(index, 52)), 67 + 44 * Chance(index, 53), 0.5 + 0.5 * Chance(index, 54)
+	end
+end
+-- How hard the wind blows at x.
+local function Gust(x)
+	local blow = 0
+	for index = 1, 4 do
+		local gust = gusts[index]
+		local d = (x - gust[1]) / gust[2]
 		if d > -5 and d < 3 then
-			blow = blow + (0.5 + 0.5 * Chance(index, 54)) * exp(-d * d) + 0.22 * exp(-(d + 1.5) ^ 2) * sin(d * 5)
+			local after = d + 1.5
+			blow = blow + gust[3] * exp(-d * d) + 0.22 * exp(-after * after) * sin(d * 5)
 		end
 	end
 	return blow
 end
+-- Where the tufts stand in a frame `w` wide and how tall they are, which the wind doesn't change.
+local function Plant(tufts, w, low, thin)
+	tufts.w, tufts.low, tufts.thin, tufts.count = w, low, thin, min(80, floor(46 * w / USUAL.w + 0.5))
+	for index = 0, tufts.count - 1 do
+		local tuft, near = tufts[index] or {}, index % 2 == 1
+		tufts[index] = tuft
+		tuft.art = TUFTS[floor(Chance(index, 61) * 4) + 1]
+		tuft.x = -4.4 + (index + 0.5 + 0.7 * (Chance(index, 62) - 0.5)) / tufts.count * (w + 8.9)
+		tuft.tall = low * (near and 55.6 or 78.9) * (0.72 + 0.5 * Chance(index, 63)) * (0.72 + 0.34 * Smooth(tuft.x, 50, w - 50))
+		tuft.half = tuft.tall * tuft.art[6] / 2
+		tuft.flutter = tuft.x * 0.054 + Chance(index, 64) * 6
+		tuft.layer, tuft.color, tuft.alpha = near and 2 or 1, near and NEAR or FAR, thin * (near and 0.85 or 0.6)
+	end
+end
+local LEANS = {} -- how far each piece of a tuft leans, for its top
+for blade = 1, BLADES do
+	LEANS[blade] = (blade / BLADES) ^ 1.75
+end
+for _, art in ipairs(TUFTS) do
+	art.cuts = {} -- where its picture is cut, from the foot up
+	for blade = 0, BLADES do
+		art.cuts[blade] = Mix(art[5], art[4], blade / BLADES)
+	end
+end
 EFFECTS.grass = { start = 0, still = 3, draw = function(stage, t)
-	local w, foot = stage.width, stage.height + 3.3
-	local count = min(80, floor(46 * w / USUAL.w + 0.5))
+	local foot = stage.height + 3.3
 	-- In front it covers the last words, which still read through it. With nothing round the list those stand higher.
 	local low, thin = stage.front and not stage.loose and 0.8 or 1, stage.front and 0.75 or 1
-	for index = 0, count - 1 do
-		local near = index % 2 == 1
-		local tuft = TUFTS[floor(Chance(index, 61) * 4) + 1]
-		local x = -4.4 + (index + 0.5 + 0.7 * (Chance(index, 62) - 0.5)) / count * (w + 8.9)
-		local tall = low * (near and 55.6 or 78.9) * (0.72 + 0.5 * Chance(index, 63)) * (0.72 + 0.34 * Smooth(x, 50, w - 50))
-		local half = tall * tuft[6] / 2
-		local bend = (0.10 + 0.85 * Gust(x, t) + 0.055 * sin(t * 2.1 + x * 0.054 + Chance(index, 64) * 6)) * tall * 0.62
+	local tufts = stage.tufts or {}
+	stage.tufts = tufts
+	if tufts.w ~= stage.width or tufts.low ~= low or tufts.thin ~= thin then
+		Plant(tufts, stage.width, low, thin)
+	end
+	Blow(t)
+	local canvas = stage.top
+	for index = 0, tufts.count - 1 do
+		local tuft = tufts[index]
+		local art, x, tall = tuft.art, tuft.x, tuft.tall
+		local cuts, left, right = art.cuts, x - tuft.half, x + tuft.half
+		local bend = (0.10 + 0.85 * Gust(x) + 0.055 * sin(t * 2.1 + tuft.flutter)) * tall * 0.62
+		local lower = 0.10 * abs(bend) -- a bent one is lower
 		local before, under = 0, foot
 		for blade = 1, BLADES do
 			local up = blade / BLADES
-			local lean = bend * up ^ 1.75
-			local over = foot - up * tall + 0.10 * abs(bend) * up * up -- a bent one is lower
-			local piece = stage.top:Quad(near and 2 or 1, tuft[1], near and NEAR or FAR, thin * (near and 0.85 or 0.6), false,
-				x - half + lean, over, x + half + lean, over, x - half + before, under, x + half + before, under)
+			local lean = bend * LEANS[blade]
+			local over = foot - up * tall + lower * up * up
+			local piece = canvas:Quad(tuft.layer, art[1], tuft.color, tuft.alpha, false,
+				left + lean, over, right + lean, over, left + before, under, right + before, under)
 			if piece then
-				Cut(piece, tuft[2], tuft[3], Mix(tuft[5], tuft[4], up), Mix(tuft[5], tuft[4], up - 1 / BLADES))
+				Cut(piece, art[2], art[3], cuts[blade], cuts[blade - 1])
 			end
 			before, under = lean, over
 		end
@@ -674,26 +774,43 @@ end }
 
 -- Smoke from the pipe that tauren share when they talk peace: four strands that wind round each other.
 local SMOKE, RISES = RGB("d6e8e2"), 34
+-- What stays the same at each step up a strand: how far up it is, how far it swings, where in its swings and its twist it is, how wide it
+-- is and how much of it there is.
+local STRANDS = {}
+for strand = 0, 3 do
+	local puffs, phase = {}, strand * 0.8
+	STRANDS[strand + 1] = puffs
+	for step = 0, RISES do
+		local s = step / RISES
+		local m, wide = s - 0.5 / RISES, (1.45 + 34.4 * s ^ 1.1) / 2
+		puffs[step] = { s, 30 * s ^ 1.25 + 2.2 * s, s * 7.2 + phase * 0.55 * s, s * 7.2 * 1.73 + 1.1 + phase * s, s * 5.1 + phase * (0.5 + s * 1.6),
+			0.16 * wide, 0.84 * wide, step > 0 and 0.224 * (1 - m) ^ 0.75 * Smooth(m, 0, 0.03) or 0 }
+	end
+end
 EFFECTS.pipe = { start = 0, still = 8, draw = function(stage, t)
 	local foot, head = stage.height + 4.4, 8.9
 	local from = stage.width * (stage.front and 0.56 or 0.788) -- in front it drifts over the words, behind them it is beside them
-	for strand = 0, 3 do
-		local phase = strand * 0.8
-		local x0, w0, y0
+	local canvas, swing, sway, twist, drift = stage.top, t * 0.62, t * 0.62 * 1.73, t * 0.47, t * 0.22
+	local strength = canvas.strength
+	for strand, puffs in ipairs(STRANDS) do
+		local pool = Pool(canvas, strand, "FxStrand")
+		local left, right, wide, y
 		for step = 0, RISES do
-			local s = step / RISES
-			local reach, q = 30 * s ^ 1.25 + 2.2 * s, s * 7.2 - t * 0.62
-			local x = from - 18.9 * s + reach * sin(q + phase * 0.55 * s) + reach * 0.55 * sin(q * 1.73 + 1.1 + phase * s)
-				+ 10 * s * Wander(s * 3 - t * 0.22, 11 + strand)
-			local twist = abs(sin(s * 5.1 - t * 0.47 + phase * (0.5 + s * 1.6)))
-			local wide = (1.45 + 34.4 * s ^ 1.1) * (0.16 + 0.84 * twist) / 2
-			local y = foot - (foot - head) * s
+			local puff = puffs[step]
+			local s, reach = puff[1], puff[2]
+			local x = from - 18.9 * s + reach * (sin(puff[3] - swing) + 0.55 * sin(puff[4] - sway)) + 10 * s * Wander(s * 3 - drift, 10 + strand)
+			local w = puff[6] + puff[7] * abs(sin(puff[5] - twist))
+			local l, r, up = x - w, x + w, foot - (foot - head) * s
 			if step > 0 then
-				local m = s - 0.5 / RISES
-				local alpha = 0.224 * Clamp(1.75 / (0.35 + (wide + w0) * 0.0936)) * (1 - m) ^ 0.75 * Smooth(m, 0, 0.03)
-				stage.top:Quad(1 + strand, "FxStrand", SMOKE, alpha, false, x - wide, y, x + wide, y, x0 - w0, y0, x0 + w0, y0)
+				local thin = 1.75 / (0.35 + (w + wide) * 0.0936)
+				local alpha = (thin > 1 and 1 or thin) * puff[8] * strength
+				if alpha >= FAINT then
+					local piece = Next(canvas, pool, strand, "FxStrand")
+					Corners(piece, l, up, r, up, left, y, right, y)
+					Paint(piece, SMOKE, alpha)
+				end
 			end
-			x0, w0, y0 = x, wide, y
+			left, right, wide, y = l, r, w, up
 		end
 	end
 end }
@@ -734,6 +851,425 @@ end, draw = function(stage, t)
 	stage.top:Spot(2, FLASH, 0.30 * bright, x, y, 139, 94, true)
 	stage.top:Pic(2, "white", stage.width / 2, stage.height / 2, stage.width, stage.height, nil, SKY, 0.055 * bright, true)
 	Bank(stage.top, 3, 1, UNDER, 0.62 * min(1, bright * 1.3))
+end }
+
+-- Darnassus -------------------------------------------------------------------------------------------------------------
+local WELL, WELL_LIGHT, VIOLET = RGB("7ff0e6"), RGB("d8fffa"), RGB("8a5ad8")
+local WISP, BOUGH = 1063509, 1063512 -- the game's own, by number: from the night elves' scene on the character screen
+
+-- Without the colours it has a picture takes ours whole.
+local function Grey(piece, on)
+	if piece and piece.greyed ~= on then
+		piece.greyed = on
+		piece:SetDesaturated(on)
+	end
+end
+F.Grey = Grey
+
+-- A piece of a light's tail, from one place it was at to the next. It is as long as the way between them, so the tail is one streak
+-- however fast the light goes. wide: half of it across.
+local function Streak(canvas, layer, x1, y1, x2, y2, wide, color, alpha)
+	local dx, dy = x2 - x1, y2 - y1
+	local long = (dx * dx + dy * dy) ^ 0.5
+	local c, s = 1, 0
+	if long > 0.1 then
+		c, s = dx / long, dy / long
+	end
+	local x, y, half = (x1 + x2) / 2, (y1 + y2) / 2, wide + 0.75 * long
+	local wc, ws, hc, hs = half * c, half * s, wide * c, wide * s
+	canvas:Quad(layer, "FxSoft", color, alpha, true, x - wc + hs, y - ws - hc, x + wc + hs, y + ws - hc, x - wc - hs, y - ws + hc, x + wc - hs, y + ws + hc)
+end
+-- The colours of such a tail, from the light to its end.
+local TAIL = {}
+for step = 0, 10 do
+	local u = Smooth(step / 10, 0.25, 0.75)
+	TAIL[step] = { Mix(WELL[1], VIOLET[1], u), Mix(WELL[2], VIOLET[2], u), Mix(WELL[3], VIOLET[3], u) }
+end
+F.Streak, F.TAIL = Streak, TAIL
+
+-- A wisp that wanders: in loose curves over the right half, and once a visit something catches its eye: it sprints in among the words,
+-- small, and comes back in no hurry. It is led by points it heads for (a cubic B-spline through them), each on from the last in the way it
+-- is going, turning a little. It knows where the words are: its points keep clear of them, and it drifts round them.
+local VISIT, LEG, LEGS = 16, 1.22, 14 -- seconds from one visit to the next, and from one point to the next; and how many points
+local RUSH, RUSH_LONG = 2.5, 1.1 -- the sprint: so many points further in so many seconds
+local ROWS = 8 -- how far apart the heights are at which it is worked out how far the words reach
+
+-- { top, foot, right } of each of the words on the list, in units from its top left.
+local function WordsOn(stage)
+	local list = {}
+	local left, top = stage.field:GetLeft(), stage.field:GetTop()
+	if stage.Words and left and top then
+		stage.Words(function(text)
+			local x, y, foot = text:GetLeft(), text:GetTop(), text:GetBottom()
+			if x and y and foot and text:IsVisible() then
+				list[#list + 1] = { top - y, top - foot, x - left + min(text:GetWidth(), text:GetStringWidth()) }
+			end
+		end)
+	end
+	return list
+end
+
+-- Clear of the words: past the end of a short line, above or below a long one.
+local function Clear(words, w, x, y)
+	for _, line in ipairs(words) do
+		if y > line[1] - 9 and y < line[2] + 9 then
+			if line[3] + 24 < 0.88 * w then
+				x = max(x, line[3] + 24)
+			else
+				x = max(x, 0.86 * w)
+				y = y < (line[1] + line[2]) / 2 and line[1] - 12 or line[2] + 12
+			end
+		end
+	end
+	return x, y
+end
+
+-- How far it is from one way to another, the short way round.
+local function Turned(from, to)
+	return (to - from + pi) % TAU - pi
+end
+
+-- The way it goes on one visit, worked out as it sets out.
+local function Route(stage, visit, w, h)
+	local words = WordsOn(stage)
+	local dart = 4 + floor((LEGS - 11) * Chance(visit, 1, 72)) -- the point it sprints from
+	local xs, ys = {}, {}
+	local x, y = 0.86 * w, (0.15 + 0.70 * Chance(visit, 2, 71)) * h
+	local heading = pi + 1.6 * (Chance(visit, 3, 71) - 0.5)
+	local k, aim = -1, nil
+	while k <= LEGS + 3 do
+		if k == dart then
+			-- It hangs back a little, swoops in and is out again at another height.
+			local down = y < 0.36 * h or y < 0.64 * h and Chance(visit, dart, 77) < 0.5
+			local side, deep = down and h or -h, (0.25 + 0.16 * Chance(visit, dart, 76)) * w
+			local from, bow = y, 0.8 + 0.35 * Chance(visit, dart, 78)
+			x = max(0.66 * w, x)
+			for _, place in ipairs({ { x, 0 }, { x + 0.04 * w, -0.012 }, { deep + 0.10 * w, 0.07 }, { deep, 0.18 }, { 0.74 * w, 0.30 }, { 0.84 * w, 0.33 } }) do
+				xs[k], ys[k] = place[1], Clamp(from + place[2] * bow * side, 0.05 * h, 0.95 * h)
+				k = k + 1
+			end
+			x, y = xs[k - 1], ys[k - 1]
+			heading, aim = side > 0 and 0.5 or -0.5, nil
+		else
+			xs[k], ys[k] = Clear(words, w, x, y)
+			k = k + 1
+		end
+		-- It is always on its way to somewhere else on the right, never straight there: so it roams, and never knots up in one place.
+		if not aim or k >= aim[3] then
+			local across, tall = (0.60 + 0.35 * Chance(visit, k, 79)) * w, (0.30 + 0.32 * Chance(visit, k, 80)) * h
+			local below = y < 0.42 * h or y < 0.60 * h and Chance(visit, k, 81) < 0.5
+			aim = { across, Clamp(y + (below and tall or -tall), 0.08 * h, 0.92 * h), k + 3 }
+		end
+		heading = heading + 0.45 * Turned(heading, atan2(aim[2] - y, aim[1] - x)) + 1.9 * (Chance(visit, k, 74) - 0.5)
+		local go = min(36 + 42 * Chance(visit, k, 73), 0.5 * h)
+		local nx, ny = x + go * cos(heading), y + go * sin(heading)
+		if nx < 0.57 * w or nx > 0.965 * w or ny < 0.07 * h or ny > 0.94 * h then -- near a side it turns in
+			heading = heading + Turned(heading, atan2(0.5 * h - y, 0.77 * w - x)) * (0.55 + 0.35 * Chance(visit, k, 75))
+			nx, ny = x + go * cos(heading), y + go * sin(heading)
+		end
+		x, y = Clamp(nx, 0.57 * w, 0.965 * w), Clamp(ny, 0.07 * h, 0.94 * h)
+	end
+	for index = -1, LEGS + 6 do
+		if index <= 0 or index >= LEGS then -- it comes and goes past the right side
+			xs[index], ys[index] = 1.20 * w, ys[index] or y
+		end
+	end
+	-- How far right it has to be to clear the words, all the way down.
+	local edge = {}
+	for index = 0, floor(h / ROWS) + 2 do
+		local need = 0
+		for _, line in ipairs(words) do
+			local away = max(0, line[1] - index * ROWS, index * ROWS - line[2])
+			need = max(need, min(line[3] + 20, 0.965 * w) - 90 * Smooth(away, 4, 84))
+		end
+		edge[index] = need
+	end
+	return { visit = visit, w = w, h = h, rush = (dart + 0.85) * LEG, xs = xs, ys = ys, edge = edge }
+end
+
+-- Where it is `since` seconds into a visit, and how much of its sprint is on, 0 to 1; nil once it is gone.
+local function OnRoute(route, since)
+	local rush = since - route.rush
+	local at = since / LEG + RUSH * Smooth(rush, 0, RUSH_LONG)
+	if at >= LEGS then
+		return nil
+	end
+	local k = floor(at)
+	local f = at - k
+	local g, ff, xs, ys = 1 - f, f * f, route.xs, route.ys
+	local a, b, c, d = g * g * g / 6, (3 * ff * f - 6 * ff + 4) / 6, (3 * ff - 3 * ff * f + 3 * f + 1) / 6, ff * f / 6
+	local x = a * xs[k - 1] + b * xs[k] + c * xs[k + 1] + d * xs[k + 2] + 3 * Wander(since * 1.3, 33)
+	local y = a * ys[k - 1] + b * ys[k] + c * ys[k + 1] + d * ys[k + 2] + 4 * Wander(since * 1.1, 34)
+	local row = Clamp(y / ROWS, 0, floor(route.h / ROWS) + 1)
+	local above = floor(row)
+	local over = x - Mix(route.edge[above], route.edge[above + 1], row - above)
+	local round, small = ((over * over + 220) ^ 0.5 - over) / 2, 0
+	if rush > 0 and rush < 1.3 then
+		round = round * (1 - Smooth(rush, 0, 0.30) * (1 - Smooth(rush, 0.75, 1.30)))
+		small = Smooth(rush, 0.12, 0.40) * (1 - Smooth(rush, 0.66, 1.06))
+	end
+	return x + round, y, small
+end
+
+-- Its tail is the last places it was at, one every GAP seconds: so there is one more to work out each time, and not all of them a frame.
+local GAP, PLACES = 0.05, 19
+EFFECTS.wisp = { start = 0.6, still = 7.4, rest = false, draw = function(stage, t)
+	local low, top, w, h, kept = stage.low, stage.top, stage.width, stage.height, stage.kept
+	local visit = floor(t / VISIT)
+	local since, route = t - visit * VISIT, kept.route
+	if not route or route.visit ~= visit or h > 1.5 * route.h then
+		route = Route(stage, visit, w, h)
+		kept.route, kept.last, kept.xs, kept.ys, kept.small = route, -1, {}, {}, {}
+	end
+	local x, y, zip = OnRoute(route, since)
+	if not x then
+		return
+	end
+	local xs, ys, small, last = kept.xs, kept.ys, kept.small, floor(since / GAP)
+	for place = max(last < kept.last and 0 or kept.last + 1, last - PLACES, 0), last do
+		local index = place % (PLACES + 1)
+		xs[index], ys[index], small[index] = OnRoute(route, place * GAP)
+	end
+	kept.last = last
+	-- The list can have changed its size since it set out.
+	local wide, tall = w / route.w, h / route.h
+	local lx, ly
+	for place = max(0, last - PLACES), last + 1 do
+		local index = place % (PLACES + 1)
+		local px, py, less, share = xs[index], ys[index], small[index], 1
+		local age = (since - place * GAP) / (PLACES * GAP)
+		if place > last then -- up to where it is now; it comes in as it gets longer
+			px, py, less, share, age = x, y, zip, since / GAP - last, 0
+		end
+		px, py = px * wide, py * tall
+		if lx and age < 1 then
+			Streak(top, 1, lx, ly, px, py, (10 - 7.5 * age) * (1 - 0.58 * less), TAIL[floor(age * 10)], 0.26 * share * (1 - age) * (1 - 0.4 * less))
+		end
+		lx, ly = px, py
+	end
+	-- Only the sprint changes its size and its light.
+	x, y = x * wide, y * tall
+	local size, clear, glow = 1 - 0.58 * zip, 1 - 0.25 * zip, 1 - 0.65 * zip
+	local round = glow * (1 - Smooth(x, w, 1.12 * w)) -- its light goes further than it does: gone before it is
+	low:Spot(1, WELL, 0.12 * round, x, y, 66 * size, nil, true)
+	low:Spot(1, VIOLET, 0.36 * round, x, y, 112 * (1 - 0.3 * zip), nil, true)
+	local beat = (1 + 0.10 * sin(t * 5.1)) * size
+	top:Spot(2, WELL, 0.50 * glow, x, y, 14 * beat, nil, true)
+	top:Pic(3, WISP, x, y, 27 * beat, 27 * beat, t * 0.8, WELL, 0.8 * clear, true)
+	top:Spot(4, WELL_LIGHT, 0.95 * clear, x, y, 4.6 * size, nil, true)
+end }
+
+-- The ponds of the Temple Gardens: fish glide by under the words, and the water rings where one comes up.
+local POND, POND_LIT, PAD_TINT, NECTAR = RGB("0f4a52"), RGB("9fe4dc"), RGB("c4d2bc"), RGB("ffc24a")
+-- How a fish looks from deep down, where the words are, to near the top.
+local DEPTHS = {}
+for depth = 0, 10 do
+	local u = depth / 10
+	DEPTHS[depth] = { Mix(0.16, 0.80, u), Mix(0.24, 0.86, u), Mix(0.27, 0.84, u) }
+end
+-- Each: how long it takes to come in, turn and go, how big it is and how fast it swims. Every other one is pale, and goes deeper.
+local SHOAL = {}
+for fish = 1, 5 do
+	local pale = fish % 2 == 0
+	SHOAL[fish] = { long = 19 + 3 * fish, from = fish * 0.37, size = 46 + 16 * Chance(fish, 71), beats = 9 + 2 * Chance(fish, 73), deep = pale and 0.66 or 1,
+		film = { file = "FxKoi", across = 8, count = 12, w = 128 / 1024, h = 48 / 256, top = pale and 0 or 96 / 256 } }
+end
+local PADS = { { 30, -26, 74, 0.4 }, { 84, -6, 50, 2.2 }, { 2, -78, 46, 4.0 } } -- from the right, from the foot, wide, turned
+local DROP = 4.7 -- seconds from one ring on the water to the next
+EFFECTS.pond = { start = 6, still = 9, draw = function(stage, t)
+	local low, top, w, h = stage.low, stage.top, stage.width, stage.height
+	low:Shade(1, 0, h * 0.25, w, h * 0.75, POND, 0.50)
+	low:Spot(2, POND_LIT, 0.10 + 0.02 * sin(t * 0.6), w - 50, h - 50, 190, 150, true)
+	for index, fish in ipairs(SHOAL) do
+		local at = t / fish.long + fish.from
+		local turn, size = floor(at), fish.size
+		local u = at - turn -- how far along its way it is
+		local way = (turn + index) % 2 == 0 and 1 or -1
+		local reach, half = size + w * (0.28 + 0.20 * Chance(index + turn * 5, 72)), way * (h * 0.13 + 14)
+		-- In from the right, round in a wide turn before it is under the words, and out again.
+		local c, s = cos(pi * u), sin(pi * u)
+		local x = w + size * 0.6 - reach * s + 5 * sin(14 * u + index)
+		local y = h * (0.18 + 0.64 * ((index * 0.382 + turn * 0.618) % 1)) + half * (1 - c) - way * h * 0.13 + 6 * sin(11 * u + index)
+		-- It looks where it goes; its picture looks left.
+		local angle = atan2(half * pi * s + 66 * cos(11 * u + index), 70 * cos(14 * u + index) - reach * pi * c) + pi
+		local up = 0.5 + 0.5 * sin(t * 0.35 + index * 1.9) -- how near the top it swims
+		local clear = Smooth(x, w * 0.46, w * 0.94)
+		top:Pic(1, "FxSoft", x + 5, y + 9 + 5 * up, size * 1.1, size * 0.42, angle, BLACK, 0.34)
+		top:Film(2, fish.film, t * fish.beats, x, y, size, size * 0.375, angle, DEPTHS[floor(10 * clear * (0.78 + 0.22 * up) * fish.deep + 0.5)], Mix(0.42, 0.96, clear))
+	end
+	for index, pad in ipairs(PADS) do
+		local x, y, wide = w - pad[1] + 2.5 * Wander(t * 0.18, 74 + index), h + pad[2] + 2 * Wander(t * 0.2, 78 + index), pad[3]
+		local turned = pad[4] + 0.07 * Wander(t * 0.15, 82 + index)
+		top:Pic(3, "FxSoft", x + 4, y + 7, wide * 1.35, wide * 1.25, nil, BLACK, 0.45)
+		top:Pic(4, "FxPad", x, y, wide, wide, turned, PAD_TINT, 0.92)
+		if index == 1 then
+			top:Pic(5, "FxBloom", x - 6, y - 2, 30, 30, turned + 1, WHITE, 0.95)
+			top:Spot(6, NECTAR, 0.55, x - 6, y - 2, 4.5, nil, true)
+		end
+	end
+	for index = max(0, floor(t / DROP) - 1), floor(t / DROP) do
+		local since = t - index * DROP - 1.2 * Chance(index, 86)
+		if since > 0 and since < 5 then
+			local x, y = w * (0.45 + 0.5 * Chance(index, 87)), h * (0.12 + 0.8 * Chance(index, 88))
+			for ring = 0, 2 do
+				local u = (since - ring * 0.5) / 4
+				if u > 0 and u < 1 then
+					local out = 52 * Out(u) + 2
+					top:Pic(6, "FxRing", x, y, 2 * out, 1.9 * out, nil, POND_LIT, 0.26 * (1 - u) ^ 1.5 * Smooth(u, 0, 0.08) * (1 - ring * 0.28), true)
+				end
+			end
+		end
+	end
+end }
+
+-- Butterflies dance round each other over the list; one settles, opens and shuts its wings, and is off.
+local FLIES = { { cell = 7, size = 38, late = 0, sits = true }, { cell = 0, size = 33, late = 0.45 }, { cell = 14, size = 30, late = 9, sits = true } }
+local ROUND = 19 -- seconds from one visit of each to its next
+-- Where one is `time` seconds into its visit, if it settles at (lx, ly).
+local function Flutter(fly, index, w, lx, ly, time)
+	if time < 7 then -- in from the side
+		local u = Smooth(time, 0, 7)
+		local far = 1 - u
+		return Mix(w + 34, lx, Smooth(time, 0, 4.2)) + far * (64 * sin(time * 1.25 + index * 0.5) - 44),
+			Mix(ly + 90, ly, u) + far * (52 * cos(time * 1.55 + index) + 14 * Wander(time * 1.3, 93 + index))
+	elseif time < 12 and fly.sits then
+		return lx, ly
+	end
+	local gone = time - (fly.sits and 12 or 7)
+	return lx - 24 * sin(gone * 1.4) - 13 * gone, ly - 12 * gone - 6.5 * gone * gone + 9 * sin(gone * 2.3)
+end
+EFFECTS.butterflies = { start = 0, still = 4.5, rest = false, draw = function(stage, t)
+	local top, w, h = stage.top, stage.width, stage.height
+	for index, fly in ipairs(FLIES) do
+		local round, sits, size = floor((t - fly.late) / ROUND), fly.sits, fly.size
+		local since = t - fly.late - round * ROUND
+		if since < (sits and 17 or 13) then
+			local lx, ly = w - 26 - 34 * Chance(round, index, 91), h * (0.20 + 0.55 * Chance(round, index, 92))
+			local x, y = Flutter(fly, index, w, lx, ly, since)
+			local nx, ny = Flutter(fly, index, w, lx, ly, since + 0.12)
+			local heading, sat = atan2(ny - y, nx - x) + pi, 0
+			if sits and since > 6 and since < 12.7 then
+				sat = Smooth(since, 6.7, 7.1) * (1 - Smooth(since, 11.9, 12.1))
+				-- It lands facing up and to the left.
+				local rest, mix = 0.9 + index * 0.35, Smooth(since, 6.1, 6.9) * (1 - Smooth(since, 12, 12.6))
+				heading = atan2(Mix(sin(heading), sin(rest), mix), Mix(cos(heading), cos(rest), mix))
+			end
+			local beat = cos(t * 27 + index * 2)
+			local shut, lift = Mix(0.5 - 0.5 * beat, 0.5 - 0.42 * cos((since - 7) * 2.3), sat), 1 - sat
+			local seen = Mix(0.24, 1, Smooth(x, w * 0.34, w * 0.78)) * Smooth(since, 0, 0.5) * (1 - Smooth(since, sits and 16 or 12, sits and 17 or 13))
+			top:Pic(1, "FxSoft", x + 5 + 7 * lift, y + 6 + 11 * lift, size * 1.1, size * (1 - 0.6 * shut), heading, BLACK, 0.42 * seen)
+			-- Seen from above, a nearly shut wing is a thin line: the picture nearest to it is enough.
+			local cell = fly.cell + floor(shut * 6.999)
+			local u, v = cell % 5 * 96 / 512, floor(cell / 5) * 96 / 512
+			top:Part(1 + index, "FxFlies", u, u + 96 / 512, v, v + 96 / 512, x, y - 2.6 * lift * beat, size, size, heading, WHITE, 0.94 * seen)
+		end
+	end
+end }
+
+-- Teldrassil's violet boughs hang in from above and stir, and the evening sun comes through as they part.
+local LEAVES, LEAF_LIT, LEAF_NEAR, LEAF_SHADE, LEAF_SUN = RGB("b898ff"), RGB("6a48c8"), RGB("c4b4f4"), RGB("4f8f78"), RGB("e8c070")
+-- Each: its middle from the right and from the top, how wide and tall, how far it is turned, how much it stirs; the far ones first.
+local BOUGHS = { { 118, 14, 190, 95, 0.10, 0.6, far = true }, { -4, 118, 170, 85, 1.15, 0.7, far = true }, { 34, 26, 210, 105, 0.42, 1 }, { 6, 74, 150, 75, 0.95, 1.15 } }
+for _, bough in ipairs(BOUGHS) do
+	local w, h, c, s = bough[3], bough[4], cos(bough[5]), sin(bough[5])
+	local wc, ws, hc, hs = w * c / 2, w * s / 2, h * c / 2, h * s / 2
+	-- Its corners from the top right of the list. It hangs from its top: that edge stays; the other goes this way as it stirs.
+	bough.x, bough.y = { hs - wc, wc + hs, -wc - hs, wc - hs }, { -ws - hc, ws - hc, hc - ws, ws + hc }
+	for corner = 1, 4 do
+		bough.x[corner], bough.y[corner] = bough.x[corner] - bough[1], bough.y[corner] + bough[2]
+	end
+	bough.goes, bough.falls = -h * (0.2 * s + c), 0.10 * w
+end
+EFFECTS.boughs = { start = 0, still = 3, draw = function(stage, t)
+	local top, w = stage.top, stage.width
+	local breath = 0.5 + 0.5 * Wander(t * 0.22, 21)
+	stage.low:Spot(1, VIOLET, 0.12, w - 40, 40, 170, 130, true)
+	stage.low:Spot(2, LEAF_SUN, 0.16 + 0.10 * breath, w - 34, 44, 120, 92, true)
+	for index, bough in ipairs(BOUGHS) do
+		local sway = bough[6] * (0.018 * sin(t * 0.9 + index * 1.7) + 0.05 * breath * sin(t * 1.35 + index))
+		local x, y, goes, falls = bough.x, bough.y, bough.goes * sway, bough.falls * sway
+		local x1, x2, x3, x4 = w + x[1], w + x[2], w + x[3] + 1.5 * goes, w + x[4] + goes
+		local y1, y2, y3, y4 = y[1], y[2], y[3] + 1.5 * falls, y[4] + falls
+		if bough.far then
+			Grey(top:Quad(1, BOUGH, LEAF_SHADE, 0.80, false, x1, y1, x2, y2, x3, y3, x4, y4), true)
+		else
+			Grey(top:Quad(2, BOUGH, LEAVES, 0.92, false, x1, y1, x2, y2, x3, y3, x4, y4), true)
+			top:Quad(3, BOUGH, LEAF_NEAR, 0.42, false, x1, y1, x2, y2, x3, y3, x4, y4)
+			Grey(top:Quad(4, BOUGH, LEAF_LIT, 0.45, true, x1, y1, x2, y2, x3, y3, x4, y4), true)
+		end
+	end
+end }
+
+-- A nightsaber prowls past in the dark: the moonlight falling through the trees is all that gives it away.
+local PROWL = { across = 5, count = 48, w = 200 / 1024, h = 100 / 1024 }
+local STRIDE, PACE = 109.5, 1.8 -- how far four steps take it, as the game's own animal goes, and how long it takes over them
+local MOONSHINE, MOON_AIR = RGB("f2ecc4"), RGB("86a8a0")
+local SHAFTS = { { 1.00, 210, 1.0, 0.0 }, { 0.72, 160, 0.62, 2.1 } } -- where it stands, wide, how bright, and when it breathes
+local BLINKS = { 1.7, 3.3, 4.6 }
+local function Cat(top, layer, cell, back, x, y, wide, alpha)
+	local u, v = cell % PROWL.across * PROWL.w, floor(cell / PROWL.across) * PROWL.h
+	return top:Part(layer, "FxProwl", back and u + PROWL.w or u, back and u or u + PROWL.w, v, v + PROWL.h, x, y, wide, wide / 2, nil, WHITE, alpha)
+end
+EFFECTS.nightsaber = { start = 2.2, still = 2.6, build = function(stage)
+	stage.shafts = {}
+	for index in ipairs(SHAFTS) do
+		stage.shafts[index] = NewMask(stage.top.frame, MEDIA .. "FxShaft")
+	end
+end, draw = function(stage, t)
+	local low, top, w, h, trip = stage.low, stage.top, stage.width, stage.height, stage.kept
+	-- Past, out of the light, and back again. On a short list it is smaller, as it was when it set out.
+	if not trip.from or t < trip.from or t >= trip.from + trip.long then
+		local from = trip.from and t >= trip.from and t < trip.from + 2 * trip.long and trip.from + trip.long
+		trip.big = Clamp(h / 120, 0.45, 1)
+		trip.speed = STRIDE * trip.big / PACE
+		trip.long = (w * 0.8 + 90) / trip.speed + 1.2
+		trip.count = from and trip.count + 1 or floor(t / trip.long)
+		trip.from = from or trip.count * trip.long
+	end
+	local back, big, since = trip.count % 2 == 1, trip.big, t - trip.from
+	local x, y, wide = back and w * 0.2 - 10 + trip.speed * since or w + 80 - trip.speed * since, h - 42 * big, 168 * big
+	local step = t / PACE * PROWL.count
+	local whole = floor(step)
+	local part = Smooth(step - whole)
+	local one, two = whole % PROWL.count, (whole + 1) % PROWL.count
+	-- In the dark there is hardly more of it than a shape.
+	local seen = Smooth(x, w * 0.20, w * 0.52) * (1 - Smooth(x, w, w + 70))
+	local comes = 0.55 * seen * part
+	Cat(top, 1, one, back, x, y, wide, (0.55 * seen - comes) / (1 - comes))
+	Cat(top, 1, two, back, x, y, wide, comes)
+	for index, shaft in ipairs(SHAFTS) do
+		local sx, swide, tall = w * shaft[1] - 34, shaft[2], h * 1.02
+		local breathes = shaft[3] * (0.82 + 0.18 * sin(t * 0.5 + shaft[4]))
+		low:Pic(1, "FxShaft", sx, h * 0.5, swide, tall, nil, MOONSHINE, 0.30 * breathes, true)
+		low:Spot(2, MOON_AIR, 0.26 * breathes, sx - swide * 0.2, h * 0.84, swide * 0.42, 34, true)
+		local mask = stage.shafts[index]
+		if mask.x ~= sx or mask.tall ~= tall then
+			mask.x, mask.tall = sx, tall
+			mask:SetSize(swide, tall)
+			mask:ClearAllPoints()
+			mask:SetPoint("CENTER", top.frame, "TOPLEFT", sx, -h * 0.5)
+		end
+		-- What of it is in this light.
+		local lit = seen * min(1, 0.60 + 0.40 * shaft[3])
+		local under, over = Cat(top, 2, one, back, x, y, wide, lit), Cat(top, 3, two, back, x, y, wide, lit * part)
+		if under then
+			top.Own(under, mask)
+		end
+		if over then
+			top.Own(over, mask)
+		end
+	end
+	-- Its eye never goes out, but it blinks.
+	local ex = x + (back and -1 or 1) * (cos(step / 48 * TAU) - 80.5) / 200 * wide
+	local ey = y + (-1.3 - 1.9 * cos(step / 24 * TAU)) / 200 * wide
+	local open = seen
+	for _, blink in ipairs(BLINKS) do
+		if abs(since - blink) < 0.3 then
+			open = open * (1 - exp(-((since - blink) / 0.08) ^ 2))
+		end
+	end
+	top:Spot(4, WELL, 0.60 * open, ex, ey, 8 * big, nil, true)
+	top:Pic(5, "FxDisc", ex, ey, 3.8 * big, max(0.2, 2.5 * open) * big, back and -0.35 or 0.35, WELL_LIGHT, open)
 end }
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -799,6 +1335,7 @@ function Stage:Set(effect, strength, front, loose, radius)
 	if other then
 		self:Clear()
 		self.kind, self.front, self.shape, self.bed = kind, front, nil, nil
+		self.kept = {} -- what the effect works out only now and then
 		self.time = kind and kind.start
 	end
 	self.strength, self.loose = strength or 1, loose
@@ -1001,6 +1538,16 @@ function F.SetEffect(host, field, loose, radius)
 		end
 		stage = F.NewStage(field, host, host:GetFrameLevel() + OVER_WORDS)
 		stage.live = true
+		function stage.Words(add)
+			Q.Tracker.module:EnumerateActiveBlocks(function(block)
+				add(block.HeaderText)
+				for _, line in pairs(block.usedLines or {}) do
+					if line.Text then
+						add(line.Text)
+					end
+				end
+			end)
+		end
 		fighting = InCombatLockdown() and true or false
 		clock = CreateFrame("Frame", nil, field)
 		clock:SetScript("OnUpdate", Tick)

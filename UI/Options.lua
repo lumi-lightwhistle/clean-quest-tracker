@@ -231,14 +231,14 @@ for _, key in ipairs(Q.PRESET_KEYS) do
 	PRESET_KEY[key] = true
 end
 
-local function Changed(key, rebuild)
+local function Changed(key, rebuild, light)
 	if PRESET_KEY[key] then
 		Q.UpdatePresetName()
 	end
 	if rebuild then
 		Q.Tracker.Rebuild()
 	end
-	Q.Apply(true)
+	Q.Apply(true, light)
 	O.Refresh()
 end
 
@@ -876,7 +876,7 @@ local function Slider(page, spec)
 		end,
 		set = function(value)
 			Q.db[Key()] = value
-			Changed(Key(), spec.rebuild)
+			Changed(Key(), spec.rebuild, spec.light)
 		end,
 		usual = function()
 			return Q.defaults[Key()]

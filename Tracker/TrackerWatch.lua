@@ -13,8 +13,8 @@ local T = Q.Tracker
 -- with nothing new in them ends there, and a redraw leaves the rows whose record is the same as they are.
 --
 -- Whatever a row is drawn from in Tracker.lua (M:QCQuest and what it calls) must be read here too, or the row won't
--- follow it. Settings needn't be: they redraw everything (T.MarkDirty). Nor what comes with the title and stays: whether
--- the quest completes from the tracker, or shows its goals one after the other.
+-- follow it. Settings needn't be: those a row is drawn from redraw everything (T.MarkDirty). Nor what comes with the
+-- title and stays: whether the quest completes from the tracker, or shows its goals one after the other.
 --
 -- It runs on every quest event and once a second, so it makes no throwaway tables: C_QuestLog.GetInfo and
 -- GetQuestObjectives build a fresh table per call (about 80 KB a second with a full log, which showed as tens of MB in
@@ -25,6 +25,8 @@ local rows = {} -- [questID] = its record: the values, `n` how many, `stale` whe
 local list = { n = 0 }
 local watched, logIndexes = {}, {} -- of the read under way
 local behind = true -- something has changed since the list was last drawn
+local version = 0 -- goes up as the list's record changes, or a quest's name, level or whether it counts: which quests there are, in which order
+local away = {} -- quests on the list whose row isn't, since their zone is folded
 local textSize -- Edit Mode's
 local unmeasured = false -- a title or heading just drawn has no height yet (its font is still loading): draw it again
 
@@ -42,6 +44,7 @@ local function Add(value)
 	if record[count] ~= value then
 		record[count] = value
 		record.stale, behind = true, true
+		return true
 	end
 end
 
@@ -55,17 +58,27 @@ local function Finish()
 	end
 end
 
+-- Of a quest whose zone is folded only what the list itself is made from: which quests there are and in which order. It has no row, and
+-- most quests in a full log haven't. A search finds the words of its goals too, so then they are read.
+local PLACE = 5 -- so many values are that
 local function ReadQuest(questID, logIndex, untracked, focused, opened)
 	rows[questID] = rows[questID] or { n = 0 }
 	Begin(rows[questID])
 	local complete = C_QuestLog.IsComplete(questID) and true or false
 	Add(complete)
 	Add(untracked)
+	local other = Add(C_QuestLog.IsQuestDisabledForSession and C_QuestLog.IsQuestDisabledForSession(questID))
+	other = Add(T.QuestName(questID)) or other
+	other = Add(C_QuestLog.GetQuestDifficultyLevel(questID)) or other
+	if other then
+		version = version + 1
+	end
+	if away[questID] and not T.SearchActive() then
+		Finish()
+		return
+	end
+	-- The title's colour and its icon.
 	Add(C_QuestLog.IsFailed(questID))
-	Add(C_QuestLog.IsQuestDisabledForSession and C_QuestLog.IsQuestDisabledForSession(questID))
-	-- The title, its colour and its icon.
-	Add(T.QuestName(questID))
-	Add(C_QuestLog.GetQuestDifficultyLevel(questID))
 	Add(T.TypeLetter(questID))
 	Add(T.Rating(questID))
 	Add(C_QuestInfoSystem and C_QuestInfoSystem.GetQuestClassification(questID))
@@ -107,13 +120,18 @@ local function ReadQuest(questID, logIndex, untracked, focused, opened)
 	Finish()
 end
 
+-- The quest your arrow points to, and the one open in the game's quest log.
+local function Chosen()
+	return C_SuperTrack.GetSuperTrackedQuestID(), QuestMapFrame_GetFocusedQuestID and QuestMapFrame_GetFocusedQuestID()
+end
+
 local function Read()
 	wipe(watched)
 	wipe(logIndexes)
 	T.RecheckSpoken()
-	local focused = C_SuperTrack.GetSuperTrackedQuestID()
-	local opened = QuestMapFrame_GetFocusedQuestID and QuestMapFrame_GetFocusedQuestID()
+	local focused, opened = Chosen()
 	Begin(list)
+	list.stale = nil
 	-- Focus mode folds every quest but the focused one, so a change of focus changes the list.
 	Add(T.FocusModeOn() and focused or 0)
 	Add(Q.db.showUntracked)
@@ -143,6 +161,9 @@ local function Read()
 		end
 	end
 	Finish()
+	if list.stale then
+		version = version + 1
+	end
 	for questID, logIndex in pairs(watched) do
 		ReadQuest(questID, logIndex, nil, focused, opened)
 	end
@@ -155,7 +176,7 @@ local function Read()
 	end
 	for questID in pairs(rows) do
 		if not (watched[questID] or Q.db.showUntracked and logIndexes[questID]) then
-			rows[questID] = nil
+			rows[questID], away[questID] = nil, nil
 			T.ForgetSpoken(questID)
 			behind = true
 		end
@@ -173,6 +194,11 @@ function T.SignatureChanged()
 	return behind, true
 end
 
+-- As long as this is the same, so are the quests on the list, their zones and their order (Collect in Tracker.lua).
+function T.ListVersion()
+	return version
+end
+
 -- The list now shows what was last read (the end of T.Update). Without `read`, reads it first.
 function T.TakeSignature(read)
 	if read or select(2, T.SignatureChanged()) then
@@ -180,10 +206,26 @@ function T.TakeSignature(read)
 	end
 end
 
+-- A quest is on the list, but its zone is folded: its row isn't drawn, so what that would show needn't be read.
+function T.RowAway(questID)
+	local row = rows[questID]
+	away[questID] = true
+	if row and row.n > PLACE then
+		for index = PLACE + 1, row.n do
+			row[index] = nil
+		end
+		row.n = PLACE
+	end
+end
+
 -- Rows are about to be drawn: this quest's, or all of them. Until T.RowDrawn says one is done it isn't, nor is the list
--- before T.TakeSignature, so what an error cuts short is drawn the next time.
-function T.RowsStart(questID)
+-- before T.TakeSignature, so what an error cuts short is drawn the next time. One whose zone was folded is read first.
+function T.RowsStart(questID, logIndex, untracked)
 	behind = true
+	if questID and away[questID] then
+		away[questID] = nil
+		pcall(ReadQuest, questID, logIndex, untracked or nil, Chosen())
+	end
 	if questID and rows[questID] then
 		rows[questID].stale = true
 	elseif not questID then
@@ -195,7 +237,7 @@ end
 
 -- A quest's row must be drawn again.
 function T.RowStale(questID)
-	return not rows[questID] or rows[questID].stale
+	return not rows[questID] or away[questID] or rows[questID].stale
 end
 
 -- A quest's row, or a heading, has been drawn; `measured` is false when its words have no height yet.
@@ -213,7 +255,7 @@ end
 --    includes QUEST_WATCH_UPDATE, the event for a watched quest's objective changing. That event fires before the
 --    quest log holds the new count, so it and loot events also ask for a second look a moment later.
 -- 2. A once-a-second watchdog that redraws whenever something differs from what was last drawn, to catch progress that
---    arrived without a usable event. It does nothing in combat or when nothing changed.
+--    arrived without a usable event. It does nothing in combat, while the list is rolled up, or when nothing changed.
 ------------------------------------------------------------------------------------------------------------------------
 local WATCH_EVENTS = {
 	"QUEST_LOG_UPDATE",
@@ -247,7 +289,8 @@ function T.StartWatching()
 
 	if C_Timer.NewTicker then
 		C_Timer.NewTicker(1, function()
-			if T.IsDirty() or InCombatLockdown() or not Q.Active() then
+			-- Nothing to look after while the list is rolled up either: opening it draws what is new (F.SetMinimized).
+			if T.IsDirty() or InCombatLockdown() or not Q.Active() or Q.db.minimized then
 				return
 			end
 			if T.SignatureChanged() then

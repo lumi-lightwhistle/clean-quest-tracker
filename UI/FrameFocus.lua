@@ -3,7 +3,7 @@
 --
 -- Like the ones behind the list they are functions of time, drawn on canvases (FrameEffects.lua): under the words and over them,
 -- and one that ends where the quest's row does. Where the quest is gets read afresh every frame, so they go along as the list scrolls and
--- glides. Two move the quest's own icon: a copy of it moves, and the real one is hidden until that is done. One writes the words again,
+-- glides. One moves the quest's own icon: a copy of it moves, and the real one is hidden until that is done. One writes the words again,
 -- and they are put back however it ends. None of them moves the words: a row that jumps looks like a fault.
 --
 -- They play only for a quest that has just been focused: not at login, not in combat, not with Animation speed on None, and the start of
@@ -12,7 +12,7 @@
 local _, Q = ...
 local F, T = Q.Frame, Q.Tracker
 local Clamp, Mix, Smooth, Out, Chance, RGB = F.Ease.Clamp, F.Ease.Mix, F.Ease.Smooth, F.Ease.Out, F.Ease.Chance, F.Ease.RGB
-local Wander = F.Ease.Wander
+local Wander, Bend = F.Ease.Wander, F.Bend
 local min, max, floor, sin, cos, exp, abs, pi = math.min, math.max, math.floor, math.sin, math.cos, math.exp, math.abs, math.pi
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
@@ -62,9 +62,13 @@ EFFECTS.coin = { length = 0.95, still = 0.6, icon = true, draw = function(focus,
 	end
 end }
 
--- Ringed and underlined, as on a marked-up map.
+-- Ringed and underlined, as on a marked-up map. Both lines stay as they are for as long as the title and the icon do.
 local INK, WET = RGB("d63a28"), RGB("ff9a82")
 local function InkRing(line, at, seed)
+	if line.x == at.x and line.y == at.y and line.px == at.px and line.seed == seed then
+		return line
+	end
+	line.x, line.y, line.px, line.seed = at.x, at.y, at.px, seed
 	for step = 0, 74 do
 		local u = step / 74
 		local angle = -2.35 + u * TAU * 1.13
@@ -73,27 +77,32 @@ local function InkRing(line, at, seed)
 		line[step * 3 + 2] = at.y + 20.5 * out * sin(angle) * at.px
 		line[step * 3 + 3] = 0.72 + 1.05 * sin(pi * Clamp(u * 0.92 + 0.06)) ^ 0.8 * (1 + 0.35 * Wander(u * 9, seed))
 	end
+	return Bend(line, 75)
 end
 local function InkLine(line, at, seed)
+	if line.left == at.left and line.right == at.right and line.foot == at.foot and line.seed == seed then
+		return line
+	end
+	line.left, line.right, line.foot, line.seed = at.left, at.right, at.foot, seed
 	for step = 0, 40 do
 		local u = step / 40
 		line[step * 3 + 1] = Mix(at.left, at.right + 5, u)
 		line[step * 3 + 2] = at.foot + 1.2 + 0.9 * sin(u * 4.2 + seed) - 1.3 * u
 		line[step * 3 + 3] = (0.78 + 0.94 * sin(pi * Clamp(u * 0.9 + 0.08))) * (1 - 0.55 * u ^ 6) * (1 + 0.3 * Wander(u * 12, seed + 5))
 	end
+	return Bend(line, 41)
 end
 EFFECTS.ink = { length = 4.4, still = 1, draw = function(focus, t, at)
-	focus.ring, focus.line = focus.ring or {}, focus.line or {}
-	InkRing(focus.ring, at, at.seed % 7)
-	InkLine(focus.line, at, at.seed % 7)
+	focus.inkRing = InkRing(focus.inkRing or {}, at, at.seed % 7)
+	focus.inkLine = InkLine(focus.inkLine or {}, at, at.seed % 7)
 	local left = 1 - Smooth(t, 3.2, 4.4)
 	local ring, line = 1 - (1 - Clamp(t / 0.42)) ^ 1.6, 1 - (1 - Clamp((t - 0.46) / 0.34)) ^ 1.7
-	focus.over:Line(1, focus.ring, INK, 0.95 * left, false, 0, ring)
-	focus.over:Line(1, focus.line, INK, 0.95 * left, false, 0, line)
+	focus.over:Line(1, focus.inkRing, INK, 0.95 * left, false, 0, ring)
+	focus.over:Line(1, focus.inkLine, INK, 0.95 * left, false, 0, line)
 	-- The end of the stroke is still wet.
 	local wet = 0.5 * (1 - Smooth(t, 0.7, 1.9))
-	focus.over:Line(2, focus.ring, WET, wet, false, max(0, ring - 0.45 * (1 - Smooth(t, 0.5, 1.9))), ring, 0.5)
-	focus.over:Line(2, focus.line, WET, wet, false, max(0, line - 0.6), line, 0.5)
+	focus.over:Line(2, focus.inkRing, WET, wet, false, max(0, ring - 0.45 * (1 - Smooth(t, 0.5, 1.9))), ring, 0.5)
+	focus.over:Line(2, focus.inkLine, WET, wet, false, max(0, line - 0.6), line, 0.5)
 end }
 
 -- The quest is written in again, the ink still wet.
@@ -141,6 +150,21 @@ EFFECTS.pin = { length = 4.2, still = 0.52, ground = true, draw = function(focus
 		WHITE, left * Smooth(falls, 0, 0.4))
 end }
 
+-- Your faction's wax seal is pressed by the title.
+local PRESSED = RGB("fff0cf")
+EFFECTS.seal = { length = 3.4, still = 0.5, draw = function(focus, t, at)
+	local hit = t - 0.2
+	local size = hit < 0 and Mix(2.3, 1, Clamp(t / 0.2) ^ 2) or 1 - 0.07 * exp(-hit * 13) * cos(hit * 26)
+	local x, y, w, h = min(at.right + 24.4, at.width - 53, at.free - 20), at.line, 34.4, 32
+	local seen, over = Smooth(t, 0, 0.12) * (1 - Smooth(t, 2.5, 3.4)), focus.over
+	over:Spot(1, BLACK, 0.5 * seen * (hit < 0 and t / 0.2 * 0.6 or 1), x + 1.7, y + 3.3, w * 0.62 * size, h * 0.62 * size)
+	over:Pic(2, focus:Faction() == "Horde" and "Quest-Horde-WaxSeal" or "Quest-Alliance-WaxSeal", x, y, w * size, h * size, nil, WHITE, seen)
+	if hit > 0 and hit < 0.3 then
+		local out = Out(hit / 0.3)
+		over:Pic(3, "FxRing", x, y, (w + 26.7 * out) / RING, (h + 20 * out) / RING, nil, PRESSED, 0.35 * (1 - hit / 0.3), true)
+	end
+end }
+
 -- Thunder Bluff ---------------------------------------------------------------------------------------------------------
 
 -- A shaman's ghost wolf runs along the quest.
@@ -168,7 +192,8 @@ EFFECTS.wolf = { length = 2.1, still = 1.25, ends = true, draw = function(focus,
 end }
 
 -- A bolt from the title strikes the quest.
-local BOLT = { { 5, RGB("4f8fff"), 0.10 }, { 2.5, RGB("8fc0ff"), 0.24 }, { 1.1, RGB("f2f9ff"), 1 } }
+local WIDE = 5
+local BOLT = { { WIDE, RGB("4f8fff"), 0.10 }, { 2.5, RGB("8fc0ff"), 0.24 }, { 1.1, RGB("f2f9ff"), 1 } }
 local STRUCK, NEAR_IT, ROW_LIT, SPARK = RGB("82baff"), RGB("96c4ff"), RGB("9cc6ff"), RGB("dff0ff")
 -- Its jagged way down and three branches, as offsets from where it strikes. high: how far up it starts; aside: how far to the right.
 local function NewBolt(seed, aside, high)
@@ -206,23 +231,25 @@ local function Strike(focus, seed, aside, at, alpha)
 	local high = max(10, at.y - 5.6)
 	local bolts = focus.bolts or {}
 	focus.bolts = bolts
-	if not bolts[seed] or abs(bolts[seed].high - high) > 4 then
-		bolts[seed] = NewBolt(seed, aside, high)
-		bolts[seed].high = high
+	local bolt = bolts[seed]
+	if not bolt or abs(bolt.high - high) > 4 then
+		bolt = NewBolt(seed, aside, high)
+		bolt.high, bolt.lines = high, {}
+		bolts[seed] = bolt
 	end
-	local line = focus.stroke or {}
-	focus.stroke = line
-	for part, way in ipairs(bolts[seed]) do
+	if bolt.x ~= at.x or bolt.y ~= at.y then
+		bolt.x, bolt.y = at.x, at.y
+		for part, way in ipairs(bolt) do
+			local line = bolt.lines[part] or {}
+			for index = 1, #way / 2 do
+				line[index * 3 - 2], line[index * 3 - 1], line[index * 3] = at.x + way[index * 2 - 1], at.y - 5.6 + way[index * 2], WIDE
+			end
+			bolt.lines[part] = Bend(line, #way / 2)
+		end
+	end
+	for part, line in ipairs(bolt.lines) do
 		for layer, ink in ipairs(BOLT) do
-			for index = 1, #way, 2 do
-				local place = (index - 1) / 2 * 3
-				line[place + 1], line[place + 2] = at.x + way[index], at.y - 5.6 + way[index + 1]
-				line[place + 3] = layer == 3 and part > 1 and 0.6 or ink[1]
-			end
-			for index = #way / 2 * 3 + 1, #line do
-				line[index] = nil
-			end
-			focus.over:Line(layer, line, ink[2], alpha * ink[3] * (part > 1 and 0.6 or 1), true)
+			focus.over:Line(layer, line, ink[2], alpha * ink[3] * (part > 1 and 0.6 or 1), true, 0, 1, WIDE - (layer == 3 and part > 1 and 0.6 or ink[1]))
 		end
 	end
 end
@@ -246,65 +273,8 @@ EFFECTS.lightning = { length = 1.5, still = 0.2, ends = true, draw = function(fo
 			local line = focus.spark or {}
 			focus.spark = line
 			line[1], line[2], line[3], line[4], line[5], line[6] = x, y, 0.75, x - cos(way) * 2.2, y - (sin(way) * 4 + 3 * u) / 1.8, 0.75
-			focus.over:Line(5, line, SPARK, 1 - u, true)
+			focus.over:Line(5, Bend(line, 2), SPARK, 1 - u, true)
 		end
-	end
-end }
-
--- Two beats of a tauren drum: the icon jumps on its skin.
-local SKIN, HOOP = RGB("e9d9ac"), RGB("c9793f")
-local BEATS = { 0, 0.27 }
-EFFECTS.drum = { length = 1.35, still = 0.31, icon = true, ends = true, draw = function(focus, t, at)
-	local shake, jump = 0, 0
-	for beat, from in ipairs(BEATS) do
-		local since = t - from
-		if since > 0 then
-			shake = shake + exp(-since * 8.5) * sin(since * 34) * (beat == 1 and 0.72 or 1)
-			local u = since / 0.24
-			if u < 1 then
-				jump = max(jump, sin(pi * u ^ 0.6) ^ 1.2 * (beat == 1 and 0.75 or 1))
-			end
-		end
-	end
-	focus:Icon(true, 2 * jump, 1 + 0.16 * jump, 1 + 0.16 * jump)
-	-- Rings run out from the icon, as far as the row goes.
-	local tall, line = max(at.y - at.top, at.bottom - at.y), focus.ring or {}
-	focus.ring = line
-	for beat = 1, 2 do
-		for ring = 0, 3 do
-			local u = (t - BEATS[beat] - ring * 0.055) / 0.62
-			if u > 0 and u < 1 then
-				local radius = 10 + 239 * Out(u) * (1 - ring * 0.05)
-				-- All of it while it is small; then just the stretch of it that is in the row.
-				local reach, steps = pi, 28
-				if radius > 1.2 * tall and radius > at.x + 4 then
-					reach, steps = math.asin(min(1, (tall + 4) / radius)), 10
-				end
-				for step = 0, steps do
-					local angle = Mix(-reach, reach, step / steps)
-					line[step * 3 + 1], line[step * 3 + 2] = at.x + radius * cos(angle), at.y + radius * sin(angle)
-					line[step * 3 + 3] = 2.4 - 1.4 * u
-				end
-				for index = steps * 3 + 4, #line do
-					line[index] = nil
-				end
-				focus.row:Line(1, line, ring % 2 == 1 and SKIN or HOOP, 0.85 * (1 - u) ^ 2 * (1 - ring * 0.2))
-			end
-		end
-	end
-	-- The row's edges shake with it.
-	local string = focus.line or {}
-	focus.line = string
-	for side = -1, 1, 2 do
-		for step = 0, 24 do
-			string[step * 3 + 1] = step / 24 * at.width
-			string[step * 3 + 2] = (side < 0 and at.top + 0.5 or at.bottom - 0.5) + side * 2.9 * shake * sin(pi * step / 24)
-			string[step * 3 + 3] = 0.75
-		end
-		for index = 76, #string do
-			string[index] = nil
-		end
-		focus.under:Line(1, string, SKIN, 0.75 * (1 - Smooth(t, 0.7, 1.3)))
 	end
 end }
 
@@ -342,53 +312,249 @@ EFFECTS.sun = { length = 1.7, still = 0.4, draw = function(focus, t, at)
 	end
 end }
 
--- Both ------------------------------------------------------------------------------------------------------------------
+-- Darnassus -------------------------------------------------------------------------------------------------------------
+local WELL, WELL_LIGHT, LILAC = RGB("7ff0e6"), RGB("d8fffa"), RGB("c9a8ff")
+
+-- A ring and a flash where something has reached the icon, `since` seconds ago.
+local function Touch(focus, at, since, color, long)
+	local u = since / long
+	if u > 0 and u < 1 then
+		local across = 2 * (13 + 15 * Out(u)) * at.px / RING
+		focus.shine:Pic(2, "FxRing", at.x, at.y, across, across, nil, color, 0.8 * (1 - u) ^ 1.5, true)
+		focus.shine:Spot(1, color, 0.5 * (1 - u) ^ 2, at.x, at.y, 26 * at.px, nil, true)
+	end
+end
+
+-- A wisp circles down and goes into the icon.
+local WISP, WISP_FALLS = 1063509, 1.15
+local function WispFalls(at, t)
+	local u = Clamp(t / WISP_FALLS)
+	local out, angle = 92 * (1 - u) ^ 1.5, u * u * TAU * 1.55 - 0.75
+	local side = cos(angle)
+	return at.x + (side < 0 and min(out, at.x - 7) or out) * side, at.y + 0.42 * out * sin(angle) - 10 * (1 - u)
+end
+EFFECTS.wispfall = { length = 1.9, still = 0.75, draw = function(focus, t, at)
+	local over, left = focus.over, 1 - Smooth(t, 1.2, 1.6)
+	local lx, ly
+	for back = 14, 0, -1 do
+		local time = t - back * 0.036
+		if time > 0 and time < WISP_FALLS and left > 0 then
+			local x, y = WispFalls(at, time)
+			if lx then
+				local u = back / 14
+				F.Streak(over, 1, lx, ly, x, y, 8.5 - 6.5 * u, F.TAIL[floor(u * 10)], 0.42 * (1 - u) * Smooth(time, 0, 0.18) * left)
+			end
+			lx, ly = x, y
+		end
+	end
+	local seen = Smooth(t, 0, 0.18) * (1 - Smooth(t, 1.08, 1.22))
+	if seen > 0 then
+		local x, y = WispFalls(at, t)
+		over:Spot(2, WELL, 0.6 * seen, x, y, 14, nil, true)
+		over:Pic(3, WISP, x, y, 25, 25, t * 2, WELL, 0.85 * seen, true)
+		over:Spot(4, WELL_LIGHT, 0.95 * seen, x, y, 4.6, nil, true)
+	end
+	Touch(focus, at, t - 1.12, WELL, 0.75)
+end }
+
+-- A star falls out of the sky onto the quest.
+local STAR, STAR_GOLD, STAR_TAIL = RGB("fffbe8"), RGB("ffd27a"), RGB("7fa0ff")
+local STAR_X, STAR_Y, STAR_LANDS = 236, -128, 0.44 -- where it falls from, seen from the icon, and how long it takes
+EFFECTS.star = { length = 1.8, still = 0.36, draw = function(focus, t, at)
+	local over = focus.over
+	local flies = Clamp(t / STAR_LANDS)
+	local go, tail = flies ^ 1.5, 1 - Smooth(t, STAR_LANDS, 0.74)
+	local x, y = at.x + STAR_X * (1 - go), at.y + STAR_Y * (1 - go)
+	if tail > 0 then
+		local line, long = focus.fall or {}, min(150, 268 * go + 12) / 268.5
+		focus.fall = line
+		line[1], line[2], line[3], line[4], line[5], line[6] = x + STAR_X * long, y + STAR_Y * long, 0.2, x, y, 3.2
+		Bend(line, 2)
+		over:Line(1, line, STAR_TAIL, 0.55 * tail, true)
+		over:Line(1, line, STAR_GOLD, 0.60 * tail, true, 0.45, 1, 0.8)
+		over:Line(2, line, STAR, 0.95 * tail, true, 0.74, 1, 1.4)
+	end
+	if flies < 1 then
+		over:Spot(2, STAR_GOLD, 0.65, x, y, 15, nil, true)
+		over:Spot(3, STAR, 1, x, y, 5.4, nil, true)
+		return
+	end
+	local hit, px = t - STAR_LANDS, at.px
+	focus.shine:Spot(1, STAR, 0.9 * exp(-hit * 7), at.x, at.y, 24 * px, nil, true)
+	over:Spot(2, STAR_GOLD, 0.75 * exp(-hit * 4), at.x, at.y, 46 * px, nil, true)
+	-- Four long points of light, gone at once, and a ring.
+	local ray, u = 1 - Out(hit / 0.5), hit / 0.6
+	if ray > 0 then
+		over:Spot(3, STAR, 0.95 * ray, at.x, at.y, 62 * ray * px + 6, 2.2, true)
+		over:Spot(3, STAR, 0.95 * ray, at.x, at.y, 2.2, 44 * ray * px + 6, true)
+	end
+	if u < 1 then
+		local across = 2 * (13 + 22 * Out(u)) * px / RING
+		over:Pic(4, "FxRing", at.x, at.y, across, across, nil, STAR_GOLD, 0.75 * (1 - u) ^ 1.4, true)
+	end
+	-- What it knocks loose falls, and goes out.
+	for spark = 0, 9 do
+		local life = hit / (0.55 + 0.6 * Chance(spark, 11))
+		if life < 1 then
+			local angle, fast = -0.2 - 2.7 * Chance(spark, 12), (55 + 75 * Chance(spark, 13)) * hit
+			local sx, sy = at.x + cos(angle) * fast, at.y + sin(angle) * fast + 150 * hit * hit
+			over:Spot(5, spark % 3 == 0 and STAR_TAIL or STAR_GOLD, 0.95 * (1 - life), sx, sy, 3.4 * (1 - 0.5 * life), nil, true)
+			over:Spot(6, STAR, 0.9 * (1 - life), sx, sy, 1.5, nil, true)
+		end
+	end
+end }
+
+-- A moonpetal opens behind the icon, and shuts again.
+local PETAL_GLOW, POLLEN, BACK_ROW = RGB("a88cf0"), RGB("ffd66a"), RGB("9c86d6")
+EFFECTS.lily = { length = 3, still = 0.95, draw = function(focus, t, at)
+	local under, px, shut = focus.under, at.px, Smooth(t, 2.1, 2.9)
+	local open = (t < 0.75 and Out(t / 0.75) * (1 + 0.16 * sin(pi * t / 0.75)) or 1) * (1 - shut)
+	local turn = 0.9 * shut - 1.5 * (1 - Out(t / 0.95))
+	under:Spot(1, PETAL_GLOW, 0.50 * open, at.x, at.y, 48 * px, nil, true)
+	if open > 0.02 then
+		-- Two rows of petals, the back one later.
+		local size, back = 60 * px * open, 72 * px * Clamp(open * 1.15 - 0.15)
+		under:Pic(2, "FxSoft", at.x + 2, at.y + 4, back * 1.15, back * 1.15, nil, BLACK, 0.5 * open)
+		under:Pic(3, "FxBloom", at.x, at.y, back, back, turn * 0.6 + pi / 5, BACK_ROW, 0.96)
+		under:Pic(4, "FxBloom", at.x, at.y, size, size, turn, WHITE, 1)
+	end
+	-- Its pollen drifts off.
+	for grain = 0, 8 do
+		local age = t - 0.55 - 0.09 * grain
+		local life = age / 1.35
+		if life > 0 and life < 1 then
+			local angle, out = TAU * grain * 0.382 + 0.5, (14 + 25 * Out(life)) * px
+			focus.over:Spot(1, POLLEN, 0.95 * sin(pi * life), at.x + cos(angle) * out + 3 * sin(age * 4 + grain), at.y + sin(angle) * out * 0.9 - 9 * life, 2.3, nil, true)
+		end
+	end
+	local flash = (t - 0.5) / 0.5
+	if flash > 0 and flash < 1 then
+		focus.shine:Spot(1, POLLEN, 0.55 * (1 - flash) ^ 2, at.x, at.y, 20 * px, nil, true)
+	end
+end }
+
+-- A white stag bounds past behind the words, and flowers open where it lands.
+local STAG = { across = 6, count = 20, w = 170 / 1024, h = 142 / 1024 }
+local LEAP, LEAP_FROM = 22, 20 -- its leap is in the same picture, after the run
+local STAG_AIR, STAG_GLOW = RGB("bfe6b0"), RGB("fff0b8")
+-- The run and the leap as the game's own stag makes them: a turn of its legs takes it 81.9 dots, and the leap begins and ends in the run.
+local RUN_TIME, RUN_LONG, LEAP_TIME, LEAP_HIGH = 0.48, 81.9, 0.60, 23
+local STAG_WIDE, STAG_TALL, STAG_FAST = 106, 106 * 142 / 170, RUN_LONG / RUN_TIME
+-- Its flowers: how long after it lands (or before: of that, in turns of its legs), how far on from its middle, and how large.
+local FLOWERS = { { -LEAP_TIME - 0.72 * RUN_TIME, 30, 11 }, { 0, 26, 17 }, { 0.05, 42, 13 }, { 0.10, 12, 12 }, { RUN_TIME, 30, 11 } }
+-- Where it is at a moment: `away` is when it leaves the ground. And its frame, with how far on it is to the next.
+local function StagAt(time, away, ground)
+	local x, y, u = STAG_FAST * time - 56, ground - STAG_TALL / 2 + 12 * STAG_WIDE / 170, (time - away) / LEAP_TIME
+	if u > 0 and u < 1 then
+		local at = u * (LEAP - 1)
+		local whole = floor(at)
+		return x, y - 4 * LEAP_HIGH * u * (1 - u), LEAP_FROM + whole, LEAP_FROM + min(LEAP - 1, whole + 1), Smooth(at - whole)
+	end
+	local at = (u <= 0 and 0.68 + (time - away) / RUN_TIME or (time - away - LEAP_TIME) / RUN_TIME) * STAG.count
+	local whole = floor(at)
+	return x, y, whole % STAG.count, (whole + 1) % STAG.count, Smooth(at - whole)
+end
+local function StagCell(canvas, layer, file, cell, x, y, grow, color, alpha)
+	local u, v = cell % STAG.across * STAG.w, floor(cell / STAG.across) * STAG.h
+	canvas:Part(layer, file, u, u + STAG.w, v, v + STAG.h, x, y, STAG_WIDE * grow, STAG_TALL * grow, nil, color, alpha, true)
+end
+EFFECTS.stag = { length = 2.75, still = 1.05, ends = true, draw = function(focus, t, at)
+	local under, ground = focus.under, at.bottom - 1
+	local away = (at.width * 0.44 + 56) / STAG_FAST - LEAP_TIME / 2
+	-- Where it was: out of focus, so one of its frames is enough.
+	for back = 7, 1, -1 do
+		local x, y, cell = StagAt(t - back * 0.036, away, ground)
+		if x < at.width + 60 then
+			StagCell(under, 1, "FxStagMist", cell, x, y, 1 + back * 0.012, STAG_AIR, 0.15 * (1 - back / 8) ^ 1.4)
+		end
+	end
+	for index, flower in ipairs(FLOWERS) do
+		local opens = away + LEAP_TIME + flower[1]
+		local age, x = t - opens, STAG_FAST * opens - 56 + flower[2]
+		if age > 0 and age < 1.05 and x > 0 and x < at.width then
+			local open, y, size = Out(age / 0.34) * (1 - Smooth(age, 0.62, 1.05)), ground - 5 - 3 * Chance(index, 5), flower[3]
+			under:Spot(2, STAG_GLOW, 0.26 * open, x, y, size * 1.1, size * 0.7, true)
+			under:Pic(3, "FxBloom", x, y, size * open, size * 0.8 * open, age * 0.5 + index, WHITE, 0.95 * open)
+		end
+	end
+	local x, y, one, two, part = StagAt(t, away, ground)
+	if x < at.width + 60 then
+		under:Spot(1, STAG_GLOW, 0.22, x + 4, y - 4, 60, 38, true)
+		StagCell(under, 4, "FxStagMist", one, x, y, 1, STAG_AIR, 0.30)
+		StagCell(under, 5, "FxStag", one, x, y, 1, WHITE, 0.95 * (1 - part))
+		StagCell(under, 5, "FxStag", two, x, y, 1, WHITE, 0.95 * part)
+	end
+end }
+
+-- The portal at Rut'theran opens behind the icon. It is open at once, for a turn, and then it falls in on the icon, faster and faster.
+local SWIRL, PINK, MAGENTA, ROSE, DEEP_ROSE = 6054141, RGB("ff8ad8"), RGB("c23cc8"), RGB("ffd8f4"), RGB("2a0830")
+EFFECTS.portal = { length = 1.45, still = 0.42, ends = true, draw = function(focus, t, at)
+	local under, shuts = focus.under, Clamp((t - 0.55) / 0.33)
+	if shuts < 1 then
+		local open = Out(t / 0.24) * (1 - shuts ^ 2.2)
+		local size, spin = 92 * at.px * open, 6.5 * t + 5 * shuts ^ 2
+		under:Spot(1, MAGENTA, 0.60 * open, at.x + 20, at.y, 105, 40, true)
+		under:Pic(2, "FxDisc", at.x, at.y, size * 0.72, size * 0.72, nil, DEEP_ROSE, 0.92 * open)
+		under:Spot(3, MAGENTA, 0.9 * open, at.x, at.y, size * 0.42, nil, true)
+		for ring = 0, 3 do
+			-- Each ring is drawn in towards the middle, and a new one opens outside it.
+			local u = (t * 1.9 + ring / 4) % 1
+			local out, seen, turn = size * (1.28 - 0.95 * u), open * sin(pi * u) ^ 0.6, ring * 1.7 + u * 2
+			under:Pic(4, SWIRL, at.x, at.y, out, out, -spin - turn, ring % 2 == 0 and PINK or ROSE, seen, true)
+			under:Pic(5, SWIRL, at.x, at.y, out * 0.96, out * 0.96, 1 - spin * 1.2 - turn, PINK, seen, true)
+		end
+		for spark = 0, 9 do
+			local u = (t * 2.2 + spark * 0.31) % 1
+			local angle, out = spark * 2.4 + t * 6 + u * 2.6, size * (0.9 - 0.65 * u)
+			focus.over:Spot(1, PINK, 0.9 * open * sin(pi * u), at.x + cos(angle) * out, at.y + sin(angle) * out, 2.4, nil, true)
+		end
+	end
+	Touch(focus, at, t - 0.80, PINK, 0.70)
+end }
+
+-- Every theme's ----------------------------------------------------------------------------------------------------------
 -- What is the game's own here, by its number.
 local PING_OUT, PING_IN, LEVEL_UP = 136438, 136439, 397908
 
+-- The game's own are gold. In Darnassus they are greyed first, to take its colours whole.
+local GREYED = { darnassus = true }
+local function Tinted(piece)
+	F.Grey(piece, GREYED[Q.ThemeKey()] or false)
+end
+
 -- The minimap's own ping closes on the icon.
-local PINGS = { adventurer = RGB("ffd884"), thunder = RGB("9ff3d8") }
+local PINGS = { adventurer = RGB("ffd884"), thunder = RGB("9ff3d8"), darnassus = RGB("a4fff2") }
 EFFECTS.ping = { length = 1.5, still = 0.32, draw = function(focus, t, at)
 	local color, px, over = PINGS[Q.ThemeKey()] or PINGS.adventurer, at.px, focus.over
 	local closes = Clamp(t / 0.62)
 	if closes < 1 then
 		local size = Mix(210, 46, Out(closes)) * px
-		over:Pic(1, PING_IN, at.x, at.y, size, size, nil, color, 0.95 * Smooth(closes, 0, 0.15) * (1 - Smooth(closes, 0.8, 1)), true)
+		Tinted(over:Pic(1, PING_IN, at.x, at.y, size, size, nil, color, 0.95 * Smooth(closes, 0, 0.15) * (1 - Smooth(closes, 0.8, 1)), true))
 	end
 	local size = Mix(150, 64, Out(t / 0.8)) * px
-	over:Pic(2, PING_OUT, at.x, at.y, size, size, t * 2.6, color, Smooth(t, 0.08, 0.28) * (1 - Smooth(t, 1, 1.5)), true)
+	Tinted(over:Pic(2, PING_OUT, at.x, at.y, size, size, t * 2.6, color, Smooth(t, 0.08, 0.28) * (1 - Smooth(t, 1, 1.5)), true))
 	local goes = (t - 0.55) / 0.7
 	if goes > 0 and goes < 1 then
 		size = Mix(40, 120, Out(goes)) * px
-		over:Pic(2, PING_OUT, at.x, at.y, size, size, nil, color, 0.55 * (1 - goes) ^ 2, true)
+		Tinted(over:Pic(2, PING_OUT, at.x, at.y, size, size, nil, color, 0.55 * (1 - goes) ^ 2, true))
 	end
 end }
 
--- The level-up lines and light, for one quest.
-local LEVELS = { adventurer = { 124, 115, WHITE }, thunder = { 246, 112, RGB("dcffc8") } }
+-- The level-up lines and light, for one quest. Each: where its light is in the picture, the lines' colour, the light's and how strong it is.
+local LEVELS = {
+	adventurer = { 124, 115, WHITE, WHITE, 0.85 },
+	thunder = { 246, 112, RGB("dcffc8"), WHITE, 0.85 },
+	darnassus = { 246, 112, RGB("a4fff2"), LILAC, 0.95 },
+}
 EFFECTS.level = { length = 2.2, still = 0.9, ends = true, draw = function(focus, t, at)
 	local look = LEVELS[Q.ThemeKey()] or LEVELS.adventurer
 	local left, w = 1 - Smooth(t, 1.35, 2.2), at.width
 	local tall = (at.bottom - at.top) * 1.02 * Mix(0.3, 1, Out((t - 0.18) / 0.5))
-	focus.row:Part(1, LEVEL_UP, 287 / 512, 489 / 512, look[1] / 512, (look[1] + look[2]) / 512, w / 2, at.bottom - tall / 2, w * 1.12, tall, nil, WHITE,
-		0.85 * Smooth(t, 0.18, 0.62) * left, true)
-	for _, y in ipairs({ at.top + 0.5, at.bottom - 0.5 }) do
-		focus.under:Part(1, LEVEL_UP, 1 / 512, 419 / 512, 10 / 512, 17 / 512, w / 2, y, w * 0.98 * max(0.001, Out(t / 0.42)), 3.9, nil, look[3], left, true)
-	end
-end }
-
--- Your faction's wax seal is pressed by the title.
-local PRESSED = RGB("fff0cf")
-EFFECTS.seal = { length = 3.4, still = 0.5, draw = function(focus, t, at)
-	local hit = t - 0.2
-	local size = hit < 0 and Mix(2.3, 1, Clamp(t / 0.2) ^ 2) or 1 - 0.07 * exp(-hit * 13) * cos(hit * 26)
-	local x, y, w, h = min(at.right + 24.4, at.width - 53, at.free - 20), at.line, 34.4, 32
-	local seen, over = Smooth(t, 0, 0.12) * (1 - Smooth(t, 2.5, 3.4)), focus.over
-	over:Spot(1, BLACK, 0.5 * seen * (hit < 0 and t / 0.2 * 0.6 or 1), x + 1.7, y + 3.3, w * 0.62 * size, h * 0.62 * size)
-	over:Pic(2, focus:Faction() == "Horde" and "Quest-Horde-WaxSeal" or "Quest-Alliance-WaxSeal", x, y, w * size, h * size, nil, WHITE, seen)
-	if hit > 0 and hit < 0.3 then
-		local out = Out(hit / 0.3)
-		over:Pic(3, "FxRing", x, y, (w + 26.7 * out) / RING, (h + 20 * out) / RING, nil, PRESSED, 0.35 * (1 - hit / 0.3), true)
+	Tinted(focus.row:Part(1, LEVEL_UP, 287 / 512, 489 / 512, look[1] / 512, (look[1] + look[2]) / 512, w / 2, at.bottom - tall / 2, w * 1.12, tall, nil,
+		look[4], look[5] * Smooth(t, 0.18, 0.62) * left, true))
+	for line = 0, 1 do
+		Tinted(focus.under:Part(1, LEVEL_UP, 1 / 512, 419 / 512, 10 / 512, 17 / 512, w / 2, line == 0 and at.top + 0.5 or at.bottom - 0.5,
+			w * 0.98 * max(0.001, Out(t / 0.42)), 3.9, nil, look[3], left, true))
 	end
 end }
 
@@ -428,6 +594,7 @@ function F.NewFocus(field, owner, level)
 	focus.clip, focus.above = clip, above
 	focus.row, focus.under = F.NewCanvas(On(clip, 2)), F.NewCanvas(On(field, F.FOCUS_LEVEL + 1))
 	focus.over, focus.icons, focus.shine = F.NewCanvas(On(above, 0)), On(above, 1), F.NewCanvas(On(above, 2))
+	focus.canvases = { focus.row, focus.under, focus.over, focus.shine }
 	return focus
 end
 
@@ -473,7 +640,7 @@ function Focus:Stop()
 	if self.map then
 		self.map.frame:Hide()
 	end
-	for _, canvas in ipairs({ self.row, self.under, self.over, self.shine }) do
+	for _, canvas in ipairs(self.canvases) do
 		canvas:Clear()
 	end
 	self.target, self.zone, self.bolts = nil, nil, nil
@@ -554,11 +721,11 @@ function Focus:Step(elapsed)
 	self.clip:SetPoint("TOPLEFT", self.field, "TOPLEFT", 0, -at.top)
 	self.clip:SetPoint("BOTTOMRIGHT", self.field, "TOPRIGHT", 0, -at.bottom)
 	local seen = self.target.row:GetAlpha()
-	for _, canvas in ipairs({ self.row, self.under, self.over, self.shine }) do
+	for _, canvas in ipairs(self.canvases) do
 		canvas:Begin(seen)
 	end
 	kind.draw(self, self.time, at)
-	for _, canvas in ipairs({ self.row, self.under, self.over, self.shine }) do
+	for _, canvas in ipairs(self.canvases) do
 		canvas:End()
 	end
 end

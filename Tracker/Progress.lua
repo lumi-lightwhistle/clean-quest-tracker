@@ -3,6 +3,7 @@
 -- its own light (Themes, below).
 
 local _, Q = ...
+local Paint = Q.Paint
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\Bar"
 local DURATION = 0.32
 local TRACK = { r = 0.08, g = 0.12, b = 0.17, a = 0.8 }
@@ -24,31 +25,22 @@ local function Pieces(parent, layer, sublevel)
 	return pieces
 end
 
--- Paints a three-piece rounded bar `width` wide. Caps shrink for very short fills so the ends stay round. `out` (a
--- theme's rim) starts it that far outside the bar's top-left corner.
-local function Paint(pieces, width, height, r, g, b, a, out)
+-- Lays a three-piece rounded bar over `inner`, `width` wide from `out` outside its top-left corner (a theme's rim). Caps shrink for very
+-- short fills so the ends stay round. to: where the middle piece ends, if short of the right cap (a theme's fill).
+local function Lay(pieces, inner, width, height, out, to)
 	if width < 0.05 or height <= 0 then
-		for _, texture in ipairs(pieces) do
-			texture:Hide()
-		end
+		Paint.HideAll(pieces)
 		return
 	end
-	local cap = math.min(height / 2, width / 2)
+	local cap, left = math.min(height / 2, width / 2), -(out or 0)
+	Paint.Place(pieces[1], left, left, cap, height, inner)
+	Paint.Place(pieces[2], left + cap, left, (to or width - cap) - cap, height, inner)
+	Paint.Place(pieces[3], left + width - cap, left, cap, height, inner)
+end
+
+local function Color(pieces, r, g, b, a)
 	for _, texture in ipairs(pieces) do
-		texture:ClearAllPoints()
-		texture:SetVertexColor(r, g, b, a or 1)
-		texture:Show()
-	end
-	pieces[1]:SetPoint("TOPLEFT", -(out or 0), out or 0)
-	pieces[1]:SetSize(cap, height)
-	pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
-	pieces[2]:SetSize(math.max(0.01, width - 2 * cap), height)
-	pieces[3]:SetPoint("TOPLEFT", pieces[2], "TOPRIGHT")
-	pieces[3]:SetSize(cap, height)
-	if width <= 2 * cap then
-		pieces[2]:Hide()
-		pieces[3]:ClearAllPoints()
-		pieces[3]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
+		Paint.Tint(texture, r, g, b, a)
 	end
 end
 
@@ -81,18 +73,15 @@ local function PaintSegments(bar, list, layer, count, width, height, filled, r, 
 		local part = math.max(0, math.min(1, filled * count - (index - 1)))
 		local shown = index <= count and (right - left) * part or 0
 		if shown > 0.05 then
-			texture:ClearAllPoints()
-			texture:SetPoint("TOPLEFT", left, 0)
-			texture:SetSize(shown, height)
+			Paint.Place(texture, left, 0, shown, height, bar.inner)
 			if shade then
 				local lit = math.max(1, math.ceil(filled * count - 0.001))
 				shade(texture, (index - 1) / lit, index / lit)
 			else
-				texture:SetVertexColor(r, g, b, a or 1)
+				Paint.Tint(texture, r, g, b, a)
 			end
-			texture:Show()
 		else
-			texture:Hide()
+			Paint.Hide(texture)
 		end
 	end
 end
@@ -114,14 +103,13 @@ local function RiseColor(share)
 		k = (share - RISE) / (1 - RISE)
 	end
 	k = math.max(0, math.min(1, k))
-	return CreateColor(from.r + (to.r - from.r) * k, from.g + (to.g - from.g) * k, from.b + (to.b - from.b) * k, 1)
+	return from.r + (to.r - from.r) * k, from.g + (to.g - from.g) * k, from.b + (to.b - from.b) * k
 end
 
 local function Rise(texture, from, to)
-	local low, high = RiseColor(from), RiseColor(to)
-	if not pcall(texture.SetGradient, texture, "HORIZONTAL", low, high) then
-		texture:SetVertexColor(high.r, high.g, high.b, 1)
-	end
+	local r, g, b = RiseColor(from)
+	local r2, g2, b2 = RiseColor(to)
+	Paint.Grade(texture, "HORIZONTAL", r, g, b, 1, r2, g2, b2, 1)
 end
 
 local function ThemeParts(bar)
@@ -143,51 +131,55 @@ local function ThemeParts(bar)
 	return parts
 end
 
+local PARTS = { "upper", "light", "dark", "glow" }
 local function HideTheme(bar)
 	local parts = bar.theme
 	if parts then
-		Paint(parts.rim, 0, 0)
-		for _, key in ipairs({ "upper", "glow", "light", "dark" }) do
-			parts[key]:Hide()
+		Paint.HideAll(parts.rim)
+		for _, key in ipairs(PARTS) do
+			Paint.Hide(parts[key])
 		end
 	end
 end
 
--- The parts beyond the plain bar's own, for a fill `filled` units long (`smooth`: one piece, not segments).
+-- The parts beyond the plain bar's own, for a fill `filled` units long (`smooth`: one piece, not segments). Returns whether it drew the
+-- fill too.
 local function PaintTheme(bar, width, height, filled, smooth)
 	local parts = ThemeParts(bar)
 	local rule = Q.Color("rule")
 	local rim = 1 / Q.Tracker.PixelsPerUnit(bar) -- one screen pixel, so no side of it falls between two
-	Paint(parts.rim, smooth and width + 2 * rim or 0, height + 2 * rim, rule.r, rule.g, rule.b, 0.2, rim)
+	local inner = bar.inner
+	Lay(parts.rim, inner, smooth and width + 2 * rim or 0, height + 2 * rim, rim)
+	Color(parts.rim, rule.r, rule.g, rule.b, 0.2)
 	local glow, middle = parts.glow, Q.Color("colorBar")
-	glow:SetShown(filled > 0)
-	glow:SetSize(TIP_GLOW.width, TIP_GLOW.height)
-	glow:SetPoint("CENTER", bar.inner, "LEFT", math.max(filled - TIP_GLOW.back, filled / 2), 0) -- on a fill of any length
-	glow:SetVertexColor(middle.r, middle.g, middle.b, TIP_GLOW.alpha)
+	if filled > 0 then
+		Paint.Size(glow, TIP_GLOW.width, TIP_GLOW.height)
+		Paint.Center(glow, math.max(filled - TIP_GLOW.back, filled / 2), height / 2, inner) -- on a fill of any length
+		Paint.Tint(glow, middle.r, middle.g, middle.b, TIP_GLOW.alpha)
+		Paint.Show(glow)
+	else
+		Paint.Hide(glow)
+	end
 	-- Too short to show the colours change: the plain fill keeps one colour.
 	local cap = height / 2
-	local whole = smooth and filled > 4 * cap
-	for _, key in ipairs({ "upper", "light", "dark" }) do
-		parts[key]:SetShown(whole)
+	if not (smooth and filled > 4 * cap) then
+		for index = 1, 3 do
+			Paint.Hide(parts[PARTS[index]])
+		end
+		return false
 	end
-	if not whole then
-		return
-	end
-	local low, high = RiseColor(0), RiseColor(1)
 	local turn = math.max(cap, filled * RISE)
-	bar.fill[1]:SetVertexColor(low.r, low.g, low.b, 1)
-	bar.fill[2]:SetWidth(math.max(0.01, turn - cap))
+	Lay(bar.fill, inner, filled, height, 0, turn)
+	local r, g, b = RiseColor(0)
+	Paint.Tint(bar.fill[1], r, g, b, 1)
 	Rise(bar.fill[2], 0, RISE)
-	bar.fill[3]:SetVertexColor(high.r, high.g, high.b, 1)
-	bar.fill[3]:ClearAllPoints()
-	bar.fill[3]:SetPoint("TOPLEFT", filled - cap, 0)
-	parts.upper:SetPoint("TOPLEFT", turn, 0)
-	parts.upper:SetSize(math.max(0.01, filled - cap - turn), height)
+	r, g, b = RiseColor(1)
+	Paint.Tint(bar.fill[3], r, g, b, 1)
+	Paint.Place(parts.upper, turn, 0, filled - cap - turn, height, inner)
 	Rise(parts.upper, RISE, 1)
-	parts.light:SetPoint("TOPLEFT", cap / 2, 0)
-	parts.light:SetSize(filled - cap, height * 0.45)
-	parts.dark:SetPoint("TOPLEFT", cap / 2, -height * 0.45)
-	parts.dark:SetSize(filled - cap, height * 0.55)
+	Paint.Place(parts.light, cap / 2, 0, filled - cap, height * 0.45, inner)
+	Paint.Place(parts.dark, cap / 2, height * 0.45, filled - cap, height * 0.55, inner)
+	return true
 end
 
 local function DrawNow(bar)
@@ -209,15 +201,11 @@ local function DrawNow(bar)
 	local count = SegmentCount(bar, width) or 0
 	PaintSegments(bar, bar.trackSegments, "BACKGROUND", count, width, height, 1, track.r, track.g, track.b, trackAlpha)
 	PaintSegments(bar, bar.fillSegments, "ARTWORK", count, width, height, display, color.r, color.g, color.b, 1, themed and Rise)
-	if count > 0 then
-		Paint(bar.track, 0, height)
-		Paint(bar.fill, 0, height)
-	else
-		Paint(bar.track, width, height, track.r, track.g, track.b, trackAlpha)
-		Paint(bar.fill, width * display, height, color.r, color.g, color.b)
-	end
-	if themed then
-		PaintTheme(bar, width, height, width * display, count == 0)
+	Lay(bar.track, inner, count > 0 and 0 or width, height)
+	Color(bar.track, track.r, track.g, track.b, trackAlpha)
+	if not (themed and PaintTheme(bar, width, height, width * display, count == 0)) then
+		Lay(bar.fill, inner, count > 0 and 0 or width * display, height)
+		Color(bar.fill, color.r, color.g, color.b)
 	end
 end
 
@@ -263,9 +251,12 @@ function Q.NewProgressBar(parent)
 end
 
 function Q.SetBarInset(bar, left, right)
-	bar.inner:ClearAllPoints()
-	bar.inner:SetPoint("TOPLEFT", left or 0, 0)
-	bar.inner:SetPoint("BOTTOMRIGHT", -(right or 0), 0)
+	left, right = left or 0, right or 0
+	if bar.left ~= left or bar.right ~= right then
+		bar.left, bar.right = left, right
+		bar.inner:SetPoint("TOPLEFT", left, 0)
+		bar.inner:SetPoint("BOTTOMRIGHT", -right, 0)
+	end
 end
 
 -- `key` identifies what the bar shows. A new key snaps to the value; the same key animates from where it was.

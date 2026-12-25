@@ -1,4 +1,4 @@
-"""Textures for the two themes, Adventurer and Thunder Bluff (UI/FrameTheme.lua draws with them). Needs numpy. Run from the
+"""Textures for the themes, Adventurer, Thunder Bluff and Darnassus (UI/FrameTheme.lua draws with them). Needs numpy. Run from the
 repository root:
 
     python tools/theme_art.py Media
@@ -7,11 +7,11 @@ The pictures in the title bars are the game's own files, cropped and tinted in g
 only what lies over and under them: soft shades, soft light and thin lines. A unit is one game pixel at scale 1. They were drawn
 for a tracker 306 wide (315.2 units inside its border) and stretch with it.
 
-  ThemeShade.tga   256x128: what lies over a title picture, 315.2x29 units, so its word reads: Adventurer's in the upper half,
-                   Thunder Bluff's in the lower.
-  ThemeLines.tga   512x256: the lines, each 315.2x8 units in a strip of 32 px with the line across its middle: Adventurer's title,
-                   open zone and folded zone, then Thunder Bluff's.
-  ThemeLightA.tga  64x256, ThemeLightT.tga 64x256: the soft light under the title, 315.2x480 units.
+  ThemeShade.blp   256x256: what lies over a title picture, 315.2x29 units, so its word reads: Adventurer's in the first 64 px,
+                   then Thunder Bluff's and Darnassus's; the last are free.
+  ThemeLines.blp   512x512: the lines, each 315.2x8 units in a strip of 32 px with the line across its middle: Adventurer's title,
+                   the end of a zone's quests and the foot of a heading, then Thunder Bluff's and Darnassus's; seven strips are free.
+  ThemeLightA.blp, ThemeLightT.blp, ThemeLightD.blp  64x256: the soft light under the title, 315.2x480 units.
   ThemeGlow.tga    256x32, white: the light on the quest your arrow points to. Upper half: edge to edge; lower half: soft at its
                    ends, for a tracker with nothing round it.
   ThemeSoft.tga    128x64, white: a soft-edged piece of ground, 48x24 units with corners of 13; nine-sliced.
@@ -24,7 +24,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from img import write_tga_rgba  # noqa: E402
+from pictures import save  # noqa: E402
 
 W, H = 315.2, 29.0  # the title picture, in units
 
@@ -79,6 +79,13 @@ def thunder_shade():
     return over(a, "0a2c40", .45 * np.exp(-np.hypot((x - W / 2) / 38, (y - 14.5) / 15) ** 2.6))
 
 
+def darnassus_shade():
+    x, y = grid(256, 64, W, H)
+    a = over(blank(x), "000000", 1 - (1.10 - .30 * y / H) / 1.10)  # the temple's floor lies in the dark
+    a = over(a, "120a20", .30 * (1 - smooth(y / 20)))
+    return over(a, "120a20", .62 * np.exp(-np.hypot((x - W / 2) / 46, (y - 14.5) / 16) ** 2.6))
+
+
 # --- lines --------------------------------------------------------------------------------------------------------------
 SAMPLES = 8
 
@@ -104,16 +111,18 @@ def middle(x, reach):
 
 
 def lines():
-    from_left = lambda x: smooth((x - 5) / 8)  # noqa: E731
     share = lambda x: np.clip(x / W, 0, 1)  # noqa: E731
     return np.vstack([
         line(lambda x: mix("fbe9bd", "c99456", np.abs(x - W / 2) / (W / 2)), lambda x: .72 + .28 * middle(x, 80), .8, 1.12),
-        line(lambda x: mix("e6b878", "8a5a2c", share(x)), lambda x: from_left(x) * (1 - .45 * share(x)), .45, .9),
-        line(lambda x: np.broadcast_to(hexes("c99a48"), x.shape + (3,)), lambda x: .42 - .18 * share(x), 0, .56),
+        line(lambda x: mix("f0ca8c", "bc8a4c", share(x)), lambda x: 1 - .30 * share(x), .45, .9),
+        line(lambda x: np.broadcast_to(hexes("c99a48"), x.shape + (3,)), lambda x: .42 - .06 * share(x), 0, .56),
         line(lambda x: mix("8fd06a", "f1ffb4", middle(x, 90)), lambda x: .72 + .28 * middle(x, 90), .6, 1.12),
-        line(lambda x: mix("c8f07c", "3f9a52", share(x)), lambda x: from_left(x) * (1 - .55 * share(x)), .45, .9),
-        line(lambda x: mix("a8e07a", "4fae9c", share(x)), lambda x: .34 + 0 * x, 0, .56),
-        np.zeros((64, 512, 4)),
+        line(lambda x: mix("c8f07c", "5cb46a", share(x)), lambda x: 1 - .35 * share(x), .45, .9),
+        line(lambda x: mix("a8e07a", "64c4b0", share(x)), lambda x: .34 + .10 * share(x), 0, .56),
+        line(lambda x: mix("3fa8b0", "c4fff6", middle(x, 90)), lambda x: .72 + .28 * middle(x, 90), .6, 1.12),
+        line(lambda x: mix("8cf0ea", "3a9aa6", share(x)), lambda x: 1 - .35 * share(x), .45, .9),
+        line(lambda x: mix("7cd8d8", "9a84dc", share(x)), lambda x: .34 + .12 * share(x), 0, .56),
+        np.zeros((224, 512, 4)),
     ])
 
 
@@ -152,13 +161,13 @@ def map_foot():
 
 def main():
     files = {
-        "ThemeShade": np.vstack([adventurer_shade(), thunder_shade()]), "ThemeLines": lines(),
+        "ThemeShade": np.vstack([adventurer_shade(), thunder_shade(), darnassus_shade(), np.zeros((64, 256, 4))]), "ThemeLines": lines(),
         "ThemeLightA": light("c98a44", "c98a44"), "ThemeLightT": light("3f9db8", "5aa86a"),
+        "ThemeLightD": light("6a40a8", "178c98"),
         "ThemeGlow": glow(), "ThemeSoft": soft(), "ThemeEnds": ends(), "ThemeMapFoot": map_foot(),
     }
     for name, rgba in files.items():
-        write_tga_rgba(os.path.join(sys.argv[1], name + ".tga"), rgba.tolist())
-        print(f"{name}.tga {rgba.shape[1]}x{rgba.shape[0]}")
+        save(sys.argv[1], name, rgba)
 
 
 if __name__ == "__main__":

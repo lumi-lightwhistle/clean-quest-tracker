@@ -85,8 +85,12 @@ end
 local POI_OVERLAP = 8
 
 -- The shortest a quest's row may be so icons do not run into each other: the distance between two icons' centres is a
--- row's height plus the gap below it.
+-- row's height plus the gap below it. A theme's own icons have the gap grow instead (T.PoiApart), so that the title stays in the middle of
+-- what lights up round it.
 function T.PoiMinRow()
+	if T.PoiReach() then
+		return 0
+	end
 	return T.PoiSize() - POI_OVERLAP - (Q.db.questGap or 0)
 end
 
@@ -202,9 +206,10 @@ end
 -- Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone
 ------------------------------------------------------------------------------------------------------------------------
 -- Also returns each log entry's info by log index, so one redraw reads the log once: C_QuestLog.GetInfo builds a
--- fresh table per call (about 2 KB each).
+-- fresh table per call (about 4 KB each). The third result is false when the game wouldn't say of one.
 local function ReadZones()
 	local zones, infos, header = {}, {}
+	local whole = true
 	Q.BeginZoneScan()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
@@ -216,10 +221,10 @@ local function ReadZones()
 				zones[info.questID] = header
 			end
 		else
-			header = nil
+			header, whole = nil, false
 		end
 	end
-	return zones, infos
+	return zones, infos, whole
 end
 
 local function Displayable(questID, info)
@@ -349,9 +354,18 @@ end
 -- quests into "Other Quests".
 -- With Show untracked quests on (Quest list page, or right-click the Quests bar), every other quest the log lists follows,
 -- marked `untracked`, in log order: the game tracks T.MAX_WATCHES at most, so this is how the rest can be seen.
-local function Collect()
+-- version: of the log and the watch list as they are now (T.ListVersion), when that is known. A goal that moves on changes neither, so the
+-- list that was made from the same ones is still right but for what is finished; with `anew` it is made again all the same.
+local kept -- { version, the list }
+local function Collect(version, anew)
 	local db = Q.db
-	local zones, infos = ReadZones()
+	if version and not anew and kept and kept.version == version then
+		for _, quest in ipairs(kept.list) do
+			quest.complete = C_QuestLog.IsComplete(quest.id) and true or false
+		end
+		return kept.list
+	end
+	local zones, infos, whole = ReadZones()
 	local list, seen = {}, {}
 	local function Add(questID, logIndex, info, untracked)
 		if not Displayable(questID, info) then
@@ -397,6 +411,7 @@ local function Collect()
 		end
 	end
 	Rank(list)
+	kept = version and whole and { version = version, list = list } or nil
 	return list
 end
 
@@ -445,6 +460,7 @@ local function SortFinished(quests)
 	end)
 end
 
+local sortKeys = {} -- [a zone's name] = where the client's alphabet puts it
 local function Group(list)
 	local db = Q.db
 	if not db.grouping then
@@ -472,12 +488,12 @@ local function Group(list)
 		-- Use the client's alphabetical order for the displayed names, including accented letters.
 		-- If any lookup fails, compare plain labels for the entire sort.
 		if collate then
-			local ok, key = pcall(collate, group.label, strength)
-			if ok and Q.Readable(key) and type(key) == "string" then
-				group.sortKey = key
-			else
-				collate = nil
+			if not sortKeys[group.label] then
+				local ok, key = pcall(collate, group.label, strength)
+				sortKeys[group.label] = ok and Q.Readable(key) and type(key) == "string" and key or nil
 			end
+			group.sortKey = sortKeys[group.label]
+			collate = group.sortKey and collate
 		end
 	end
 	local here = T.CurrentZone(names)
@@ -527,6 +543,7 @@ T._internal = {
 	Collect = Collect,
 	SortFinished = SortFinished,
 	Group = Group,
+	sortKeys = sortKeys,
 	goneAt = goneAt,
 	sessionRanks = sessionRanks,
 	OTHER_ZONE = OTHER_ZONE,
@@ -1606,7 +1623,7 @@ function M:QCQuest(quest, grouped)
 	local showWaypoint = isSuperTracked
 		or (QuestMapFrame_GetFocusedQuestID and QuestMapFrame_GetFocusedQuestID() == questID)
 	local isSequenced = IsQuestSequenced and IsQuestSequenced(questID) or false
-	T.RowsStart(questID)
+	T.RowsStart(questID, logIndex, quest.untracked)
 	local block, isExisting = self:GetBlock(questID)
 	T.WatchGoals(block)
 	local folded = Folded(questID)
@@ -1737,7 +1754,7 @@ end
 function M:LayoutContents()
 	self:WatchMoney(false)
 	local db = Q.db
-	local list = Collect()
+	local list = Collect(self.qcListVersion, self.qcAnew)
 	self.qcCount, self.qcTotal = #list, #list
 	-- Focus mode needs the focused quest to be in the list; otherwise nothing is folded.
 	focusID = nil
@@ -1794,7 +1811,7 @@ function M:LayoutContents()
 	local open = false -- the zone above shows its quests
 	for _, group in ipairs(groups) do
 		if group.name then
-			self.fromBlockOffsetY = -(not spacing and db.zoneGap or open and spacing.zone or 0)
+			self.fromBlockOffsetY = -(not spacing and db.zoneGap or open and spacing.after or 0)
 			local block = self:GetBlock("qczone:" .. group.name, ZONE_TEMPLATE)
 			block.offsetX = ZONE_OFFSET_X
 			self:AnchorBlock(block)
@@ -1809,10 +1826,17 @@ function M:LayoutContents()
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
-				self.fromBlockOffsetY = -(spacing and spacing.quest or db.questGap)
+				local gap = db.questGap
+				if spacing then -- a quest of one line leaves room for its icon and the next
+					gap = math.max(spacing.quest, spacing.apart - self:GetExistingBlock(quest.id).height)
+				end
+				self.fromBlockOffsetY = -gap
 			end
 			open = true
 		else
+			for _, quest in ipairs(group.quests) do
+				T.RowAway(quest.id)
+			end
 			open = false
 		end
 	end
@@ -1864,13 +1888,16 @@ function T.CheckQuests()
 	Queue(CHECK)
 end
 
--- For what changes the list itself: a quest coming or going, zones folding, a goal's animation finishing.
-function T.MarkChanged()
+-- For what changes the list itself: a quest coming or going, zones folding, a goal's animation finishing. `instant` skips
+-- the glide for that redraw (settings changes, resizing).
+function T.MarkChanged(instant)
+	if instant == true then
+		instantNext = true
+	end
 	Queue(CHANGED)
 end
 
--- For what changes how quests are drawn, which T.CheckQuests doesn't look at: settings, sizes, searching. `instant` skips
--- the glide for that redraw (settings changes, resizing).
+-- For what changes how quests are drawn, which T.CheckQuests doesn't look at: settings, sizes, searching.
 function T.MarkDirty(instant)
 	if instant == true then
 		instantNext = true
@@ -1912,7 +1939,9 @@ function T.Update(size)
 	instantNext = false
 	local before = not instant and not Q.db.minimized and Motion.On() and T.Snapshot() or nil
 	T.HoldGlide()
+	module.qcListVersion, module.qcAnew = readable and T.ListVersion() or nil, size == ALL
 	module:Update(100000, false)
+	module.qcListVersion = nil
 	T.ApplySearchMarks()
 	local count = module.qcCount or 0
 	-- A search with no matches shows a single "No quests match" line instead of an empty list.

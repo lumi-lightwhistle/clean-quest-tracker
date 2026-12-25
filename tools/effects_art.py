@@ -15,11 +15,18 @@ From the game's own models, drawn flat (tools/art-src/effects):
   FxKite      512x512: a tauren eagle kite, 458x233 in the middle of the upper half, and its shadow in the lower
   FxFeather   256x128: an eagle feather, quill down, and its shadow
   FxClouds    512x512, white: two banks of cloud, 512x222 each, from the top and from the middle
+  FxFlies     512x512: three butterflies from above, 7 frames of 96x96 each from wings open to wings shut, 5 in a row
+  FxProwl     1024x1024: a nightsaber prowling, 48 frames of 200x100, 5 in a row
+  FxStag      1024x1024: a stag, frames of 170x142, 6 in a row: 20 of it running, then 22 of a leap
+  FxStagMist  512x512, white: the same out of focus, frames of 85x71
+  FxBloom     128x128: a moonpetal from above; FxPad 128x128: a lily pad
 
 Drawn here or by hand, all white but the glass, the pin and the rays:
   FxCoastA, B 1024x1024: the shores of the Eastern Kingdoms and the sea lines round them, 313.6x377.8 units each, four to a picture:
               the shore, then the lines from the nearest out. FxCoastIn 256x256: the shade along the shore
   FxCompass   512x512: a compass card in thin lines
+  FxKoi       1024x256: two fish from above, 12 frames of 128x48 each, 8 in a row; the second from 96 down
+  FxShaft     128x128, a mask too: moonlight that falls in from the top right
   FxBlot1-3   256x256, masks: a place on a map as it comes to light; FxRim1-3 256x256: its edge
   FxGlass     256x256: a spyglass's rim, its shadow and what its lens does to the light
   FxPin       64x128: a pin, 9.4x18.9 units, its point 1.1 units above the foot
@@ -37,6 +44,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from pictures import save
+
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art-src", "effects")
 PICTURES = {}
 
@@ -50,15 +59,6 @@ def picture(*names):
 
 
 # --- helpers ------------------------------------------------------------------------------------------------------------
-def write(folder, name, rgba):
-    """32-bit TGA, its rows from the bottom up, as img.py writes them."""
-    height, width = rgba.shape[:2]
-    head = bytes([0, 0, 2] + [0] * 9) + width.to_bytes(2, "little") + height.to_bytes(2, "little") + bytes([32, 8])
-    pixels = (np.clip(rgba, 0, 1) * 255 + .5).astype("uint8")[::-1, :, [2, 1, 0, 3]]
-    with open(os.path.join(folder, name + ".tga"), "wb") as out:
-        out.write(head + pixels.tobytes())
-
-
 def white(alpha):
     return np.dstack([np.ones(alpha.shape + (3,)), alpha])
 
@@ -206,6 +206,34 @@ def clouds(_):
     return sheet((512, 512), [(0, bank * 256, white(resize(a[bank * 330:bank * 330 + 330], 512, 222))) for bank in (0, 1)])
 
 
+@picture("FxProwl", "FxStag", "FxPad", "FxKoi")
+def as_drawn(name):
+    return np.asarray(source({"FxProwl": "nightsaber"}.get(name, name[2:].lower())).convert("RGBA")) / 255.0
+
+
+@picture("FxFlies")
+def flies(_):
+    cells = []
+    for i, frame in enumerate(frames("butterflies", 8, 96, 96, 24)):
+        if i % 8 < 7:
+            at = i // 8 * 7 + i % 8
+            cells.append((at % 5 * 96, at // 5 * 96, straight(frame)))
+    return sheet((512, 512), cells)
+
+
+@picture("FxStagMist")
+def stag_mist(_):
+    cells = []
+    for i, frame in enumerate(frames("stag", 6, 170, 142, 42)):
+        cells.append((i % 6 * 170, i // 6 * 142, blur(frame[..., 3], 5)[..., None] * np.ones(4)))
+    return white(resize(sheet((1024, 1024), cells)[..., 3] * 1.05, 512, 512))
+
+
+@picture("FxBloom")
+def bloom(_):
+    return np.asarray(source("bloom").convert("RGBA"))[:, :128] / 255.0
+
+
 # --- the coast ----------------------------------------------------------------------------------------------------------
 def shore(index):
     """0 the shore, 1 the shade along it, 2 to 8 the lines from the nearest out."""
@@ -347,6 +375,13 @@ def rays(_):
     return sheet((128, 128), cells)
 
 
+@picture("FxShaft")
+def shaft(_):
+    x, y = np.meshgrid((np.arange(128) + .5) / 128, (np.arange(128) + .5) / 128)
+    across = np.clip(np.abs(x - .74 + .46 * y) / (.13 + .08 * y), 0, 1)
+    return white((1 - across ** 2) ** 1.6 * np.clip(y / .06, 0, 1) * np.clip((1 - y) / .30, 0, 1) ** .8)
+
+
 @picture("FxSoft")
 def soft(_):
     x, y = square(64, 1.02)
@@ -400,4 +435,4 @@ def corner(name):
 
 if __name__ == "__main__":
     for picked in sys.argv[2:] or PICTURES:
-        write(sys.argv[1], picked, PICTURES[picked](picked))
+        save(sys.argv[1], picked, PICTURES[picked](picked))

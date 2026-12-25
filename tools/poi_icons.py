@@ -1,5 +1,5 @@
 """Draws the quest icon art the add-on draws itself (Tracker/TrackerIcons.lua) into Media/Poi*.tga. Run from the
-repository root (needs numpy, and Pillow for the previews):
+repository root (needs numpy and Pillow):
 
     python tools/poi_icons.py [preview-folder]
 
@@ -18,10 +18,9 @@ averaged down, so edges are smooth and every piece is centred on the same point 
   own art.
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
   centre (its theme's fill, or blue, when focused), shaded by the add-on.
-- PoiSun: Thunder Bluff's own two styles, in eight more such cells. Sun glyph only: the three dots in mint, which are all of it
-  until a quest is focused; then a blue-green ring with the eight points of a sun, the white middle under that ring, shaded
-  by the add-on, and white dots as big as the mint ones. Sun clean: smaller mint dots (Clean's size), a ring as big as
-  Clean's, that ring with the points, for a focused quest, and its middle. Their "?", and Sun clean's focused dots, are PoiIcons'.
+- PoiCompass (Adventurer's) and PoiHorns (Thunder Bluff's): what those themes' icons have round the dots and the "?", from the
+  lossless pictures in tools/art-src/icons. Four 64x64 cells, each 40 units: in progress, focused, ready, ready and focused;
+  under them the same four in white to grey, for the add-on to colour: an untracked quest's.
 - PoiDot: the untracked dot (the Dot marker): a ring with a dot in its centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
 - PoiEye: the Eye button marker's crossed-out eye, white with a dark outline.
@@ -179,65 +178,21 @@ def question():
     return compose([((d <= Q_LINE).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
 
 
-# Thunder Bluff's Sun: its line is the theme's darkest blue-green, a little see-through.
-SUN_LINE = hexrgb("05292d")
-MINT_TOP, MINT_BOTTOM = hexrgb("e2fff0"), hexrgb("7fdcbc")  # the dots
-RAY_TOP, RAY_BOTTOM = hexrgb("f0f7c4"), hexrgb("9adf9c")  # the points
-SUN_RING_LIGHT, SUN_RING_DARK = hexrgb("dff6ea"), hexrgb("3f9088")
-SUN_DOTS = 12.2, 4.7  # Sun glyph only's dots: from one centre to the next, and their radius
-SUN_OUT, SUN_BAND = 23.8, 2.3  # its ring, round those dots: how far out it goes, and its band. Sun clean's is as big as Clean's
-SUN_POINTS = (4.6, 3.9)  # half the width of a straight point and of a slanting one, at the foot
+# What a theme's icons have round today's marks. Drawn as solid things with light on them, at four times this size.
+HOUSINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art-src", "icons")
 
 
-def sd_dots(x, y, step, r):
-    return np.minimum.reduce([np.hypot(x - C - i * step, y - C) - r for i in (-1, 0, 1)])
-
-
-def sd_point(x, y, angle, foot, tip, half):
-    """Distance to a triangle that points out from the cell's centre: `half` its width at the foot."""
-    c, s = math.cos(angle), math.sin(angle)
-    across, out = np.abs((x - C) * c + (y - C) * s), (x - C) * s - (y - C) * c
-    return np.maximum(foot - out, (across * (tip - foot) - (tip - out) * half) / math.hypot(tip - foot, half))
-
-
-def lined(d, colour, line, strength=0.92):
-    """The shape `d` with a dark line round it."""
-    return compose([((d <= line) * strength, SUN_LINE), ((d <= 0).astype(float), colour)])
-
-
-def points(x, y, foot, straight, slanting, shade):
-    """The eight points as a layer: from `foot` out, `straight` and `slanting` long, shaded from `shade` up to `shade` down."""
-    d = np.minimum.reduce([sd_point(x, y, i * math.pi / 4, foot, foot + (straight, slanting)[i % 2], SUN_POINTS[i % 2])
-                           for i in range(8)]) - 0.35  # a little round at the tips
-    return d, vertical(y, RAY_TOP, RAY_BOTTOM, C - shade, C + shade)
-
-
-def sun_ring(x, y, out=RING_OUT, band=RING_GOLD):
-    """A ring as layers."""
-    d = np.hypot(x - C, y - C)
-    outer, inner = out - RING_LINE, out - RING_LINE - band
-    dark = ((d <= out) & (d >= inner - RING_LINE)) * 0.95
-    t = np.clip(((x - C) + (y - C)) / (2 * out) + 0.5, 0, 1)[..., None]  # lit from the top left
-    return [(dark, SUN_LINE), (((d <= outer) & (d >= inner)).astype(float), SUN_RING_LIGHT * (1 - t) + SUN_RING_DARK * t)]
-
-
-def sun():
-    x, y = grid()
-    middle = lambda out, band: lined(np.hypot(x - C, y - C) - (out - RING_LINE - band / 2 + 0.8), np.ones(3), 1.5)  # under its ring
-
-    def shining(foot, straight, slanting, *size):
-        d, colour = points(x, y, foot, straight, slanting, 30)
-        return compose([((d <= 1.3) * 0.85, SUN_LINE), ((d <= 0).astype(float), colour)] + sun_ring(x, y, *size))
-    return np.concatenate([
-        lined(sd_dots(x, y, *SUN_DOTS), vertical(y, MINT_TOP, MINT_BOTTOM, C - 5, C + 5), 1.7),
-        shining(24.1, 6.7, 5.3, SUN_OUT, SUN_BAND),
-        middle(SUN_OUT, SUN_BAND),
-        compose([((sd_dots(x, y, *SUN_DOTS) <= 0).astype(float), np.ones(3))]),
-        lined(sd_dots(x, y, DOT_STEP, DOT_R), vertical(y, MINT_TOP, MINT_BOTTOM, C - 4, C + 4), 1.4),
-        compose(sun_ring(x, y)),
-        shining(22.6, 7.2, 5.4),
-        middle(RING_OUT, RING_GOLD),
-    ], axis=1)
+def housing(name):
+    from PIL import Image
+    a = np.asarray(Image.open(os.path.join(HOUSINGS, name + ".webp")).convert("RGBA")) / 255
+    a = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]])  # as colours are made smaller in
+    size = (4 * CELL, CELL)
+    a = np.dstack([np.asarray(Image.fromarray(a[..., i].astype("float32"), "F").resize(size, Image.LANCZOS)) for i in range(4)])
+    alpha = np.clip(a[..., 3:], 0, 1)
+    rgb = np.clip(a[..., :3] / np.maximum(alpha, 1e-4), 0, 1)
+    # An untracked quest's: how light it is, a little lifted, as the blue it is given takes some of that away.
+    light = np.clip(0.117 + 0.728 * np.clip((rgb @ [0.30, 0.59, 0.11]) ** 0.9 * 1.12, 0, 1), 0, 1)[..., None]
+    return np.concatenate([np.dstack([rgb, alpha]), np.dstack([light, light, light, alpha])])
 
 
 def white_disc(r, n=CELL):
@@ -307,7 +262,10 @@ def textures():
     return {
         "PoiIcons": np.concatenate([ring(), dots(False), dots(True), question()], axis=1),
         "PoiDiscFill": white_disc(FILL_R),
-        "PoiSun": sun(),
+        "PoiCompass": housing("compass"),
+        "PoiHorns": housing("horns"),
+        "PoiWispMoon": housing("wispmoon"),
+        "PoiFullMoon": housing("fullmoon"),
         "PoiDot": ring_dot(),
         "PoiPill": pill(),
         "PoiPillHole": pill_hole(),

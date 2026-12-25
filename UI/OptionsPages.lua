@@ -8,7 +8,9 @@
 -- `name` where the page shows another word or none. `words` are other words people may type for it, or for a page. A label
 -- or page name that is in the client's language needs its English ones there.
 -- Other row options:
---   rebuild      redraw the whole list after a change (toggle, slider, choice, the style pickers)
+--   rebuild      make every row anew after a change, for what a row is made of (toggle, slider, choice, the style pickers)
+--   light        a slider that leaves the quests' own rows as they are, so they aren't drawn again at each step of it
+--                (tests/test_rows.lua: nothing a quest's row is drawn from may be marked so)
 --   min max step format   a slider's range, step and how its value is written
 --   options      a choice's { value, label } pairs
 --   onEnable     a toggle's extra work when it is switched on
@@ -137,7 +139,7 @@ O.PAGES = {
 				{ "pictures", k = "theme", label = "Theme", options = Named(Q.THEMES), words = "themes look skin style on off reset put back undo changes" },
 			} },
 			{ "Title & maps", nil, {
-				{ "pictures", k = "titlePicture", label = "Title picture", options = { { "adventurer", "Old map" }, { "thunder", "Mulgore" }, { "none", "None" } }, words = "header top bar image off" },
+				{ "pictures", k = "titlePicture", label = "Title picture", options = { { "adventurer", "Old map" }, { "thunder", "Mulgore" }, { "darnassus", "Moonlit temple" }, { "none", "None" } }, words = "header top bar image off" },
 				{ "slider", k = "headMap", label = "On headings", name = "Map on zone headings", min = 0, max = 1, step = 0.05, format = Percent, enabledBy = "grouping", words = "zone maps strength faint bright picture off" },
 				{ "slider", k = "questMap", label = "Behind quests", name = "Map behind quests", min = 0, max = 1, step = 0.05, format = Percent, enabledBy = "grouping", words = "zone maps strength faint bright picture off" },
 			} },
@@ -161,7 +163,7 @@ O.PAGES = {
 			} },
 			{ L("COLORS", "Colours"), nil, {
 				{ "part", k = "colorHead", hl = "title", label = "Title", name = "Title colour", colour = true, note = "The word Quests at the top", words = "header" },
-				{ "part", k = "colorZone", hl = "zfs", label = "Zone headings", name = "Zone heading colour", colour = true, note = "Names, arrows and the line under them", enabledBy = "grouping" },
+				{ "part", k = "colorZone", hl = "zfs", label = "Zone headings", name = "Zone heading colour", colour = true, note = "Names, arrows and their lines", enabledBy = "grouping" },
 				{ "part", k = "colorCount", hl = "zcount", label = "Zone quest count", name = "Zone quest count colour", colour = true, note = "The number at the right of each zone", enabledBy = "grouping" },
 				{ "part", k = "colorTitle", hl = "diff", label = "Quest titles", name = "Quest title colour", colour = true, note = "Every quest that isn't finished", options = { { "difficulty", "By difficulty" } }, words = "level yellow red green grey gray" },
 				{ "part", k = "colorObjective", hl = "obj", label = "Objectives", name = "Objective colour", colour = true, note = "The lines under each quest", words = "goals" },
@@ -252,19 +254,19 @@ O.PAGES = {
 				{ "slider", k = "scale", label = L("HUD_EDIT_MODE_SETTING_SWING_TIMER_SCALE", "Tracker scale"), note = "Size of everything in the frame", min = 0.7, max = 1.6, step = 0.05, format = Decimal, words = "scale size bigger smaller zoom" },
 				{ "slider", k = "width", label = L("HUD_EDIT_MODE_SETTING_CHAT_FRAME_WIDTH", "Tracker width"), note = "Long titles wrap to fit", min = 220, max = 700, step = 10, words = "width wide narrow size" },
 				{ "toggle", k = "autoHeight", label = "Auto height", note = "Grow to fit your quests, up to the maximum height", words = "tall grow fit size" },
-				{ "slider", k = "maxHeight", label = "Maximum height", note = "The list scrolls past this", min = 120, max = 1200, step = 10, words = "tall long scroll size" },
+				{ "slider", k = "maxHeight", light = true, label = "Maximum height", note = "The list scrolls past this", min = 120, max = 1200, step = 10, words = "tall long scroll size" },
 			} },
 			{ "Preset", "Sets the groups marked Preset below", {
 				{ "presets", k = "preset", name = "Layout preset", words = "density spacing" },
 			} },
 			{ "Sizes", "Preset", {
 				{ "slider", k = "fontSize", hl = "fs", label = "Quest text size", note = "Titles and objectives", min = 10, max = 20, words = "font bigger smaller" },
-				{ "slider", k = "zoneSize", hl = "zfs", label = "Zone heading size", note = "Zone names", min = 12, max = 24, enabledBy = "grouping", words = "font text bigger smaller" },
-				{ "slider", k = "poiSize", hl = "poi", rebuild = true, label = "Quest icon size", note = "Each layout preset sets its own size", min = 16, max = 40, format = Pixels, enabledBy = "showFocusIcons", words = "focus poi bigger smaller" },
+				{ "slider", k = "zoneSize", hl = "zfs", light = true, label = "Zone heading size", note = "Zone names", min = 12, max = 24, enabledBy = "grouping", words = "font text bigger smaller" },
+				{ "slider", k = "poiSize", hl = "poi", label = "Quest icon size", note = "Each layout preset sets its own size", min = 16, max = 40, format = Pixels, enabledBy = "showFocusIcons", words = "focus poi bigger smaller" },
 			} },
 			{ "Spacing", "Preset", {
 				{ "slider", k = "questGap", hl = "qg", label = "Quest spacing", note = "Gap between one quest and the next", min = 0, max = 20, words = "gap space between" },
-				{ "slider", k = "zoneGap", hl = "zg", label = "Zone spacing", note = "Gap above each zone heading", min = 0, max = 20, enabledBy = "grouping", words = "gap space" },
+				{ "slider", k = "zoneGap", hl = "zg", light = true, label = "Zone spacing", note = "Gap above each zone heading", min = 0, max = 20, enabledBy = "grouping", words = "gap space" },
 				{ "slider", k = "spacing", hl = "lg", label = "Line spacing", note = "Gap between a title and its objectives", min = 0, max = 10, words = "gap space objectives" },
 				{ "slider", k = "barGap", hl = "bars", label = "Space above progress bar", note = "Gap between an objective and its bar", min = 0, max = 10, format = Pixels, enabledBy = "bars", words = "gap spacing" },
 				{ "slider", k = "indent", hl = "ind", label = "Quest indent", note = "Icons off: from the zone name (or the left edge without zones); 0 lines titles up under it. Icons on: from the left edge to the icon", min = 0, max = 40, kFn = IndentKey, words = "left offset margin spacing" },

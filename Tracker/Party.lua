@@ -685,13 +685,9 @@ local function Paint(badge, count, style)
 		edge:SetVertexColor(1, 1, 1, 0.14)
 		edge:Show()
 	elseif style == "solid" then
-		-- A gentle top-to-bottom shade; plain vertex colour where gradients aren't available.
+		-- A gentle top-to-bottom shade.
 		local top, bottom = tint, Shade(tint, 0.82)
-		local ok = CreateColor and pcall(fill.SetGradient, fill, "VERTICAL",
-			CreateColor(bottom.r, bottom.g, bottom.b, 1), CreateColor(top.r, top.g, top.b, 1))
-		if not ok then
-			fill:SetVertexColor(tint.r, tint.g, tint.b, 1)
-		end
+		Q.Paint.Gradient(fill, "VERTICAL", bottom.r, bottom.g, bottom.b, 1, top.r, top.g, top.b, 1)
 		iconColor, textColor = INK, INK
 	elseif style == "rim" then
 		fill:SetVertexColor(0.078, 0.063, 0.051, 0.9)

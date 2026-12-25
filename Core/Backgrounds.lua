@@ -89,6 +89,7 @@ end
 Q.BACKGROUNDS = {
 	{ key = "lamplight", name = "Adventurer", theme = "adventurer", top = RGB(26, 19, 12), bottom = RGB(11, 9, 7), layers = { Light("ThemeLightA") } },
 	{ key = "plains", name = "Thunder Bluff", theme = "thunder", top = RGB(18, 18, 20), bottom = RGB(9, 9, 11), layers = { Light("ThemeLightT") } },
+	{ key = "grove", name = "Darnassus", theme = "darnassus", top = RGB(18, 18, 20), bottom = RGB(9, 9, 11), layers = { Light("ThemeLightD") } },
 	-- Warm
 	{ key = "plain", name = "Plain dark" },
 	{ key = "embers", name = "Embers", top = WARM.top, bottom = WARM.bottom, shade = 0.1, view = 240, layers = {
@@ -181,6 +182,7 @@ Q.BACKGROUNDS = {
 Q.BACKGROUND_SETS = {
 	{ name = "Adventurer", first = "lamplight", theme = "adventurer" },
 	{ name = "Thunder Bluff", first = "plains", theme = "thunder" },
+	{ name = "Darnassus", first = "grove", theme = "darnassus" },
 	{ name = "Warm", first = "plain" },
 	{ name = "Night sky", first = "stardust" },
 }

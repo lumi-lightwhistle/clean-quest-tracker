@@ -247,6 +247,7 @@ end }
 groups = I.Group(I.Collect())
 check("L15a client collation uses displayed headings and keeps current first", groups[1].name == here
 	and groups[2].name == westfall and groups[3].label == "Guerrier" and groups[4].name == Q.OTHER_ZONE)
+wipe(Q.Tracker._internal.sortKeys) -- a key the client gave once is kept
 env.C_Intl.GetSortKey = function(label) return label == "Guerrier" and "restricted" or "z" end
 groups = I.Group(I.Collect())
 check("L15b a secret sort key restores plain sorting", groups[2].label == "Guerrier")

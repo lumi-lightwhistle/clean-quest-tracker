@@ -59,7 +59,7 @@ def find_game(root):
 def stored(path):
     """A file's content as git stores it: text with LF."""
     data = path.read_bytes()
-    return data if path.suffix == ".tga" else data.replace(b"\r\n", b"\n")
+    return data if path.suffix in (".tga", ".blp") else data.replace(b"\r\n", b"\n")
 
 
 def same(one, other):
@@ -133,7 +133,7 @@ def sync(root, game, apply=None, everything=False, force=False):
     warnings = left_out(game)
     print("\n".join(warnings) + "\n" if warnings else "", end="")
     if todo:
-        restart = any(n in new or n.endswith((".tga", ".toc")) for n in todo)
+        restart = any(n in new or n.endswith((".tga", ".blp", ".toc")) for n in todo)
         print("Now: " + ("restart the game (a new file, a texture or the .toc)" if restart else "/reload"))
     return 0
 

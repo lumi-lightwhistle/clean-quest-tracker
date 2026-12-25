@@ -77,10 +77,7 @@ local function World(stage)
 	world:SetAllPoints()
 	world:SetColorTexture(1, 1, 1, 1)
 	local bottom, top = WORLD[1], WORLD[2]
-	if not (CreateColor and pcall(world.SetGradient, world, "VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1),
-		CreateColor(top[1], top[2], top[3], 1))) then
-		world:SetColorTexture(bottom[1], bottom[2], bottom[3], 1)
-	end
+	Q.Paint.Gradient(world, "VERTICAL", bottom[1], bottom[2], bottom[3], 1, top[1], top[2], top[3], 1)
 end
 
 -- The colour of a quest's title by its difficulty (Enum.RelativeContentDifficulty, 0 to 4): the theme's own, the game's,
@@ -473,11 +470,11 @@ function Sample:Rows(drawn)
 	local ys, y = {}, head[2]
 	local open, first -- the zone above shows its quests; this quest is the first under it
 	local zones = 0
-	local start -- where the quest being laid out starts
+	local start, before -- where the quest being laid out starts, and the one before it
 	local function EndQuest()
 		if start then
 			y = math.max(y, start + sizes.least)
-			start = nil
+			start, before = nil, start
 		end
 	end
 	for index, part in ipairs(self.lines) do
@@ -488,7 +485,7 @@ function Sample:Rows(drawn)
 			EndQuest()
 			zones = zones + 1
 			if zones > 1 then
-				y = y + (theme and not open and 0 or gaps.zone)
+				y = y + (not theme and gaps.zone or open and gaps.after or 0)
 			end
 			local tall = theme and math.max(height, gaps.band) or height + 7
 			ys[index] = y + (theme and (tall - height) / 2 or 0)
@@ -497,6 +494,9 @@ function Sample:Rows(drawn)
 		elseif part.kind == "quest" then
 			EndQuest()
 			y = y + (theme and first and gaps.zone or gaps.quest)
+			if theme and before and not first then
+				y = math.max(y, before + gaps.apart)
+			end
 			start, first = y, false
 			ys[index] = y
 			y = y + height
@@ -647,6 +647,13 @@ function Sample:DrawEffect()
 		end
 		stage = F.NewStage(self.field, self.frame, self.frame:GetFrameLevel() + OVER_WORDS)
 		self.stage, self.share = stage, 0
+		function stage.Words(add)
+			for _, part in ipairs(self.lines) do
+				if part.text then
+					add(part.text)
+				end
+			end
+		end
 		self.effectClock = self:Clock(function(elapsed)
 			self:StepEffect(elapsed)
 		end)
@@ -1347,7 +1354,7 @@ local function PictureLine(body, spec, picture, width, gap)
 end
 
 -- A tab's fine tuning is all on one line, FINE down it. Each setting there is a name, and `room` further on a slider or a few words to
--- choose from, `width` in all. line:Place(x) shows it there, or `down` the tab, and with nothing hides it. While it waits for another
+-- choose from, `width` in all. line:Place(x) shows it there, and with nothing hides it. While it waits for another
 -- setting (`enabledBy` and `needs` in OptionsPages.lua) it is dimmed and says so under the mouse; waiting for one on another page, it
 -- has the link there instead. The slider of a setting that is kept in two places has a `kFn` that says which.
 local FINE, FINE_HEIGHT, VALUE = 168, 25, 46
@@ -1436,12 +1443,12 @@ local function Line(body, spec, room, width)
 		line:SetAlpha(alpha)
 	end, 0.01)
 	local link
-	function line:Place(x, down)
+	function line:Place(x)
 		line:SetShown(x ~= nil)
 		if not x then
 			return
 		end
-		At(line, body, x, down or FINE)
+		At(line, body, x, FINE)
 		refresh()
 		local words, key = D.WaitsFor(spec)
 		local away = words and where[key] == nil and key ~= "theme"
@@ -1509,7 +1516,8 @@ end
 -- Themes: on or off, each one as the player has made it, and what they changed in the look that is on
 ------------------------------------------------------------------------------------------------------------------------
 local THEME_WIDTH, THEME_GAP = 148, 14
-local CHIP, CHIP_STEP, CHIP_LINES = 26, 34, 4 -- a chip's height, from one line of them to the next, and how many lines there is room for
+local CHIP, CHIP_STEP, CHIP_LINES = 26, 29, 2 -- a chip's height, from one line of them to the next, and how many lines there is room for
+local CHANGED = 146 -- how far down the tab the first line is, under the themes' names
 
 local cards = {} -- the small trackers in the pictures
 
@@ -1612,19 +1620,15 @@ local function MakeTheme(group, names)
 	body.switch = MakeSwitch(body)
 	Fill(body, IN + 168, PICTURES, 1, HEIGHT + GAP, C.white, 0.09)
 	local themes, picture = Tiles(body, spec.k, #spec.options - 1), SmallTrackers(Q.Resolve)
-	local left = IN + 188
+	local left, at = IN + 188, 0
 	for _, option in ipairs(spec.options) do
 		if option[1] ~= "original" then -- that one is the switch turned off
-			Tile(themes, option, left, PICTURES, THEME_WIDTH, HEIGHT, 13, 9, picture)
-			left = left + THEME_WIDTH + THEME_GAP
+			Tile(themes, option, left + at * (THEME_WIDTH + THEME_GAP), PICTURES, THEME_WIDTH, HEIGHT, 13, 9, picture)
+			at = at + 1
 		end
 	end
 	body.tiles = themes
-	left = left + 22
-	Fill(body, left - 20, PICTURES, 1, HEIGHT + GAP, C.white, 0.09)
-	local title, note = Words(body, 14, left, PICTURES + 2, INK), Words(body, 13, left, PICTURES + 26, SOFT)
-	note:SetWidth(W - IN - left)
-	note:SetSpacing(3)
+	local title, note = Words(body, 14, IN, CHANGED + 6, INK), Words(body, 13, left, CHANGED + 7, SOFT)
 	local chips = {}
 
 	-- Puts the chips in lines and returns how many lines it took. Each entry is what chip:Set takes.
@@ -1637,7 +1641,7 @@ local function MakeTheme(group, names)
 			if x > left and x + width > W - IN then
 				x, line = left, line + 1
 			end
-			At(chip, body, x, PICTURES + 28 + (line - 1) * CHIP_STEP)
+			At(chip, body, x, CHANGED + (line - 1) * CHIP_STEP)
 			chip:Show()
 			x = x + width + 8
 		end
@@ -1651,7 +1655,7 @@ local function MakeTheme(group, names)
 		body.switch:Refresh()
 		themes:Refresh()
 		local list = ChangedThings()
-		title:SetText(#list > 0 and "You changed" or Themed() and ThemeName() .. ", as it comes" or "Two themes")
+		title:SetText(#list > 0 and "You changed" or Themed() and ThemeName() .. ", as it comes" or "Themes are off")
 		note:SetText(Themed() and "Change anything you like in the tabs above. Each theme keeps its own changes."
 			or "Click one to turn themes on with it.")
 		note:SetShown(#list == 0)
@@ -1685,12 +1689,11 @@ local function MakeMaps(group)
 	PictureLine(body, spec, SmallTrackers(function(choice)
 		return Q.Resolve(Q.ThemeKey(), { titlePicture = choice })
 	end), THEME_WIDTH, THEME_GAP)
-	local left = IN + #spec.options * (THEME_WIDTH + THEME_GAP) + 22
-	Fill(body, left - 20, PICTURES, 1, HEIGHT + GAP, C.white, 0.09)
-	Words(body, 14, left, PICTURES + 2, INK):SetText("The zone's map")
-	Lines(body, group, { { 100, 236 }, { 100, 236 } })
+	local left, step = IN + 130, 316
+	FineNote(body, IN, 14, INK):SetText("The zone's map")
+	Lines(body, group, { { 90, 286 }, { 104, 296 } })
 	local link = D.Link(body)
-	link:SetPoint("TOPLEFT", left, -PICTURES - 32)
+	link:SetPoint("LEFT", body, "TOPLEFT", left, -FINE - 12.5)
 	body.instead = link
 	function body:Refresh()
 		body:Pictures()
@@ -1700,7 +1703,7 @@ local function MakeMaps(group)
 			link:Set(words, key, W - IN - left)
 		end
 		for index, line in ipairs(body.lines) do
-			line:Place(not words and left or nil, PICTURES - 4 + index * 34)
+			line:Place(not words and left + (index - 1) * step or nil)
 		end
 	end
 	return body
@@ -1924,8 +1927,10 @@ local PIECES = {
 	undiscovered = { 110, 30, 200 }, windmill = { 113, 160, 200 }, kite = { 165, 60, 148 }, kodo = { 130, 290, 183 },
 	grass = { 140, 294, 172 }, pipe = { 120, 105, 190 }, thunder = { 10, 30, 180 },
 	coin = { 0, 24, 92 }, ink = { 0, 26, 184 }, written = { 0, 26, 184 }, pin = { 180, 26, 120 }, wolf = { 180, 26, 112 },
-	lightning = { 0, 10, 110 }, drum = { 0, 26, 184 }, feather = { 115, 14, 125 }, sun = { 0, 28, 80 }, ping = { 0, 26, 92 },
+	lightning = { 0, 10, 110 }, feather = { 115, 14, 125 }, sun = { 0, 28, 80 }, ping = { 0, 26, 92 },
 	level = { 0, 26, 184 }, seal = { 100, 22, 130 },
+	wisp = { 126, 166, 144 }, pond = { 61, 257, 252 }, butterflies = { 185, 15, 110 }, boughs = { 120, 6, 190 }, nightsaber = { 128, 284, 182 },
+	wispfall = { 0, 26, 110 }, star = { 0, 4, 150 }, lily = { 0, 26, 92 }, stag = { 56, 0, 172 }, portal = { 0, 26, 110 },
 }
 local NO_PIECE = { effect = { 151, 26, 161 }, focusEffect = { 0, 26, 184 } }
 local LIST_X, LIST_Y = 5, 32 -- where the list of that tracker starts, from its own top left
@@ -2065,7 +2070,7 @@ end
 -- The kinds of quest icon: each in progress, ready to hand in, and focused.
 local ICON_STATES = { {}, { complete = true }, { focused = true } }
 local function IconPicture(tile, choice, width)
-	local step = math.min(46, width * 0.29) -- closer where there are more kinds, so that a sun keeps clear of the edge
+	local step = math.min(46, width * 0.31) -- closer where there are more kinds, so that a focused one keeps clear of the edge
 	Solid(tile.face, "BACKGROUND", { 0.03, 0.045, 0.085 }):SetAllPoints()
 	for spot, state in ipairs(ICON_STATES) do
 		local slot = CreateFrame("Frame", nil, tile.face)
@@ -2389,10 +2394,8 @@ local function MakeColours()
 	for index = 1, 6 do
 		local from, to, piece = HUES[index], HUES[index + 1], Solid(any, "ARTWORK", HUES[index], 1, 1)
 		At(piece, any, (index - 1) * SWATCH / 6, 0, SWATCH / 6, SWATCH)
-		if CreateColor then
-			piece:SetColorTexture(1, 1, 1, 1)
-			pcall(piece.SetGradient, piece, "HORIZONTAL", CreateColor(from[1], from[2], from[3], 1), CreateColor(to[1], to[2], to[3], 1))
-		end
+		piece:SetColorTexture(1, 1, 1, 1)
+		Q.Paint.Gradient(piece, "HORIZONTAL", from[1], from[2], from[3], 1, to[1], to[2], to[3], 1)
 	end
 	any:SetScript("OnEnter", function()
 		any.hot:Go(1)

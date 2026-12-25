@@ -103,7 +103,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
       Automatic with the quest log. Fold a zone and switch the zone language under General. Check a city, a dungeon,
-      a class heading, the current-zone pin, the zone menu, a partial tracking message and both themes' pictures.
+      a class heading, the current-zone pin, the zone menu, a partial tracking message and the themes' pictures.
       Search a displayed zone with Search zone names too on. Check accented letters, Cyrillic and East Asian text
       in the heading, edit box and highlight. Titles and objectives should keep the client language. Verify
       the saved choice after a reload and with another client language. Return to Automatic and check the folds.
@@ -147,13 +147,16 @@ Walk the lines that match the change. Note in the PR which ones you did.
       that the map stays unchanged. Leave tracker icons off, show map objectives and `/reload`. The tracker should
       still use the plain quest indent and the map should still show objectives. Turn tracker icons back on
       before testing the styles.
-- [ ] **Quest icon styles:** try each picture under Icons (Look page) with themes off and in both themes on in-progress, finished,
-      focused and untracked quests. Sun clean and Sun glyph only are there with Thunder Bluff only, which starts with the second: mint
-      dots, with a blue-green ring or without, and a sage sun with that ring on the quest you focus. The whole sun is inside the light on
+- [ ] **Quest icon styles:** try each picture under Icons (Look page) with themes off and in each theme on in-progress, finished,
+      focused and untracked quests. Compass is there with Adventurer only, Horns with Thunder Bluff only, Moon and wisp and Full moon with Darnassus only,
+      and each theme starts with its own (Darnassus with the Full moon): Clean's gold dots and "?" with the points, the horns, the wisp or the moon's
+      light coming out round them on the quest you focus. All of it is inside the light on
       its quest and inside the outline under the mouse (Hovering a quest: Card), also for a quest focused with the mouse on it and for the
-      last on the list, and the glow round it isn't cut off at the left. No quest moves as you go from Clean to a sun and back, but at icon
-      sizes over 24. Their dots and "?" stay as big when you focus a quest,
-      and under the mouse they get a soft light from behind (every other icon the game's bright ring). Clean's focused centre is sage there too, and soft gold elsewhere. Blizzard's is the game's own icon; Clean and Glyph only use our own ring, dots
+      last on the list, and the glow round it isn't cut off at the left. With two finished quests of one line, one under the other, one of them
+      focused and the mouse on the other: the icons don't touch, and the outline has all of its own icon in it, none of the other, and the
+      title in its middle, at Comfortable, Compact and icon size 40. Focusing a quest moves none. Their dots and "?" stay as big when you focus a quest,
+      under the mouse they get a soft light from behind (every other icon the game's bright ring), and pressed what is round the dots
+      sinks a little. Clean's focused centre is sage in Thunder Bluff, and soft gold elsewhere. Blizzard's is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the
       same art in blue (a focused one keeps the lit look, all in blue, glow included, with no dot; Blizzard's own shows again once
       the quest is tracked). Switch Blizzard's, Clean,
@@ -170,7 +173,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       one line in the chat, once, that says so.
 - [ ] **Themes** (Look page). With your own colours, border and icon style set, choose each theme and then Your plain tracker:
       it is exactly as before, with nothing of the theme left (title picture, bands on the zones, Quests title, zone counts, arrow, minimise
-      button, header icons, scrollbar, search box, unlock strip). In Adventurer and in Thunder Bluff, look at a background and a border on and
+      button, header icons, scrollbar, search box, unlock strip). In each theme, look at a background and a border on and
       off in every pairing, minimised, unlocked, searching, scrolled, with segmented bars, a folded zone, sections off, and the
       smallest and largest width: the title picture follows the border's corners, its line and the ones under the zones are thin and
       even at any UI scale, the bands move with their zones as one folds, and the title's words are in the middle. Change colours,
@@ -188,7 +191,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
       fills in within a second. Fold and unfold zones, scroll, search, minimise, change the width and the text size: the maps go with their headings, and nothing
       jumps or stutters. With no background, no border and neither. Drag both sliders (Title & maps): both trackers follow the
       hand; at 0% there is no map. Choose each title picture, and None. Each theme keeps its own, also after /reload. Closed
-      headings are as tall as open ones. Folding a zone, the map behind its quests fades out with them. With Group quests by zone off
+      headings are as tall as open ones. The theme's line lies where each open zone's quests end, also with no border or background; every
+      heading has a faint line at its foot with a dark one under it, each as strong as the next at any UI scale. The line over the next heading
+      goes with the quests as a zone folds, and slides down from the heading as one opens. Folding a zone, the map behind its quests fades out with them. With Group quests by zone off
       there are no maps, and Title & maps has a link to that switch in place of the sliders. Pointing at a closed zone's heading lights up its map, and leaving it puts it back. In combat nothing errors.
 - [ ] **Effects** (Effects on the Look page, a theme on). Point at each one in Background: the page's tracker moves, and goes back to the saved one as you
       leave. Keep each in turn and look at the tracker itself, with a long list, one quest, all zones folded, the smallest and largest
@@ -196,6 +201,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       and sways in a dungeon. Undiscovered, Spyglass and Gryphon follow you into another zone. Place: In front (Prairie grass, Peace pipe) is plainly in front, the words still read, and
       quests can still be clicked. Strength follows the hand. Get into a fight: it fades out, and comes back after. Animation speed None: it stands
       still. Frame rate with each, against None.
+      Darnassus: the Wisp and the Violet boughs are the game's own files, so they show at all. The Wisp keeps off the words but in its
+      sprint, leaves and comes back without a blink at the edge, and settles again after a zone folds or the list gets longer.
 - [ ] **Focusing a quest** (Quest focus there). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
       plays once, where the quest is, and the icon, title and words are as they were after it. Focus another while it plays, scroll, fold the zone,
       minimise. Nothing plays after /reload, a loading screen, in combat, or with Animation speed None. On the page, click quests on its tracker.

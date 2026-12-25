@@ -1,7 +1,7 @@
 -- Clean Quest Tracker: what a theme draws besides colours and the border: the picture in the title bar and the line under it, a
--- band behind each zone heading, the ground under an open zone's quests and the light on the quest your arrow points to. The
--- plain tracker has none of it, and nothing here is made until a theme is turned on. The zone's map on a heading and behind its quests
--- is FrameMap.lua's; how strong it is, is decided here.
+-- band behind each zone heading, the ground under an open zone's quests, the line where they end and the light on the quest your arrow
+-- points to. The plain tracker has none of it, and nothing here is made until a theme is turned on. The zone's map on a heading and
+-- behind its quests is FrameMap.lua's; how strong it is, is decided here.
 --
 -- The title pictures are the game's own files, cropped and tinted here. What lies over them, the lines and the light are ours
 -- (Media\Theme*, tools/theme_art.py). A theme's values are in Core/Themes.lua, under the same keys.
@@ -15,7 +15,8 @@
 
 local _, Q = ...
 local F = Q.Frame
-local Place = F.Place
+local Paint = Q.Paint
+local Place = Paint.Place
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -25,11 +26,13 @@ local function RGB(hex)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The two themes. picture: the game's files side by side, each `size` pixels wide and high. The crop is `wide` pixels round `middle`
--- in the usual tracker (USUAL units) and ends at `foot`; a wider tracker shows more of the sides, as far as `from` and `to`.
+-- The themes. picture: the game's files side by side, each `size` pixels wide and high. The crop is `wide` pixels round `middle`
+-- in the usual tracker (USUAL units) and ends at `foot`; a wider tracker shows more of the sides, as far as `from` and `to`. tint: its
+-- colour, or `tints`: which colour it has at which of its pixels across, from the left, each running into the next.
 -- shade, lines, light: which piece of our own art. ink: the dark of the bands and of a panel with no background.
 ------------------------------------------------------------------------------------------------------------------------
 local USUAL = 315.2 -- the inside of a tracker 306 wide, which the art was drawn for
+local VIOLET, WELL = RGB("a884f8"), RGB("6ff0ea")
 local ART = {
 	-- The Eastern Kingdoms on the loading screen's old map, between the two characters who stand on it.
 	adventurer = {
@@ -43,6 +46,13 @@ local ART = {
 			middle = 836, foot = 428.8, grey = 0.1, tint = { 0.56, 0.84, 0.94 } },
 		shade = 1, line = 3, light = "ThemeLightT", ink = RGB("0c0c0e"), dark = RGB("050506"), follow = 0.11,
 	},
+	-- A temple of Elune by night, from one of the game's loading screens: violet, and its two fires a moonwell's turquoise.
+	darnassus = {
+		picture = { files = { 1472862 }, size = { 2048, 1024 }, from = 0, to = 2048, wide = 1500,
+			middle = 1150, foot = 690, grey = 0.92, tints = { { 0, VIOLET }, { 700, VIOLET }, { 805, WELL }, { 880, WELL }, { 985, VIOLET },
+				{ 1270, VIOLET }, { 1360, WELL }, { 1480, WELL }, { 1600, VIOLET }, { 2048, VIOLET } } },
+		shade = 2, line = 6, light = "ThemeLightD", ink = RGB("0c0b0f"), dark = RGB("060508"), follow = 0.11,
+	},
 }
 -- The zone's map (FrameMap.lua) by how strong the player has it, 0 to 1 (headMap). Up to `usual` of a heading's it only gets stronger; from
 -- there on it goes over to the map as it is: all of its colours, and closed zones nearly as strong as open ones. Each: { up to `usual`, at 1 }.
@@ -50,18 +60,24 @@ local HEAD_MAP = { usual = 0.6, open = { 0.8, 1 }, closed = { 0.46, 0.9 }, greyH
 	tint = RGB("efeae2") } -- of every zone but the one you're in
 local QUEST_MAP = { grey = 0.25, light = 0.44 } -- behind the quests (questMap): only stronger
 local COUNT_SHADE = { width = 62, here = 0.6, usual = 0.52 } -- on a map, under the heading's count
-local LOOSE_INK = RGB("0c0c0e") -- under the headings with nothing round the list, in both
+local LOOSE_INK = RGB("0c0c0e") -- under the headings with nothing round the list, in every theme
 
--- Our lines, in ThemeLines: strips of 32 px in 256, each 8 units high with the line in the middle.
-local LINE = { title = 0, open = 1, folded = 2, height = 8, share = 32 / 256 }
-local FOLDED_ALPHA = 0.8
+-- Our lines, in ThemeLines: strips of 32 px in 512, each 8 units high with the line in the middle. In the theme's own colour where the
+-- quests of a zone end, and a faint one at the foot of every heading.
+-- Those two take only the middle of their strip, stretched over whole rows of pixels: headings lie anywhere between two rows, where a
+-- strip would come out thin under one zone and thick under the next. thick: how much of a unit they are.
+local LINE = { title = 0, ends = 1, foot = 2, height = 8, share = 32 / 512, thick = { ends = 0.9, foot = 0.56 } }
+local LEAST = 0.62 -- how bright the strongest part of a colour is at least: a dark one of the player's own would hide the lines
+local SHADES = 4 -- how many title shades ThemeShade has room for, one under the other
+local FOOT_ALPHA = 0.8
+local END_HAIR = 0.45 -- how dark the hairline under the line where a zone ends gets
 
 local TITLE_FOOT = 24.4 -- where the picture ends, below the frame's top; its line lies just under that
 local TITLE_LINE = TITLE_FOOT + 0.56
 local LIGHT = { height = 480, alpha = 0.245 } -- the light under the title: its picture's height, and its brightest
 local LIGHT_LOOSE = 0.8 -- under one zone's quests with no background, this much of it
 local BAND, HAIR, SIDE = 0.45, 0.8, 0.12 -- how dark a band, the hairline at its foot and the sides of an open zone get
-local SIDE_WIDTH, HAIR_HEIGHT = 22, 0.56
+local SIDE_WIDTH = 22
 local STRIP, BED = 0.86, 0.95 -- with nothing round the list: how solid the ground is under headings, and under quests
 local EDGE = 0.2 -- the bands stop this much short of the border, which has a soft inside
 local FOOT = 8 -- how far the frame goes past the last row
@@ -121,15 +137,18 @@ end
 
 -- One of the lines, in its own colours or, once the player has changed the zones' colour, in theirs.
 local function DrawLine(texture, art, kind, color, alpha)
-	local top = (art.line + LINE[kind]) * LINE.share
-	texture:SetTexCoord(0, 1, top, top + LINE.share)
-	texture:SetDesaturated(color ~= nil)
-	if color then
-		texture:SetVertexColor(color.r, color.g, color.b)
-	else
-		texture:SetVertexColor(1, 1, 1)
+	local top, share = (art.line + LINE[kind]) * LINE.share, LINE.share
+	if LINE.thick[kind] then
+		top, share = top + share * 15.5 / 32, share / 32
 	end
-	texture:SetAlpha(alpha)
+	Paint.Crop(texture, 0, 1, top, top + share)
+	Paint.Grey(texture, color ~= nil)
+	if color then
+		Paint.Tint(texture, color.r, color.g, color.b)
+	else
+		Paint.Tint(texture, 1, 1, 1)
+	end
+	Paint.Alpha(texture, alpha)
 end
 
 -- `height` units, or as near to it as an odd number of screen pixels is: a line in the middle of that fills a row of them.
@@ -138,7 +157,7 @@ local function LineHeight(texture)
 	return (2 * math.floor(LINE.height * perUnit / 2) + 1) / perUnit
 end
 
--- Thin lines are placed to the pixel, or each would be sharp or soft by where it happens to fall.
+-- The line under the title is placed to the pixel, or it would be sharp or soft by where it happens to fall.
 local function Crisp(texture)
 	if texture.SetSnapToPixelGrid then
 		texture:SetSnapToPixelGrid(true)
@@ -146,23 +165,41 @@ local function Crisp(texture)
 	end
 end
 
+-- From one side of a frame to the other, `up` over its foot. Returns how solid to draw it: a line of one and a half pixels takes two rows,
+-- each that much fainter.
+local function PlaceLine(line, frame, kind, up, pixel)
+	local thick = LINE.thick[kind] / pixel
+	local rows = math.max(1, math.floor(thick + 0.5))
+	if line.up ~= up or line.pixel ~= pixel then
+		line.up, line.pixel = up, pixel
+		line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, up)
+		line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, up)
+		line:SetHeight(rows * pixel)
+	end
+	return math.min(1, thick / rows)
+end
+
+-- The player's own colour for the zones, light enough for a line. nil: the theme's.
 local function ZoneTint()
-	return Q.IsFollowing("zoneLine") and Q.Color("zoneLine") or nil
+	local color = Q.IsFollowing("zoneLine") and Q.Color("zoneLine") or nil
+	local most = color and math.max(color.r, color.g, color.b)
+	if not most or most >= LEAST then
+		return color
+	elseif most == 0 then
+		return { r = LEAST, g = LEAST, b = LEAST } -- black has no colour to keep
+	end
+	local up = LEAST / most
+	return { r = color.r * up, g = color.g * up, b = color.b * up }
 end
 
 -- One dark colour, fading out from `from` to `to` (its opacity at either end).
 local function Fade(texture, orientation, color, from, to)
-	texture:SetColorTexture(1, 1, 1, 1)
-	local ok = CreateColor and pcall(texture.SetGradient, texture, orientation, CreateColor(color[1], color[2], color[3], from),
-		CreateColor(color[1], color[2], color[3], to))
-	if not ok then
-		texture:SetColorTexture(color[1], color[2], color[3], (from + to) / 2)
-	end
+	Paint.Shade(texture, orientation, color[1], color[2], color[3], from, color[1], color[2], color[3], to)
 end
 
 -- A soft-edged piece of ground: nine pieces of one picture that hang from the frame's sides.
 local function Soft(owner)
-	local ground = { pieces = {} }
+	local ground = { pieces = {}, laid = {} }
 	local cut = SOFT.corner
 	local across = { { "LEFT", 0, cut / SOFT.width }, { nil, cut / SOFT.width, 1 - cut / SOFT.width }, { "RIGHT", 1 - cut / SOFT.width, 1 } }
 	-- The picture is lower than two corners, so they meet in its middle.
@@ -176,6 +213,9 @@ local function Soft(owner)
 	end
 	-- `height`: the least it is tall. Its corners shrink to fit that.
 	function ground:Paint(color, alpha, height)
+		if not Paint.Changed(self.laid, color[1], color[2], color[3], alpha, height) then
+			return
+		end
 		local tall = math.min(SOFT.height / 2, height / 2)
 		for _, piece in ipairs(self.pieces) do
 			local texture = piece.texture
@@ -200,7 +240,7 @@ local function Soft(owner)
 	end
 	function ground:SetShown(shown)
 		for _, piece in ipairs(self.pieces) do
-			piece.texture:SetShown(shown)
+			Paint.Shown(piece.texture, shown)
 		end
 	end
 	return ground
@@ -214,7 +254,7 @@ Title.__index = Title
 
 -- `owner` carries it; its line is drawn over everything else of the owner's background.
 function F.NewThemeTitle(owner)
-	local title = setmetatable({ owner = owner, pieces = {}, masks = {}, dim = 0 }, Title)
+	local title = setmetatable({ owner = owner, pieces = {}, masks = {}, laid = {}, dim = 0 }, Title)
 	title.line = owner:CreateTexture(nil, "BORDER")
 	title.line:SetTexture(MEDIA .. "ThemeLines")
 	Crisp(title.line)
@@ -235,9 +275,8 @@ end
 function Title:Corner(index, x, y, radius)
 	local mask = self.masks[index] or Mask(self.owner, CIRCLE)
 	self.masks[index] = mask
-	mask:ClearAllPoints()
-	mask:SetPoint("CENTER", self.owner, "TOPLEFT", x, -y)
-	mask:SetSize(2 * radius, 2 * radius)
+	Paint.Center(mask, x, y, self.owner)
+	Paint.Size(mask, 2 * radius, 2 * radius)
 	return mask
 end
 
@@ -248,6 +287,17 @@ function Title:Place(art, look, x, y, width, more, folded, line)
 	self:Layout(art, x - reach, y - edge, width + 2 * reach, TITLE_FOOT + edge + (more or 0), radius, folded, line or 1, loose)
 end
 
+-- The colour at pixel `x` of a picture, between the tint at `index` and the next.
+local function Between(tints, index, x)
+	local one, other = tints[index], tints[index + 1]
+	local from, to = one[2], other[2]
+	if from == to then
+		return from
+	end
+	local share = (x - one[1]) / (other[1] - one[1])
+	return { from[1] + (to[1] - from[1]) * share, from[2] + (to[2] - from[2]) * share, from[3] + (to[3] - from[3]) * share }
+end
+
 -- Lays it over `width` by `height` units from (x, y), counted from the owner's top-left corner. radius: its upper corners', and
 -- with `folded` (nothing under it) the lower ones' too. line: how much of the line under it shows. `loose`: soft ends in the place
 -- of corners.
@@ -256,6 +306,9 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 	local from = ART[pick] or art -- whose picture and shade
 	local picture = from.picture
 	if width <= 0 or height <= 0 then
+		return
+	end
+	if not Paint.Changed(self.laid, art, pick, x, y, width, height, radius, folded, line, loose, Q.Tracker.PixelsPerUnit(owner)) then
 		return
 	end
 	-- What of the game's picture shows: always the same height for the same bar, more of its sides on a wider tracker.
@@ -296,34 +349,44 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 		Place(piece, x + from, y + cut[2], to - from, cut[4], owner)
 		return piece
 	end
+	local tints = picture.tints
 	for _, cut in ipairs(cuts) do
 		for index, file in ipairs(picture.files) do
-			-- The stretch of this piece that this file covers.
-			local from = math.max(cut[1], ((index - 1) * across - left) / scale)
-			local to = math.min(cut[1] + cut[3], (index * across - left) / scale)
-			if to - from > 0.01 and cut[4] > 0.01 then
-				local piece = Lay(cut, from, to, -4)
-				piece:SetTexture(file)
-				piece:SetTexCoord((left + from * scale) / across - index + 1, (left + to * scale) / across - index + 1,
-					(top + cut[2] * scale) / down, (top + (cut[2] + cut[4]) * scale) / down)
-				piece:SetDesaturation(picture.grey)
-				piece.tint = picture.tint
+			for stretch = 1, tints and #tints - 1 or 1 do
+				-- What of this piece this file covers, and of that the stretch between two of its tints.
+				local first, last = (index - 1) * across, index * across
+				if tints then
+					first, last = math.max(first, tints[stretch][1]), math.min(last, tints[stretch + 1][1])
+				end
+				local from, to = math.max(cut[1], (first - left) / scale), math.min(cut[1] + cut[3], (last - left) / scale)
+				if to - from > 0.01 and cut[4] > 0.01 then
+					local piece = Lay(cut, from, to, -4)
+					piece:SetTexture(file)
+					piece:SetTexCoord((left + from * scale) / across - index + 1, (left + to * scale) / across - index + 1,
+						(top + cut[2] * scale) / down, (top + (cut[2] + cut[4]) * scale) / down)
+					piece:SetDesaturation(picture.grey)
+					if tints then
+						piece.tint, piece.goes = Between(tints, stretch, left + from * scale), Between(tints, stretch, left + to * scale)
+					else
+						piece.tint, piece.goes = picture.tint, nil
+					end
+				end
 			end
 		end
 		if cut[3] > 0.01 and cut[4] > 0.01 then
 			local piece = Lay(cut, cut[1], cut[1] + cut[3], -3)
-			local inset = 0.5 / 128 -- half a pixel, so the other theme's half never blends in
-			local first = from.shade / 2 + inset
-			local tall = 0.5 - 2 * inset
+			local inset = 0.5 / 64 / SHADES -- half a pixel, so the next theme's never blends in
+			local first = from.shade / SHADES + inset
+			local tall = 1 / SHADES - 2 * inset
 			piece:SetTexture(MEDIA .. "ThemeShade")
 			piece:SetTexCoord(cut[1] / width, (cut[1] + cut[3]) / width, first + cut[2] / height * tall,
 				first + (cut[2] + cut[4]) / height * tall)
 			piece:SetDesaturation(0)
-			piece.tint = WHITE
+			piece.tint, piece.goes = WHITE, nil
 		end
 	end
 	for index = used + 1, #self.pieces do
-		self.pieces[index]:Hide()
+		Paint.Hide(self.pieces[index])
 	end
 	self.used = used
 	self:Dim(self.dim)
@@ -348,19 +411,22 @@ end
 -- How far the picture steps back for the search box: 0 not at all, 1 all the way.
 function Title:Dim(share)
 	self.dim = share
+	local r, g, b = 1 + (SEARCHING[1] - 1) * share, 1 + (SEARCHING[2] - 1) * share, 1 + (SEARCHING[3] - 1) * share
 	for index = 1, self.used or 0 do
 		local piece = self.pieces[index]
-		local tint = piece.tint
-		piece:SetVertexColor(tint[1] * (1 + (SEARCHING[1] - 1) * share), tint[2] * (1 + (SEARCHING[2] - 1) * share),
-			tint[3] * (1 + (SEARCHING[3] - 1) * share))
+		local tint, goes = piece.tint, piece.goes
+		if goes then -- from one colour to another
+			Paint.Gradient(piece, "HORIZONTAL", tint[1] * r, tint[2] * g, tint[3] * b, 1, goes[1] * r, goes[2] * g, goes[3] * b, 1)
+		else
+			piece:SetVertexColor(tint[1] * r, tint[2] * g, tint[3] * b)
+		end
 	end
 end
 
 function Title:Hide()
-	for _, piece in ipairs(self.pieces) do
-		piece:Hide()
-	end
+	Paint.HideAll(self.pieces)
 	self.line:Hide()
+	wipe(self.laid)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -423,10 +489,27 @@ function List:Take(list, index, make, zone, wanted)
 	return frame
 end
 
--- Hangs a frame between two rows: `above` and `below` are { region, its side, how much further down }.
-local function Hang(frame, above, below)
-	frame:SetPoint("TOP", above[1], above[2], 0, -(above[3] or 0))
-	frame:SetPoint("BOTTOM", below[1], below[2], 0, -(below[3] or 0))
+-- Hangs a frame between two rows: from `down` units below a side of the one to `further` below a side of the other.
+local function Hang(frame, above, side, down, below, foot, further)
+	frame.hung = frame.hung or {}
+	if Paint.Changed(frame.hung, above, side, down, below, foot, further) then
+		frame:SetPoint("TOP", above, side, 0, -down)
+		frame:SetPoint("BOTTOM", below, foot, 0, -further)
+	end
+end
+
+-- A frame that isn't needed goes off the rows it hung from, which are used again elsewhere.
+local function Spare(list, used)
+	for index = used + 1, #list do
+		local frame = list[index]
+		frame:Hide()
+		if frame.hung and frame.hung[1] then
+			wipe(frame.hung)
+			frame:ClearAllPoints()
+			frame:SetPoint("LEFT")
+			frame:SetPoint("RIGHT")
+		end
+	end
 end
 
 -- Ties a frame to the row it belongs to, so that it fades with it (Tracker/TrackerMotion.lua), or to none.
@@ -451,15 +534,14 @@ local function MakeBand(band, list)
 	band.hair = Flat(band, 0)
 	band.hair:SetPoint("BOTTOMLEFT")
 	band.hair:SetPoint("BOTTOMRIGHT")
-	band.hair:SetHeight(HAIR_HEIGHT)
 	band.line = Picture(band, 2, "ThemeLines")
-	band.line:SetPoint("LEFT", band, "BOTTOMLEFT", 0, 0.5)
-	band.line:SetPoint("RIGHT", band, "BOTTOMRIGHT", 0, 0.5)
-	Crisp(band.line)
-	Crisp(band.hair)
 	list:Round(band.ink)
 	list:Round(band.hair)
 	list:Round(band.line)
+end
+
+local function MakeRun(run)
+	run.soft = Soft(run)
 end
 
 -- The light under the title, on one zone's quests: how much of it depends on how tall that is.
@@ -485,10 +567,12 @@ local function MakeBed(bed, list)
 	end
 end
 
-function List:Ends(frame, region)
+-- room: how far it goes past `region` above and below, for one so thin that the mask's soft top and foot would take some of it.
+function List:Ends(frame, region, room)
 	if not frame.ends then
 		frame.ends = Mask(frame, MEDIA .. "ThemeEnds")
-		frame.ends:SetAllPoints(region)
+		frame.ends:SetPoint("TOPLEFT", region, 0, room or 0)
+		frame.ends:SetPoint("BOTTOMRIGHT", region, 0, -(room or 0))
 	end
 	return frame.ends
 end
@@ -509,13 +593,14 @@ end
 
 function List:DrawBand(band, art, zone, loose)
 	local ink, dark = art.ink, art.dark
-	band.ink:SetShown(not loose)
-	band.ink:SetColorTexture(ink[1], ink[2], ink[3], BAND)
-	band.hair:SetShown(not loose)
-	band.hair:SetColorTexture(dark[1], dark[2], dark[3], HAIR)
-	DrawLine(band.line, art, zone.open and "open" or "folded", ZoneTint(), zone.open and 1 or FOLDED_ALPHA)
-	band.line:SetHeight(LineHeight(band.line))
-	Cut(band.line, loose and self:Ends(band, band.line) or nil)
+	Paint.Shown(band.ink, not loose)
+	Paint.Flat(band.ink, ink[1], ink[2], ink[3], BAND)
+	Paint.Shown(band.hair, not loose)
+	Paint.Flat(band.hair, dark[1], dark[2], dark[3], HAIR)
+	local pixel = 1 / Q.Tracker.PixelsPerUnit(band) -- the hairline takes the last row of them, and the faint line the next
+	Paint.Size(band.hair, nil, pixel)
+	DrawLine(band.line, art, "foot", self.tint, FOOT_ALPHA * PlaceLine(band.line, band, "foot", pixel, pixel))
+	Cut(band.line, loose and self:Ends(band, band.line, LINE.height / 2) or nil)
 
 	band.zone, band.loose = zone, loose
 	-- Its count reads on any map. With nothing round the list the map ends before that.
@@ -527,7 +612,7 @@ function List:DrawBand(band, art, zone, loose)
 		band.shade:SetWidth(COUNT_SHADE.width)
 	end
 	if band.shade then
-		band.shade:SetShown(shaded)
+		Paint.Shown(band.shade, shaded)
 		Fade(band.shade, "HORIZONTAL", ink, 0, zone.here and COUNT_SHADE.here or COUNT_SHADE.usual)
 	end
 end
@@ -552,12 +637,42 @@ function List:HideMap(bed)
 	end
 end
 
--- heading: how tall the zone's heading over it is.
-function List:DrawBed(bed, art, zone, heading, loose, bare)
+-- The line where a zone's quests end, on the top edge of the heading that follows (nil: none does). It is part of their ground, so it
+-- fades with that as the zone folds, on a frame of its own: over the next heading's band.
+function List:DrawEnd(bed, art, followed, loose)
+	local line = bed.line
+	if followed and not line then
+		bed.over = CreateFrame("Frame", nil, bed)
+		bed.over:SetAllPoints()
+		line = self:Round(Picture(bed.over, 2, "ThemeLines"))
+		bed.line, bed.hair = line, self:Round(Flat(bed.over, 1))
+		bed.hair:SetPoint("TOPLEFT", line, "BOTTOMLEFT") -- as at a heading's foot, it lifts the line off a bright map
+		bed.hair:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT")
+	end
+	if not line then
+		return
+	end
+	Paint.Shown(line, followed)
+	Paint.Shown(bed.hair, followed)
+	if followed then
+		local pixel, dark = 1 / Q.Tracker.PixelsPerUnit(bed), art.dark
+		local up = loose and JOIN or 0 -- the ground goes on under the heading by that
+		local soft = loose and self:Ends(bed.over, line, LINE.height / 2) or nil
+		DrawLine(line, art, "ends", self.tint, PlaceLine(line, bed, "ends", up, pixel))
+		Paint.Size(bed.hair, nil, pixel)
+		Paint.Flat(bed.hair, dark[1], dark[2], dark[3], END_HAIR)
+		Cut(line, soft)
+		Cut(bed.hair, soft)
+	end
+end
+
+-- heading: how tall the zone's heading over it is. followed: another zone comes after it.
+function List:DrawBed(bed, art, zone, heading, followed, loose, bare)
 	bed.zone, bed.heading, bed.loose = zone, heading, loose
 	DrawQuestMap(bed, self.mapless == bed)
+	self:DrawEnd(bed, art, followed, loose)
 	for index, shade in ipairs(bed.sides) do
-		shade:SetShown(not loose)
+		Paint.Shown(shade, not loose)
 		Fade(shade, "HORIZONTAL", art.dark, index == 1 and SIDE or 0, index == 1 and 0 or SIDE)
 	end
 	if loose then
@@ -590,16 +705,15 @@ end
 -- down to, { region, side, how much further down }. `loose` and `bare` as F.ThemeStand has them.
 function List:Layout(art, zones, foot, loose, bare)
 	local bands, beds, runs = 0, 0, 0
-	local run -- the soft strip under headings that touch: the row it starts at, and the last one so far
+	self.tint = ZoneTint()
+	local from, to -- the soft strip under headings that touch: the row it starts at, and the last one so far
 	local function EndRun()
-		if run then
+		if from then
 			runs = runs + 1
-			local strip = self:Take(self.runs, runs, function(frame)
-				frame.soft = Soft(frame)
-			end)
+			local strip = self:Take(self.runs, runs, MakeRun)
 			strip.soft:Paint(LOOSE_INK, STRIP, SOFT.height)
-			Hang(strip, { run[1], "TOP", -2 }, { run[2], "BOTTOM", 2 })
-			run = nil
+			Hang(strip, from, "TOP", -2, to, "BOTTOM", 2)
+			from = nil
 		end
 	end
 	local all, open = {}, {} -- the zones whose heading and whose quests are here
@@ -613,20 +727,25 @@ function List:Layout(art, zones, foot, loose, bare)
 		if zone.row then
 			bands = bands + 1
 			local band = self:Take(self.bands, bands, MakeBand, zone.name, all)
-			Hang(band, { zone.row, "TOP" }, { zone.row, "BOTTOM" })
+			Hang(band, zone.row, "TOP", 0, zone.row, "BOTTOM", 0)
 			self:DrawBand(band, art, zone, loose)
 			heading = zone.row:GetHeight() -- the band's, which may only have its size a frame later
 			band.wants = zone.row
-			run = loose and { run and run[1] or zone.row, zone.row } or nil
+			from, to = loose and (from or zone.row) or nil, zone.row
 		end
 		if zone.open then
 			EndRun()
 			beds = beds + 1
 			local bed = self:Take(self.beds, beds, MakeBed, zone.name, open)
 			local join = loose and JOIN or 0
-			local above = zone.row and { zone.row, "BOTTOM", -join } or { zone.top, "TOP", -zone.gap }
-			Hang(bed, above, zones[index + 1] and { zones[index + 1].row, "TOP", join } or foot)
-			self:DrawBed(bed, art, zone, heading, loose, bare)
+			local above, side, down = zone.row or zone.top, zone.row and "BOTTOM" or "TOP", zone.row and -join or -zone.gap
+			local nextZone = zones[index + 1]
+			if nextZone then
+				Hang(bed, above, side, down, nextZone.row, "TOP", join)
+			else
+				Hang(bed, above, side, down, foot[1], foot[2], foot[3] or 0)
+			end
+			self:DrawBed(bed, art, zone, heading, nextZone ~= nil, loose, bare)
 			bed:SetAlpha(self.folding and self.folding[zone.name] and self.left or 1)
 		end
 	end
@@ -637,15 +756,9 @@ function List:Layout(art, zones, foot, loose, bare)
 	for index = 1, bands do
 		Belong(self.bands[index], self.bands[index].wants)
 	end
-	for list, used in pairs({ [self.bands] = bands, [self.beds] = beds, [self.runs] = runs }) do
-		for index = used + 1, #list do
-			local frame = list[index]
-			frame:Hide()
-			frame:ClearAllPoints() -- the rows it hung from are used again elsewhere
-			frame:SetPoint("LEFT")
-			frame:SetPoint("RIGHT")
-		end
-	end
+	Spare(self.bands, bands)
+	Spare(self.beds, beds)
+	Spare(self.runs, runs)
 end
 
 -- The ground of zones that fold goes as their quests fade out. zones: a set of their keys, and how much of it is left; nil once the list
@@ -680,9 +793,9 @@ function List:Follow(art, row, loose, above, below)
 		self.glow = glow
 	end
 	local color, inset = Q.Color("hoverLight"), 0.5 / 32
-	glow.light:SetTexCoord(0, 1, (loose and 0.5 or 0) + inset, (loose and 1 or 0.5) - inset)
-	glow.light:SetVertexColor(color.r, color.g, color.b, art.follow)
-	Hang(glow, { row, "TOP", -math.max(FOLLOW, above or 0) }, { row, "BOTTOM", math.max(FOLLOW, below or 0) })
+	Paint.Crop(glow.light, 0, 1, (loose and 0.5 or 0) + inset, (loose and 1 or 0.5) - inset)
+	Paint.Tint(glow.light, color.r, color.g, color.b, art.follow)
+	Hang(glow, row, "TOP", -math.max(FOLLOW, above or 0), row, "BOTTOM", math.max(FOLLOW, below or 0))
 	Belong(glow, row)
 	glow:Show()
 end
@@ -735,14 +848,21 @@ function F.ListFoot(look, folded)
 	return under > 0 and -under or FOOT
 end
 
--- The list's heights and gaps, as a theme spaces them, from the settings: a heading's band, the space above a heading that follows
--- quests and above a zone's first quest (`zone`), and between quests. `size` is how wide the quest icons are, if not as the setting has it.
+local QUEST_ROOM = 6 -- how much more than the setting there is between two quests: for the light on one and the outline of the mouse on the next
+local OUTLINE = 2 -- the room that outline takes under a quest
+local LINE_ROOM = 2 -- how much more there is under a zone's last quest: for the line where it ends
+
+-- The list's heights and gaps, as a theme spaces them, from the settings: a heading's band, the space above a zone's first quest (`zone`)
+-- and under its last (`after`), between quests, and from one quest's title to the next at least (`apart`). `size` is how wide the quest
+-- icons are, if not as the setting has it.
 function F.ThemeSpacing(size)
 	local db = Q.db
 	local gap = math.max(4, db.zoneGap)
 	-- The light on the quest you focus stays off its neighbours, also where it makes room for a big icon.
 	local past = Q.Tracker.PoiPast((db.fontSize + 1) / 2, db.fontSize + 1, size)
-	return { band = math.max(db.zoneSize, db.fontSize + 1) + gap + 5, zone = math.max(gap, past), quest = math.max(db.questGap + 4, past) }
+	local zone = math.max(gap, past)
+	return { band = math.max(db.zoneSize, db.fontSize + 1) + gap + 5, zone = zone, after = zone + LINE_ROOM,
+		quest = math.max(db.questGap + QUEST_ROOM, past + OUTLINE), apart = Q.Tracker.PoiApart(size) }
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -760,11 +880,13 @@ function F.CreateTheme(frame, bar, view)
 end
 
 -- The Quests bar covers what shows of its picture, so its words and icons stand in the middle of that.
+local placed = {}
 local function PlaceHeader(top, bottom)
-	header:ClearAllPoints()
-	header:SetPoint("TOPLEFT", 0, -top)
-	header:SetPoint("TOPRIGHT", 0, -top)
-	header:SetHeight(bottom - top)
+	if Paint.Changed(placed, top, bottom) then
+		header:SetPoint("TOPLEFT", 0, -top)
+		header:SetPoint("TOPRIGHT", 0, -top)
+		header:SetHeight(bottom - top)
+	end
 end
 
 -- How far below the Quests bar its line ends: the search box stands on that.

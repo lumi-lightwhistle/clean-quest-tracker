@@ -81,13 +81,12 @@ function Art.Draw(art, style, open)
 	end
 end
 
--- Lays it behind `region`, reaching `left` and `right` units past its sides. `above` and `below` are how far a theme's light goes past the
--- quest you focus, where its icon needs more than usual (T.PoiPast): this stays just inside that.
+-- Lays it behind `region`, reaching `left` and `right` units past its sides, and `above` and `below` it where its icon needs more than usual.
 function Art.Cover(art, region, left, right, style, above, below)
 	local inset = style == "card" and CARD.inset or 0
 	art:ClearAllPoints()
-	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(OUT, (above or 0) - 1))
-	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(OUT, (below or 0) - 1))
+	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(OUT, above or 0))
+	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(OUT, below or 0))
 	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
 		local cap = math.min(BAR, region:GetHeight() / 2 + OUT)
 		art.edge[1]:SetHeight(cap)
@@ -186,8 +185,11 @@ local function Fit(block, art, style)
 	local left, above, below = block.offsetX or 0, nil, nil -- from the list's left edge, where the icon is
 	if T.PoiReach() then -- icons that need room made for them
 		left = left + math.max(0, Q.Frame.ListReach() - 1)
-		if block.poiIsSuperTracked then
+		if block.poiIsSuperTracked then -- just inside the theme's light
 			above, below = T.PoiPastBlock(block)
+			above, below = above - 1, below - 1
+		else
+			above, below = T.PoiOutline(block)
 		end
 	end
 	art:Cover(block, left, Q.Frame.LIST_GAP, style, above, below)

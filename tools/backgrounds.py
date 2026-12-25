@@ -36,7 +36,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from img import write_tga_rgba  # noqa: E402
+from pictures import save  # noqa: E402
 from stars import fit  # noqa: E402
 
 WHITE = (255, 255, 255)
@@ -418,8 +418,7 @@ def main():
     media, only = sys.argv[1], sys.argv[2:]
     for name in only or PICTURES:
         rgba = PICTURES[name](name)
-        write_tga_rgba(os.path.join(media, name + ".tga"), rgba.tolist())
-        print(f"{name}.tga {rgba.shape[1]}x{rgba.shape[0]}")
+        save(media, name, rgba)
 
 
 if __name__ == "__main__":

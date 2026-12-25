@@ -19,34 +19,16 @@ local function Exists(name)
 	return false
 end
 local missing = {}
-for _, name in ipairs({ "PoiIcons", "PoiDiscFill", "PoiSun", "PoiDot", "PoiEye", "PoiPill", "PoiPillHole" }) do
+for _, name in ipairs({ "PoiIcons", "PoiDiscFill", "PoiCompass", "PoiHorns", "PoiDot", "PoiEye", "PoiPill", "PoiPillHole" }) do
 	if not Exists(name) then
 		missing[#missing + 1] = name
 	end
 end
 check("S2 every texture the styles and markers draw is in Media", #missing == 0, table.concat(missing, ", "))
 
--- The dots stay as big as they were when the quest is focused: how much of a cell's middle line is bright.
-local function DotsWide(name, cell)
-	local file = io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
-	local bytes = file:read("*a")
-	file:close()
-	local width, first, last = bytes:byte(13) + bytes:byte(14) * 256, nil, nil
-	for x = 0, 63 do
-		local _, green, _, alpha = bytes:byte(18 + (32 * width + cell * 64 + x) * 4 + 1, 18 + (32 * width + cell * 64 + x) * 4 + 4)
-		if green > 140 and alpha > 128 then
-			first, last = first or x, x
-		end
-	end
-	return last - first + 1
-end
-local dots = { DotsWide("PoiSun", 0), DotsWide("PoiSun", 3), DotsWide("PoiSun", 4), DotsWide("PoiIcons", 2), DotsWide("PoiIcons", 1) }
-check("S2b Thunder Bluff's dots keep their size on focus, and its Clean's are Clean's", math.abs(dots[1] - dots[2]) <= 1
-	and math.abs(dots[3] - dots[4]) <= 1 and math.abs(dots[3] - dots[5]) <= 2 and dots[1] >= 32, table.concat(dots, " "))
-
 local keys = {}
 local theme = Q.ThemeKey()
-for _, on in ipairs({ theme, "adventurer", "thunder" }) do
+for _, on in ipairs({ theme, "adventurer", "thunder", "darnassus" }) do
 	Q.SetTheme(on)
 	local before = Q.Get("poiStyle")
 	keys[#keys + 1] = on .. ":"
@@ -56,9 +38,13 @@ for _, on in ipairs({ theme, "adventurer", "thunder" }) do
 	end
 	Q.Set("poiStyle", before)
 end
-check("S3 every listed icon style is accepted, the suns in Thunder Bluff only", table.concat(keys, " ") == theme
-	.. ": game button glyph !sunclean !sun adventurer: game button glyph !sunclean !sun thunder: game button glyph sunclean sun", table.concat(keys, " "))
-check("S3b which starts with the dots alone", T.PoiStyle() == "sun" and Q.Own("poiStyle") == "sun")
+check("S3 every listed icon style is accepted, a theme's own in that theme only", table.concat(keys, " ") == theme
+	.. ": game button glyph !compass !horns !wispmoon !fullmoon adventurer: game button glyph compass !horns !wispmoon !fullmoon"
+	.. " thunder: game button glyph !compass horns !wispmoon !fullmoon darnassus: game button glyph !compass !horns wispmoon fullmoon", table.concat(keys, " "))
+for on, style in pairs({ adventurer = "compass", thunder = "horns", darnassus = "fullmoon" }) do
+	Q.SetTheme(on)
+	check("S3b which it starts with: " .. on, T.PoiStyle() == style and Q.Own("poiStyle") == style, T.PoiStyle())
+end
 Q.SetTheme(theme)
 Q.Set("poiStyle", "sparkly")
 check("S4 an unknown icon style falls back to Blizzard's", T.PoiStyle() == "game", T.PoiStyle())
@@ -139,17 +125,15 @@ for name, case in pairs({
 	end
 end
 
--- Thunder Bluff: its two suns, and a sage Clean. What each drawing shows, in the order of the layers.
+-- A theme's own icon: today's gold dots and "?", never changed, in something of the theme's. What each drawing shows, in the order of the
+-- layers.
 do
-	local seen, light, layer, wide = {}, nil, nil, nil
+	local seen, light, layer, wide = {}, nil, nil, {}
 	function art.hover:SetVertexColor(r, g, b, a)
 		light = Hex(r, g, b) .. " " .. a
 	end
 	function art.hover:SetDrawLayer(name)
 		layer = name
-	end
-	function art.glyph:SetSize(width)
-		wide = width
 	end
 	for _, name in ipairs({ "glow", "base", "ring", "glyph", "hover" }) do
 		local texture = art[name]
@@ -159,12 +143,15 @@ do
 		function texture:SetAtlas()
 			seen[name] = "game"
 		end
-		function texture:SetTexCoord(left)
-			seen[name .. "Cell"] = left * (seen[name] == "PoiSun" and 8 or 4)
+		function texture:SetTexCoord(left, _, top)
+			seen[name .. "Cell"] = left * 4 .. (top > 0 and "low" or "")
+		end
+		function texture:SetSize(width)
+			wide[name] = width
 		end
 	end
 	local function Seen(style, state)
-		ink, fill, glow, ring = nil, nil, nil, nil
+		ink, fill, glow, ring, disc = nil, nil, nil, nil, nil
 		art:Draw(style, state, 20)
 		local parts = {}
 		for _, name in ipairs({ "glow", "base", "ring", "glyph" }) do
@@ -172,36 +159,29 @@ do
 		end
 		return table.concat(parts, " ")
 	end
-	local SAGE, TEAL, GREEN = "bccb9c 86a67e", "0a3a3c", "bfe88a"
-	Q.SetTheme("thunder")
 	local done, doneFocused = { complete = true }, { focused = true, complete = true }
-	check("S12 Sun glyph only in progress is its dots alone, in their own colours", Seen("sun", {}) == "- - - PoiSun0" and ink == WHITE and not grey[art.glyph])
-	check("S12b finished, the gold ?", Seen("sun", done) == "- - - PoiIcons3" and ink == WHITE)
-	local size = wide
-	check("S12c focused, a sage sun with dark dots in a soft green light", Seen("sun", focused) == "BackdropGlow0 PoiSun2 PoiSun1 PoiSun3"
-		and fill == SAGE and ink == TEAL and glow == GREEN and ring == WHITE and not grey[art.ring], fill)
-	check("S12d focused and finished, the gold ? on it, as big as before", Seen("sun", doneFocused) == "BackdropGlow0 PoiSun2 PoiSun1 PoiIcons3"
-		and fill == SAGE and ink == WHITE and wide == size, wide)
-	check("S12e untracked, all blue", Seen("sun", { untracked = true }) == "- - - PoiSun0" and ink == blue and grey[art.glyph])
-	check("S12f and focused too, its light as well", Seen("sun", both) == "BackdropGlow0 PoiSun2 PoiSun1 PoiSun3" and fill == "9ed6ff 487a9e"
-		and ink == "101b42" and glow == blue and ring == blue and grey[art.ring], tostring(fill) .. " " .. tostring(ink))
-	check("S12k Sun clean is its dots in a ring, on a dark centre", Seen("sunclean", {}) == "- PoiSun7 PoiSun5 PoiSun4" and fill == "12262a 050c0e"
-		and ink == WHITE and ring == WHITE and not grey[art.ring], fill)
-	check("S12l finished, the gold ? in it", Seen("sunclean", done) == "- PoiSun7 PoiSun5 PoiIcons3" and ink == WHITE)
-	size = wide
-	check("S12m focused, the points come out round it", Seen("sunclean", focused) == "BackdropGlow0 PoiSun7 PoiSun6 PoiIcons2" and fill == SAGE
-		and ink == TEAL and glow == GREEN and ring == WHITE)
-	check("S12n and with the ? as big as before", Seen("sunclean", doneFocused) == "BackdropGlow0 PoiSun7 PoiSun6 PoiIcons3" and ink == WHITE and wide == size)
-	check("S12o untracked, a blue ring on the dark centre", Seen("sunclean", { untracked = true }) == "- PoiSun7 PoiSun5 PoiSun4" and fill == "12262a 050c0e"
-		and ink == blue and ring == blue and grey[art.ring])
-	check("S12p and focused too, a blue sun", Seen("sunclean", both) == "BackdropGlow0 PoiSun7 PoiSun6 PoiIcons2" and fill == "9ed6ff 487a9e"
-		and ink == "101b42" and glow == blue and ring == blue)
-	-- Under the mouse: a soft light behind the suns, and the game's own highlight over every other icon, whatever was drawn before it.
-	for _, style in ipairs({ "sun", "sunclean" }) do
+	for style, own in pairs({ compass = { "PoiCompass", "ffd18f 0.5" }, horns = { "PoiHorns", "ccedde 0.5" },
+		wispmoon = { "PoiWispMoon", "a3fff2 0.5" }, fullmoon = { "PoiFullMoon", "a3fff2 0.5" } }) do
+		local cells = { Seen(style, {}), Seen(style, focused), Seen(style, done), Seen(style, doneFocused) }
+		local wanted = ("- %s0 - PoiIcons1; - %s1 - PoiIcons1; - %s2 - PoiIcons3; - %s3 - PoiIcons3"):gsub("%%s", own[1])
+		check("S12 a picture for each of its four states, with no light of the game's: " .. style, table.concat(cells, "; ") == wanted, table.concat(cells, "; "))
+		local marks = {}
+		for _, state in ipairs({ {}, focused, done, doneFocused }) do
+			Seen(style, state)
+			marks[#marks + 1] = ink .. " " .. wide.glyph .. " " .. disc .. " " .. tostring(grey[art.glyph] or grey[art.base])
+		end
+		Seen("button", {})
+		local clean = ink .. " " .. wide.glyph .. " ffffff false"
+		check("S12b its dots and ? are Clean's, as big and as bright in all of them: " .. style, marks[1] == clean and marks[2] == clean
+			and marks[3] == clean and marks[4] == clean, table.concat(marks, ", ") .. " / " .. clean)
+		check("S12c untracked, the same in blue: " .. style, Seen(style, { untracked = true }) == ("- %s0low - PoiIcons1"):format(own[1]) and ink == blue
+			and disc == blue and grey[art.glyph] and Seen(style, both) == ("- %s1low - PoiIcons1"):format(own[1]) and ink == blue and disc == blue)
+
+		-- Under the mouse: a soft light behind it, and the game's own highlight over every other icon, whatever was drawn before it.
 		Seen(style, focused)
 		local plain = light .. " " .. layer .. " " .. seen.hover
 		Seen(style, { untracked = true })
-		check("S13 a soft light behind the icon under the mouse: " .. style, plain == "cdeedd 0.5 BACKGROUND BackdropGlow"
+		check("S13 a soft light behind the icon under the mouse: " .. style, plain == own[2] .. " BACKGROUND BackdropGlow"
 			and light .. " " .. layer == blue .. " 0.5 BACKGROUND", plain)
 		for _, other in ipairs({ "game", "button", "glyph" }) do
 			Seen(style, both)
@@ -209,22 +189,38 @@ do
 			check("S13b and the game's highlight as it was on " .. other .. " after " .. style, light .. " " .. layer .. " " .. seen.hover == "ffffff 1 OVERLAY game"
 				and not grey[art.hover], light .. " " .. layer)
 		end
+
+		-- Pressed: what is round the marks sinks, and they stay.
+		Seen(style, {})
+		local round, marksWide = wide.base, wide.glyph
+		art:SetPressed(true)
+		local pressed = wide.base < round and disc == "cccccc" and wide.glyph == marksWide and ink == WHITE
+		art:SetPressed(false)
+		check("S13d it sinks under the pressed mouse, and comes up again: " .. style, pressed and wide.base == round and disc == WHITE)
 	end
-	Seen("sun", {})
+	Seen("button", {})
+	art:SetPressed(true)
+	check("S13e the others stay as they are", seen.base == "PoiDiscFill")
+	art:SetPressed(false)
 	local hidden = art.hover:IsShown()
 	art:SetHover(true)
 	check("S13c which is there only under the mouse", not hidden and art.hover:IsShown())
 	art:SetHover(false)
-	check("S12g Clean is sage there, with the game's own light", Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiIcons2" and fill == SAGE
+
+	local SAGE, TEAL = "bccb9c 86a67e", "0a3a3c"
+	Q.SetTheme("thunder")
+	check("S12g Clean is sage in Thunder Bluff, with the game's own light", Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiIcons2" and fill == SAGE
 		and ink == TEAL and glow == WHITE, fill)
 	check("S12h and Glyph only as everywhere", Seen("glyph", focused) == "game - - PoiIcons2" and ink == BROWN and glow == WHITE)
 	check("S12i Blizzard's too", Seen("game", focused) == "game game - game" and ink == WHITE and not grey[art.base])
-	Q.SetTheme("adventurer")
-	check("S12j Adventurer's Clean is the soft gold", Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiIcons2" and fill == "f2d67c d0a038" and ink == CLEAN)
+	for _, on in ipairs({ "adventurer", "darnassus" }) do
+		Q.SetTheme(on)
+		check("S12j Clean is the soft gold in " .. on, Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiIcons2" and fill == "f2d67c d0a038" and ink == CLEAN)
+	end
 	Q.SetTheme(theme)
 end
 
--- An icon that goes further than the game's own, as the suns' points do: the light on the quest you focus, the outline under the mouse and
+-- An icon that goes further than the game's own, as the themes' own do: the light on the quest you focus, the outline under the mouse and
 -- the gaps between quests make room for it, and no row moves for it at either preset's size.
 do
 	local usual = { hover = db.questHover }
@@ -232,28 +228,32 @@ do
 	for _, key in ipairs(KEYS) do
 		usual[key] = db[key]
 	end
-	Q.SetTheme("thunder")
-	local before = Q.Get("poiStyle")
+	local OWN = { compass = "adventurer", horns = "thunder", fullmoon = "darnassus", wispmoon = "darnassus" }
+	local PICTURES = { compass = "PoiCompass", horns = "PoiHorns", fullmoon = "PoiFullMoon", wispmoon = "PoiWispMoon" }
 
-	-- How far a cell's picture goes from its centre, up, down and to the sides.
-	local function Reach(cell)
-		local file = io.open(ROOT .. "/Media/PoiSun.tga", "rb")
+	-- How far one's picture goes from its centre, up or down, in 64ths of the icon's width: a focused one's, or one that isn't.
+	local function Reach(name, cell)
+		local file = io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
 		local bytes = file:read("*a")
 		file:close()
 		local most = 0
 		for y = 0, 63 do
 			for x = 0, 63 do
-				if bytes:byte(18 + ((63 - y) * 512 + cell * 64 + x) * 4 + 4) > 60 then
-					most = math.max(most, math.abs(x + 0.5 - 32), math.abs(y + 0.5 - 32))
+				if bytes:byte(18 + ((127 - y) * 256 + cell * 64 + x) * 4 + 4) > 60 then
+					most = math.max(most, math.abs(y + 0.5 - 32) + 0.5)
 				end
 			end
 		end
-		return most + 0.5
+		return most * 1.25 -- as wide as it is drawn
 	end
-	for style, cell in pairs({ sun = 1, sunclean = 6 }) do
+	local drawn = {} -- the furthest of the two that are focused, and of the two that aren't
+	for style, on in pairs(OWN) do
+		Q.SetTheme(on)
 		Q.Set("poiStyle", style)
-		local art, says = Reach(cell), T.PoiReach(64)
-		check("S14 a sun goes as far as it says, but for its soft edge: " .. style, art <= says + 1 and art > says - 1, art .. " of " .. says)
+		local name = PICTURES[style]
+		drawn[style] = { reach = math.max(Reach(name, 1), Reach(name, 3)), rest = math.max(Reach(name, 0), Reach(name, 2)) }
+		local reach, says = drawn[style].reach, T.PoiReach(64)
+		check("S14 it goes as far as it says, but for its soft edge: " .. style, reach <= says + 1 and reach > says - 1, reach .. " of " .. says)
 	end
 	for _, style in ipairs({ "game", "button", "glyph" }) do
 		Q.Set("poiStyle", style)
@@ -261,14 +261,15 @@ do
 		check("S14b the others need no room: " .. style, T.PoiReach() == nil and above == 0 and below == 0)
 	end
 
-	local moved, touching, tight = {}, {}, {}
-	for name, preset in pairs(Q.PRESETS) do
-		for _, key in ipairs(KEYS) do
-			db[key] = preset[key]
-		end
-		Q.Set("poiStyle", "button")
-		local plain = F.ThemeSpacing()
-		for _, style in ipairs({ "sun", "sunclean" }) do
+	local moved, touching, tight, close = {}, {}, {}, {}
+	for style, on in pairs(OWN) do
+		Q.SetTheme(on)
+		for name, preset in pairs(Q.PRESETS) do
+			for _, key in ipairs(KEYS) do
+				db[key] = preset[key]
+			end
+			Q.Set("poiStyle", "button")
+			local plain = F.ThemeSpacing()
 			Q.Set("poiStyle", style)
 			local spaced = F.ThemeSpacing()
 			if spaced.quest ~= plain.quest or spaced.zone ~= plain.zone or spaced.band ~= plain.band then
@@ -278,19 +279,23 @@ do
 				db.poiSize = size
 				local line = db.fontSize + 1
 				local gap, above, below = F.ThemeSpacing(), T.PoiPast(line / 2, line)
-				if above > gap.quest or above > gap.zone or below > gap.quest then
+				if above + 2 > gap.quest or above > gap.zone or below > gap.quest then -- 2: the outline of the mouse, under the quest above
 					touching[#touching + 1] = name .. " " .. style .. " " .. size
 				end
-				if math.max(3, above) + line / 2 < T.PoiReach() + 2 or math.max(3, below) + line / 2 < T.PoiReach() + 2 then
+				local room = math.max(line + gap.quest, gap.apart)
+				if (drawn[style].reach + drawn[style].rest) / 64 * size + 1 > room then
+					close[#close + 1] = name .. " " .. style .. " " .. size
+				end
+				if math.max(3, above) + line / 2 < T.PoiReach() + 0.5 or math.max(3, below) + line / 2 < T.PoiReach() + 0.5 then
 					tight[#tight + 1] = name .. " " .. style .. " " .. size
 				end
 			end
-			db.poiSize = preset.poiSize
 		end
 	end
-	check("S14c no quest moves for a sun at either preset", #moved == 0, table.concat(moved, ", "))
-	check("S14d at any size the light stays off the quests beside it", #touching == 0, table.concat(touching, ", "))
-	check("S14e and has the whole sun in it, with some to spare", #tight == 0, table.concat(tight, ", "))
+	check("S14c a theme's gaps are the same whatever the icons are, at either preset", #moved == 0, table.concat(moved, ", "))
+	check("S14d at any size the light stays off the quests beside it, and off the outline of the mouse", #touching == 0, table.concat(touching, ", "))
+	check("S14j two quests of one line have room for both icons, one focused and one with the outline round it", #close == 0, table.concat(close, ", "))
+	check("S14e and has all of it inside, with some to spare", #tight == 0, table.concat(tight, ", "))
 	local tall, below = T.PoiPast(7, 60)
 	check("S14f a quest with goals needs more only over its title", tall > 0 and below == 0, tall .. " " .. below)
 
@@ -310,7 +315,7 @@ do
 	function quest.HeaderText:GetStringHeight() return 14 end
 	function quest.HeaderText:GetNumLines() return 1 end
 	db.questHover, db.poiSize = "card", 24
-	Q.Set("poiStyle", "sun")
+	Q.SetTheme("thunder")
 	T.ShowHover(quest)
 	local outline = Ends(quest.qcHover)
 	T.FitHover(quest)
@@ -318,8 +323,10 @@ do
 	quest.poiIsSuperTracked = true
 	T.FitHover(quest) -- focused with the mouse on it
 	local above = T.PoiPastBlock(quest)
-	check("S14g the outline under the mouse has the sun in it, just inside the light", usually == 2 and outline.TOPLEFT[2] < above
+	check("S14g the outline under the mouse has the horns in it, just inside the light", outline.TOPLEFT[2] < above
 		and outline.TOPLEFT[2] + 7 > T.PoiReach() and outline.BOTTOMRIGHT[2] == -outline.TOPLEFT[2], usually .. " " .. outline.TOPLEFT[2])
+	check("S14k and as they are at rest, with the title in its middle", usually + 7 > drawn.horns.rest / 64 * 24 + 0.5 and usually < outline.TOPLEFT[2]
+		and T.PoiOutline(quest) == select(2, T.PoiOutline(quest)), usually)
 	Q.Set("poiStyle", "button")
 	T.FitHover(quest)
 	check("S14h and is as it was round the others", outline.TOPLEFT[1] == 1 and outline.TOPLEFT[2] == 2, outline.TOPLEFT[2])
@@ -328,7 +335,10 @@ do
 	T.FitHover(quest)
 	check("S14i nothing is laid out for a quest the mouse isn't on", outline.TOPLEFT == nil)
 
-	Q.Set("poiStyle", before)
+	for on, style in pairs({ adventurer = "compass", thunder = "horns", darnassus = "fullmoon" }) do
+		Q.SetTheme(on)
+		Q.Set("poiStyle", style)
+	end
 	Q.SetTheme(theme)
 	db.questHover = usual.hover
 	for _, key in ipairs(KEYS) do

@@ -265,6 +265,28 @@ canDraw = true
 Expect("R17 and is drawn when the fight ends", "1:2", T.OnCombatEnded)
 check("R17b nothing is waiting any more", not T.waitingForCombat)
 
+-- The look once a second, for progress that came without an event.
+do
+	local tick, looks, look, newTicker = nil, 0, T.SignatureChanged, env.C_Timer.NewTicker
+	env.C_Timer.NewTicker = function(_, run) tick = run end
+	T.StartWatching()
+	env.C_Timer.NewTicker = newTicker
+	WOW.frames[#WOW.frames]:SetScript("OnEvent", nil)
+	T.SignatureChanged = function()
+		looks = looks + 1
+		return look()
+	end
+	WOW.objectives[2][1][1] = 5
+	Q.db.minimized = true
+	tick()
+	check("R17c it rests while the list is rolled up", looks == 0 and not T.IsDirty())
+	Q.db.minimized = false
+	tick()
+	check("R17d and sees what is new once it is open", looks == 1 and T.IsDirty())
+	T.SignatureChanged = look
+	Expect("R17e which is drawn", "1:2", T.CheckQuests)
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The list's own frame: its height eases to a new size, frame by frame, and only a new width lays the quests out again
 ------------------------------------------------------------------------------------------------------------------------

@@ -32,19 +32,21 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local WEIGHTS = { fine = 1.5, standard = 2.5, heavy = 3.5 }
 
--- Each finish's five colours, as the approved preview has them. The blue-green comes with Thunder Bluff only (F.BORDERS).
+-- Each finish's five colours, as the approved preview has them. Two come with a theme only (F.BORDERS).
 local FINISHES = {
 	polished = { "f6e0ac", "c99456", "7b4b23", "d9a86a", "6a4120" },
 	aged = { "dcc79b", "a7884f", "5d4a2f", "a18a5a", "463624" },
 	dark = { "c48e5c", "80552f", "3a2412", "704828", "24160a" },
 	silver = { "e6edfb", "bcc9e8", "8294c2", "b4c2e4", "6f80ad" },
 	bluff = { "e6f7ec", "7fcfc0", "24666f", "8ed08a", "2a5a40" },
+	darnassus = { "e4d2fa", "9c74d6", "1f1830", "36b0a8", "1c7470" },
 }
 
 -- In the order the settings show them, after None. `theme`: only with that one.
 F.BORDERS = {
 	{ key = "polished", name = "Bronze" },
 	{ key = "bluff", name = "Blue-green", theme = "thunder" },
+	{ key = "darnassus", name = "Violet", theme = "darnassus" },
 	{ key = "silver", name = "Silver" },
 	{ key = "aged", name = "Aged bronze" },
 	{ key = "dark", name = "Dark bronze" },
@@ -61,8 +63,10 @@ function F.BorderFinish()
 	return Q.defaults.borderFinish
 end
 
--- The line's metal runs diagonally across the frame, light at the top left: which finish colour, and where.
+-- The line's metal runs diagonally across the frame, light at the top left: which finish colour, and where. Darnassus's two colours meet in
+-- the dark: blended into each other they would make a third, blue.
 local STOPS = { { 1, 0 }, { 2, 0.18 }, { 3, 0.42 }, { 4, 0.6 }, { 2, 0.8 }, { 5, 1 } }
+local OWN_STOPS = { darnassus = { { 1, 0 }, { 2, 0.18 }, { 2, 0.46 }, { 3, 0.62 }, { 4, 0.78 }, { 5, 1 } } }
 local SEGMENTS = 6 -- pieces per edge, each shaded from one point of that gradient to the next
 
 -- The quarter-ring atlas (see tools/border.py): 32 rings in 64px cells, 8 across; cell i has inner/outer radius i/32.
@@ -98,7 +102,7 @@ for key, weight in pairs(WEIGHTS) do
 end
 for key, finish in pairs(FINISHES) do
 	METALS[key] = {}
-	for index, stop in ipairs(STOPS) do
+	for index, stop in ipairs(OWN_STOPS[key] or STOPS) do
 		METALS[key][index] = { Hex(finish[stop[1]]), stop[2] }
 	end
 end
@@ -106,26 +110,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Drawing helpers
 ------------------------------------------------------------------------------------------------------------------------
-local gradients -- nil until the first gradient call; false once the client refuses one
-
--- Places a texture by its top-left corner, in pixels right of and below the top-left corner of `anchor`.
-local function Place(texture, x, y, width, height, anchor)
-	if width <= 0.01 or height <= 0.01 then
-		texture:Hide()
-		return
-	end
-	texture:ClearAllPoints()
-	texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, -y)
-	texture:SetSize(width, height)
-	texture:Show()
-end
-F.Place = Place -- also for FrameTheme.lua and FrameSky.lua
-
-local function HideAll(list)
-	for _, texture in ipairs(list) do
-		texture:Hide()
-	end
-end
+local Paint = Q.Paint
+local Place, Hide, HideAll = Paint.Place, Paint.Hide, Paint.HideAll
 
 -- Corners in the order top-left, top-right, bottom-left, bottom-right. Mirroring the texture coordinates turns the
 -- top-left art into the others.
@@ -139,7 +125,7 @@ local function Mirror(texture, corner, left, right, top, bottom)
 	if flip[2] then
 		top, bottom = bottom, top
 	end
-	texture:SetTexCoord(left, right, top, bottom)
+	Paint.Crop(texture, left, right, top, bottom)
 end
 
 -- Points a corner texture at the quarter ring with the nearest inner/outer ratio.
@@ -151,36 +137,17 @@ local function SetRing(texture, corner, ratio)
 		(top + RING.region) / RING.height)
 end
 
--- A two-colour gradient (each colour's fourth value is its opacity, 1 if left out); a client that refuses it gets the
--- average colour (and isn't asked again).
-local function Shade(texture, orientation, from, to)
-	local fromAlpha, toAlpha = from[4] or 1, to[4] or 1
-	texture:SetColorTexture(1, 1, 1, 1)
-	local ok = gradients ~= false and CreateColor and pcall(texture.SetGradient, texture, orientation,
-		CreateColor(from[1], from[2], from[3], fromAlpha), CreateColor(to[1], to[2], to[3], toAlpha))
-	gradients = ok and true or false
-	if not ok then
-		texture:SetColorTexture((from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2,
-			(fromAlpha + toAlpha) / 2)
-	end
-end
-
--- The panel's colour `share` of the way down it (0 at the top, 1 at the bottom), as a background shades it.
-local function PanelColor(colors, alpha, share)
-	local top, bottom = colors.top, colors.bottom
-	return { top[1] + (bottom[1] - top[1]) * share, top[2] + (bottom[2] - top[2]) * share,
-		top[3] + (bottom[3] - top[3]) * share, alpha }
-end
-
--- Fills a piece of the panel that runs from `from` to `to` (shares of the panel's height). The plain panel stays one
--- flat colour, exactly as before themes.
+-- Fills a piece of the panel that runs from `from` to `to` (shares of the panel's height), as a background shades it from top to
+-- bottom. The plain panel stays one flat colour, exactly as before themes.
 local function FillPanel(texture, colors, alpha, from, to)
 	if colors == PLAIN then
-		texture:SetVertexColor(1, 1, 1, 1) -- another background's shading stays on the texture otherwise
-		texture:SetColorTexture(PANEL[1], PANEL[2], PANEL[3], alpha)
-	else
-		Shade(texture, "VERTICAL", PanelColor(colors, alpha, to), PanelColor(colors, alpha, from))
+		Paint.Flat(texture, PANEL[1], PANEL[2], PANEL[3], alpha)
+		return
 	end
+	local top, bottom = colors.top, colors.bottom
+	local r, g, b = bottom[1] - top[1], bottom[2] - top[2], bottom[3] - top[3]
+	Paint.Shade(texture, "VERTICAL", top[1] + r * to, top[2] + g * to, top[3] + b * to, alpha,
+		top[1] + r * from, top[2] + g * from, top[3] + b * from, alpha)
 end
 
 -- The metal's colour at a point of the panel (x, y from its top-left corner; it is width by height). `stops`: the
@@ -194,10 +161,11 @@ local function Metal(stops, x, y, width, height)
 			local before = stops[index - 1]
 			local k = (t - before[2]) / math.max(stop[2] - before[2], 1e-6)
 			local a, b = before[1], stop[1]
-			return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k }
+			return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k
 		end
 	end
-	return stops[#stops][1]
+	local last = stops[#stops][1]
+	return last[1], last[2], last[3]
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -212,7 +180,7 @@ local function Piece(owner, layer, sublevel, file)
 	if file then
 		texture:SetTexture(file)
 	end
-	texture:Hide()
+	Hide(texture)
 	return texture
 end
 
@@ -256,15 +224,17 @@ function Backdrop:PaintPanel(x0, y0, width, height, radius)
 	local owner, panel = self.owner, self.panel
 	local alpha, colors = self.look.darkness, self.look.colors
 	if alpha <= 0 then
-		HideAll({ panel.middle, panel.left, panel.right })
+		Hide(panel.middle)
+		Hide(panel.left)
+		Hide(panel.right)
 		HideAll(panel.corners)
 		return
 	end
 	if radius <= 0 then
 		FillPanel(panel.middle, colors, alpha, 0, 1)
 		Place(panel.middle, x0, y0, width, height, owner)
-		panel.left:Hide()
-		panel.right:Hide()
+		Hide(panel.left)
+		Hide(panel.right)
 		HideAll(panel.corners)
 		return
 	end
@@ -276,12 +246,13 @@ function Backdrop:PaintPanel(x0, y0, width, height, radius)
 	Place(panel.left, x0, y0 + radius, radius, height - 2 * radius, owner)
 	Place(panel.right, x0 + width - radius, y0 + radius, radius, height - 2 * radius, owner)
 	local right, bottom = x0 + width - radius, y0 + height - radius
-	local spots = { { x0, y0 }, { right, y0 }, { x0, bottom }, { right, bottom } }
+	local top, foot = colors.top, colors.bottom
 	for corner, texture in ipairs(panel.corners) do
 		SetRing(texture, corner, 0)
-		local color = PanelColor(colors, alpha, corner <= 2 and inner / 2 or 1 - inner / 2)
-		texture:SetVertexColor(color[1], color[2], color[3], color[4])
-		Place(texture, spots[corner][1], spots[corner][2], radius, radius, owner)
+		local share = corner <= 2 and inner / 2 or 1 - inner / 2
+		Paint.Tint(texture, top[1] + (foot[1] - top[1]) * share, top[2] + (foot[2] - top[2]) * share,
+			top[3] + (foot[3] - top[3]) * share, alpha)
+		Place(texture, corner % 2 == 1 and x0 or right, corner <= 2 and y0 or bottom, radius, radius, owner)
 	end
 end
 
@@ -292,10 +263,10 @@ local function Run(pieces, layer, x, y, width, height, vertical, frame)
 	local owner, stops = frame.owner, frame.stops
 	if not layer.metal then
 		local color = layer.color
-		pieces[1]:SetColorTexture(color[1], color[2], color[3], color[4])
+		Paint.Flat(pieces[1], color[1], color[2], color[3], color[4])
 		Place(pieces[1], x, y, width, height, owner)
 		for index = 2, #pieces do
-			pieces[index]:Hide()
+			Hide(pieces[index])
 		end
 		return
 	end
@@ -305,15 +276,15 @@ local function Run(pieces, layer, x, y, width, height, vertical, frame)
 		local from = (index - 1) * step
 		if vertical then
 			local cx = x + width / 2 - frame.x0
-			local top = Metal(stops, cx, y + from - frame.y0, frame.width, frame.height)
-			local bottom = Metal(stops, cx, y + from + step - frame.y0, frame.width, frame.height)
-			Shade(texture, "VERTICAL", bottom, top)
+			local r, g, b = Metal(stops, cx, y + from + step - frame.y0, frame.width, frame.height)
+			local r2, g2, b2 = Metal(stops, cx, y + from - frame.y0, frame.width, frame.height)
+			Paint.Shade(texture, "VERTICAL", r, g, b, 1, r2, g2, b2, 1)
 			Place(texture, x, y + from, width, step, owner)
 		else
 			local cy = y + height / 2 - frame.y0
-			local left = Metal(stops, x + from - frame.x0, cy, frame.width, frame.height)
-			local right = Metal(stops, x + from + step - frame.x0, cy, frame.width, frame.height)
-			Shade(texture, "HORIZONTAL", left, right)
+			local r, g, b = Metal(stops, x + from - frame.x0, cy, frame.width, frame.height)
+			local r2, g2, b2 = Metal(stops, x + from + step - frame.x0, cy, frame.width, frame.height)
+			Paint.Shade(texture, "HORIZONTAL", r, g, b, 1, r2, g2, b2, 1)
 			Place(texture, x + from, y, step, height, owner)
 		end
 	end
@@ -338,9 +309,11 @@ function Backdrop:PaintLine(x0, y0, width, height, radius)
 		and drawn.y0 == y0 and drawn.width == width and drawn.height == height then
 		return -- most changes are to something else
 	end
-	local frame = { owner = owner, layers = look.layers, stops = look.stops, radius = radius, x0 = x0, y0 = y0, width = width,
-		height = height }
-	self.line, self.drawn = self.line or NewLine(owner), frame
+	self.line = self.line or NewLine(owner)
+	local frame = drawn and wipe(drawn) or {}
+	self.drawn = frame
+	frame.owner, frame.layers, frame.stops, frame.radius = owner, look.layers, look.stops, radius
+	frame.x0, frame.y0, frame.width, frame.height = x0, y0, width, height
 	for index, layer in ipairs(self.line) do
 		local spec = look.layers[index]
 		-- a: how far the layer reaches outside the panel's edge; b: where it starts (negative is inside).
@@ -350,19 +323,16 @@ function Backdrop:PaintLine(x0, y0, width, height, radius)
 		if radius > 0 then
 			local outer = radius + a
 			local ratio = math.max(0, radius + b) / outer
-			local right, bottom = x0 + width - radius, y0 + height - radius
-			local spots = { { x0 - a, y0 - a, 0, 0 }, { right, y0 - a, width, 0 }, { x0 - a, bottom, 0, height },
-				{ right, bottom, width, height } }
 			for corner, texture in ipairs(layer.corners) do
-				local spot = spots[corner]
+				local onLeft, above = corner % 2 == 1, corner <= 2
 				SetRing(texture, corner, ratio)
 				if spec.metal then
-					local color = Metal(look.stops, spot[3], spot[4], width, height)
-					texture:SetVertexColor(color[1], color[2], color[3], 1)
+					local r, g, b = Metal(look.stops, onLeft and 0 or width, above and 0 or height, width, height)
+					Paint.Tint(texture, r, g, b, 1)
 				else
-					texture:SetVertexColor(spec.color[1], spec.color[2], spec.color[3], spec.color[4])
+					Paint.Tint(texture, spec.color[1], spec.color[2], spec.color[3], spec.color[4])
 				end
-				Place(texture, spot[1], spot[2], outer, outer, owner)
+				Place(texture, onLeft and x0 - a or x0 + width - radius, above and y0 - a or y0 + height - radius, outer, outer, owner)
 			end
 			Run(edges.top, spec, x0 + radius, y0 - a, width - 2 * radius, thick, false, frame)
 			Run(edges.bottom, spec, x0 + radius, y0 + height + b, width - 2 * radius, thick, false, frame)
@@ -487,7 +457,7 @@ function F.CreateSearchStrip(header)
 		if ring then
 			texture:SetTexture(RING.file)
 		end
-		texture:Hide()
+		Hide(texture)
 		return texture
 	end
 	strip = { header = header, middle = Piece(3), left = Piece(3), right = Piece(3), rule = Piece(4) }
@@ -500,27 +470,26 @@ local function LayoutStrip()
 	if not (strip and own) then
 		return
 	end
-	HideAll(strip.all)
 	F.DimTheme(stripAlpha)
 	if stripAlpha <= 0 or Q.Look() then
+		HideAll(strip.all)
 		return
 	end
 	local header, middle, rule, look = strip.header, strip.middle, strip.rule, own.look
 	local width, height = header:GetWidth(), header:GetHeight()
 	local frameHeight = own.owner:GetHeight()
-	rule:SetColorTexture(STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
-	if not (look.darkness > 0 or look.border) or not width or width <= 0 or not frameHeight or frameHeight <= 0 then
+	if not width or width <= 0 or not frameHeight or frameHeight <= 0 then
+		return -- the frame has no size yet; it is laid out again as it gets one
+	end
+	Paint.Flat(rule, STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
+	if not (look.darkness > 0 or look.border) then
 		local overhang = Q.HasAtlas("UI-QuestTracker-Secondary-Objective-Header") and 10 or 0
-		middle:SetColorTexture(STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
-		middle:ClearAllPoints()
-		middle:SetPoint("TOPLEFT", -overhang, 0)
-		middle:SetPoint("BOTTOMRIGHT", overhang, 0)
-		rule:ClearAllPoints()
-		rule:SetPoint("BOTTOMLEFT", -overhang, 0)
-		rule:SetPoint("BOTTOMRIGHT", overhang, 0)
-		rule:SetHeight(1)
-		middle:Show()
-		rule:Show()
+		Paint.Flat(middle, STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
+		Place(middle, -overhang, 0, width + 2 * overhang, height, header)
+		Place(rule, -overhang, height - 1, width + 2 * overhang, 1, header)
+		Hide(strip.left)
+		Hide(strip.right)
+		HideAll(strip.corners)
 	else
 		-- Inside the line, from the panel's top down to the bar's rule. The header sits over the frame's top, so the panel's top is `pad` above it.
 		local pad = look.pad
@@ -531,14 +500,14 @@ local function LayoutStrip()
 		local r = math.max(0, math.min(radius - inset, h, w / 2))
 		local red, green, blue, alpha = StripColor(look.colors, look.darkness)
 		for _, texture in ipairs({ middle, strip.left, strip.right }) do
-			texture:SetColorTexture(red, green, blue, alpha)
+			Paint.Flat(texture, red, green, blue, alpha)
 		end
 		Place(middle, x0 + r, y0, w - 2 * r, h, header)
 		Place(strip.left, x0, y0 + r, r, h - r, header)
 		Place(strip.right, x0 + w - r, y0 + r, r, h - r, header)
 		for corner, texture in ipairs(strip.corners) do
 			SetRing(texture, corner, 0)
-			texture:SetVertexColor(red, green, blue, alpha)
+			Paint.Tint(texture, red, green, blue, alpha)
 			Place(texture, corner == 1 and x0 or x0 + w - r, y0, r, r, header)
 		end
 		Place(rule, x0, height - 1, w, 1, header)

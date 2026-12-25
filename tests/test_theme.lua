@@ -82,7 +82,7 @@ check("M4 the plain tracker leaves a goal's words alone", T.MarkGoal("7/10 Cryst
 Q.SetAll({ colorDone = "123456", colorObjective = "654321", border = false, borderWeight = "heavy", cornerSize = 4, difficulty = false })
 Q.SetTheme("adventurer")
 check("M5 a theme starts from its own look, and the plain tracker's stays saved", Same(Q.Color("colorZone"), "ffd100")
-	and Same(Q.Color("colorObjective"), "cccccc") and Q.Get("poiStyle") == "button" and Q.Get("borderFinish") == "polished"
+	and Same(Q.Color("colorObjective"), "cccccc") and Q.Get("poiStyle") == "compass" and Q.Get("borderFinish") == "polished"
 	and Q.Get("border") == true and Q.Get("borderWeight") == "standard" and Q.Get("cornerSize") == 10 and Q.Get("difficulty") == true
 	and db.colorZone == "abcdef" and db.colorObjective == "654321" and db.poiStyle == "game" and db.border == false
 	and db.borderWeight == "heavy" and db.cornerSize == 4 and db.difficulty == false)
@@ -118,7 +118,7 @@ check("M8c choosing the theme's own is no change", next(db.themes.adventurer.cha
 	and Q.Own("colorZone") == "ffd100")
 
 -- Everything a theme says can be read: Q.Color falls back quietly for a colour it can't.
-for _, theme in ipairs({ "adventurer", "thunder" }) do
+for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
 	Q.SetTheme(theme)
 	local colours, wrong = 0, {}
 	for name, hex in pairs(Q.Look().colors) do
@@ -148,7 +148,7 @@ local lit = Q.Color("colorObjective")
 check("M9c a hovered goal can go back to its own colour", lit.reverse.reverse == lit)
 
 -- Some of a theme's colours go with one of the player's: the theme's own until that one is changed, then made from it.
-for theme, done in pairs({ adventurer = "colorDone", thunder = "colorObjective" }) do
+for theme, done in pairs({ adventurer = "colorDone", thunder = "colorObjective", darnassus = "colorObjective" }) do
 	local stuck = {}
 	Q.SetTheme(theme)
 	-- A finished goal in Adventurer is always in the player's own colour for finished quests.
@@ -323,11 +323,11 @@ end, "sample")
 local fails = not pcall(Q.WithLook, Q.Resolve("adventurer"), function()
 	error("stop")
 end)
-check("M12 a sample's look ends with the sample", inside == "adventurer sample ffd100 button SHADOW" and fails and Q.Look() == nil
+check("M12 a sample's look ends with the sample", inside == "adventurer sample ffd100 compass SHADOW" and fails and Q.Look() == nil
 	and Same(Q.Color("colorZone"), "abcdef"), inside)
 local trying = Q.Resolve("adventurer", { colorZone = "cc2211", backdrop = true, border = false })
 check("M12b trying something saves nothing", Same(trying.colors.colorZone, "cc2211") and Same(trying.colors.zoneLine, "cc2211")
-	and trying.backdrop == true and trying.poiStyle == "button" and db.themes.adventurer == nil and db.backdrop == false)
+	and trying.backdrop == true and trying.poiStyle == "compass" and db.themes.adventurer == nil and db.backdrop == false)
 local outer, inner, after
 Q.WithLook(Q.Resolve("adventurer"), function()
 	outer = Q.ThemeKey()
@@ -505,7 +505,7 @@ for _, background in ipairs(Q.BACKGROUNDS) do
 		broken[#broken + 1] = background.key
 	end
 end
-check("M20 every background can be drawn", #Q.BACKGROUNDS == 19 and #broken == 0, table.concat(broken, ", "))
+check("M20 every background can be drawn", #Q.BACKGROUNDS == 20 and #broken == 0, table.concat(broken, ", "))
 for name, used in pairs(templates) do
 	if used ~= "used" then
 		misnamed[#misnamed + 1] = name .. " (unused)"
@@ -540,7 +540,7 @@ end
 
 -- The title picture covers its bar once, whatever the width and the corners, and never leaves the part of the game's file it may
 -- show: on the wide map, the characters who stand on it would come in from the sides.
-local MAY_SHOW = { adventurer = { 656 / 2048, 1540 / 2048 }, thunder = { 0, 1 } }
+local MAY_SHOW = { adventurer = { 656 / 2048, 1540 / 2048 }, thunder = { 0, 1 }, darnassus = { 0, 1 } }
 local off = {}
 for theme, may in pairs(MAY_SHOW) do
 	Q.SetTheme(theme)
@@ -587,6 +587,7 @@ check("M21d the light on a quest goes with its row too, and all of it can go", l
 local ends = {}
 function list.glow:SetPoint(point, _, _, _, y) ends[#ends + 1] = point .. " " .. tostring(y) end
 for _, past in ipairs({ {}, { 0, 0 }, { 7, 5 } }) do
+	list.glow.hung = nil -- or a place it is at already isn't said again
 	list:Follow(F.ThemeArt(), rows[4], false, past[1], past[2])
 end
 check("M21d2 it goes a little past the quest, or as far as its icon needs", table.concat(ends, ", ")
@@ -628,6 +629,75 @@ list:Fold()
 Zones("ZONE:33", "zone:40", "ZONE:44")
 seen = seen .. ", " .. fades[1] .. " " .. fades[2]
 check("M21c4 the ground of a zone that folds fades with its quests", seen == "0.4 nil, 0.4 1, 1 1", seen)
+list:Hide()
+
+-- The theme's line lies where a zone's quests end, under each open one that another follows; a heading's foot has the faint one, open or not.
+local function Strip(line)
+	return math.floor(line.paintCrop[3] * 16) % 3
+end
+local function Lines()
+	local out = {}
+	for index, band in ipairs(list.bands) do
+		if band:IsShown() then
+			local bed
+			for _, one in ipairs(list.beds) do
+				bed = one:IsShown() and one.drew == band.drew and one or bed
+			end
+			local over = bed and bed.line and bed.line:IsShown()
+			out[index] = Strip(band.line) .. (over and "+" .. Strip(bed.line) or "")
+		end
+	end
+	return table.concat(out, " ")
+end
+local kinds = {}
+for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
+	Q.SetTheme(theme)
+	Zones("ZONE:12", "ZONE:40", "zone:44", "ZONE:33")
+	kinds[#kinds + 1] = Lines()
+	Zones("zone:12", "zone:40", "zone:44", "ZONE:33")
+	kinds[#kinds + 1] = Lines()
+	Zones("ZONE:33", "zone:40")
+	kinds[#kinds + 1] = Lines()
+end
+local want = "2+1 2+1 2 2, 2 2 2 2, 2+1 2"
+check("M21g a line where each zone's quests end, and a faint one under every heading", table.concat(kinds, ", ") == table.concat({ want, want, want }, ", "),
+	table.concat(kinds, ", "))
+-- At every size of the screen a heading's dark hairline fills one row of pixels, with its faint line in the next.
+local feet, once = {}, T.PixelsPerUnit
+for _, scale in ipairs({ 0.64, 1, 1.875, 2.5 }) do
+	T.PixelsPerUnit = function() return scale end
+	local band, line, tall = list.bands[1], list.beds[1].line, nil
+	local up, high = {}, {}
+	function band.hair:SetHeight(height) tall = height end
+	for index, one in ipairs({ band.line, line }) do
+		function one:SetPoint(_, _, _, _, y) up[index] = y end
+		function one:SetHeight(height) high[index] = height end
+	end
+	Zones("ZONE:33", "zone:40")
+	-- The part of its picture a line takes is one row of it, so that it looks the same wherever its rows of pixels fall.
+	local flat = band.line.paintCrop[4] - band.line.paintCrop[3] == 1 / 512 and line.paintCrop[4] - line.paintCrop[3] == 1 / 512
+	feet[#feet + 1] = ("%g: %g, %g at %g, %g at %g%s"):format(scale, tall * scale, high[1] * scale, up[1] * scale, high[2] * scale, up[2] * scale,
+		flat and "" or " not flat")
+	band.hair.SetHeight, band.line.SetPoint, band.line.SetHeight, line.SetPoint, line.SetHeight = nil, nil, nil, nil, nil
+end
+T.PixelsPerUnit = once
+Zones("ZONE:33", "zone:40")
+check("M21h a heading's hairline is one pixel high and its lines whole rows of them, at any scale", table.concat(feet, "; ")
+	== "0.64: 1, 1 at 1, 1 at 0; 1: 1, 1 at 1, 1 at 0; 1.875: 1, 1 at 1, 2 at 0; 2.5: 1, 1 at 1, 2 at 0", table.concat(feet, "; "))
+-- In a colour of the player's own the lines are in that, but never too dark to see.
+local inks = {}
+for _, color in ipairs({ "ff8fb0", "200000", "000000" }) do
+	Q.Set("colorZone", color)
+	Zones("ZONE:33", "zone:40")
+	for _, line in ipairs({ list.beds[1].line, list.bands[1].line }) do
+		inks[#inks + 1] = ("%.2f %.2f %.2f"):format(line.paintInk[2], line.paintInk[3], line.paintInk[4])
+	end
+end
+local picked = Q.Color("zoneLine")
+check("M21i the lines take the zones' own colour, lifted where it is dark", inks[1] == inks[2] and inks[3] == "0.62 0.00 0.00" and inks[4] == inks[3]
+	and inks[5] == "0.62 0.62 0.62" and inks[6] == inks[5] and math.max(picked.r, picked.g, picked.b) < 0.62, table.concat(inks, ", "))
+Q.Set("colorZone", nil)
+Q.SetTheme("adventurer")
 list:Hide()
 
 -- The plain tracker makes none of it.
@@ -675,7 +745,7 @@ for _, choice in ipairs({ "thunder", "none", "adventurer" }) do
 	Q.Set("titlePicture", choice)
 	files[#files + 1] = tostring(TitleFile())
 end
-check("M29 the title has either theme's picture, or none and its line", files[1] == 1498773 and files[2] ~= "1498773" and tonumber(files[2])
+check("M29 the title has any theme's picture, or none and its line", files[1] == 1498773 and files[2] ~= "1498773" and tonumber(files[2])
 	and files[3] == "none, 1 line" and files[4] == "1498773", table.concat(files, "; "))
 T.PixelsPerUnit = pixelsPerUnit
 Q.Set("headMap", 1)
@@ -756,7 +826,7 @@ local function MapCanvas(width, height)
 	function canvas:CreateTexture()
 		local picture = create(self)
 		function picture:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
-		function picture:SetGradient(_, from, to) self.from, self.to = from, to end
+		function picture:SetGradient(_, from, to) self.from, self.to = { a = from.a }, { a = to.a } end -- the same two each time (Paint.lua)
 		function picture:SetBlendMode(mode) self.mode = mode end
 		function picture:SetDrawLayer(_, level) self.level = level end
 		function picture:AddMaskTexture(mask) self.masks = self.masks or {} self.masks[mask] = true end
@@ -1021,6 +1091,7 @@ do
 	local create, perUnit = CreateFrame, T.PixelsPerUnit
 	function T.PixelsPerUnit() return 1 end
 	local list = F.NewThemeList(create("Frame"))
+	local lineAt, lineOn
 	local function Joins(edges)
 		local first, next = create("Frame"), create("Frame")
 		function first:GetHeight() return 28 end
@@ -1031,17 +1102,34 @@ do
 				self.hung = self.hung or {}
 				self.hung[point] = y or 0
 			end
+			local make = frame.CreateTexture
+			function frame:CreateTexture(...)
+				local texture = make(self, ...)
+				texture.owner, texture.hung = self, {}
+				function texture:SetPoint(point, _, to, _, y) self.hung[point] = tostring(to) .. " " .. tostring(y) end
+				function texture:SetHeight(height) self.tall = height end
+				return texture
+			end
+			frame.parent = select(3, ...)
 			return frame
 		end
 		list:Layout(F.ThemeArt(), { { row = first, open = true, name = "one" }, { row = next, name = "two" } }, { next, "BOTTOM", 14 }, edges, false)
 		CreateFrame = create
-		return list.beds[1].hung.TOP, list.beds[1].hung.BOTTOM
+		local bed = list.beds[1]
+		local line = bed.line
+		lineAt = ("%s, %s, %g high%s"):format(line.hung.BOTTOMLEFT, line.hung.BOTTOMRIGHT, line.tall, line.cut and ", soft" or "")
+		lineOn = line.owner == bed.over and bed.over ~= bed and bed.over.parent == bed
+		return bed.hung.TOP, bed.hung.BOTTOM
 	end
 	local over, under = Joins(true)
+	local soft = lineAt
 	check("M17d with nothing round the list there is no gap between a zone's quests and the headings", over == 3 and under == -3, tostring(over) .. " "
 		.. tostring(under))
 	over, under = Joins(false)
 	check("M17e with a border they only touch", over == 0 and under == 0, tostring(over) .. " " .. tostring(under))
+	check("M17f the line lies on the next heading's edge either way, on a row of pixels, its ends soft with nothing round it",
+		soft == "BOTTOMLEFT 3, BOTTOMRIGHT 3, 1 high, soft" and lineAt == "BOTTOMLEFT 0, BOTTOMRIGHT 0, 1 high", soft .. "; " .. lineAt)
+	check("M17g over that heading's band, and part of the quests' ground, which fades as they fold", lineOn)
 	T.PixelsPerUnit = perUnit
 
 	local savedFirst = T.module and T.module.firstBlock
@@ -1083,14 +1171,14 @@ end
 local count = 0
 for name in pairs(named) do
 	count = count + 1
-	local file = io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
+	local file = io.open(ROOT .. "/Media/" .. name .. ".blp", "rb") or io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
 	if file then
 		file:close()
 	else
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 92 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 104 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

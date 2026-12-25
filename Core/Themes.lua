@@ -57,7 +57,7 @@ local LOOKS = {
 			colorSearch = "4fd1b5",
 			difficulty = true,
 			boldZones = false,
-			poiStyle = "button",
+			poiStyle = "compass", -- only there with this theme (TrackerIcons.lua)
 			textEdge = "shadow",
 			backdrop = true,
 			background = "lamplight",
@@ -68,14 +68,14 @@ local LOOKS = {
 			borderWeight = "standard",
 			cornerSize = 10,
 			padding = 6,
-			effect = "coast",
+			effect = "undiscovered",
 			effectStrength = 1,
 			effectPlace = "behind",
 			focusEffect = "coin",
 		},
 		colors = {
 			zoneShade = "d9b04a", -- every other zone, and the arrows
-			zoneLine = "ffffff", -- the line under a zone, over a picture in its own colours
+			zoneLine = "ffffff", -- the lines where a zone's quests end and under its heading, over a picture in its own colours
 			goalCount = "cccccc", -- the 3/9 in a goal
 			goalDone = "1aff1a", -- a finished goal's words, beside the game's tick
 			badgeNumber = "ffffff",
@@ -120,7 +120,7 @@ local LOOKS = {
 			colorSearch = "8fdcff",
 			difficulty = true,
 			boldZones = false,
-			poiStyle = "sun", -- only there with this theme (TrackerIcons.lua)
+			poiStyle = "horns", -- only there with this theme (TrackerIcons.lua)
 			textEdge = "shadow",
 			backdrop = true,
 			background = "plains",
@@ -131,10 +131,10 @@ local LOOKS = {
 			borderWeight = "standard",
 			cornerSize = 10,
 			padding = 6,
-			effect = "windmill",
+			effect = "kite",
 			effectStrength = 1,
 			effectPlace = "behind",
-			focusEffect = "wolf",
+			focusEffect = "lightning",
 		},
 		colors = {
 			zoneShade = "d3eee2",
@@ -151,6 +151,61 @@ local LOOKS = {
 			barTrack = "06222c",
 			strip = "03161f",
 			hoverLight = "e4f79a",
+			hoverBright = "ffffff",
+			difficulty0 = "c6d4cc",
+			difficulty1 = "9ff05e",
+			difficulty2 = "ffe354",
+			difficulty3 = "ffa84a",
+			difficulty4 = "ff907c",
+		},
+	},
+	-- The night elves' city: violet on near-black, with a moonwell's light where Thunder Bluff has its green.
+	darnassus = {
+		starts = {
+			titlePicture = "darnassus",
+			headMap = 0.6,
+			questMap = 0.3,
+			colorHead = "f6f0fe",
+			colorZone = "e2d2fa",
+			colorCount = "bfaae2",
+			colorTitle = "ffe354",
+			colorObjective = "e6e6ea",
+			colorBar = "8a62d8",
+			colorBadge = "bfaae2",
+			colorSearch = "8fdcff",
+			difficulty = true,
+			boldZones = false,
+			poiStyle = "fullmoon", -- only there with this theme (TrackerIcons.lua)
+			textEdge = "shadow",
+			backdrop = true,
+			background = "grove",
+			pictureOpacity = 0.86,
+			backgroundStrength = 1,
+			border = true,
+			borderFinish = "darnassus",
+			borderWeight = "standard",
+			cornerSize = 10,
+			padding = 6,
+			effect = "wisp",
+			effectStrength = 1,
+			effectPlace = "behind",
+			focusEffect = "wispfall",
+		},
+		colors = {
+			zoneShade = "bfaae2",
+			zoneLine = "ffffff",
+			goalCount = "ffffff",
+			goalDone = "9a90b0",
+			badgeNumber = "ffffff",
+			fold = "f6f0fe",
+			icon = "bfaae2",
+			iconLit = "ffffff",
+			rule = "7cd8d8",
+			barStart = "5428a4",
+			barTip = "a4fff2",
+			barTrack = "150c26",
+			strip = "03161f",
+			hoverLight = "a4fff2",
 			hoverBright = "ffffff",
 			difficulty0 = "c6d4cc",
 			difficulty1 = "9ff05e",
@@ -178,6 +233,7 @@ Q.THEMES = {
 	{ key = "original", name = "Your plain tracker", note = "No theme" },
 	{ key = "adventurer", name = "Adventurer", note = "An old map, in gold" },
 	{ key = "thunder", name = "Thunder Bluff", note = "Mulgore, blue and green" },
+	{ key = "darnassus", name = "Darnassus", note = "A moonlit temple, violet" },
 }
 
 -- The edge of the tracker's text, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the

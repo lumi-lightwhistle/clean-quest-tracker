@@ -2,5 +2,6 @@
 # the tools ignore that difference.
 * text=auto eol=lf
 *.tga binary
+*.blp binary
 *.webp binary
 *.png binary

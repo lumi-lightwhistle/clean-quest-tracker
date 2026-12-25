@@ -10,6 +10,7 @@
 ## OptionalDeps: Blizzard_ObjectiveTracker, Spoken, Spoken_Quests
 
 Core\Core.lua
+Core\Paint.lua
 Core\Themes.lua
 Core\Backgrounds.lua
 Core\Effects.lua

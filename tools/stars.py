@@ -1,11 +1,11 @@
 """Stars and star dust for the night backgrounds (Core/Backgrounds.lua). Needs numpy. Run from the repository root:
 
-    python tools/stars.py Media       writes the Moon*.tga files below
+    python tools/stars.py Media       writes the Moon* files below
     python tools/stars.py stars       prints the star list for UI/FrameSky.lua
 
 They were drawn for Moonglow, the theme of 1.0.0, and keep its name. A unit is one game pixel at scale 1.
 
-  MoonDust.tga    512x1024: the star dust behind the list, 330x660 units, hung from the panel's top right corner.
+  MoonDust.blp    512x1024: the star dust behind the list, 330x660 units, hung from the panel's top right corner.
   MoonStar.tga    16x16, white: one star, 12 times its radius across.
   MoonStreak.tga  64x8: a falling star, its head at the left.
 """
@@ -15,7 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from img import write_tga_rgba  # noqa: E402
+from pictures import save  # noqa: E402
 
 SHADOW = np.array([3, 6, 15]) / 255
 
@@ -133,8 +133,7 @@ def main():
     media = sys.argv[1]
     files = {"MoonDust": dust(), "MoonStar": star(), "MoonStreak": streak()}
     for name, rgba in files.items():
-        write_tga_rgba(os.path.join(media, name + ".tga"), rgba.tolist())
-        print(f"{name}.tga {rgba.shape[1]}x{rgba.shape[0]}")
+        save(media, name, rgba)
 
 
 if __name__ == "__main__":

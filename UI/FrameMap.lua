@@ -217,11 +217,8 @@ end
 
 local function Gradient(piece, color, one, bright, other, otherBright)
 	-- Always as a gradient, or one that the piece had in its last place would stay.
-	if not (CreateColor and pcall(piece.SetGradient, piece, "HORIZONTAL",
-		CreateColor(color[1] * bright, color[2] * bright, color[3] * bright, one),
-		CreateColor(color[1] * otherBright, color[2] * otherBright, color[3] * otherBright, other))) then
-		piece:SetVertexColor(color[1] * bright, color[2] * bright, color[3] * bright, (one + other) / 2)
-	end
+	Q.Paint.Grade(piece, "HORIZONTAL", color[1] * bright, color[2] * bright, color[3] * bright, one,
+		color[1] * otherBright, color[2] * otherBright, color[3] * otherBright, other)
 end
 
 -- Lays what of `file` is in the box `across` by `rows` pixels from (left, top), `scale` units a pixel, between the stops.

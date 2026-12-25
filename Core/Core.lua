@@ -14,7 +14,7 @@ Q.SCHEMA = 10
 
 Q.defaults = {
 	enabled = true,
-	-- "original" is no theme, the plain tracker; or "adventurer" or "thunder". Themes.lua lists the settings that make up a
+	-- "original" is no theme, the plain tracker; or "adventurer", "thunder" or "darnassus". Themes.lua lists the settings that make up a
 	-- look: here they are the plain tracker's, and each theme keeps its own of them. Read those with Q.Get and Q.Color, and
 	-- save them with Q.Set.
 	theme = "original",
@@ -35,7 +35,7 @@ Q.defaults = {
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
 	questHover = "words", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
-	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph", "sunclean" or "sun" (see T.POI_STYLES)
+	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" or a theme's own (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -166,12 +166,9 @@ end
 -- Paints a texture with a gradient in one colour, from one opacity to another. Falls back to the average opacity if
 -- the client refuses the gradient call.
 function Q.Fade(texture, orientation, color, fromAlpha, toAlpha)
+	local r, g, b = color[1], color[2], color[3]
 	texture:SetColorTexture(1, 1, 1, 1)
-	local ok = CreateColor and pcall(texture.SetGradient, texture, orientation,
-		CreateColor(color[1], color[2], color[3], fromAlpha), CreateColor(color[1], color[2], color[3], toAlpha))
-	if not ok then
-		texture:SetColorTexture(color[1], color[2], color[3], (fromAlpha + toAlpha) / 2)
-	end
+	Q.Paint.Gradient(texture, orientation, r, g, b, fromAlpha, r, g, b, toAlpha)
 end
 
 -- True when the client has a texture atlas by this name (atlases differ between game versions).
@@ -620,8 +617,9 @@ function Q.ResetSettings()
 end
 
 -- Applies every setting: frame geometry and look, native tracker visibility and a fresh quest layout. The settings
--- panel passes `fromPanel` so a control being dragged is not reset under the cursor.
-function Q.Apply(fromPanel)
+-- panel passes `fromPanel` so a control being dragged is not reset under the cursor, and `light` for a setting that
+-- leaves the quests' own rows as they are (OptionsPages.lua): the list is only laid out again, a quarter of the work.
+function Q.Apply(fromPanel, light)
 	if not Q.ready then
 		return
 	end
@@ -629,7 +627,7 @@ function Q.Apply(fromPanel)
 	Q.Tracker.ApplyNativeVisibility()
 	Q.Frame.Apply()
 	-- Settings changes re-flow the list at once; gliding every row on each slider step would only get in the way.
-	Q.Tracker.MarkDirty(true)
+	Q.Tracker[light and "MarkChanged" or "MarkDirty"](true)
 	if not fromPanel and Q.Options and Q.Options.Refresh then
 		Q.Options.Refresh()
 	end

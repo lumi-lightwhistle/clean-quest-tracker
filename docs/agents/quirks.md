@@ -28,7 +28,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Most quest events change nothing**: opening the quest log, a coin or a party member's kill sends several, and a full
   redraw is thousands of calls. So an event only looks (`T.CheckQuests`), a change to the list lays it out again and
   draws the quests that changed (`T.MarkChanged`), and only settings, sizes and searching draw everything
-  (`T.MarkDirty`). What a look compares is in `Tracker/TrackerWatch.lua`: **anything new that a quest's row shows must
+  (`T.MarkDirty`; a slider no row is drawn from is marked `light` in `UI/OptionsPages.lua` and only lays the list out). What a look compares is in `Tracker/TrackerWatch.lua`: **anything new that a quest's row shows must
   be read there too**, or the row won't follow it (`tests/test_redraws.lua`). The list's height eases frame by frame, so
   its `OnSizeChanged` must not redraw at the same width.
 - **The game's quest log is slow to open**: `QuestMapFrame_OpenToQuestDetails` shows the map and builds the whole quest
@@ -128,16 +128,22 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `C_QuestLog.IsUnitOnQuest`, then tooltip party data, then Questie's comms. Debug with `/cqt party`.
 
 ## Loading and saved settings
-- **`/reload` loads new files too,** Lua named in the `.toc` and `.tga` alike (seen on 24 Dec 2026). If one is missing or a
+- **`/reload` loads new files too,** Lua named in the `.toc` and pictures alike (seen with `.tga` on 24 Dec 2026). If one is missing or a
   bright green box, restart the game.
 - **`Q.SCHEMA`** must be bumped whenever a saved value changes meaning, with a migration that keeps the player's
   layout. A player who changes nothing must see the same tracker as before.
 - **The `.toc` is the load order.** CI fails if a Lua or XML file is missing from it or it lists one that doesn't exist.
 
 ## Textures and fonts
-- TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. In colours of their own:
+- **Small pictures are TGAs, large ones BLPs.** The game keeps a TGA in memory as it is, 4 bytes a pixel; a BLP compressed the way the
+  game's own art is takes 1, or half of one with nothing see-through, on disk and in memory. From 128 x 128 pixels up `tools/pictures.py`
+  writes BLPs; under that a picture's edges matter more than its few KB, so it stays exact, and so do the quest icons. Name a picture in Lua
+  without its ending. (Seen loading in this client on 25 Dec 2026, DXT5 and DXT1, after a `/reload`.)
+- **The game's calls are cheap, our Lua isn't.** Moving, colouring or cutting a texture costs about 0.0002 ms a call (25 Dec 2026), so saving a
+  few is worth nothing if it takes a table and four comparisons to do it. What costs is work done again for every piece on every frame.
+- TGAs: 32-bit, stored bottom-up (descriptor 8). Pictures are white with alpha so the game can tint them. In colours of their own:
   the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`) and the Look page's (`Media/Scene.tga`, by `tools/scene.py`); their docstrings say which are white.
+  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`) and the Look page's (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
 - **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
   it. A picture on a sibling of the same level hid all of the Look page's tracker: give the clipping frame the higher level.
 - **The pictures in the themes' title bars are the game's own files, used by number** (`UI/FrameTheme.lua`): cropped with
@@ -149,10 +155,16 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   no such parts. The outer 24 pixels are torn paper. A few parts are marked `isDrawOnTopLayer`: Blizzard's map draws those over the rest.
 - **Zones differ in how light their map is,** from 0.33 to 0.64, so each has its own numbers in `Core/ZoneArt.lua`. A vertex colour can only
   darken: a map that has to be lighter than it is gets a second, added layer (`SetBlendMode("ADD")`).
-- **A line thinner than two screen pixels blurs or vanishes at some scales.** The themes' lines are drawn in the middle of a taller
-  picture whose height is an odd number of screen pixels, on whole pixels (`Crisp` in `UI/FrameTheme.lua`).
+- **A line thinner than two screen pixels blurs or vanishes at some scales.** The line under a theme's title is drawn in the middle of a
+  taller picture whose height is an odd number of screen pixels (`Crisp` in `UI/FrameTheme.lua`).
+- **`SetSnapToPixelGrid(true)` didn't put the themes' lines on whole pixels** (25 Dec 2026, textures with masks): the client drew each where
+  its row fell, so the same line was one row thick under one zone and two under the next. A line on a row is therefore a whole number
+  of screen pixels high and has the same colour all the way down (`PlaceLine`): that covers as many rows of them wherever it lies.
 - **A gradient is vertex colour, so it stays on a texture:** a texture that a theme shades with `SetGradient` and
-  the plain tracker paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
+  the plain tracker paints flat needs `SetVertexColor(1, 1, 1, 1)` in between (`Paint.Flat` does).
+- **What is drawn again and again goes through `Core/Paint.lua`,** which remembers on the texture what was said last and tells the game only
+  what is new. The panel, its border, the title and the bars are gone over on every frame that the list's height eases; said in full each time,
+  that was 400 to 700 calls a frame. A texture painted there is painted there only: a `Hide` or `SetPoint` beside it is forgotten.
 - **Don't count on an animation on a hidden texture:** Blizzard stops and restarts its own on hiding, so ours may stand
   still there and never finish. Give the group to a shown frame, aim it with `SetTarget`, and make the texture unlit
   instead.
@@ -192,8 +204,8 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
   `SetDesaturated(true)` and the Untracked quests colour. The focused dots' cell is white, because a vertex colour can
-  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it, and Thunder Bluff's suns (`Media/PoiSun`, eight cells; `SUNS` says which each
-  one draws, and how far it goes when focused: `T.PoiPast` makes the room) the same way. The untracked dot (a ring with a dot in it), the chip's round
+  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. What a theme's own icon has round those marks is a picture (`Media/PoiCompass`,
+  `PoiHorns`, `PoiWispMoon`, `PoiFullMoon`: its four states, and under them the same in grey for the blue; `HOUSED` says how far it goes: `T.PoiPast` makes the room). The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
@@ -217,8 +229,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/theme_art.py`,
-  `tools/stars.py`, `tools/backgrounds.py` and `tools/scene.py` use it.
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL), for the small pictures; `tools/pictures.py` writes the large ones.
 
 ## Look and settings window
 Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit

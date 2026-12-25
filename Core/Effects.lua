@@ -7,7 +7,7 @@
 local _, Q = ...
 
 ------------------------------------------------------------------------------------------------------------------------
--- The lists, in the order the settings show them. `theme`: whose it is (nil: both). front: it can also go in front of the words, where
+-- The lists, in the order the settings show them. `theme`: whose it is (nil: every theme's). front: it can also go in front of the words, where
 -- that is plain to see (thin gold lines over gold words are not).
 ------------------------------------------------------------------------------------------------------------------------
 Q.EFFECTS = {
@@ -22,6 +22,11 @@ Q.EFFECTS = {
 	{ key = "grass", name = "Prairie grass", theme = "thunder", front = true },
 	{ key = "pipe", name = "Peace pipe", theme = "thunder", front = true },
 	{ key = "thunder", name = "Distant thunder", theme = "thunder" },
+	{ key = "wisp", name = "Wisp", theme = "darnassus" },
+	{ key = "pond", name = "Temple pond", theme = "darnassus" },
+	{ key = "butterflies", name = "Butterflies", theme = "darnassus" },
+	{ key = "boughs", name = "Violet boughs", theme = "darnassus" },
+	{ key = "nightsaber", name = "Nightsaber", theme = "darnassus" },
 }
 
 Q.FOCUS_EFFECTS = {
@@ -31,12 +36,16 @@ Q.FOCUS_EFFECTS = {
 	{ key = "pin", name = "Pin drop", theme = "adventurer" },
 	{ key = "wolf", name = "Spirit wolf", theme = "thunder" },
 	{ key = "lightning", name = "Lightning", theme = "thunder" },
-	{ key = "drum", name = "Drum beat", theme = "thunder" },
 	{ key = "feather", name = "Feather", theme = "thunder" },
 	{ key = "sun", name = "An'she's rays", theme = "thunder" },
+	{ key = "wispfall", name = "Wisp", theme = "darnassus" },
+	{ key = "star", name = "Falling star", theme = "darnassus" },
+	{ key = "lily", name = "Moon lily", theme = "darnassus" },
+	{ key = "stag", name = "White stag", theme = "darnassus" },
+	{ key = "portal", name = "Portal", theme = "darnassus" },
 	{ key = "ping", name = "Map ping" },
 	{ key = "level", name = "Level up" },
-	{ key = "seal", name = "Wax seal" },
+	{ key = "seal", name = "Wax seal", theme = "adventurer" },
 }
 
 ------------------------------------------------------------------------------------------------------------------------
