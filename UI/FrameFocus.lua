@@ -745,7 +745,7 @@ function Focus:Icon(focused, up, wide, high)
 	local face = self.faces[focused]
 	if not face then
 		face = T.NewPoiArt(self.icons)
-		face.regions = { face.glow, face.base, face.ring, face.glyph, face.hover }
+		face.regions = { face.glow, face.base, face.shine, face.ring, face.glyph, face.hover }
 		self.faces[focused] = face
 	end
 	if not face.drawn then

@@ -10,7 +10,7 @@ of it is in.
 - **The same layout, darkness and bands in all of them.** Only the title's picture, the border, the colours and the icons differ. Quest titles
   are a size larger than the plain tracker's and coloured by difficulty.
 - **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Compass icons (`icons.md`).
-- **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Horns icons.
+- **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Floating stones icons.
 - **The title pictures are the game's own files,** cropped and tinted while playing: the Eastern Kingdoms loading screen, and the scene
   behind the Tauren as a character is made. On a wide tracker the map stops short of the characters who stand on that loading screen.
 - **Nothing in a theme's light moves.** Lamplight, embers, passing sun and seeds were tried and dropped. What moves is its effects (below).

@@ -69,7 +69,6 @@ end
 -- Same as ObjectiveTrackerQuestPOIBlockMixin:GetPOIButton / CheckAndReleasePOIButton, with a private button pool.
 local poiPool
 local POI_NATIVE_SIZE = 32 -- the template's own size
-local POI_GAP = T.POI_GAP -- between the icon and the title (set in Tracker.lua, which also sizes the room for the icon)
 
 -- The icon's size is a setting (Size & spacing page). Scaling rather than resizing keeps every texture layer in the template in
 -- proportion.
@@ -135,7 +134,7 @@ local function BlockAddPOIButton(self)
 	local scale = button:GetScale()
 	button:ClearAllPoints()
 	-- Offsets count in the button's own (scaled) units.
-	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -POI_GAP / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
+	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -T.PoiGap() / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
 	button:SetPingWorldMap(nil)
 end
 

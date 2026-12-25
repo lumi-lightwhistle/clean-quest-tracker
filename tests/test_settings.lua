@@ -122,11 +122,11 @@ local card = O.FindSettings("milky")[1]
 check("O6b with where they are", card.spec.k == "background" and card.choice == "milkyway"
 	and table.concat(card.path, " > ") == "Look > Background", table.concat(card.path, " > "))
 do
-	local found = Find("blue-green") .. ", " .. Find("horns")
+	local found = Find("blue-green") .. ", " .. Find("floating")
 	Q.SetTheme("thunder")
-	found = found .. "; " .. Find("blue-green") .. ", " .. Find("horns")
+	found = found .. "; " .. Find("blue-green") .. ", " .. Find("floating")
 	Q.SetTheme("original")
-	check("O6b what comes with a theme, or without one, is found while it is there", found == ", ; Blue-green, Horns", found)
+	check("O6b what comes with a theme, or without one, is found while it is there", found == ", ; Blue-green, Floating stones", found)
 end
 check("O7 other words for a setting", Find("opacity") == "Background darkness" and Find("dungeon") == "Show quest type"
 	and Find("outline", 3) == "Outline, Border, Text edge" and Find("shadow", 3) == "Deep shadow, Text edge",
@@ -736,13 +736,13 @@ do
 	window.Refresh()
 	check("W7c and gone after it", Button("bluff") == nil and Button("silver") ~= nil)
 	window.GoTo("poiStyle")
-	local others = tostring(Button("horns") == nil and Button("compass") == nil and Button("button") ~= nil)
+	local others = tostring(Button("stones") == nil and Button("compass") == nil and Button("button") ~= nil)
 	client.SetTheme("thunder")
 	window.Refresh()
-	check("W7d so are its Horns among the icons", others == "true" and Button("horns") ~= nil and Button("compass") == nil and Button("glyph") ~= nil and client.Tracker.PoiStyle() == "horns")
+	check("W7d so are its stones among the icons", others == "true" and Button("stones") ~= nil and Button("compass") == nil and Button("glyph") ~= nil and client.Tracker.PoiStyle() == "stones")
 	client.SetTheme("original")
 	window.Refresh()
-	check("W7e and gone after it", Button("horns") == nil and Button("game") ~= nil)
+	check("W7e and gone after it", Button("stones") == nil and Button("game") ~= nil)
 	window.GoTo("boldZones")
 	local free = Words("Not with Outline")
 	client.Set("textEdge", "outline")

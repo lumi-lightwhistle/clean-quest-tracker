@@ -198,14 +198,16 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   lit icon; "?" `UI-QuestIcon-TurnIn-Normal`; glows `UI-QuestPoi-OuterGlow` and `-InnerGlow`). Measured on the
   template: button 20 units (the visible ring), disc and glyph art 32, glow 64. The game's own dots sit a little high
   in their disc, and its 32-texel art was too coarse to be sharp in our styles, so Clean (`button`) and Glyph only use
-  our own art (`Media/PoiIcons`, four cells: ring, dots, focused dots, "?"), drawn from exact shapes by
+  our own art (`Media/PoiIcons`, four cells: ring, dots, focused dots, "?"; `PoiMarks`, the same but bigger, for marks with a ring round them), drawn from exact shapes by
   `tools/poi_icons.py` in the same 32-unit square and centred to a fraction of a texel. Its "?" is traced from the
   game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
   `SetDesaturated(true)` and the Untracked quests colour. The focused dots' cell is white, because a vertex colour can
   only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. What a theme's own icon has round those marks is a picture (`Media/PoiCompass`,
-  `PoiHorns`, `PoiWispMoon`, `PoiFullMoon`: its four states, and under them the same in grey for the blue; `HOUSED` says how far it goes: `T.PoiPast` makes the room). The untracked dot (a ring with a dot in it), the chip's round
+  `PoiStones`, `PoiWispMoon`: its four states, and under them the same in grey for the blue, without what lights up: that is
+  in `PoiLights`, focused and under the mouse, laid over the blue in its own colours; then both rows once more, for how it looks under the mouse; `HOUSED` says how
+  far it goes: `T.PoiPast` makes the room). The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture

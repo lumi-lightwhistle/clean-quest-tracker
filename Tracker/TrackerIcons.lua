@@ -6,13 +6,14 @@ local T = Q.Tracker
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Styles (saved keys in brackets). Blizzard's (game) is the game's own icon. Clean (button) and Glyph only
--- (glyph) are our own art (Media\PoiIcons, drawn from exact shapes by tools/poi_icons.py): the game's look, in the same
+-- (glyph) are our own art (Media\PoiIcons and PoiMarks, drawn from exact shapes by tools/poi_icons.py): the game's look, in the same
 -- 32-unit square as its art, but with every piece centred exactly (the game's own dots sit a little high). A theme
 -- brings its own: Clean's gold dots and "?", always as big and as bright, in something that belongs to the theme and
--- opens round the quest you focus (HOUSED). Adventurer's is the Compass (compass), Thunder Bluff's the Horns (horns),
--- and Darnassus has two: the moon alone (fullmoon), which it starts with, and a wisp round it (wispmoon).
+-- opens round the quest you focus (HOUSED). Adventurer's is the Compass (compass), Thunder Bluff's the Floating stones (stones),
+-- and Darnassus's the Moon and wisp (wispmoon).
 -- Untracked quests use the same art, desaturated and tinted with the Untracked quests colour, so their icon is the
 -- style's icon in blue (Clean's centre stays black), and one you focus has its style's focused look in blue, glow included.
+-- Only what lights up in a theme's own icon (the gold light, the one under the stones, the wisp) keeps its colours there (LIGHTS).
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them; one with a `theme` is only there while that is on.
 T.POI_STYLES = {
@@ -20,12 +21,11 @@ T.POI_STYLES = {
 	{ key = "button", name = "Clean" },
 	{ key = "glyph", name = "Glyph only" },
 	{ key = "compass", name = "Compass", theme = "adventurer" },
-	{ key = "horns", name = "Horns", theme = "thunder" },
+	{ key = "stones", name = "Floating stones", theme = "thunder" },
 	{ key = "wispmoon", name = "Moon and wisp", theme = "darnassus" },
-	{ key = "fullmoon", name = "Full moon", theme = "darnassus" },
 }
 
--- The saved style, checked against the list.
+-- The saved style, checked against the list. One that isn't there gives way to the theme's own (Blizzard's in the plain tracker).
 function T.PoiStyle()
 	local key = Q.Get("poiStyle")
 	for _, style in ipairs(T.POI_STYLES) do
@@ -33,7 +33,7 @@ function T.PoiStyle()
 			return key
 		end
 	end
-	return "game"
+	return Q.Own("poiStyle")
 end
 
 -- The game's own art, as the quest icon template uses it (atlas names read from the template in game, 2026-12-03).
@@ -53,22 +53,29 @@ local ART_SCALE, GLOW_SCALE = 1.6, 3.2
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 -- Our art: four 64x64 cells, each the same square as the game's 32-unit art and centred like it (tools/poi_icons.py).
 local ICONS = MEDIA .. "PoiIcons"
--- Our glyphs leave room inside the ring; Glyph only has no ring, so draws them larger (about the game's own size).
+-- Glyph only has no ring round its marks, so draws them larger (about the game's own size).
 local GLYPH_ONLY_SCALE = 1.25
+-- The marks with something round them have cells of their own, in the same order: bigger, to be read at a glance. A theme's own icon shows
+-- them as wide as what is round them (HOUSED_SCALE), and Clean, whose ring leaves less room, a little smaller.
+local MARKS = MEDIA .. "PoiMarks"
+local CLEAN_MARKS_SCALE = 1.11
 local CELLS = { ring = 0, dots = 1, dotsFocused = 2, turnIn = 3 }
 -- A theme's own: file is what is round the dots and the "?" (four cells: in progress, focused, ready, both; under them the same for an
--- untracked quest, to be coloured), and light the soft one behind the icon under the mouse. `reach` is how far a focused one goes from
--- its centre, up or down, and `rest` how far any other does, in 64ths of the icon's width: a style that goes further than the game's own
--- icon says so here, and the list makes room for it, with `clear` units to spare round a focused one (T.PoiPast, T.PoiApart).
+-- untracked quest, to be coloured; then both rows once more, as it looks under the mouse: part of the way to focused), and light the
+-- soft one behind the icon under the mouse. `reach` is how far a focused one goes from its centre, up or down, and `rest` how far any
+-- other does, under the mouse too, in 64ths of the icon's width: a style that goes further than the game's own icon says so here, and
+-- the list makes room for it, with `clear` units to spare round a focused one (T.PoiPast, T.PoiApart).
 local HOUSED = {
-	compass = { file = MEDIA .. "PoiCompass", light = { 1, 0.82, 0.56 }, reach = 37, rest = 30, clear = 0.6 },
-	horns = { file = MEDIA .. "PoiHorns", light = { 0.80, 0.93, 0.87 }, reach = 35, rest = 23, clear = 1.4 },
-	wispmoon = { file = MEDIA .. "PoiWispMoon", light = { 0.64, 1, 0.95 }, reach = 36, rest = 27, clear = 1 },
-	fullmoon = { file = MEDIA .. "PoiFullMoon", light = { 0.64, 1, 0.95 }, reach = 34, rest = 29, clear = 1.6 },
+	compass = { file = MEDIA .. "PoiCompass", light = { 1, 0.82, 0.56 }, reach = 37, rest = 31, clear = 0.6 },
+	stones = { file = MEDIA .. "PoiStones", light = { 0.80, 0.93, 0.87 }, reach = 36.5, rest = 31.5, clear = 1.05 },
+	wispmoon = { file = MEDIA .. "PoiWispMoon", light = { 0.64, 1, 0.95 }, reach = 36, rest = 30, clear = 1 },
 }
+-- What lights up in each of them, on its own (focused, and in the row below under the mouse): over the blue of an untracked quest's, in
+-- the colours it has on any other.
+local LIGHTS, LIGHT_CELLS = MEDIA .. "PoiLights", { compass = 0, stones = 1, wispmoon = 2 }
 local OUTLINE_CLEAR, ICON_CLEAR = 1, 0.5 -- units between an icon and the outline of the mouse round it, and from that to the next icon
 local HOUSED_SCALE = 1.25 -- how much wider than the marks' their cells are
-local HOUSED_LIGHT, HOUSED_LIGHT_SCALE = 0.5, 2.8 -- how strong that light is, and how wide for the icon's width
+local HOUSED_LIGHT, HOUSED_LIGHT_SCALE = 0.42, 2 -- how strong that light is, and how wide for the icon's width: it ends inside the outline of the mouse
 local PRESSED_SCALE, PRESSED_SHADE = 0.94, 0.8 -- under the pressed mouse: a little smaller and darker
 local POI_RING = 20 -- the game's visible ring, in the button's units, if its width can't be read
 
@@ -182,26 +189,36 @@ local function Atlas(texture, name, size)
 end
 
 -- One of our own cells (CELLS), in the same square as the game's art.
-local function Cell(texture, cell, size)
-	texture:SetTexture(ICONS)
+local function Cell(texture, cell, size, file)
+	texture:SetTexture(file or ICONS)
 	texture:SetTexCoord(cell / 4, (cell + 1) / 4, 0, 1)
 	SetSquare(texture, size)
 end
 
 -- What a theme's icon has round the marks, as it is now.
-local function DrawHousing(art, tint)
+local function DrawHousing(art, style, tint)
 	local housed, state, size, pressed = art.housed, art.state, art.size, art.pressed
 	local base, shade = art.base, pressed and PRESSED_SHADE or 1
-	local cell, row = (state.focused and 1 or 0) + (state.complete and 2 or 0), tint and 0.5 or 0
+	local wide = size * ART_SCALE * HOUSED_SCALE * (pressed and PRESSED_SCALE or 1)
+	local cell, row = (state.focused and 1 or 0) + (state.complete and 2 or 0), (tint and 1 or 0) + (art.hovered and 2 or 0)
 	base:SetTexture(housed.file)
-	base:SetTexCoord(cell / 4, (cell + 1) / 4, row, row + 0.5)
-	SetSquare(base, size * ART_SCALE * HOUSED_SCALE * (pressed and PRESSED_SCALE or 1))
+	base:SetTexCoord(cell / 4, (cell + 1) / 4, row / 4, (row + 1) / 4)
+	SetSquare(base, wide)
 	base:SetDesaturated(false)
 	local r, g, b = 1, 1, 1
 	if tint then
 		r, g, b = tint.r, tint.g, tint.b
 	end
 	base:SetVertexColor(r * shade, g * shade, b * shade, 1)
+	local lit = tint and (state.focused or art.hovered) or false
+	art.shine:SetShown(lit)
+	if lit then
+		local own, below = LIGHT_CELLS[style], state.focused and 0 or 1
+		art.shine:SetTexture(LIGHTS)
+		art.shine:SetTexCoord(own / 4, (own + 1) / 4, below / 2, (below + 1) / 2)
+		SetSquare(art.shine, wide)
+		art.shine:SetVertexColor(shade, shade, shade, 1)
+	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -236,12 +253,13 @@ function Art.Draw(art, style, state, size)
 	local usual = LIT[Q.ThemeKey()] or LIT.usual
 	local lit = tint and focused and LitTint(tint, usual) or usual
 	local housed = HOUSED[style]
-	art.housed, art.state, art.size = housed, state, size
+	art.housed, art.style, art.state, art.size = housed, style, state, size
 
 	-- The shape behind the glyph.
 	local base, ring = art.base, art.ring
 	base:SetShown(style ~= "glyph")
 	ring:SetShown(style == "button")
+	art.shine:Hide()
 	if style == "game" then
 		Atlas(base, focused and ATLAS.discFocused or ATLAS.disc, size * ART_SCALE)
 		Tint(base, tint)
@@ -257,7 +275,7 @@ function Art.Draw(art, style, state, size)
 		local fill = focused and lit or MINIMAP_FILL
 		Shade(base, fill.top, fill.bottom)
 	elseif housed then
-		DrawHousing(art, tint)
+		DrawHousing(art, style, tint)
 	end
 
 	-- The glyph: dots in progress, a "?" when finished; dark dots when focused, on the lit shape (or, for Glyph only,
@@ -269,8 +287,14 @@ function Art.Draw(art, style, state, size)
 	end
 	if style == "game" then
 		Atlas(glyph, ATLAS[glyphKey], size * ART_SCALE)
+	elseif style == "glyph" then
+		Cell(glyph, CELLS[glyphKey], size * ART_SCALE * GLYPH_ONLY_SCALE)
+	elseif housed then
+		Cell(glyph, CELLS[glyphKey], size * ART_SCALE * HOUSED_SCALE, MARKS)
 	else
-		Cell(glyph, CELLS[glyphKey], size * ART_SCALE * (style == "glyph" and GLYPH_ONLY_SCALE or 1))
+		-- As many whole pixels wider than the ring on one side as on the other, or they sit half a pixel off its middle.
+		local ringWide = T.SnapToPixels(art, size * ART_SCALE, true)
+		Cell(glyph, CELLS[glyphKey], ringWide + 2 * T.SnapToPixels(art, ringWide * (CLEAN_MARKS_SCALE - 1) / 2, true), MARKS)
 	end
 	Tint(glyph, tint)
 	if style ~= "game" and glyphKey == "dotsFocused" then
@@ -288,7 +312,7 @@ function Art.Draw(art, style, state, size)
 		hover:SetTexCoord(0, 1, 0, 1)
 		SetSquare(hover, size * HOUSED_LIGHT_SCALE)
 		hover:SetDesaturated(false)
-		hover:SetVertexColor(tint and tint.r or light[1], tint and tint.g or light[2], tint and tint.b or light[3], HOUSED_LIGHT)
+		hover:SetVertexColor(light[1], light[2], light[3], HOUSED_LIGHT) -- an untracked quest's too
 		hover:SetDrawLayer("BACKGROUND", 2)
 	else
 		Atlas(glow, ATLAS.glow, size * GLOW_SCALE)
@@ -300,19 +324,26 @@ function Art.Draw(art, style, state, size)
 	hover:Hide()
 end
 
-function Art.SetHover(art, on)
-	art.hover:SetShown(on and art:IsShown() and true or false)
-end
-
--- The mouse is pressed on it, or let go: what a theme's icon has round the marks sinks a little.
-function Art.SetPressed(art, pressed)
-	pressed = pressed and true or nil
-	if art.pressed ~= pressed then
-		art.pressed = pressed
+-- Under the mouse (`hovered`) or `pressed`, or no longer: what a theme's icon has round the marks is drawn again if that changes it.
+local function Answer(art, what, on)
+	on = on and true or nil
+	if art[what] ~= on then
+		art[what] = on
 		if art.housed then
-			DrawHousing(art, art.state.untracked and Q.Color("colorUntracked") or nil)
+			DrawHousing(art, art.style, art.state.untracked and Q.Color("colorUntracked") or nil)
 		end
 	end
+end
+
+function Art.SetHover(art, on)
+	on = on and art:IsShown() and true or false
+	art.hover:SetShown(on)
+	Answer(art, "hovered", on)
+end
+
+-- The mouse is pressed on it, or let go: what is round the marks sinks a little.
+function Art.SetPressed(art, pressed)
+	Answer(art, "pressed", pressed)
 end
 
 -- Makes an art frame on `parent`, filling it. It takes no mouse, so clicks reach whatever is under it.
@@ -321,11 +352,12 @@ function T.NewPoiArt(parent)
 	art:SetAllPoints()
 	art.glow = art:CreateTexture(nil, "BACKGROUND")
 	art.base = art:CreateTexture(nil, "BORDER")
+	art.shine = art:CreateTexture(nil, "BORDER", nil, 1)
 	art.ring = art:CreateTexture(nil, "ARTWORK")
 	art.glyph = art:CreateTexture(nil, "OVERLAY")
 	art.hover = art:CreateTexture(nil, "OVERLAY", nil, 2)
 	art.hover:SetBlendMode("ADD")
-	for _, region in ipairs({ art.glow, art.base, art.ring, art.glyph, art.hover }) do
+	for _, region in ipairs({ art.glow, art.base, art.shine, art.ring, art.glyph, art.hover }) do
 		region:SetPoint("CENTER")
 	end
 	art.Draw, art.SetHover, art.SetPressed = Art.Draw, Art.SetHover, Art.SetPressed

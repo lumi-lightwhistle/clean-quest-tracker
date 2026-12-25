@@ -1178,7 +1178,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 104 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 105 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

@@ -148,9 +148,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
       still use the plain quest indent and the map should still show objectives. Turn tracker icons back on
       before testing the styles.
 - [ ] **Quest icon styles:** try each picture under Icons (Look page) with themes off and in each theme on in-progress, finished,
-      focused and untracked quests. Compass is there with Adventurer only, Horns with Thunder Bluff only, Moon and wisp and Full moon with Darnassus only,
-      and each theme starts with its own (Darnassus with the Full moon): Clean's gold dots and "?" with the points, the horns, the wisp or the moon's
-      light coming out round them on the quest you focus. All of it is inside the light on
+      focused and untracked quests. Compass is there with Adventurer only, Floating stones with Thunder Bluff only, Moon and wisp with Darnassus only,
+      and each theme starts with its own: Clean's gold dots and "?" with the points and the wisp coming
+      out round them, or the stones coming apart, on the quest you focus. Under the mouse each goes part of the way there (longer points and a little gold light, the stones parting, the wisp looking out from behind the moon), and back again after it. An untracked quest's is blue, but its light (gold, green under the stones, the wisp's), focused or under the mouse, and the soft one behind it are the same as on any other. All of it is inside the light on
       its quest and inside the outline under the mouse (Hovering a quest: Card), also for a quest focused with the mouse on it and for the
       last on the list, and the glow round it isn't cut off at the left. With two finished quests of one line, one under the other, one of them
       focused and the mouse on the other: the icons don't touch, and the outline has all of its own icon in it, none of the other, and the

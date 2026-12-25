@@ -14,19 +14,45 @@ Asked for: "forget anything and everything about the design of what's currently 
 thing I ask of you to maintain is that there's 3 dots horizontal for an in progress quest, and then the current day glyph ... And those
 must not change size. We must build around them." Nine ideas were drawn, three for each theme.
 
-- **Adventurer: Compass.** A worn copper ring with four short points, north in dull red, so that it is a compass at rest too; on focus they grow, four
+- **Adventurer: Compass.** A worn copper ring with four short points and a red north cut right through it, so that it is a compass at rest too; on focus they grow, four
   more come out, and a golden light runs round it to north, as the wisp does round the moon. ("I think that works really well.")
-- **Thunder Bluff: Horns.** A corded ring between two horns; on focus they grow and turn from bone to green spirit light, solid only at
-  their foot, and the ground in the ring turns turquoise. ("I think that's really good.") Its two suns, and the rule that every theme has a pair of icons, went with this.
-- **Darnassus has two, both the full moon.** **Full moon** (what it starts with since later that day): the moon alone, the marks in its own
-  dark sea, with no ring round them; on focus it grows and shines. **Moon and wisp:** a small wisp rests at the moon's edge, and on focus it
+- **Thunder Bluff: Floating stones** (since 25 Dec 2026, in place of the Horns, below). Six mossy stones, no two alike, fitted into a ring. Under the mouse they
+  start to part and a little of their light shows (picked over parting a little, with no light), and on the quest you focus they lift away from each other over a ring of green spirit light.
+- **Darnassus: Moon and wisp.** The full moon with a ring in it, and on focus a wisp
   curls right round it. The moon's face is the game's own, matt, and its craters show at rest too: a moon that was only a plain ring there
-  wasn't a moon.
+  wasn't a moon. (For a day there was a second one, Full moon, the moon alone. "Can you remove full moon and make moon and wisp the default?")
+
+**All made better** (25 Dec 2026). Asked for: five reviewers of "how it could be improved upon, especially whenever it comes to them being actually used
+in the tracker today". Five ideas for each were drawn on the real tracker, and picked: "A for all four".
+- **Compass:** the red north was a speck, and the orange light swallowed it. Now it is a wedge through the ring, and the light is a paler gold that ends just
+  before it. Not picked: fewer points, light falling from north, a needle that turns to north.
+- **Horns** (Thunder Bluff's until later that day): a corded ring between two horns that turned from bone to green spirit light. Made taller and warmer here.
+- **Moon and wisp:** the wisp at rest was a stray speck. Now it comes only to the quest you focus (the user's own idea), with a tail that thins and frays. The inner
+  ring stays. Not picked: the wisp flying round the moon and across it, one asleep on its rim with its tail showing.
+- **Under the mouse, each goes part of the way to its focused look** (25 Dec 2026). The stones had it first: "It really helps, you know, be a part of it", and so
+  the other two were asked for. The Compass starts to open: longer points, the four small ones, and the first of its golden light. The wisp looks out from behind the moon, which
+  pales a little. Picked: "A for both". Not picked: a needle that turns to the quest, lamplight inside; a crescent lit on the moon, its water shining. Clean, Glyph only and
+  Blizzard's keep the game's own bright ring there. On an untracked quest what lights up, and the soft light behind the icon, have the colours they have on any
+  other: "should be the same color ... Stop making it all one color". Only the icon itself and its marks are blue.
+- **All of them:** an untracked one's middle is as dark as a tracked one's, focused too, so the blue marks show; the light under the mouse ends inside the outline;
+  and above the usual size the title stands a little further off (`T.PoiGap`), as three of the four touched it, or nearly, at the largest.
+
+**The Horns gave way to Floating stones** (25 Dec 2026): "I'm unsure now about the horns. ... I think we need something like, you know, much like what we've done with
+Adventurer and with Darnassus, is something a bit more circular with a unique way to show it being hovered, and not hovered, focused." Five were drawn. Picked: "floating stones
+D is actually the most coherent ... it's easier to kind of like see what it was in its non-focus state ... they've kind of broken away. That's pretty cool." **So an icon has to say what
+it is at rest too.** Not picked: a windmill whose sails swing open ("whenever it's in its non-focused state, it's hard to discern what it really is"), a wolf curled into the
+ring that lifts its head, a hoop with a spear through it, and a carved totem's face whose eyes blaze. Tried and dropped: the eye of a storm (it looked like claws).
 
 What holds for all of them:
-- **The dots and the "?" are Clean's gold ones,** the same size and as bright in every state, also when a quest is focused.
-- **Gold on the ring (on the Full moon, its edge) says ready to hand in,** and opening says focused. Nothing in an icon follows how far a quest is.
-- **Untracked is the same picture in blue,** in the Untracked quests colour, focused or not.
+- **The dots and the "?" are gold like Clean's,** the same size and as bright in every state, also when a quest is focused.
+- **They are as big as the icon lets them be without growing itself** (25 Dec 2026): "the question mark icon is really small and hard to see ... nested really deep in a lot of these
+  ... without actually increasing the size of the overall iconography". The rings grew thinner inwards, the outlines stayed the same to the pixel, and the "?" is 1.35 times what it was
+  (1.2 in Clean, whose ring leaves less room), the dots nearly as much. Picked: "B for all". Not picked: 1.2 times in the same rings, and 1.5 times, where the "?" nearly touched
+  the ring in two of them and the moon was only a ring. Glyph only and Blizzard's stayed as they were. This replaces "those must not change size" above.
+- **Gold on the ring says ready to hand in,** and opening says focused. Nothing in an icon follows how far a quest is.
+- **Untracked is the same picture in blue,** in the Untracked quests colour, focused or not. **But what lights up in the focused one keeps its own colours and
+  strength** (25 Dec 2026): all blue, "it just looks too samey. It needs something to pop out and kind of be recognizable. It's meant to be the hitting point."
+  So the gold light, the green one under the stones and the wisp are the same there as on a quest in progress or ready, over a blue that is a little darker.
 - **Pointing at one lights it softly from behind.** The game's highlight is a bright ring, which would lie over what is round the marks;
   the other styles keep it. Not picked: the icon itself getting brighter. **Pressed,** what is round the marks sinks a little.
 - The part of an icon you can click stays as it was: a bigger one was offered and turned down.
@@ -49,7 +75,7 @@ crescent and an eclipse ("too plasticky"), a moonwell from above (few players wo
 a violet bough or with its small blue neighbour.
 
 **The focus has something that lights up in it, in every theme** (25 Dec 2026). The user loved how the wisp shows which quest is focused and
-asked for the same for the other two, "within theme". Picked: the Compass's golden light and the spirit horns. Not picked: for the Compass a
+asked for the same for the other two, "within theme". Picked: the Compass's golden light and spirit horns (the stones' green light now). Not picked: for the Compass a
 dashed map route and a full eight-pointed rose; for the Horns thunder (from horn to horn, one bolt striking the ring, out of a storm cloud,
 and one between the spirit horns), dawn light, spirit fire and great spirit horns closing over the ring. It stays still: one fixed look for
 each state.

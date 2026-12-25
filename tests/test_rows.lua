@@ -431,7 +431,7 @@ check("K18b and any other setting draws them all", #drawn == 6, drawn)
 local goals = WOW.objectives[1]
 WOW.objectives[1] = {}
 local off, kept = {}, true
-for style, theme in pairs({ compass = "adventurer", horns = "thunder", wispmoon = "darnassus", fullmoon = "darnassus" }) do
+for style, theme in pairs({ compass = "adventurer", stones = "thunder", wispmoon = "darnassus" }) do
 	Q.SetTheme(theme)
 	Q.Set("poiStyle", style)
 	for _, focused in ipairs({ 1, 2 }) do
