@@ -10,10 +10,10 @@ local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 
 -- In the order the settings show them.
 T.HOVER_STYLES = {
-	{ key = "words", name = "Brighter words" },
-	{ key = "edge", name = "Bright edge" },
-	{ key = "band", name = "Soft glow" },
-	{ key = "card", name = "Box" },
+	{ key = "words", name = "Brighter text" },
+	{ key = "edge", name = "Lit edge" },
+	{ key = "band", name = "Soft band" },
+	{ key = "card", name = "Card" },
 }
 
 -- The plain tracker's colours; a theme has its own.

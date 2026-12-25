@@ -363,7 +363,7 @@ end
 -- One record per watched quest (and, with Show untracked quests on, per untracked one). The zone comes from the quest
 -- log; when a header is folded in the log the last zone seen for that quest is used, so folding the log never moves
 -- quests into "Other Quests".
--- With Show quests you don't track on (or right-click the Quests bar), every other quest the log lists follows,
+-- With Show untracked quests on (or right-click the Quests bar), every other quest the log lists follows,
 -- marked `untracked`, in log order: the game tracks T.MAX_WATCHES at most, so this is how the rest can be seen.
 -- version: of the log and the watch list as they are now (T.ListVersion), when that is known. A goal that moves on changes neither, so the
 -- list that was made from the same ones is still right but for what is finished; with `anew` it is made again all the same.
@@ -565,10 +565,10 @@ T._internal = {
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.MARKER_STYLES = {
-	{ key = "outline", name = 'The word "untracked"' },
-	{ key = "dot", name = "A dot" },
-	{ key = "eye", name = "A crossed-out eye" },
-	{ key = "dim", name = "A fainter name" },
+	{ key = "outline", name = "Chip" },
+	{ key = "dot", name = "Dot" },
+	{ key = "eye", name = "Eye" },
+	{ key = "dim", name = "Dimmed title" },
 }
 local MARKER_KNOWN = {}
 for _, style in ipairs(T.MARKER_STYLES) do
@@ -1441,7 +1441,7 @@ function M:OnBlockHeaderEnter(block)
 			GameTooltip:SetText(T.QuestName(block.id))
 		end
 		GameTooltip:AddLine("Untracked", color.r, color.g, color.b)
-		GameTooltip:AddLine('The game isn\'t tracking this quest. It shows because "Show quests you don\'t track" is on. Right-click to track it.', 1, 1, 1, true)
+		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end
 end

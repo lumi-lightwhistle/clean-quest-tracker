@@ -719,7 +719,7 @@ local function Start()
 	end
 	if db.moonglowNote then
 		db.moonglowNote = nil
-		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are on the page Theme of the settings.")
+		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are on the Theme page of the settings.")
 	end
 end
 

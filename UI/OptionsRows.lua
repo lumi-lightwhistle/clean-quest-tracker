@@ -12,7 +12,8 @@ local INK, SOFT, VALUE, DIM = D.INK, D.SOFT, D.VALUE, D.DIM
 
 local WIDTH = 370 -- of a line, from its name to where its control ends
 local SIDE = 14 -- what is lit under the mouse goes this far past both
-local ROW = 48
+local ROW = 60
+local APART = 10 -- from a line's middle up to its name's and its control's, and down to that of what stands under them
 local X, R = SIDE, SIDE + WIDTH
 local CONTROL = 188 -- the room for a control
 local CATCH = 26 -- how large the place for the mouse is, of the small signs
@@ -116,7 +117,7 @@ local function Typing(row, slider, value, y)
 			hot:Go(0)
 		end)
 	end
-	row:Hover(field, "Click to type a number")
+	row:Hover(field, "Click to enter a value")
 	M.Press(field, function() end)
 	field:HookScript("OnClick", function()
 		if not edit:IsShown() then
@@ -415,29 +416,27 @@ end
 -- The two that do something other than change a setting: the tracker's place, and Reset everything.
 local BUTTONS = {
 	place = function(row)
-		local move = D.Button(row.control, R - 118, row.middle - 15, 118, 30, "Move it", nil, function()
+		local move = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Unlock", nil, function()
 			Q.SetLocked(false)
 		end)
-		local keep = D.Button(row.control, R - 118, row.middle - 15, 118, 30, "Keep it here", C.accent, function()
+		local keep = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Lock", C.accent, function()
 			Q.SetLocked(true)
 		end)
 		row:Hover(move)
 		row:Hover(keep)
 		row.buttons = { move, keep }
 		return function()
-			row:Name(Q.db.locked and row.spec.name or "Drag your real tracker")
 			move:SetShown(Q.db.locked)
 			keep:SetShown(not Q.db.locked)
 		end
 	end,
 	reset = function(row)
-		local ask = D.Button(row.control, R - 150, row.middle - 15, 150, 30, "Reset everything...", nil, function()
+		local ask = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Reset...", nil, function()
 			O.OpenLine("reset")
 		end)
 		row:Hover(ask)
 		row.buttons = { ask }
 		return function()
-			row:Name(O.open == "reset" and "Reset everything?" or row.spec.name)
 			ask:SetShown(O.open ~= "reset")
 		end
 	end,
@@ -449,15 +448,18 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- A line
 ------------------------------------------------------------------------------------------------------------------------
--- `name` is what it goes by on this page.
+-- Its name and its control beside each other, and under them what it does, or what it waits for. `name` is what it goes by on this page.
 local function NewRow(page, spec, name)
 	local height = page.info.row or ROW
 	local frame = page:Part("Button", height)
-	local row = { frame = frame, spec = spec, full = height, height = height, middle = height / 2 }
+	local row = { frame = frame, spec = spec, full = height, height = height, middle = height / 2 - APART }
 	row.rule = At(Solid(frame, "ARTWORK", C.white, 0.055), frame, X, 0, WIDTH, 1)
 	row.hot = D.Glow({ At(Solid(frame, "BACKGROUND", C.white, 0.045, 3), frame, 0, 2, O.PAGE_WIDTH, height - 3) })
-	local label = Say(frame, 14.5, X, height / 2 - 7.2, INK)
-	row.label = label
+	local label = Say(frame, 14.5, X, row.middle - 7.2, INK)
+	local under = Say(frame, 12, X, height / 2 + APART - 6, SOFT)
+	under:SetWidth(spec.kind == "button" and WIDTH - 130 or WIDTH) -- a button stands beside both
+	under:SetJustifyH("LEFT")
+	row.label, row.under = label, under
 	row.control = CreateFrame("Frame", nil, frame)
 	row.control:SetAllPoints()
 
@@ -506,7 +508,7 @@ local function NewRow(page, spec, name)
 			lit:Go(0)
 		end)
 	end
-	row:Hover(back, "Resets only this one")
+	row:Hover(back, "Reset to default")
 	back:SetFrameLevel(frame:GetFrameLevel() + 25) -- over the cover: what can do nothing now can still be put back
 	D.Pressable(back, lit, function()
 		if row.changed then
@@ -515,15 +517,8 @@ local function NewRow(page, spec, name)
 	end)
 	row.back = back
 
-	local called
-	function row:Name(words)
-		if words ~= called then
-			called = words
-			label:SetText(words)
-			At(back, frame, X + math.ceil(label:GetStringWidth()) + 3, height / 2 - 13)
-		end
-	end
-	row:Name(name or spec.name)
+	label:SetText(name or spec.name)
+	At(back, frame, X + math.ceil(label:GetStringWidth()) + 3, row.middle - 13)
 	local Control = CONTROLS[spec.kind](row)
 	row.waiting = M.Spring(function(x) -- for a switch that is off
 		label:SetAlpha(1 - (1 - DIM / INK) * x)
@@ -541,6 +536,7 @@ local function NewRow(page, spec, name)
 	row:Hover(cover)
 	function row:Refresh()
 		row.waits = O.Why(spec)
+		under:SetText(row.waits or O.Line(spec))
 		row.waiting:Go(row.waits and 1 or 0)
 		cover:SetShown(row.waits ~= nil)
 		if row.body then
@@ -710,7 +706,7 @@ function BODIES.pictures(row, body)
 			holder = Make(some, key)
 			if first then
 				local other = D.Button(holder, X + WIDTH / 2 - 90, holder.tiles.height + 8, 180, 30,
-					set == 1 and "Show the other " .. #options - MOST or "No picture and 8 more", nil, function()
+					set == 1 and "More backgrounds" or "Previous backgrounds", nil, function()
 						set = 3 - set
 						M.Wait()
 						O.Refresh()
@@ -792,11 +788,11 @@ function BODIES.colour(row, body)
 			rim:SetPoint("TOPLEFT", -3, 3)
 			rim:SetPoint("BOTTOMRIGHT", 3, -3)
 			local hot = D.Glow(Outline(rim, C.white, 0.7, "OVERLAY"))
-			local hint = choice == "own" and "own" or choice == "any" and "Mix any colour you like" or nil
+			local hint = choice == "own" and "own" or choice == "any" and "Custom colour" or nil
 			square:SetScript("OnEnter", function()
 				M.Later(square, function()
 					hot:Go(Picked() ~= index and 1 or 0)
-					O.PointAt(control, hint == "own" and (Q.Look() and "The theme's own colour" or "The colour it came with") or hint)
+					O.PointAt(control, hint == "own" and (Q.Look() and "Theme default" or "Default") or hint)
 					if choice ~= "any" then
 						O.Try(spec, Hex(square))
 					end
@@ -865,9 +861,9 @@ function BODIES.colour(row, body)
 end
 
 -- Before everything is reset.
-local SURE = "Everything goes back to how it first came, even the tracker's place. Afterwards you can bring your old settings back here."
+local SURE = "Are you sure? You can undo this afterwards."
 function BODIES.reset(row, body)
-	body.full, body.over = 118, 8 -- its first words stand close under the line's name
+	body.full = 76
 	function body:Fill()
 		if body.keep then
 			return
@@ -875,18 +871,18 @@ function BODIES.reset(row, body)
 		local probe = Text(body.frame, "GameFontHighlight", 13.5, 0)
 		probe:SetWordWrap(false)
 		for index, words in ipairs(D.Lines(probe, WIDTH, SURE)) do
-			Say(body.frame, 13.5, X, 8 - 24 + index * 20, 0.75, words)
+			Say(body.frame, 13.5, X, index * 20 - 16, 0.9, words)
 		end
 		probe:Hide()
-		body.keep = D.Button(body.frame, X, 86, 160, 32, "Keep my settings", C.accent, function()
+		body.keep = D.Button(body.frame, X, 34, 160, 32, "Cancel", C.accent, function()
 			O.OpenLine(nil)
 		end)
-		body.reset = D.Button(body.frame, X + 176, 86, 160, 32, "Reset everything", nil, function()
+		body.reset = D.Button(body.frame, X + 176, 34, 160, 32, "Reset", nil, function()
 			O.OpenLine(nil)
 			D.Change(function()
 				Q.ResetSettings()
 				D.Changed()
-			end, "Everything, reset")
+			end, "All settings, reset")
 		end)
 	end
 end
@@ -932,9 +928,9 @@ end
 -- What a page or a block changes.
 local function Says(words)
 	if words == "theme" then
-		return Q.Look() and ("Changes only the %s theme"):format(O.ThemeName()) or 'Changes only "No theme"'
+		return "Per-theme settings: " .. O.ThemeName()
 	elseif words == "all" then
-		return Q.Look() and "Changes all themes together" or "Changes all themes too"
+		return "Shared by all themes"
 	end
 	return words
 end
@@ -963,7 +959,7 @@ end
 local TOP = 88 -- where its parts start to show, from the window's top; the first stands LEAD further down
 local LEAD = 8
 local BOTTOM = 14 -- under the last one, where there is more than fits
-local SCROLL, NOTCH = M.SCROLL, 96 -- one step of the wheel goes two lines
+local SCROLL, NOTCH = M.SCROLL, 2 * ROW -- one step of the wheel goes two lines
 
 -- On `parent`, `width` by `height`, as `info` in O.PAGES has it. Its name and what is under that stand still; the rest can be rolled.
 function O.NewPage(parent, info, x, width, height)
@@ -1143,7 +1139,7 @@ function O.NewSettingsPage(parent, info, x, width, height)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- All your changes: what is different from how it came, each with an arrow that puts it back
+-- Changed settings: what is different from how it came, each with an arrow that puts it back
 ------------------------------------------------------------------------------------------------------------------------
 local CHANGE_ROW = 42
 local function NewChange(page, spec)
@@ -1163,7 +1159,7 @@ local function NewChange(page, spec)
 		part:SetScript("OnEnter", function()
 			hot:Go(1)
 			lit:Go(part == back and 1 or 0)
-			O.PointAt(change, part == back and "Resets only this one" or nil)
+			O.PointAt(change, part == back and "Reset to default" or nil)
 		end)
 		for _, script in ipairs({ "OnLeave", "OnHide" }) do
 			part:SetScript(script, function()
@@ -1206,15 +1202,11 @@ local function NewResetAll(page, theme)
 	local all = { frame = frame, full = 44, list = {} }
 	all.button = D.Button(frame, X, 8, 250, 32, "", C.teal, function()
 		M.Wait()
-		O.Reset(all.list, (theme and O.ThemeName() or "All themes together") .. ", reset", theme)
+		O.Reset(all.list, (theme and O.ThemeName() or "Shared settings") .. ", reset", theme)
 	end)
 	function all:Refresh()
 		local count = #all.list
-		local words = count == 1 and "Undo this change" or ("Undo these %d changes"):format(count)
-		if theme and count > 1 then
-			words = Q.Look() and ("Undo your %d changes to %s"):format(count, O.ThemeName()) or ("Undo your %d changes"):format(count)
-		end
-		all.button:Say(words)
+		all.button:Say(count == 1 and "Reset this setting" or ("Reset these %d settings"):format(count))
 	end
 	function all:Wanted()
 		return #all.list > 0
@@ -1224,13 +1216,11 @@ end
 
 function O.NewChangesPage(parent, x, width, height)
 	local page
-	page = O.NewPage(parent, { name = "All your changes", sub = function()
-		return #page.mine.list + #page.all.list > 0 and "A blue arrow resets only that one" or "Nothing. Everything is as it came"
+	page = O.NewPage(parent, { name = "Changed settings", sub = function()
+		return #page.mine.list + #page.all.list > 0 and "The blue arrow resets a single setting" or "Every setting is at its default"
 	end }, x, width, height)
 	page.mine, page.all = NewResetAll(page, true), NewResetAll(page, false)
-	local heads = { page:Heading(function()
-		return "Your changes to " .. O.ThemeName()
-	end), page:Heading("Your changes to all themes together") }
+	local heads = { page:Heading("theme"), page:Heading("all") }
 	for index, group in ipairs({ page.mine, page.all }) do
 		heads[index].Wanted = group.Wanted
 		heads[index].list = group.list
@@ -1275,7 +1265,7 @@ end
 function O.NewFoundPage(parent, x, width, height, found)
 	local page, count
 	page = O.NewPage(parent, { name = "", sub = function()
-		return count == 0 and "Nothing found" or count == 1 and "1 setting" or count .. " settings"
+		return count == 0 and "No settings found" or count == 1 and "1 setting" or count .. " settings"
 	end }, x, width, height)
 	page.found = true
 	local heads, last = {}, nil

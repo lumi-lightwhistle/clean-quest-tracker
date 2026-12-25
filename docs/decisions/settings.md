@@ -8,18 +8,19 @@ editor and a sceptic) sorted all settings into groups of their own, then judged 
 said "Build it". It takes the place of the pages under "The Look page", "The Theme page", "Six pages" and "Seven pages" below;
 "How it feels" stands, with the changes at its end.
 
-- **A list at the left under three headings:** Look (Theme, Background, Border, Colours), Parts (Top bar, Zone names, Quest text, Quest icons,
-  Progress bars, Party badge) and Tracker (Size and place, Spacing, Which quests, General). The search box is over it.
+- **A list at the left under three headings:** Appearance (Theme, Background, Border, Colours), Elements (Title bar, Zone headings, Quest text,
+  Quest icons, Progress bars, Party badge) and Tracker (Size & position, Spacing, Quest list, General). The search box is over it.
 - **The tracker alone in the middle,** at its real size, always in the same place. **A click on any part of it opens that part's settings.** One line
-  under it says what the mouse is on, or what a control does.
+  under it says what the mouse is on, or more about a setting that needs more than the line under its name.
 - **One setting a line at the right,** with the same height and room for each. Pictures and colours show under their line when it is opened, one at a time.
   Few pages roll, and only while something is open.
-- **What a change touches is said once, at the top of its block:** "Changes only the Darnassus theme" or "Changes all themes together".
-- **At the foot: Undo, with the last change in words,** All your changes, and Done. All your changes lists what differs from how it came, each with a blue
+- **What a change touches is said once, at the top of its block:** "Per-theme settings: Darnassus" or "Shared by all themes".
+- **At the foot: Undo, with the last change in words,** Changed settings, and Done. Changed settings lists what differs from how it came, each with a blue
   arrow that resets only that; the same arrow stands beside a changed setting's name on its page. Undo goes on after the window was closed ("Undo older").
-- **A setting that waits for another is dimmed and says "First turn on ...".** Open, it stays open while its switch goes off, so nothing jumps.
-- **Words have one reading.** They were tested on a reader who saw nothing else: sure of 40 of 71 at first, of 65 of 73 in the end, no guesses.
-  Names are what you see ("Between quests"), values are plain ("A fainter name"), hints have no full stop at their end.
+- **A setting that waits for another is dimmed, and the line under its name says "Requires ...".** Open, it stays open while its switch goes off, so nothing jumps.
+- **A setting's name is the usual term for it, and one line always under the name says what it does:** "Opacity", "0% is fully transparent, 100% is
+  solid". One to four words, never a sentence; the line fits its width in the game's font and has no full stop at its end. See "Terms, with
+  a line under each" below for the first try, which had no terms.
 - **Everyone's settings look as they did.** The border's thickness and a picture's speed were words and are numbers now; the old words are read (schema 11).
 
 What it changes of earlier picks:
@@ -27,27 +28,38 @@ What it changes of earlier picks:
   in two halves with a button between them.
 - 24 Dec, the tracker over its choices: now beside them.
 - 22 Dec, seven pages by what you want to do, each setting in one place: a colour is on Colours and on its part, and Text size on Quest text and on Size
-  and place. The links between sections went, as nothing is apart any more.
-- **Text size moves quests and zone names together;** Zone names still has a size of its own, which starts one over the text's.
-- A theme with No picture has nothing filled behind it: its border was. How dark rests at 0% there, and dragging it puts Plain dark behind the quests.
+  & position. The links between sections went, as nothing is apart any more.
+- **Text size moves quests and zone headings together;** Zone headings still has a size of its own, which starts one over the text's.
+- A theme with no picture has nothing filled behind it: its border was. Opacity rests at 0% there, and dragging it puts Plain dark behind the quests.
 
 Taken away: Show sections, the Themes switch ("No theme" is a picture), the Custom card, the links, the long boxes of text, and two ways to mark
 searched letters (whoever has one keeps it).
 
 Found while building it, and different from the pictures:
-- The window's own tracker shows a dungeon quest, [58D], and a group's, [60+], so that How levels look has something to show.
-- All your changes is in the order of the pages, and shows a colour as its square. Undo calls one from the squares "a new colour".
-- Four texts promised something else than the tracker does, and were changed: Colour of zone names without a theme is of "All zone names" alike;
-  Text edge helps "on a bright background"; Lines of a quest is "The gap under a quest's name, and between the things to do"; Above zone names with
-  a theme is also the gap "below it".
+- The window's own tracker shows a dungeon quest, [58D], and a group's, [60+], so that Quest level has something to show.
+- Changed settings is in the order of the pages, and shows a colour as its square. Undo calls one from the squares "custom colour".
+- Four texts promised something else than the tracker does, and were changed: the heading colour without a theme is of all zone names alike;
+  Text shadow helps on a bright background; Line spacing is also the gap under a quest's title; Zone spacing with a theme is also the gap
+  below a heading.
 
 After the first look at it in the game (25 Dec 2026):
 - "I noticed you have removed the party styles for the words type": the window had squeezed the badge's six word styles into one, "In words".
-  They are back, as a line of their own, **Beside the number: A little person / The word Party**, over Style, whose six pictures follow it. The
+  They are back, as a setting of their own, **Badge label: Icon / Text**, over Badge style, whose six pictures follow it. The
   words were asked to be "redesigned a wee bit": the word stands where the person does, in its colour, before the number, without
-  brackets; Two parts gives it a block of its own; dark letters on a light box have no shadow any more, the number beside the person too.
+  brackets; Split gives it a block of its own; dark letters on a light box have no shadow any more, the number beside the person too.
 - "It's flickering": a change emptied the real tracker's list and drew it a picture later. **A click, a switch and Undo now change it in one
   go;** what is dragged is followed as often as the list can be drawn with rests between. Settings that touch no quest leave the quests alone.
+
+### Terms, with a line under each (25 Dec 2026)
+"It's almost like you're explaining to a 5-year-old. Can you bring back terminology? You know, with like subtitles ... to then expand upon its
+point, rather than making the title ... childish ... it's actually now hard to understand what it actually is, because the terminology is
+basically gone." The first try had been worded for a 10-year-old and tested on a reader who saw nothing else: names were plain sentences ("How
+dark", "Between quests", "Show them too"), and what a setting does stood only under the tracker, while the mouse was on it.
+
+- **Names are terms again** (Opacity, Quest spacing, Show untracked quests), as other add-ons and the game's own settings have them.
+- **What it does is always in view, under the name.** Lines are 60 high for it, and the control stands level with the name.
+- **Choices have the names they had before the window:** Glyph only, Dark chip, Dimmed title, Undiscovered, Comfortable and Compact.
+- **The search still finds the plain words** ("bigger letters", "how dark").
 
 Shown and not picked: everything about a part in one column with the themes under the tracker ("it looks really cluttered"); small pictures on closed
 lines; arrows that go round at their ends; a finished quest that leads to its place in the list instead of its colour.

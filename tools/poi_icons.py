@@ -5,19 +5,19 @@ repository root (needs numpy and Pillow):
 
 Everything is drawn from exact shapes (circles, boxes and outlines, as vector art is) at 16 times the size and
 averaged down, so edges are smooth and every piece is centred on the same point to a fraction of a texel. Files:
-- PoiIcons: Thin ring's ring and No ring's marks, four 64x64 cells side by side. Each cell is the 32-unit square the
+- PoiIcons: Clean's ring and Glyph only's marks, four 64x64 cells side by side. Each cell is the 32-unit square the
   game's quest icon art fills (2 texels a unit; the button's visible ring is 20 units, 40 texels), centred on (32, 32):
-  1. Thin ring's gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
+  1. Clean's gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
   2. the three dots, gold with a dark outline, like the game's;
   3. the three dots of a focused icon, flat white with no outline: the add-on gives them each style's dark colour
      (LIT, GLYPH_DOTS and LitTint in TrackerIcons.lua);
   4. the "?", traced from the game's own and gold with a dark outline.
-  No ring draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
+  Glyph only draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
   The others are coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's
   own art.
-- PoiMarks: the same dots and "?" for the icons with something round them, Thin ring's and the themes' own: bigger, the dots closer
-  together (the cell of the ring is empty). A cell here is the 40 units a theme's own picture has; Thin ring draws it a little smaller.
-- PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Thin ring style's dark
+- PoiMarks: the same dots and "?" for the icons with something round them, Clean's and the themes' own: bigger, the dots closer
+  together (the cell of the ring is empty). A cell here is the 40 units a theme's own picture has; Clean draws it a little smaller.
+- PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
   centre (its theme's fill, or blue, when focused), shaded by the add-on.
 - PoiCompass (Adventurer's), PoiStones (Thunder Bluff's) and PoiWispMoon (Darnassus's): what those themes' icons have round the dots and the "?", from the
   lossless pictures in tools/art-src/icons. Four 64x64 cells, each 40 units: in progress, focused, ready, ready and focused;
@@ -182,7 +182,7 @@ def question(scale=Q_SCALE, line=Q_LINE):
     return compose([((d <= line).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
 
 
-# The marks with something round them: the "?" 1.35 times No ring's cell's, the dots as much bigger but closer together. In the texels of a
+# The marks with something round them: the "?" 1.35 times Glyph only's cell's, the dots as much bigger but closer together. In the texels of a
 # theme's cells, which are 1.25 times as wide.
 MARK_DOTS, MARK_Q, MARK_Q_LINE = (4.6 / 1.25, 1.5 / 1.25, 11.6 / 1.25), Q_SCALE * 1.35 / 1.25, 1.8 / 1.25
 

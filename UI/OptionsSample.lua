@@ -96,7 +96,7 @@ for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "b
 	"borderFinish", "borderWeight", "cornerSize", "padding" }) do
 	PANEL[key] = true
 end
--- The other settings that the lines are drawn from. (Whole tracker is how large all of it is, and Animations is for what moves.)
+-- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
 local LINE_KEYS = { "fontSize", "zoneSize", "spacing", "questGap", "zoneGap", "indent", "poiIndent", "poiSize", "barGap", "barHeight", "bars",
 	"barStyle", "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "untrackedMarker", "markerStyle",
 	"showFocusIcons", "party", "partyStyle", "badgeStyle", "levels", "questType", "zoneLanguage", "searchStyle", "alwaysShowIcons",
@@ -524,7 +524,7 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 	return self
 end
 
--- Another size of all of it (Whole tracker), in a stage that was given that size.
+-- Another size of all of it (Scale), in a stage that was given that size.
 function O.ScaleSample(self, scale)
 	self.scale = scale
 	self.frame:SetScale(scale)

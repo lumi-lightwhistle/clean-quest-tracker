@@ -30,17 +30,18 @@ local pointed -- what is said of what the mouse is on: { words, lit, live }
 
 local function Idle()
 	if not Q.db.locked then
-		return "This is only a picture. Drag your real tracker by its top bar, or resize it by a corner"
+		return "This is a preview. Drag your tracker by its title bar, or resize it by a corner"
 	elseif not Q.db.enabled then
-		return "Your tracker is off: turn it on under General"
+		return "The tracker is disabled. Enable it on the General page"
 	end
-	return "Click any part of this tracker to find its settings"
+	return "Click a part of the preview to open its settings"
 end
 
 local function WriteHint()
-	local words, color, alpha = pointed and (pointed.live and pointed.live() or pointed.words) or Idle(), C.white, pointed and 1 or 0.85
+	local said = pointed and (pointed.live and pointed.live() or pointed.words)
+	local words, color, alpha = said or Idle(), C.white, said and 1 or 0.85
 	if InCombatLockdown() and T.ItemCount() > 0 then -- a fight holds the list back only for its item buttons
-		words, alpha = "You're in a fight: your tracker changes when it's over", 1
+		words, alpha = "In combat: your tracker updates once it ends", 1
 	elseif pointed and pointed.lit then
 		color = C.accent
 	end
@@ -62,7 +63,7 @@ end
 -- Says something of what the mouse is on, or with nothing goes back. `lit`: it is a part of the tracker. `live`: a function, for words that
 -- go by the setting.
 local function Hint(words, lit, live)
-	if words then
+	if words or live then
 		M.Drop(hint)
 		pointed = { words = words, lit = lit, live = live }
 		WriteHint()
@@ -101,7 +102,7 @@ function O.PaintSample()
 		buttons = show and show.buttons })
 end
 
--- Whole tracker is seen on it too. Larger than usual, it starts at the same place and is cut off at the right.
+-- Scale is seen on it too. Larger than usual, it starts at the same place and is cut off at the right.
 local function ScaleSample()
 	local scale = Q.db.scale
 	if sample.scale ~= scale then
@@ -137,7 +138,7 @@ function O.Choose(spec, choice)
 	end
 end
 
--- What a setting shows on it while the mouse is on its line: where its colour is, the buttons of the top bar, letters that match.
+-- What a setting shows on it while the mouse is on its line: where its colour is, the buttons of the title bar, letters that match.
 local lookingAt = M.Rest(function(spec)
 	showing.looked = spec
 	sample:Ring(spec and spec.kind == "colour" and spec.id or nil)
@@ -148,12 +149,16 @@ end, { 0, 0, BACK })
 -- What the mouse is on
 ------------------------------------------------------------------------------------------------------------------------
 -- `control` is a line, or the pictures or colours under one; control.spec is the setting. `words` is what a part of it says for itself;
--- a line that can do nothing now says why, any other what it is for.
+-- a line has under its name what it does, so here it says only what is more to know, if anything.
 function O.PointAt(control, words)
 	local spec = control.spec
 	D.Point(control, spec.hl)
-	local own = not words and not control.waits
-	Hint(words or control.waits or type(spec.line) == "function" and spec.line() or spec.line, false, own and spec.live and spec.line)
+	local more = not words and not control.waits and spec.more or nil
+	if spec.live then
+		Hint(words, false, more)
+	else
+		Hint(words or type(more) == "function" and more() or more)
+	end
 	lookingAt.Point((spec.show or spec.kind == "colour") and spec or nil)
 end
 
@@ -172,7 +177,7 @@ local function PointPart(key)
 		D.Point(nil, key and O.SETTINGS[key].hl)
 		lookingAt.Now(nil)
 		sample:Ring(key)
-		Hint(part and ("%s: click for %s"):format(part.name, part.what), true)
+		Hint(part and (part.colour and "%s: click to change the colour" or "%s: click to open settings"):format(part.name), true)
 	end)
 end
 
@@ -310,7 +315,7 @@ local function Searched()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The bottom: Undo and the last change, All your changes, and Done
+-- The bottom: Undo and the last change, Changed settings, and Done
 ------------------------------------------------------------------------------------------------------------------------
 local foot
 
@@ -325,11 +330,11 @@ local function PaintFoot()
 	foot.undo:SetEnabled(any)
 	foot.lit:Go(any and 1 or 0)
 	foot.last:SetPoint("TOPLEFT", 30 + wide, -21)
-	foot.last:SetText(last and "Last change: " .. last or undone and "As it was when you opened this window" or "")
+	foot.last:SetText(last and "Last change: " .. last or undone and "Back to how it was when you opened this window" or "")
 	local mine, all = O.Changes()
 	local count = #mine + #all
 	if count > 0 then
-		foot.count:SetText(("All your changes (%d)"):format(count))
+		foot.count:SetText(("Changed settings (%d)"):format(count))
 		foot.all:SetWidth(foot.count:GetStringWidth() + 20)
 	end
 	foot.some:Go(count > 0 and 1 or 0)
@@ -373,7 +378,7 @@ local function CreateFoot()
 		panel:Hide()
 	end)
 	done:HookScript("OnEnter", function()
-		Hint("Everything is already saved. This only closes the window")
+		Hint("Changes are saved as you make them")
 	end)
 	done:HookScript("OnLeave", function()
 		Hint(nil)
@@ -856,13 +861,13 @@ SlashCmdList.CLEANQUESTTRACKER = function(message)
 		D.Change(function()
 			Q.ApplyPreset(command)
 			O.Refresh()
-		end, "Roomy or tight, " .. (command == "compact" and "Tight" or "Roomy"))
-		Q.Print(command == "compact" and "Text, icons and gaps are tight now." or "Text, icons and gaps are roomy now.")
+		end, "Layout preset, " .. (command == "compact" and "Compact" or "Comfortable"))
+		Q.Print("Layout preset: " .. (command == "compact" and "Compact." or "Comfortable."))
 	elseif command == "reset" then
 		D.Change(function()
 			Q.ResetSettings()
 			O.Refresh()
-		end, "Everything, reset")
+		end, "All settings, reset")
 		Q.Print("All settings reset.")
 	elseif command == "help" then
 		Q.Print("/cqt opens settings (/sqt and /qc work too). /cqt lock, unlock, compact, comfortable, reset, preview, party, fakeparty 1-4.")

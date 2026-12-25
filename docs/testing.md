@@ -107,7 +107,7 @@ five seconds: paste it, then click a quest (at 60 frames a second a frame is 17 
 Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
-      Automatic with the quest log. Fold a zone and switch the Language of zone names (Zone names page). Check a city, a dungeon,
+      Automatic with the quest log. Fold a zone and switch Heading language (Zone headings page). Check a city, a dungeon,
       a class heading, the current-zone pin, the zone menu, a partial tracking message and the themes' pictures.
       Search a displayed zone with The tracker's search finds zones too on. Check accented letters, Cyrillic and East Asian text
       in the heading, edit box and highlight. Titles and objectives should keep the client language. Verify
@@ -126,11 +126,11 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Turn-in:** hand a quest in. It leaves the list; the others keep their order; a zone left empty disappears.
 - [ ] **Accepting and tracking:** with sorting and Show untracked quests off, a new quest appears on top of its zone. Untracking and re-tracking by hand after a
       few seconds puts it on top again.
-- [ ] **Untracked quests:** turn on Show quests you don't track (Which quests page, then off and on from the Quests bar's
+- [ ] **Untracked quests:** turn on Show untracked quests (Quest list page, then off and on from the Quests bar's
       right-click menu). Quests the game isn't tracking appear under their zones with a blue quest icon (blue with a "?"
       when finished) in every icon style; when focused, the focused look all in blue, with no small dot. A mark is on
       the right as chosen (A label, A dot, An eye; A fainter name darkens the name instead), and none with No mark.
-      Quests you don't track (Colours page) recolours the mark and the icon together.
+      Untracked quests (Colours page) recolours the mark and the icon together.
       With Sort quests on Don't sort and finished quests staying where they are, new untracked quests start below tracked ones. Hovering one
       explains it; right-clicking offers Track quest, which turns it into a normal quest in the same place. With 25
       tracked, Track quest is greyed out. Focus in its right-click menu shows the focused look in blue; clicking its icon makes the game track it first, so it shows as tracked.
@@ -141,8 +141,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       25 tracked, Track zone takes as many as fit and says so in chat; at 25 it is greyed out. With Show untracked
       quests off, a zone disappears when its last tracked quest leaves. A left-click still folds the zone. Hidden quests keep
       their watch state. A partial result reports how many actually changed. An empty menu never opens.
-- [ ] **Sort quests** (Which quests page): compare unfinished quests by the colour of their names (Quest names on By
-      difficulty) and then level. Try both directions with grouping on and off. Don't sort restores tracked order. Finished quests
+- [ ] **Sort order** (Quest list page): compare unfinished quests by the colour of their names (Quest titles on By
+      difficulty) and then level. Try both directions with grouping on and off. Recently tracked restores tracked order. Finished quests
       still go to the top or bottom when set to. Level up: the order follows the new colours.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Level before names
@@ -152,7 +152,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       that the map stays unchanged. Leave tracker icons off, show map objectives and `/reload`. The tracker should
       still use the plain quest indent and the map should still show objectives. Turn tracker icons back on
       before testing the styles.
-- [ ] **Quest icon styles:** try each picture under Style (Quest icons page) with no theme and in each theme on in-progress, finished,
+- [ ] **Quest icon styles:** try each picture under Icon style (Quest icons page) with no theme and in each theme on in-progress, finished,
       focused and untracked quests. Compass is there with Adventurer only, Floating stones with Thunder Bluff only, Moon and wisp with Darnassus only,
       and each theme starts with its own: Clean's gold dots and "?" with the points and the wisp coming
       out round them, or the stones coming apart, on the quest you focus. Under the mouse each goes part of the way there (longer points and a little gold light, the stones parting, the wisp looking out from behind the moon), and back again after it. An untracked quest's is blue, but its light (gold, green under the stones, the wisp's), focused or under the mouse, and the soft one behind it are the same as on any other. All of it is inside the light on
@@ -170,7 +170,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       round, and nothing cut off. Each icon still focuses its quest on
       click, shows its hover light, and fades with its row: fold a zone, minimise and restore, a new quest fading
       in, focus mode. Change the icon size slider. In combat with a quest item button showing, nothing errors.
-      Hovering Marked with (Which quests page) shades only the mark (or the name, for A fainter name), not the
+      Hovering Untracked marker (Quest list page) shades only the mark (or the title, for Dimmed title), not the
       whole quest. The label is a pill with the same thin outline round its ends as along its sides.
 - [ ] **Updating from 1.0.0 or 1.1:** a plain tracker looks exactly as it did, with the background, text edge, border, corners
       and colours it had, and no theme is on. Only corner flourishes and the crest are gone, a silver border is a line now, and
@@ -182,37 +182,37 @@ Walk the lines that match the change. Note in the PR which ones you did.
       off in every pairing, minimised, unlocked, searching, scrolled, with segmented bars, a folded zone, sections off, and the
       smallest and largest width: the title picture follows the border's corners, its line and the ones under the zones are thin and
       even at any UI scale, the bands move with their zones as one folds, and the title's words are in the middle. Change colours,
-      the border, the icons and the background in each: the other keeps its own, also after /reload, and All your changes lists
+      the border, the icons and the background in each: the other keeps its own, also after /reload, and Changed settings lists
       what was changed. Reset one thing with its blue arrow, then all of them, and Undo each. Every border in every theme, but
-      Blue-green only in Thunder Bluff, each at its thinnest and thickest and with Round corners at 0 and at its most.
-      Hover a quest with a finished goal and leave: its words fade back. All settings, Reset everything (General page) in a theme,
+      Blue-green only in Thunder Bluff, each at its thinnest and thickest and with Corner radius at 0 and at its most.
+      Hover a quest with a finished goal and leave: its words fade back. Reset all settings (General page) in a theme,
       with a width you chose, goes back to the plain tracker without an error. After a theme and back, Edit Mode's text size
       for the game's tracker still resizes the Quests title.
 - [ ] **Zone maps** (a theme on). Each heading has its own zone's map, with a place's name between the zone's name and its count, and
       it goes on behind an open zone's quests with no step between the two. Dungeons and raids have a painting. The words and counts
       read on all of them, at 60% and at 100%. A place you haven't explored is blank there, as on the game's map; explore some of it and it
       fills in within a second. Fold and unfold zones, scroll, search, minimise, change the width and the text size: the maps go with their headings, and nothing
-      jumps or stutters. With no picture, no border and neither. Drag Map behind zones and Map behind quests (Background page): both trackers follow the
-      hand; at 0% there is no map. Choose each picture on the Top bar page, and No picture. Each theme keeps its own, also after /reload. Closed
+      jumps or stutters. With no picture, no border and neither. Drag Zone heading map and Quest map (Background page): both trackers follow the
+      hand; at 0% there is no map. Choose each picture on the Title bar page, and None. Each theme keeps its own, also after /reload. Closed
       headings are as tall as open ones. The theme's line lies where each open zone's quests end, also with no border or background; every
       heading has a faint line at its foot with a dark one under it, each as strong as the next at any UI scale. The line over the next heading
       goes with the quests as a zone folds, and slides down from the heading as one opens. Folding a zone, the map behind its quests fades out with them. With Group quests by zone off
-      there are no maps, and both sliders say to turn it on first. Pointing at a closed zone's heading lights up its map, and leaving it puts it back. In combat nothing errors.
-- [ ] **Moving scenes** (Background page, a theme on). Point at each picture: the window's tracker moves, and goes back to the saved one as you
+      there are no maps, and both sliders say under their names that they require it. Pointing at a closed zone's heading lights up its map, and leaving it puts it back. In combat nothing errors.
+- [ ] **Background effects** (Background page, a theme on). Point at each picture: the window's tracker moves, and goes back to the saved one as you
       leave. Keep each in turn and look at the tracker itself, with a long list, one quest, all zones folded, the smallest and largest
       width, a border and none, scrolled, minimised and back: nothing sticks out past the border, and the words read. Compass turns as you do,
-      and sways in a dungeon. Undiscovered, Spyglass and Gryphon follow you into another zone. In front of the words (Prairie grass, Pipe smoke) puts them plainly in front, the words still read, and
-      quests can still be clicked. Scene strength follows the hand. Get into a fight: it fades out, and comes back after. Animations Off: it stands
+      and sways in a dungeon. Undiscovered, Spyglass and Gryphon follow you into another zone. Foreground effect (Prairie grass, Peace pipe) puts them plainly in front, the words still read, and
+      quests can still be clicked. Effect intensity follows the hand. Get into a fight: it fades out, and comes back after. Animation speed Off: it stands
       still. Frame rate with each, against None.
       Darnassus: the Wisp and the Violet boughs are the game's own files, so they show at all. The Wisp keeps off the words but in its
       sprint, leaves and comes back without a blink at the edge, and settles again after a zone folds or the list gets longer.
-- [ ] **Focusing a quest** (When you click an icon, Quest icons page). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
+- [ ] **Focusing a quest** (Focus effect, Quest icons page). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
       plays once, where the quest is, and the icon, title and words are as they were after it. Focus another while it plays, scroll, fold the zone,
-      minimise. Nothing plays after /reload, a loading screen, in combat, or with Animations Off. In the window it plays on the tracker's first quest.
+      minimise. Nothing plays after /reload, a loading screen, in combat, or with Animation speed Off. In the window it plays on the tracker's first quest.
 - [ ] **The window's own tracker.** It stands on a picture of a forest path, sharp and without a gap at its edges, always in the same place, and the game doesn't show
       through the window anywhere, also while pages turn. Dragging the picture moves the window. It opened beside the real tracker, not over it, and
-      steps aside while you drag the real one (Move it, Size and place page). Point at each part: a thin line goes round its places, the
-      line underneath names it, and a click opens that part's settings: the top bar and its picture, a zone's name, its number, quest names by hard and finished, goals,
+      steps aside while you drag the real one (Unlock, Size & position page). Point at each part: a thin line goes round its places, the
+      line underneath names it, and a click opens that part's settings: the title bar and its artwork, a zone's name, its number, quest names by hard and finished, goals,
       bars, icons, the party badge, a quest you don't track, the border's edge, the ground, what moves. Resting on a colour, a picture or a
       theme changes that tracker only, and goes back once the mouse has left; crossing them quickly changes nothing, and going from one to the next never shows the
       saved one in between. A click changes the real one at once, and doesn't hold the game up. The last square opens the
@@ -220,19 +220,19 @@ Walk the lines that match the change. Note in the PR which ones you did.
       beside it put back the one before; closing the settings closes it. It stands in the middle of the screen again when
       something else opens it. With the gamepad interface on, that square isn't there. Close the window, change something with `/cqt`, and open it
       again: everything on it is up to date.
-- [ ] **Dark edge of letters** (Quest text page). With no theme and in each choose all three: every word of
+- [ ] **Text shadow** (Quest text page). With no theme and in each choose all three: every word of
       the tracker follows at once (Quests title, zone names and counts, quests, goals, a timer, party badges), and the game's own
-      without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Bold zone
-      names (Zone names page): still bold with a shadow, and dimmed with an outline. A zone name in another
-      script (Language, Zone names page) shows letters, not boxes, in all three.
-- [ ] **Backgrounds** (Background page, no theme). Open Picture, and go to the other pictures and back with the button under them; it opens at those yours is with.
+      without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Bold
+      headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
+      script (Heading language, Zone headings page) shows letters, not boxes, in all three.
+- [ ] **Backgrounds** (Background page, no theme). Open Background picture, and go to the other pictures and back with the button under them; it opens at those yours is with.
       Choose each picture in turn: it shows on the tracker at once, moves, and stays
       inside the rounded corners. Look for seams where the corners meet the sides (Milky Way and Northern lights show
-      them best; also after minimising for ten seconds, and with Round corners at 0 and back), a
+      them best; also after minimising for ten seconds, and with Corner radius at 0 and back), a
       jump when a picture comes round again, and words that are hard to read. The plain tracker and each theme remember
-      their own, and going back to Plain dark is exactly the old panel. A theme offers No picture, its own and Plain dark only. Picture strength fades the picture and leaves the panel;
-      How dark is kept apart for Plain dark. Everything holds in combat and carries on from
-      there after it, and stops with Picture speed at 0%, with Animations Off, and while the tracker is
+      their own, and going back to Plain dark is exactly the old panel. A theme offers None, its own and Plain dark only. Background intensity fades the picture and leaves the panel;
+      Opacity is kept apart for Plain dark. Everything holds in combat and carries on from
+      there after it, and stops with Background speed at 0%, with Animation speed Off, and while the tracker is
       hidden. With the mouse still over a picture, press Escape and open the settings again: no picture moves until one
       is hovered. Autumn leaves: accept or abandon a quest while a leaf falls; it doesn't jump. Star dust: a star
       falls every few seconds, inside the frame, also after minimising for ten seconds and opening the list. The picture
@@ -240,7 +240,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest timers:** take a timed quest, with themes off and on. Its time counts down clear of its bar, with hours in it too, and
       moves with the quest as zones fold. A timed delivery (Iverron's Antidote in Teldrassil) shows its time as soon as
       it is accepted. Handing it in, or letting it run out, removes the time with no Lua error.
-- [ ] **Hovering a quest** (Quest you point at, Quest text page), each style, with themes off and on, with a background and none: the light is behind
+- [ ] **Hovering a quest** (Hover style, Quest text page), each style, with themes off and on, with a background and none: the light is behind
       the words and covers the whole quest, icon and party badge included, in the first and last quest in view too.
       The title, the goals, the bars and the gaps between them all light it, without a flicker from one to the next,
       and a click anywhere on them does what the title does: left opens the quest, right its menu, Shift-click links
@@ -253,13 +253,13 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Settings window:** after a `/reload`, opening it doesn't hold the game up, nor does the first look at each page and each line that opens. Open every page,
       also out of order: nothing is cut off (the frame round a picked picture too), no line sits on another, and the last one can be scrolled
       into view. Opening a line closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
-      click counts until the mouse has moved. Turn Show progress bars off with Colour open there: the lines that need it are dimmed, the colours too, and pointing at one says
-      which switch to turn on. Pointing at a setting shades what it is about on both trackers. A quest with an item button on the tracker: Size and place says what waits
-      for the end of a fight. All your changes: every line has its arrow, a click on its name goes to the setting, Undo brings back what an arrow or a button there
-      reset. All settings, Reset everything: all of it is as new, and one Undo brings it back, the tracker's place too.
+      click counts until the mouse has moved. Turn Show progress bars off with Colour open there: the lines that need it are dimmed, the colours too, and each says
+      under its name which switch it requires. Pointing at a setting shades what it is about on both trackers. A quest with an item button on the tracker: Size & position says what waits
+      for the end of a fight. Changed settings: every line has its arrow, a click on its name goes to the setting, Undo brings back what an arrow or a button there
+      reset. Reset all settings (General page): all of it is as new, and one Undo brings it back, the tracker's place too.
 - [ ] **How the settings feel** (also covered by the offline motion and settings suites). A switch, an arrow and a picture change as the
       mouse goes down; slide off before letting go and it goes back. Hold and slide along a line of colours. Hold - or +: it goes on, and one Undo takes all of it back. Drag a slider: the
-      knob stays under the mouse, catches lightly over its small mark, and a double click goes back there; drag Whole tracker and Width too, and let go outside the window. The wheel turns a slider right on its track or number, and scrolls the page everywhere
+      knob stays under the mouse, catches lightly over its small mark, and a double click goes back there; drag Scale and Width too, and let go outside the window. The wheel turns a slider right on its track or number, and scrolls the page everywhere
       else. With the mouse on a setting the arrow keys turn it, and your character still walks with every other key; type in
       chat meanwhile. Undo says what it takes back (a whole drag at once), and after the window was closed and opened again it is called Undo older.
       Click a number to type one: Enter and a click elsewhere keep it, Esc doesn't.
@@ -306,13 +306,13 @@ Walk the lines that match the change. Note in the PR which ones you did.
       begins: the list is gone at once. Open a zone just as one begins: every quest is there, and the frame has its full
       height.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge keeps the
-      same colour whether one member or the whole party has the quest, in every badge style. With Beside the number on The word
-      Party too: the word and the number stand level in every style, and a quest's name keeps clear of them.
-- [ ] **No flicker while settings change.** With a long list on screen, look at the real tracker, not the window's: turn Show only their
-      name (Which quests page) on and off, change the badge's Style and the icons, and Undo each. No quest goes away for a moment. Drag Text
-      size and Between quests from end to end: the knob keeps up with the hand and the tracker ends where the knob does.
+      same colour whether one member or the whole party has the quest, in every badge style. With Badge label on
+      Text too: the word and the number stand level in every style, and a quest's name keeps clear of them.
+- [ ] **No flicker while settings change.** With a long list on screen, look at the real tracker, not the window's: turn Collapse to
+      title (Quest list page) on and off, change the Badge style and the icons, and Undo each. No quest goes away for a moment. Drag Text
+      size and Quest spacing from end to end: the knob keeps up with the hand and the tracker ends where the knob does.
 - [ ] **Animations:** quests glide, zones fade and fold smoothly at each animation speed; nothing flickers. To see it, slow
-      it down: `/run CleanQuestTracker.Motion.SPEEDS.snappy=3` (with Animations on Snappy; `/reload` ends it). Fold and
+      it down: `/run CleanQuestTracker.Motion.SPEEDS.snappy=3` (with Animation speed on Fast; `/reload` ends it). Fold and
       open a zone in the middle of the list, another while the first still moves, and one with the list scrolled: names,
       arrows, lines and icons stay together, no text shows through another, and the scrollbar doesn't flash.
 - [ ] **Edit Mode taint:** open and close Edit Mode, then use a quest item and the world map. No "blocked action" or

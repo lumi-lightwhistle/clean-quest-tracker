@@ -12,7 +12,7 @@ local Window = dofile(ROOT .. "/tests/window.lua")
 local ELSEWHERE = {
 	width = "the real tracker", maxHeight = "the real tracker", autoHeight = "the real tracker", enabled = "the real tracker",
 	hideBlizzard = "the game's own tracker", partyShare = "a click on a badge", searchZones = "the tracker's own search",
-	questHover = "a quest under the mouse", alwaysShowIcons = "the top bar under the mouse", superFocus = "the top bar under the mouse",
+	questHover = "a quest under the mouse", alwaysShowIcons = "the title bar under the mouse", superFocus = "the title bar under the mouse",
 	animSpeed = "how it all moves", effect = "a moving scene", effectPlace = "a moving scene", effectStrength = "a moving scene",
 	backgroundSpeed = "a moving picture", focusEffect = "it plays once", zoneLanguage = "the game's names, which are made up here",
 	headMap = "the game's maps, of which there are none here", questMap = "the game's maps, of which there are none here",
@@ -258,7 +258,7 @@ for _, info in ipairs(TEST.Q.THEMES) do
 			Wrong("back", spec)
 		end
 
-		-- The blue arrow: there while the setting is another than it came with. (How dark comes with the picture, so that there is always one.)
+		-- The blue arrow: there while the setting is another than it came with. (Opacity comes with the picture, so that there is always one.)
 		if spec.id ~= "theme" then
 			client.PutBack(client.ChangedSince(changed) or NOTHING)
 			O.Refresh()
@@ -387,9 +387,9 @@ do
 		if row.frame then
 			W.On(row.frame)
 			W.Settle(0.3)
-			local line = type(spec.line) == "function" and spec.line() or spec.line
-			if W.Hint() ~= line then
-				wrong[#wrong + 1] = spec.id .. " says " .. W.Hint()
+			local more = type(spec.more) == "function" and spec.more() or type(spec.more) == "string" and spec.more or "Click a part of the preview to open its settings"
+			if row.under.text ~= O.Line(spec) or W.Hint() ~= more then
+				wrong[#wrong + 1] = spec.id .. " says " .. row.under.text .. " and " .. W.Hint()
 			end
 		end
 		local chosen = Next(W, spec, row, W.Tap)
@@ -644,8 +644,8 @@ do
 	local shown = row.value.text
 	W.Click(row.less)
 	W.Page("place")
-	check("E7 at its end - does nothing, also where the theme needs more than Tight has", db.questGap == 2 and shown == "3"
-		and not client.ChangedSince(before) and O.InWords(O.SETTINGS.preset) == "Tight", shown .. " " .. db.questGap)
+	check("E7 at its end - does nothing, also where the theme needs more than Compact has", db.questGap == 2 and shown == "3"
+		and not client.ChangedSince(before) and O.InWords(O.SETTINGS.preset) == "Compact", shown .. " " .. db.questGap)
 	W.Page("spacing")
 	local slider = W.Row("questGap").slider
 	W.hand.x = 5000
@@ -653,7 +653,7 @@ do
 	local most = db.questGap
 	W.hand.x = -5000
 	W.Click(slider)
-	check("E7a and dragged there it is Tight's own again", most == 20 and db.questGap == 2, most .. " " .. db.questGap)
+	check("E7a and dragged there it is Compact's own again", most == 20 and db.questGap == 2, most .. " " .. db.questGap)
 	db.questGap = 0
 	O.Refresh()
 	W.Click(W.Row("questGap").less)
@@ -680,7 +680,7 @@ do
 	local plain = O.IsChanged(dark)
 	client.SetAll({ opacity = 0.2 })
 	O.Reset({ dark }, "reset")
-	check("E8 How dark is one setting for Plain dark and one for pictures: each with its own arrow", embers and not plain
+	check("E8 Opacity is one setting for Plain dark and one for pictures: each with its own arrow", embers and not plain
 		and db.opacity == client.defaults.opacity and db.pictureOpacity == 0.3, tostring(embers) .. " " .. tostring(plain) .. " " .. db.pictureOpacity)
 
 	client.SetTheme("thunder")
@@ -698,7 +698,7 @@ do
 	local gone = not Listed("effectPlace") and Listed("effectStrength")
 	O.ShowChanges()
 	W.Settle()
-	W.Click(W.Button(("Undo your %d changes to Thunder Bluff"):format(#O.Changes())))
+	W.Click(O.Showing().mine.button)
 	W.Settle(1)
 	client.Set("effect", "grass")
 	check("E8b a change without a line now isn't listed, and doesn't come up again after all of the theme's went back", there and gone

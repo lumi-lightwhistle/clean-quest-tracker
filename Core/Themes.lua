@@ -239,7 +239,7 @@ Q.THEMES = {
 -- The edge of the tracker's text, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the
 -- first leaves each font as the game made it.
 Q.TEXT_EDGES = {
-	{ key = "game", name = "Thin shadow" }, -- Blizzard's own thin shadow
+	{ key = "game", name = "Default" }, -- Blizzard's own thin shadow
 	{ key = "shadow", name = "Deep shadow", flags = "SHADOW" },
 	{ key = "outline", name = "Outline", flags = "OUTLINE" },
 }

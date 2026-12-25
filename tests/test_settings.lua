@@ -1,5 +1,5 @@
 -- The settings window: its list of pages and settings (OptionsPages.lua), search (OptionsSearch.lua), which page and line are open, the
--- tracker in the middle, Undo and All your changes (Options.lua, OptionsChanges.lua, OptionsRows.lua), and what the hand does on it: a
+-- tracker in the middle, Undo and Changed settings (Options.lua, OptionsChanges.lua, OptionsRows.lua), and what the hand does on it: a
 -- press, a drag, the wheel and the arrow keys (OptionsDraw.lua, OptionsMotion.lua). That each setting does what it should is in
 -- test_every_setting.lua.
 local check = TEST.check
@@ -62,6 +62,24 @@ do
 	end
 	check("S1 every setting is on a page, with a name, a line that says what it does, a default and choices", #wrong == 0, table.concat(wrong, ", "))
 
+	-- A name is the usual term for the thing and never a sentence; what it does stands under it, in one line that fits.
+	wrong = {}
+	for _, theme in ipairs({ "original", "thunder" }) do
+		Q.SetTheme(theme)
+		for id, spec in pairs(O.SETTINGS) do
+			local words = select(2, spec.name:gsub("%S+", ""))
+			local line = O.Line(spec)
+			if words > 4 or spec.name:find("[%.,:?]") or (" " .. spec.name:lower() .. " "):find(" you") then
+				wrong[#wrong + 1] = spec.name
+			end
+			if id ~= "theme" and (#line < 12 or #line > 58 or line:find("%.$") or line:lower() == spec.name:lower()) then
+				wrong[#wrong + 1] = id .. ": " .. line
+			end
+		end
+	end
+	Q.SetTheme("original")
+	check("S1c a name is a term of a few words, and one short line under it explains it", #wrong == 0, table.concat(wrong, " / "))
+
 	-- What is saved and has no setting: where the tracker is, what is folded, and what older versions had. Anything else would be one that
 	-- the player can't change.
 	local others = { point = true, x = true, y = true, locked = true, minimized = true, focusZone = true, focusQuest = true, preset = true,
@@ -120,10 +138,11 @@ do
 	Q.SetTheme("original")
 
 	local bigger, three = Find("bigger letters")
-	check("S2b what the player wants, in their words", bigger == "Size and place: Text size, Whole tracker; Zone names: Size" and three == 3, bigger)
+	check("S2b what the player wants, in their words", bigger == "Zone headings: Heading size; Size & position: Scale, Text size" and three == 3, bigger)
 	local wrong = {}
 	for text, id in pairs({ opacity = "opacity", outline = "textEdge", dungeon = "levels", ["hide finished"] = "foldComplete", ["ZONE size"] = "zoneSize",
-		["size zone"] = "zoneSize", silver = "borderFinish", ["quest icons"] = "showFocusIcons", lock = "place", reset = "reset", xyzzy = false, ["  "] = false, ["%(|"] = false }) do
+		["size zone"] = "zoneSize", silver = "borderFinish", ["quest icons"] = "showFocusIcons", lock = "place", glyph = "poiStyle",
+		["layout preset"] = "preset", ["how dark"] = "opacity", ["fold the rest"] = "superFocus", roomy = "preset", reset = "reset", xyzzy = false, ["  "] = false, ["%(|"] = false }) do
 		if (First(text) or false) ~= id then
 			wrong[#wrong + 1] = text .. " gives " .. tostring(First(text))
 		end
@@ -142,11 +161,11 @@ do
 	check("S2d with a slip or two in the typing", #wrong == 0, table.concat(wrong, ", "))
 	local american, british = select(2, Find("color")), select(2, Find("colour"))
 	check("S2e every colour by either spelling", american == 10 and british == 10, american .. " " .. british)
-	local without = Find("moving scene")
+	local without = Find("background effect")
 	Q.SetTheme("adventurer")
-	local with = Find("moving scene")
+	local with = Find("background effect")
 	Q.SetTheme("original")
-	check("S2f what comes with a theme is found while one is on", not without:find("Moving scene", 1, true) and with:find("Moving scene", 1, true) ~= nil,
+	check("S2f what comes with a theme is found while one is on", not without:find("Background effect", 1, true) and with:find("Background effect", 1, true) ~= nil,
 		without .. " / " .. with)
 	local twice, seen = {}, {}
 	for _, group in ipairs(O.FindSettings("colour")) do
@@ -203,7 +222,7 @@ do
 
 	-- Colours is where a colour is, and the part of the tracker it is on too.
 	W.Page("zones")
-	check("S4 a colour is on the page of its part too, by a shorter name", W.Button("Colour") ~= nil)
+	check("S4 a colour is on the page of its part too, by its name there", W.Button("Heading colour") ~= nil)
 	O.GoTo("zoneSize")
 	W.Settle()
 	check("S4b going to a setting opens its page and lights its line", Shown() == "zones" and W.Row("zoneSize").hot.x > 0.9)
@@ -278,7 +297,7 @@ do
 	W.Settle(0.3)
 	local hint = W.Hint()
 	W.Click(W.Button("Done"))
-	check("S6e Done says that all is saved already, and closes it", hint == "Everything is already saved. This only closes the window" and not W.Button("Done"), hint)
+	check("S6e Done says that all is saved already, and closes it", hint == "Changes are saved as you make them" and not W.Button("Done"), hint)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -300,11 +319,11 @@ do
 	end
 	Type("bigger letters")
 	check("S7 typing shows what is found, under the names of the pages", Shown() == "found" and W.Text('"bigger letters"') and W.Text("3 settings")
-		and W.Text("Size and place") and W.Text("Whole tracker") and true or false)
+		and W.Text("Size & position") and W.Text("Scale") and true or false)
 	W.Click(W.Row("scale").more)
-	check("S7b and it can be changed on the spot", db.scale == 1.01 and W.Last() == "Whole tracker, 101%", W.Last())
+	check("S7b and it can be changed on the spot", db.scale == 1.01 and W.Last() == "Tracker scale, 101%", W.Last())
 	Type("zzz")
-	check("S7c nothing found says so", W.Text("Nothing found") ~= nil)
+	check("S7c nothing found says so", W.Text("No settings found") ~= nil)
 	Type("silver")
 	check("S7d one is one", W.Text("1 setting") ~= nil)
 	W.Click(W.Row("borderFinish").frame)
@@ -332,7 +351,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The tracker in the middle, and the line under it
 ------------------------------------------------------------------------------------------------------------------------
-local IDLE = "Click any part of this tracker to find its settings"
+local IDLE = "Click a part of the preview to open its settings"
 do
 	local W = Window({ schema = Q.SCHEMA, theme = "thunder", showUntracked = true })
 	local O, client, db = W.O, W.client, W.client.db
@@ -355,7 +374,7 @@ do
 			end
 			W.Click(spot)
 			local _, page = O.Showing()
-			if hint ~= ("%s: click for %s"):format(part.name, part.what) or page ~= part.page or O.open ~= spot.key then
+			if hint ~= part.name .. (part.colour and ": click to change the colour" or ": click to open settings") or page ~= part.page or O.open ~= spot.key then
 				wrong[#wrong + 1] = ("%s: %q, %s %s"):format(spot.key, hint, page, tostring(O.open))
 			end
 		end
@@ -384,12 +403,15 @@ do
 	local line = W.Hint()
 	W.On(row.edit.parent)
 	W.Settle(0.3)
-	check("S8c the line under the mouse says what it is for, and the number that it can be typed", line == "How thick the bars are"
-		and W.Hint() == "Click to type a number", line .. " / " .. W.Hint())
+	check("S8c a line says under its name what it does, not under the tracker again, and the number that it can be typed",
+		row.under.text == "Height of each progress bar" and line == IDLE and W.Hint() == "Click to enter a value", line .. " / " .. W.Hint())
+	W.On(W.Row("barStyle").frame)
+	W.Settle(0.3)
+	check("S8e the few that need more say it under the tracker", W.Hint() == O.SETTINGS.barStyle.more, W.Hint())
 	W.Page("background")
 	W.On(W.Choice("background", "none"))
 	W.Settle(0.3)
-	check("S8d a picture says its name", W.Hint() == "No picture", W.Hint())
+	check("S8d a picture says its name", W.Hint() == "None", W.Hint())
 
 	-- A choice under the mouse is tried on that tracker, and only there.
 	local looks, resolve = {}, client.Resolve
@@ -438,11 +460,11 @@ do
 	W.Click(place.buttons[1])
 	W.Off()
 	W.Settle(0.5)
-	local free = db.locked == false and W.Text("Drag your real tracker") and W.Hint()
+	local free = db.locked == false and W.Text("Drag it on your screen, then lock it") and W.Hint()
 	W.Click(place.buttons[2])
 	W.Off()
 	W.Settle(0.5)
-	check("S10 Move it lets go of the real tracker, and says how to move it", free == "This is only a picture. Drag your real tracker by its top bar, or "
+	check("S10 Unlock lets go of the real tracker, and says how to move it", free == "This is a preview. Drag your tracker by its title bar, or "
 		.. "resize it by a corner" and db.locked and W.Hint() == IDLE and place.buttons[1]:IsVisible(), tostring(free))
 	local panel = O.sample.window:GetParent()
 	while panel.parent ~= W.env.UIParent do
@@ -455,7 +477,7 @@ do
 	W.Settle(0.6)
 	check("S10d the window makes way while the real one is dragged, and comes back", faint < 0.2 and panel:GetAlpha() == 1, faint)
 	W.Click(W.Row("scale").more)
-	check("S10e Whole tracker makes the one in the window larger too", O.sample.frame.scaled == 1.01, O.sample.frame.scaled)
+	check("S10e Scale makes the one in the window larger too", O.sample.frame.scaled == 1.01, O.sample.frame.scaled)
 	W.Undo()
 	W.Page("general")
 	W.Click(W.Row("enabled").pill)
@@ -463,7 +485,7 @@ do
 	W.Settle(0.5)
 	local off = W.Hint()
 	W.Undo()
-	check("S10b with the tracker off it says where to turn it on", off == "Your tracker is off: turn it on under General", off)
+	check("S10b with the tracker off it says where to turn it on", off == "The tracker is disabled. Enable it on the General page", off)
 	local items = client.Tracker.ItemCount
 	client.Tracker.ItemCount = function() return 1 end
 	W.env.InCombatLockdown = function() return true end
@@ -477,7 +499,7 @@ do
 	local without = W.Hint()
 	client.Tracker.ItemCount, W.env.InCombatLockdown = items, function() return false end
 	O.Refresh()
-	check("S10c in a fight it says when the tracker follows, if something holds it back", fight == "You're in a fight: your tracker changes when it's over"
+	check("S10c in a fight it says when the tracker follows, if something holds it back", fight == "In combat: your tracker updates once it ends"
 		and without == IDLE and W.Hint() == IDLE, fight .. " / " .. without)
 end
 
@@ -575,21 +597,21 @@ do
 		end
 		return #wrong == 0, table.concat(wrong, ", ")
 	end
-	local ICONS, BARS = "First turn on Show quest icons, under Quest icons", "First turn on Show progress bars, under Progress bars"
-	local ZONES, MOVES = "First turn on Group quests by zone, under Zone names", "First turn on Animations, under General"
-	local PARTY = "First turn on How many in your party have the quest, under Party badge"
+	local ICONS, BARS = "Requires Show quest icons (Quest icons page)", "Requires Show progress bars (Progress bars page)"
+	local ZONES, MOVES = "Requires Group quests by zone (Zone headings page)", "Requires animations (General page)"
+	local PARTY = "Requires Show party badge (Party badge page)"
 	W.Page("theme")
 	check("S11 with a picture and a border nothing waits but for the untracked ones", Is(Why("original", { }, { backdrop = true, background = "embers",
-		border = true }), { colorUntracked = "First turn on Show them too, under Which quests", untrackedMarker = "First turn on Show them too, under Which quests" }))
+		border = true }), { colorUntracked = "Requires Show untracked quests (Quest list page)", untrackedMarker = "Requires Show untracked quests (Quest list page)" }))
 	check("S11b no border and no picture", Is(Why("original", { showUntracked = true }, { backdrop = false, border = false }), {
-		borderWeight = "First choose a border", cornerSize = "First choose a border or a background", padding = "First choose a border or a background" }))
+		borderWeight = "Requires a border", cornerSize = "Requires a border or a background", padding = "Requires a border or a background" }))
 	check("S11c a theme with all of it off", Is(Why("adventurer", { showUntracked = true, showFocusIcons = false, bars = false, grouping = false,
 		party = false, animSpeed = "off" }, { textEdge = "outline" }), { poiStyle = ICONS, poiSize = ICONS, focusEffect = ICONS, colorBar = BARS,
 		barHeight = BARS, barStyle = BARS, barGap = BARS, colorZone = ZONES, colorCount = ZONES, zoneSize = ZONES, zoneLanguage = ZONES, zoneGap = ZONES,
 		searchZones = ZONES, currentFirst = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, effect = MOVES, colorBadge = PARTY,
 		partyShare = PARTY, partyStyle = PARTY, badgeStyle = PARTY }))
 	check("S11d bold letters with an outline", Why("adventurer", {}, {}).boldZones
-		== "Bold doesn't show with Outline. Change that on the page Quest text: Dark edge of letters")
+		== "Not available with the Outline text shadow (Quest text page)")
 
 	-- One that waits can't be changed, says why, and can still be put back.
 	client.SetTheme("original")
@@ -600,13 +622,13 @@ do
 	local was = db.barHeight
 	W.On(row.frame)
 	W.Settle(0.3)
-	local hint, covers = W.Hint(), 0
+	local why, covers = row.under.text, 0
 	for _, frame in ipairs(W.made) do
 		covers = covers + (frame.kind == "Button" and frame.parent == row.frame and frame ~= row.back and frame:IsVisible()
 			and frame:GetFrameLevel() > row.slider:GetFrameLevel() and 1 or 0)
 	end
-	check("S12 a line that waits is covered and dimmed, and says why", hint == "First turn on Show progress bars" and covers == 1
-		and row.control:GetAlpha() < 0.5, hint .. " " .. covers)
+	check("S12 a line that waits is covered and dimmed, and says why", why == "Requires Show progress bars" and covers == 1
+		and row.control:GetAlpha() < 0.5 and row.under:GetAlpha() == 1, why .. " " .. covers)
 	W.Click(row.back)
 	check("S12b what was changed there can still be reset", was == 4 and db.barHeight == 3 and row.back:GetFrameLevel() > row.slider:GetFrameLevel())
 
@@ -627,18 +649,18 @@ do
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Undo, and All your changes
+-- Undo, and Changed settings
 ------------------------------------------------------------------------------------------------------------------------
 do
 	local W = Window({ schema = Q.SCHEMA })
 	local O, client, db = W.O, W.client, W.client.db
 	W.Show()
 	local function Beside() -- what is said beside Undo
-		return W.Last() or W.Text("As it was when you opened this window") and "as it was" or "nothing"
+		return W.Last() or W.Text("Back to how it was when you opened this window") and "as it was" or "nothing"
 	end
 	local function All() -- what the button at the bottom says
 		for _, frame in ipairs(W.made) do
-			if frame.kind == "FontString" and frame.text:find("^All your changes %(") and frame:IsVisible() then
+			if frame.kind == "FontString" and frame.text:find("^Changed settings %(") and frame:IsVisible() then
 				return frame
 			end
 		end
@@ -686,22 +708,22 @@ do
 	for _, item in ipairs(page.items) do
 		names[#names + 1] = item.spec and item.frame:IsVisible() and item.spec.id or item.heading and "*" or nil
 	end
-	check("S14 what was changed is listed, this theme's before what is the same with all of them", words == "All your changes (5)" and shown == "changes"
-		and table.concat(names, " ") == "* borderFinish borderWeight titlePicture * scale questSort" and W.Text("Your changes to Darnassus")
-		and W.Text("Your changes to all themes together") and W.Text("A blue arrow resets only that one") and true or false, tostring(words) .. ": "
+	check("S14 what was changed is listed, this theme's before what is the same with all of them", words == "Changed settings (5)" and shown == "changes"
+		and table.concat(names, " ") == "* borderFinish borderWeight titlePicture * scale questSort" and W.Text("Per-theme settings: Darnassus")
+		and W.Text("Shared by all themes") and W.Text("The blue arrow resets a single setting") and true or false, tostring(words) .. ": "
 		.. table.concat(names, " "))
 	W.Click(page.changes[O.SETTINGS.borderWeight].back)
 	check("S14b its arrow resets only that one", not O.IsChanged(O.SETTINGS.borderWeight) and O.IsChanged(O.SETTINGS.borderFinish)
-		and W.Last() == "Border thickness, reset" and All().text == "All your changes (4)" and W.Button("Undo your 2 changes to Darnassus") ~= nil)
-	W.Click(W.Button("Undo your 2 changes to Darnassus"))
+		and W.Last() == "Border thickness, reset" and All().text == "Changed settings (4)" and page.mine.button.label.text == "Reset these 2 settings")
+	W.Click(page.mine.button)
 	check("S14c the button under a theme's resets those, and leaves the others", #(O.Changes()) == 0 and db.scale == 1.01 and db.questSort == "easy"
-		and W.Last() == "Darnassus, reset" and W.Text("Your changes to Darnassus") == nil)
+		and W.Last() == "Darnassus, reset" and W.Text("Per-theme settings: Darnassus") == nil)
 	W.Undo()
 	check("S14d in one change", client.Get("borderFinish") == "silver" and client.Get("titlePicture") == "none"
-		and W.Text("Your changes to Darnassus") ~= nil)
-	W.Click(W.Button("Undo these 2 changes"))
-	W.Click(W.Button("Undo your 2 changes to Darnassus"))
-	check("S14e with none left it says so", W.Text("Nothing. Everything is as it came") ~= nil and not All())
+		and W.Text("Per-theme settings: Darnassus") ~= nil)
+	W.Click(page.all.button)
+	W.Click(page.mine.button)
+	check("S14e with none left it says so", W.Text("Every setting is at its default") ~= nil and not All())
 	W.Undo()
 	W.Click(page.changes[O.SETTINGS.titlePicture].frame)
 	check("S14f a click on one opens where it is changed", select(2, O.Showing()) == "top" and O.open == "titlePicture")
@@ -713,7 +735,7 @@ do
 	client.db.themes = {}
 	O.Refresh()
 
-	-- What counts as changed: Roomy and Tight are measured from the nearer of the two, and zone names from the text's size.
+	-- What counts as changed: Comfortable and Compact are measured from the nearer of the two, and zone names from the text's size.
 	local function Mine()
 		local _, list = O.Changes()
 		local ids = {}
@@ -734,7 +756,7 @@ do
 	W.Page("which")
 	W.Page("place")
 	W.Click(W.Row("preset").back)
-	check("S15 Tight is one change, and a larger text on it another; resetting Tight leaves that", tight == "preset" and larger == "preset fontSize"
+	check("S15 Compact is one change, and a larger text on it another; resetting Compact leaves that", tight == "preset" and larger == "preset fontSize"
 		and Mine() == "fontSize", tight .. " / " .. larger .. " / " .. Mine())
 
 	db.fontSize, db.zoneSize = 13, 17
@@ -742,7 +764,7 @@ do
 	W.Click(W.Row("fontSize").more)
 	local both = db.fontSize .. " " .. db.zoneSize
 	W.Undo()
-	check("S15b Text size takes the zone names along, by as much as they are larger", both == "14 18" and db.fontSize == 13 and db.zoneSize == 17, both)
+	check("S15b Text size takes the zone headings along, by as much as they are larger", both == "14 18" and db.fontSize == 13 and db.zoneSize == 17, both)
 	db.zoneSize = 15
 
 	-- Everything.
@@ -752,15 +774,15 @@ do
 	db.x, db.collapsed.Westfall = -77, true
 	O.Refresh()
 	W.Click(W.Row("reset").buttons[1])
-	local asks = W.Text("Reset everything?") ~= nil and db.x == -77
-	W.Click(W.Button("Keep my settings"))
+	local asks = W.Text("Are you sure? You can undo this afterwards.") ~= nil and db.x == -77
+	W.Click(W.Button("Cancel"))
 	local kept = client.ThemeKey() == "thunder" and O.open == nil
 	W.Click(W.Row("reset").buttons[1])
-	W.Click(W.Button("Reset everything"))
+	W.Click(W.Row("reset").body.reset)
 	client.ReadLook() -- Q.Apply does, once the player is in the world
-	local gone = client.ThemeKey() == "original" and db.x ~= -77 and W.Last() == "Everything, reset"
+	local gone = client.ThemeKey() == "original" and db.x ~= -77 and W.Last() == "All settings, reset"
 	W.Undo()
-	check("S16 Reset everything asks first, and Undo brings all of it back", asks and kept and gone and client.ThemeKey() == "thunder"
+	check("S16 Reset all settings asks first, and Undo brings all of it back", asks and kept and gone and client.ThemeKey() == "thunder"
 		and client.Get("colorZone") == "e88fa0" and db.x == -77 and db.collapsed.Westfall == true)
 
 	-- From the chat, and from a menu.
@@ -770,7 +792,7 @@ do
 	W.env.SlashCmdList.CLEANQUESTTRACKER("compact")
 	W.Settle()
 	local compact = db.fontSize
-	check("S17 a command can be undone too", compact == client.PRESETS.compact.fontSize and W.Last() == "Roomy or tight, Tight", W.Last())
+	check("S17 a command can be undone too", compact == client.PRESETS.compact.fontSize and W.Last() == "Layout preset, Compact", W.Last())
 	W.Undo()
 	W.Page("zones")
 	local picked
@@ -784,7 +806,7 @@ do
 	W.Settle()
 	local german = db.zoneLanguage .. " " .. tostring(W.Last())
 	W.Undo()
-	check("S17b a click on a word lists them all, and one from the list can be undone", german == "deDE Language of zone names, " .. client.LocaleName("deDE")
+	check("S17b a click on a word lists them all, and one from the list can be undone", german == "deDE Zone heading language, " .. client.LocaleName("deDE")
 		and db.zoneLanguage == "auto", german)
 end
 
@@ -817,7 +839,7 @@ do
 	W.Settle(0.3)
 	local hint = W.Hint()
 	W.Click(any)
-	check("S18b opening it changes nothing", hint == "Mix any colour you like" and wheel.shown and not W.CanUndo() and wheel:GetFrameStrata() == "FULLSCREEN_DIALOG",
+	check("S18b opening it changes nothing", hint == "Custom colour" and wheel.shown and not W.CanUndo() and wheel:GetFrameStrata() == "FULLSCREEN_DIALOG",
 		hint)
 	local applied, apply = 0, client.Apply
 	client.Apply = function(...)
@@ -829,7 +851,7 @@ do
 	local now = client.Get("colorTitle") .. " " .. tostring(client.Get("difficulty")) .. " " .. applied
 	W.Settle(0.5)
 	check("S18c any colour can be mixed, and the real tracker follows a moment after", now == "ff8033 false 0" and applied == 1
-		and W.Last() == "Colour of quest names, a new colour", now .. " " .. applied .. " " .. tostring(W.Last()))
+		and W.Last() == "Quest title colour, custom colour", now .. " " .. applied .. " " .. tostring(W.Last()))
 	wheel.info.cancelFunc()
 	W.Settle()
 	check("S18d Cancel puts back what was there, with nothing left to undo", client.Get("difficulty") == true
@@ -852,7 +874,7 @@ do
 	W.Click(W.Choice("colorTitle", "own"))
 	local own = client.Get("colorTitle") == client.Own("colorTitle") and not client.Get("difficulty")
 	W.Click(W.Choice("colorTitle", "difficulty"))
-	check("S18g the theme's own colour, and quest names by how hard they are", hint == "The theme's own colour" and own
+	check("S18g the theme's own colour, and quest names by how hard they are", hint == "Theme default" and own
 		and client.Get("difficulty") == true, hint)
 	env.InputUtil, env.GamepadMode = { IsGamepadUIEnabled = function() return true end }, { FrameControlsManager = {} }
 	check("S18h the gamepad interface can't have the wheel", not O.HasWheel())
@@ -882,7 +904,7 @@ do
 	W.Down(row.frame)
 	W.Up()
 	W.Settle()
-	check("H1b let go on it, it stays turned", db.currentFirst == false and W.Last() == "The zone you're in goes first, off")
+	check("H1b let go on it, it stays turned", db.currentFirst == false and W.Last() == "Current zone first, off")
 	W.Undo()
 	hand.down = true
 	W.On(row.pill)

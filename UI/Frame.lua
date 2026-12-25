@@ -745,11 +745,11 @@ function F.ShowControls(show)
 	ShowControls(show)
 end
 
--- Right-click the Quests bar: Show quests you don't track (also in the settings), the lock, and the settings window.
+-- Right-click the Quests bar: Show untracked quests (also in the settings), the lock, and the settings window.
 local function OpenHeaderMenu(owner)
 	F.OpenMenu(owner, function(_, root)
 		root:CreateTitle("Clean Quest Tracker")
-		root:CreateCheckbox("Show quests you don't track", function()
+		root:CreateCheckbox("Show untracked quests", function()
 			return Q.db.showUntracked
 		end, function()
 			Q.Tracker.SetShowUntracked(not Q.db.showUntracked)

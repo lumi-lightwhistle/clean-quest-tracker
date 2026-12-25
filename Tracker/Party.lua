@@ -360,12 +360,12 @@ local TEAL = { r = 0.247, g = 0.663, b = 0.788 }
 
 -- In the order the settings window shows them.
 P.STYLES = {
-	{ key = "pill", name = "Soft" },
-	{ key = "chip", name = "Dark" },
-	{ key = "solid", name = "Filled" },
-	{ key = "rim", name = "Blue line" },
-	{ key = "split", name = "Two parts" },
-	{ key = "plain", name = "No box" },
+	{ key = "pill", name = "Pill" },
+	{ key = "chip", name = "Dark chip" },
+	{ key = "solid", name = "Solid" },
+	{ key = "rim", name = "Teal rim" },
+	{ key = "split", name = "Split" },
+	{ key = "plain", name = "Plain" },
 }
 local KNOWN = {}
 for _, style in ipairs(P.STYLES) do

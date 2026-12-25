@@ -2,7 +2,7 @@
 -- and putting it back. Everything here takes a setting's entry in O.SETTINGS.
 --
 -- Which settings belong to the theme that is on is Themes.lua's to know (Q.IsLook); the others are the same with every theme. What the
--- player hasn't changed is the theme's own, or as the add-on comes. The sizes and gaps of Roomy or tight are measured from the nearer of the
+-- player hasn't changed is the theme's own, or as the add-on comes. The sizes and gaps of a layout preset are measured from the nearer of the
 -- two, so that choosing Tight is one change and not nine.
 
 local _, Q = ...
@@ -59,7 +59,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- In words
 ------------------------------------------------------------------------------------------------------------------------
--- The theme that is on, by its name on the page Theme.
+-- The theme that is on, by its name on the Theme page.
 function O.ThemeName()
 	for _, theme in ipairs(Q.THEMES) do
 		if theme.key == Q.ThemeKey() then
@@ -84,7 +84,7 @@ function O.InWords(spec)
 		if spec.first and value == spec.first[1] then
 			return spec.first[2]
 		end
-		return O.IsChanged(spec) and "A new colour" or Q.Look() and "The theme's own" or "As it came"
+		return O.IsChanged(spec) and "Custom colour" or Q.Look() and "Theme default" or "Default"
 	end
 	for _, option in ipairs(O.Options(spec)) do
 		if option[1] == value then
@@ -128,21 +128,26 @@ for id, spec in pairs(SETTINGS) do
 end
 O.PAGE, O.HOME = PAGE, HOME
 
--- "First turn on Show quest icons", and where that is when it isn't on this page.
+-- "Requires Show quest icons", and where that is when it isn't on this page.
 function O.TurnOn(id)
-	local words = "First turn on " .. SETTINGS[id].name
+	local words = "Requires " .. (SETTINGS[id].asked or SETTINGS[id].name)
 	for _, row in ipairs(O.page and PAGE[O.page] and PAGE[O.page].rows or {}) do
 		if row == id then
 			return words
 		end
 	end
-	return words .. ", under " .. HOME[id].name
+	return ("%s (%s page)"):format(words, HOME[id].name)
 end
 
 -- The same while that switch is off, else nil.
 function O.WaitsFor(id)
 	local value = O.Get(SETTINGS[id])
 	return (not value or value == "off") and O.TurnOn(id) or nil
+end
+
+-- What a setting does, as it stands under its name.
+function O.Line(spec)
+	return type(spec.line) == "function" and spec.line() or spec.line or ""
 end
 
 -- Why a setting can do nothing now, or nil.
@@ -156,7 +161,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- What the player changed
 ------------------------------------------------------------------------------------------------------------------------
--- Roomy or Tight: the one more of the sizes and gaps are as in.
+-- Comfortable or Compact: the one more of the sizes and gaps are as in.
 local function Nearest()
 	local best, most
 	for _, option in ipairs(SETTINGS.preset.options) do
@@ -188,7 +193,7 @@ function O.Usual(spec)
 	return Own(spec.key and spec.key() or spec.id)
 end
 
--- The saved settings that one stands for now: How dark is kept apart for Plain dark and for pictures, and Left of quests with icons and without.
+-- The saved settings that one stands for now: Opacity is kept apart for Plain dark and for pictures, and Quest indent with icons and without.
 local function InUse(spec)
 	return spec.key and { spec.key() } or spec.keys
 end
