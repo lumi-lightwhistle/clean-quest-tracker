@@ -3,8 +3,8 @@
 -- card in the settings window. It only draws the background it is told to, at the size it is told.
 --
 -- Movement is the client's own animations, never per-frame code: pictures scroll, fade, turn or float. In the tracker,
--- combat holds everything where it is. It goes back to rest while the tracker is hidden, with Animation speed on
--- None and with Background movement on Still.
+-- combat holds everything where it is. It goes back to rest while the tracker is hidden, with Animations off and
+-- with its movement at 0%.
 
 local _, Q = ...
 local F = Q.Frame

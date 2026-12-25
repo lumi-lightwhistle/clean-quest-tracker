@@ -111,7 +111,7 @@ end
 function SHADERS.done(block, index)
 	return (not block.qcZone and block.qcComplete) and Around(index, block.HeaderText) or 0
 end
--- The untracked marker beside a title (or the title itself, for Dimmed title); with the marker off, the title.
+-- The untracked marker beside a title (or the title itself, for a fainter name); with the marker off, the title.
 function SHADERS.untrackedMarker(block, index)
 	if block.qcZone or not block.qcUntracked then
 		return 0

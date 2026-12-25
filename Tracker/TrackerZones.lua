@@ -14,7 +14,7 @@ local ZONE_COUNT_WIDTH = 24
 local COUNT_FONT = "GameFontDisableSmall"
 local RULE_ALPHA = 0.35 -- the line under a zone heading, in the zone colour
 local ARROW_LIFT = 1.25 -- how much lighter a theme's arrows are than their colour, at most
-T.RULE_ALPHA = RULE_ALPHA -- also for the Look page's samples (OptionsTheme.lua)
+T.RULE_ALPHA = RULE_ALPHA -- also for the settings window's tracker (OptionsSample.lua)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Zone heading rows

@@ -70,7 +70,7 @@ end
 local poiPool
 local POI_NATIVE_SIZE = 32 -- the template's own size
 
--- The icon's size is a setting (Size & spacing page). Scaling rather than resizing keeps every texture layer in the template in
+-- The icon's size is a setting (Quest icons page). Scaling rather than resizing keeps every texture layer in the template in
 -- proportion.
 local function PoiScale()
 	return T.PoiSize() / POI_NATIVE_SIZE

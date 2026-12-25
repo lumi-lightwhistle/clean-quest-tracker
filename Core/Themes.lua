@@ -1,4 +1,4 @@
--- Clean Quest Tracker: themes, and the look the tracker is drawn in (the Look page). A theme is a ready-made kit: a title
+-- Clean Quest Tracker: themes, and the look the tracker is drawn in. A theme is a ready-made kit: a title
 -- picture, headings, colours, a border, a background and quest icons that belong together. The player can change any part of it,
 -- and each theme keeps what was changed in it, so trying another never loses anything.
 --
@@ -27,11 +27,11 @@ for _, list in ipairs({ COLORS, OTHERS }) do
 		KEYS[#KEYS + 1], IN_LOOK[key] = key, true
 	end
 end
+Q.LOOK_KEYS = KEYS
 
 -- Settings that are one choice to the player together with another: a title colour or by difficulty, a background or none, a
--- border or none (at that value of the other, this one doesn't count), and the darkness of plain dark and of pictures.
-local TOGETHER = { colorTitle = { "difficulty", true }, background = { "backdrop", false }, borderFinish = { "border", false },
-	opacity = { "pictureOpacity" } }
+-- border or none. At that value of the other, this one doesn't count.
+local TOGETHER = { colorTitle = { "difficulty", true }, background = { "backdrop", false }, borderFinish = { "border", false } }
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The themes. What was picked and why: docs/decisions/themes.md. The pictures and lines that come with them (title, headings,
@@ -65,7 +65,7 @@ local LOOKS = {
 			backgroundStrength = 1,
 			border = true,
 			borderFinish = "polished",
-			borderWeight = "standard",
+			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
 			effect = "undiscovered",
@@ -128,7 +128,7 @@ local LOOKS = {
 			backgroundStrength = 1,
 			border = true,
 			borderFinish = "bluff",
-			borderWeight = "standard",
+			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
 			effect = "kite",
@@ -183,7 +183,7 @@ local LOOKS = {
 			backgroundStrength = 1,
 			border = true,
 			borderFinish = "darnassus",
-			borderWeight = "standard",
+			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
 			effect = "wisp",
@@ -228,18 +228,18 @@ local FOLLOWS = {
 	barTip = { "colorBar", "ffffff", 0.7 },
 }
 
--- In the order the settings show them; `note` is what a card says while nothing is changed.
+-- In the order the settings show them.
 Q.THEMES = {
-	{ key = "original", name = "Your plain tracker", note = "No theme" },
-	{ key = "adventurer", name = "Adventurer", note = "An old map, in gold" },
-	{ key = "thunder", name = "Thunder Bluff", note = "Mulgore, blue and green" },
-	{ key = "darnassus", name = "Darnassus", note = "A moonlit temple, violet" },
+	{ key = "original", name = "No theme" },
+	{ key = "adventurer", name = "Adventurer" },
+	{ key = "thunder", name = "Thunder Bluff" },
+	{ key = "darnassus", name = "Darnassus" },
 }
 
 -- The edge of the tracker's text, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the
 -- first leaves each font as the game made it.
 Q.TEXT_EDGES = {
-	{ key = "game", name = "Game default" }, -- Blizzard's own thin shadow
+	{ key = "game", name = "Thin shadow" }, -- Blizzard's own thin shadow
 	{ key = "shadow", name = "Deep shadow", flags = "SHADOW" },
 	{ key = "outline", name = "Outline", flags = "OUTLINE" },
 }
@@ -337,6 +337,11 @@ function Q.Resolve(theme, trial)
 	return look
 end
 
+-- Whether a setting belongs to a look, so that each theme has its own.
+function Q.IsLook(key)
+	return IN_LOOK[key] == true
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The look in use
 ------------------------------------------------------------------------------------------------------------------------
@@ -399,6 +404,22 @@ function Q.WithLook(look, draw, ...)
 	end
 end
 
+-- Runs `draw` as if the settings in `other` were the saved ones, for the same samples.
+function Q.WithSettings(other, draw, ...)
+	local before, db = {}, Q.db
+	for key, value in pairs(other) do
+		before[key] = db[key]
+		db[key] = value
+	end
+	local ok, problem = pcall(draw, ...)
+	for key in pairs(other) do
+		db[key] = before[key]
+	end
+	if not ok then
+		error(problem, 0)
+	end
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Changing it
 ------------------------------------------------------------------------------------------------------------------------
@@ -428,7 +449,6 @@ function Q.SetTheme(theme)
 				end
 			end
 		end
-		Q.db.lastTheme = theme
 	end
 	Q.db.theme = theme
 	Q.ReadLook()

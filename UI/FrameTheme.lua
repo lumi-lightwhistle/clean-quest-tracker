@@ -6,9 +6,8 @@
 -- The title pictures are the game's own files, cropped and tinted here. What lies over them, the lines and the light are ours
 -- (Media\Theme*, tools/theme_art.py). A theme's values are in Core/Themes.lua, under the same keys.
 --
--- There are three ways to stand: with a background, with a border and no background (the panel is filled in the theme's dark,
--- FrameBorder.lua), and with neither ("loose": every piece has soft ends of its own). The tracker's own is at the end of this file;
--- the settings window draws its samples with the same pieces.
+-- There are two ways to stand: with a background or a border, and with neither ("loose": every piece has soft ends of its own). The
+-- tracker's own is at the end of this file; the settings window draws its samples with the same pieces.
 --
 -- Nothing here runs while the list scrolls: each zone's art hangs from its heading's row and goes where that goes. As quests glide to
 -- their places, only the ground behind them changes size. They are plain textures, never secure frames, so all of it may change in combat.
@@ -90,13 +89,6 @@ local JOIN = 3
 local FOLLOW = 3 -- how far the light on a quest goes past it, up and down
 local WHITE = { 1, 1, 1 }
 local SEARCHING = { 0.30, 0.30, 0.34 } -- what the title picture is dimmed to behind the search box
-
--- A border with no background: how solid the panel in it is.
-F.THEME_PANEL = 0.95
-
-for _, art in pairs(ART) do
-	art.panel = { top = art.ink, bottom = art.ink } -- as a background's colours
-end
 
 -- What the theme that is on draws with; nil on the plain tracker.
 function F.ThemeArt()
@@ -863,6 +855,12 @@ function F.ThemeSpacing(size)
 	local zone = math.max(gap, past)
 	return { band = math.max(db.zoneSize, db.fontSize + 1) + gap + 5, zone = zone, after = zone + LINE_ROOM,
 		quest = math.max(db.questGap + QUEST_ROOM, past + OUTLINE), apart = Q.Tracker.PoiApart(size) }
+end
+
+-- The least gap between quests that the setting can still make smaller: the light round a big icon takes more.
+function F.LeastQuestGap()
+	local size = Q.db.fontSize + 1
+	return math.max(3, math.floor(Q.Tracker.PoiPast(size / 2, size) + OUTLINE - QUEST_ROOM))
 end
 
 ------------------------------------------------------------------------------------------------------------------------

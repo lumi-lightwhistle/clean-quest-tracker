@@ -5,7 +5,7 @@
 -- be sent somewhere else on the way, from where it is and at the speed it has. One clock runs it all, and it runs only
 -- while something moves, waits or is held down.
 --
--- With Animation speed on None and in combat nothing moves: a spring is at once where it is sent, like the rest of the
+-- With Animations off and in combat nothing moves: a spring is at once where it is sent, like the rest of the
 -- add-on's transitions (Q.Motion in Core.lua). Waits and the hand work all the same.
 
 local _, Q = ...
@@ -289,7 +289,6 @@ end
 -- rest.Point(what, more) says what the mouse is on (nil: nothing), rest.Now(what, more) takes it up at once.
 local JUST = 0.3 -- seconds
 M.TRY = { 0.11, 0.06, 0.14 } -- looking at a choice
-M.TIP = { 0.45, 0.06, 0 } -- reading a tooltip
 function M.Rest(take, times)
 	local rest, on, last = {}, nil, -JUST
 	function rest.Now(what, more)
@@ -387,9 +386,40 @@ local function Over(region)
 end
 M.Over = Over
 
+-- When a line opens or closes, other things come under a mouse that lies still. So no press counts until the mouse has moved a little, but
+-- for one on `but`: a second click on the line that was opened closes it.
+local MOVED = 6 -- units
+local lay -- where the mouse was: { x, y, but }
+function M.Wait(but)
+	local x, y = GetCursorPosition()
+	lay = { x = x, y = y, but = but }
+end
+
+function M.Waiting(button)
+	if lay then
+		local x, y = GetCursorPosition()
+		local scale = UIParent:GetEffectiveScale()
+		if math.max(math.abs(x - lay.x), math.abs(y - lay.y)) > MOVED * scale then
+			lay = nil
+		end
+	end
+	return lay ~= nil and (button == nil or lay.but ~= button)
+end
+
+-- Whether the click that comes now is a press that didn't count.
+function M.Dead(button)
+	local dead = button.dead
+	button.dead = nil
+	return dead
+end
+
 -- Whether a press is the left mouse button's, on something that can be used.
 function M.Counts(button, which)
-	return (which or "LeftButton") == "LeftButton" and not (button.IsEnabled and button:IsEnabled() == false)
+	if (which or "LeftButton") ~= "LeftButton" or button.IsEnabled and button:IsEnabled() == false then
+		return false
+	end
+	button.dead = M.Waiting(button) or nil
+	return not button.dead
 end
 
 -- For something held down: down() as the mouse goes down on `button`, off() while it is off it (or `area`, a region round
@@ -443,7 +473,7 @@ end
 function M.Press(button, down, off, up, area, among)
 	M.Watch(button, down, off, up, area, among)
 	button:SetScript("OnClick", function()
-		if not button.pressed then
+		if not M.Dead(button) and not button.pressed then
 			down(button)
 			if up then
 				up()

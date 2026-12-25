@@ -1,5 +1,5 @@
 -- Thin rounded progress bars under counted objectives, with an eased fill animation when progress changes. In the
--- Segmented style (Quest style page) a bar is cut into one segment per item the objective needs. A theme draws the same bar in
+-- Segmented style a bar is cut into one segment per item the objective needs. A theme draws the same bar in
 -- its own light (Themes, below).
 
 local _, Q = ...
@@ -11,7 +11,7 @@ local SEGMENTS_MAX = 30 -- objectives needing more items than this keep a smooth
 local SEGMENT_MIN = 4 -- nor is a bar cut so fine that a segment and its gap are under this many pixels wide
 local GAP_MAX = 3 -- the gap between segments: 3 pixels, or a fifth of each item's share of the bar if less (at least 1)
 
--- Finished quests and full bars: the Finished quests colour from the Look page (the game's green by default).
+-- Finished quests and full bars: the Finished quests colour (the game's green by default).
 function Q.CompleteColor()
 	return Q.Color("colorDone")
 end

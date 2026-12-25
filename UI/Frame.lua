@@ -745,11 +745,11 @@ function F.ShowControls(show)
 	ShowControls(show)
 end
 
--- Right-click the Quests bar: Show untracked quests (also on the Quest list page), the lock, and the settings window.
+-- Right-click the Quests bar: Show quests you don't track (also in the settings), the lock, and the settings window.
 local function OpenHeaderMenu(owner)
 	F.OpenMenu(owner, function(_, root)
 		root:CreateTitle("Clean Quest Tracker")
-		root:CreateCheckbox("Show untracked quests", function()
+		root:CreateCheckbox("Show quests you don't track", function()
 			return Q.db.showUntracked
 		end, function()
 			Q.Tracker.SetShowUntracked(not Q.db.showUntracked)
@@ -874,7 +874,7 @@ local function CreateHeader()
 	cog:SetPoint("RIGHT", lock, "LEFT", -ICON_GAP, 0)
 	header.cog = cog
 
-	-- Focus mode button: shown only while Super focus mode (Quest style page) is on; stays visible and bright while focus
+	-- Focus mode button: shown only while the Focus mode button is on in the settings; stays visible and bright while focus
 	-- mode is lit.
 	local function FocusTip()
 		if Q.Tracker.FocusModeOn() then
@@ -1072,6 +1072,7 @@ local function StopGestures()
 		host:StopMovingOrSizing()
 		local wasSizing = sizing
 		moving, sizing = false, false
+		Q.Options.Dragging(false)
 		if wasSizing then
 			Q.db.width = math.floor(host:GetWidth() + 0.5)
 			Q.db.maxHeight = math.floor(host:GetHeight() + 0.5)
@@ -1120,6 +1121,7 @@ local function CreateUnlockControls()
 		if mouseButton == "LeftButton" and not InCombatLockdown() then
 			moving = true
 			host:StartMoving()
+			Q.Options.Dragging(true)
 		end
 	end)
 	strip:SetScript("OnMouseUp", StopGestures)
@@ -1156,6 +1158,7 @@ local function CreateUnlockControls()
 			sizing = true
 			host:SetHeight(Q.db.maxHeight)
 			host:StartSizing(self.corner)
+			Q.Options.Dragging(true)
 		end
 	end)
 	grip:SetScript("OnMouseUp", StopGestures)

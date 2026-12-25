@@ -34,29 +34,16 @@ local function Same(color, hex)
 	return Hex(color) == hex
 end
 
--- What makes up a theme on the settings' Look page.
-local function Things()
-	local keys = {}
-	for _, page in ipairs(Q.Options.PAGES) do
-		for _, group in ipairs(page.draw and page.groups or {}) do
-			for _, spec in ipairs(group[3]) do
-				keys[#keys + 1] = spec.k ~= "theme" and spec.k or nil
-			end
-		end
-	end
-	return keys
-end
--- How many of them the player changed in a theme, and how many of those are colours. `add` is the add-on.
+-- How much of a theme the player changed, as the settings window counts it, and how much of that is colours. `add` is the add-on.
 local function Changes(add, theme)
-	local count, colors, on = 0, 0, add.ThemeKey()
+	local colors, on = 0, add.ThemeKey()
 	add.SetTheme(theme)
-	for _, key in ipairs(Things()) do
-		if add.IsChanged(key) then
-			count, colors = count + 1, colors + (key:find("^color") and 1 or 0)
-		end
+	local list = add.Options.Changes()
+	for _, spec in ipairs(list) do
+		colors = colors + (spec.kind == "colour" and 1 or 0)
 	end
 	add.SetTheme(on)
-	return count, colors
+	return #list, colors
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -79,13 +66,13 @@ check("M4 the plain tracker leaves a goal's words alone", T.MarkGoal("7/10 Cryst
 ------------------------------------------------------------------------------------------------------------------------
 -- A theme, and changing it
 ------------------------------------------------------------------------------------------------------------------------
-Q.SetAll({ colorDone = "123456", colorObjective = "654321", border = false, borderWeight = "heavy", cornerSize = 4, difficulty = false })
+Q.SetAll({ colorDone = "123456", colorObjective = "654321", border = false, borderWeight = 3.5, cornerSize = 4, difficulty = false })
 Q.SetTheme("adventurer")
 check("M5 a theme starts from its own look, and the plain tracker's stays saved", Same(Q.Color("colorZone"), "ffd100")
 	and Same(Q.Color("colorObjective"), "cccccc") and Q.Get("poiStyle") == "compass" and Q.Get("borderFinish") == "polished"
-	and Q.Get("border") == true and Q.Get("borderWeight") == "standard" and Q.Get("cornerSize") == 10 and Q.Get("difficulty") == true
+	and Q.Get("border") == true and Q.Get("borderWeight") == 2.5 and Q.Get("cornerSize") == 10 and Q.Get("difficulty") == true
 	and db.colorZone == "abcdef" and db.colorObjective == "654321" and db.poiStyle == "game" and db.border == false
-	and db.borderWeight == "heavy" and db.cornerSize == 4 and db.difficulty == false)
+	and db.borderWeight == 3.5 and db.cornerSize == 4 and db.difficulty == false)
 check("M6 what it has no say in, it takes over from the plain tracker", Same(Q.Color("colorDone"), "123456"))
 Q.SetAll({ colorDone = "00ff00", border = false })
 local kept = db.colorDone .. " " .. tostring(db.border)
@@ -177,7 +164,7 @@ local function Count(theme)
 	return table.concat({ Changes(Q, theme) }, " of them colours: ")
 end
 local function PutBack()
-	Q.SetAll(Q.OwnValues(Things()))
+	Q.SetAll(Q.OwnValues(LOOK))
 end
 Q.SetTheme("adventurer")
 Q.SetAll({ colorZone = "cc2211", colorBar = "cc2211" })
@@ -385,7 +372,7 @@ local function Player(theme, more)
 	end
 	return settings
 end
-local AS_LEFT = "embers shadow true true aged standard 12 0.45 abcdef 123456 glyph true false"
+local AS_LEFT = "embers shadow true true aged 2.5 12 0.45 abcdef 123456 glyph true false"
 local moon, client = From100(Player("moonglow"))
 local shows = Shows(client, LEFT)
 check("M13c a Moonglow player from 1.0.0 has their plain tracker as they left it", client.ThemeKey() == "original" and client.Look() == nil
@@ -427,13 +414,22 @@ wrong = {}
 for _, key in ipairs({ "themeBackground", "themeTextEdge", "rounded", "colorUntrackedIcon", "borderFlourish", "borderCrest", "flourishSize" }) do
 	wrong[#wrong + 1] = (gone[key] ~= nil or Q.defaults[key] ~= nil) and key or nil
 end
+-- From 1.1.1 (schema 10), where the border's thickness and a picture's speed were a few words.
+local numbers = {}
+for _, words in ipairs({ { "fine", "still" }, { "standard", "slow" }, { "heavy", "normal" }, { "sparkly", "lively" } }) do
+	plain, client = Loaded({ borderWeight = words[1], backgroundSpeed = words[2], showSections = false, theme = "adventurer",
+		themes = { adventurer = { changes = { borderWeight = words[1] }, base = { backgroundSpeed = words[2] } } } }, 10)
+	numbers[#numbers + 1] = plain.borderWeight .. " " .. plain.backgroundSpeed .. " " .. client.Get("borderWeight") .. " " .. tostring(plain.showSections)
+end
+check("M13m thickness and speed are numbers, for the plain tracker and in each theme; a word that isn't known is as it comes",
+	table.concat(numbers, ", ") == "1.5 0 1.5 nil, 2.5 0.5 2.5 nil, 3.5 1 3.5 nil, " .. Q.defaults.borderWeight .. " 2 2.5 nil", table.concat(numbers, ", "))
 check("M13j the settings that went leave nothing behind", #wrong == 0, table.concat(wrong, " "))
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Backgrounds (Core/Backgrounds.lua)
 ------------------------------------------------------------------------------------------------------------------------
 Fresh()
-check("M17 a new player has the plain panel", Q.defaults.background == "plain" and Q.defaults.backgroundSpeed == "normal"
+check("M17 a new player has the plain panel", Q.defaults.background == "plain" and Q.defaults.backgroundSpeed == 1
 	and Q.defaults.backgroundStrength == 1 and not Q.FindBackground("plain").layers)
 Q.Set("background", "embers")
 local own = Q.Background().key .. " " .. Q.OpacityKey()
@@ -451,14 +447,14 @@ Q.SetAll({ background = "plains", backdrop = true })
 own = Q.Background().key
 Q.SetTheme("adventurer")
 Q.Set("background", Q.Own("background"))
-own = own .. " " .. Q.Background().key .. " " .. tostring(Q.BACKGROUND_SETS[Q.ThemeSet()].name)
+own = own .. " " .. Q.Background().key .. " " .. #Q.BackgroundsOf(Q.ThemeKey())
 Q.Set("background", "plains")
 own = own .. " " .. Q.Background().key
 Q.SetTheme("thunder")
-own = own .. " " .. Q.Background().key .. " " .. tostring(Q.BACKGROUND_SETS[Q.ThemeSet()].name)
+own = own .. " " .. Q.Background().key .. " " .. #Q.BackgroundsOf(Q.ThemeKey())
 Q.SetTheme("original")
-check("M19c a theme's own background shows in that theme only, and is all it offers", own
-	== "plain lamplight Adventurer plain plains Thunder Bluff" and Q.ThemeSet() == nil, own)
+check("M19c a theme's own background shows in that theme only, and is all it offers beside Plain dark", own
+	== "plain lamplight 2 plain plains 2" and #Q.BackgroundsOf("original") == #Q.BACKGROUNDS - #Q.THEMES + 1, own)
 Q.Set("borderFinish", "bluff")
 own = F.BorderFinish()
 Q.SetTheme("thunder")
@@ -757,7 +753,6 @@ Q.SetTheme("original")
 kept[5], kept[6] = Q.Get("headMap"), Q.Get("colorHead")
 check("M29b each theme remembers its own maps and title, and the plain tracker has none", table.concat(kept, " ") == "1 0.3 0.6 fffbe6 0 ffd100",
 	table.concat(kept, " "))
-check("M29c the theme that was on last is the one to come back", db.lastTheme == "thunder" and Q.defaults.lastTheme == "adventurer")
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The zone's map (Core/ZoneArt.lua, UI/FrameMap.lua)
@@ -986,16 +981,16 @@ check("M34c and one that is turned is drawn from its right to its left", #canvas
 C_MapExplorationInfo = savedExplored
 
 local speeds = {}
-for _, speed in ipairs({ "still", "slow", "normal", "lively", "sparkly" }) do
+for _, speed in ipairs({ 0, 0.5, 1, 2 }) do
 	Q.Set("backgroundSpeed", speed)
 	speeds[#speeds + 1] = Q.BackgroundSpeed()
 end
-Q.Set("backgroundSpeed", "lively")
+Q.Set("backgroundSpeed", 2)
 local animSpeed = db.animSpeed
 db.animSpeed = "off"
 speeds[#speeds + 1] = Q.BackgroundSpeed()
 db.animSpeed = animSpeed
-check("M21 Background movement and Animation speed None hold it still", table.concat(speeds, " ") == "0 0.5 1 2 1 0", table.concat(speeds, " "))
+check("M21 Picture speed at 0% and Animations Off hold it still", table.concat(speeds, " ") == "0 0.5 1 2 0", table.concat(speeds, " "))
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Hovering a quest (Tracker/TrackerHover.lua)

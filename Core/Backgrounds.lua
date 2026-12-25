@@ -1,4 +1,4 @@
--- Clean Quest Tracker: the pictures the Background can show (the Look page), and which one is on. Plain dark is the panel
+-- Clean Quest Tracker: the pictures the Background can show, and which one is on. Plain dark is the panel
 -- the add-on always had. Every other one is a few flat pictures over a dark panel that move slowly by themselves;
 -- UI\FrameSky.lua draws them, the pictures are Media\Sky* (tools/backgrounds.py), with the star dust and stars from
 -- tools/stars.py. What was picked and why: docs/decisions/themes.md.
@@ -176,36 +176,14 @@ Q.BACKGROUNDS = {
 	} },
 }
 
--- The settings show them in sets: each has a name and, one after the other, its backgrounds from `first` to the next set's.
--- background.set is the number of the set it is in. Nine at most, since a set shows all at once with None. `theme`: only with
--- that theme on, and then alone: a theme's ground is part of it, so it offers that and Plain dark (`plain`).
-Q.BACKGROUND_SETS = {
-	{ name = "Adventurer", first = "lamplight", theme = "adventurer" },
-	{ name = "Thunder Bluff", first = "plains", theme = "thunder" },
-	{ name = "Darnassus", first = "grove", theme = "darnassus" },
-	{ name = "Warm", first = "plain" },
-	{ name = "Night sky", first = "stardust" },
-}
-
 local BY_KEY = {}
-do
-	local sets, index = Q.BACKGROUND_SETS, 0
-	for _, background in ipairs(Q.BACKGROUNDS) do
-		BY_KEY[background.key] = background
-		if sets[index + 1] and sets[index + 1].first == background.key then
-			index = index + 1
-		end
-		background.set = index
-		table.insert(sets[index], background)
-	end
+for _, background in ipairs(Q.BACKGROUNDS) do
+	BY_KEY[background.key] = background
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Which one is on, and its settings
 ------------------------------------------------------------------------------------------------------------------------
--- How fast the pictures move, as a share of the speeds above.
-local SPEEDS = { still = 0, slow = 0.5, normal = 1, lively = 2 }
-
 -- A background's entry in Q.BACKGROUNDS. One this version doesn't know shows as Plain dark.
 function Q.FindBackground(key)
 	return BY_KEY[key or ""] or BY_KEY.plain
@@ -220,18 +198,24 @@ function Q.Background()
 	return background
 end
 
--- The number of the set to choose from while a theme is on, or nil for all of them but the themes' own.
-function Q.ThemeSet()
-	for index, set in ipairs(Q.BACKGROUND_SETS) do
-		if set.theme == Q.ThemeKey() then
-			return index
+-- Those to choose from with `theme` on. A theme's ground is part of it, so there it is that one or Plain dark; without a theme, all but
+-- the themes' own.
+function Q.BackgroundsOf(theme)
+	local own, all = {}, {}
+	for _, background in ipairs(Q.BACKGROUNDS) do
+		if background.theme == theme then
+			own[1] = background
+		elseif not background.theme then
+			all[#all + 1] = background
 		end
 	end
+	own[2] = BY_KEY.plain
+	return own[1] and own or all
 end
 
 -- How fast it moves now; 0 holds it still.
 function Q.BackgroundSpeed()
-	return Q.db.animSpeed ~= "off" and (SPEEDS[Q.Get("backgroundSpeed")] or SPEEDS[Q.defaults.backgroundSpeed]) or 0
+	return Q.db.animSpeed ~= "off" and (tonumber(Q.Get("backgroundSpeed")) or Q.defaults.backgroundSpeed) or 0
 end
 
 -- The setting for how dark the Background is with `background`, or the one that is on: kept apart for Plain dark and for

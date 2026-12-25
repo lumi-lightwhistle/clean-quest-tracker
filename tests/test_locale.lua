@@ -198,27 +198,17 @@ check("L4 unknown and ambiguous names stay intact", Q.ZoneLabel(Q.LogZone("Custo
 	and Q.ZoneKey("La Masacre") == "La Masacre")
 check("L5 a secret area uses Blizzard's bundled name", Q.ZoneLabel("zone:33") == "Schlingendorntal")
 check("L6 no concatenated English grammar", Q.ZoneLabel(Q.OTHER_ZONE) == "Anderes")
-check("L7 client terms on the settings page", O.PAGES[1].name == "Allgemein" and O.ZoneLanguageLabel("auto"):find("Deutsch"))
-local spec
-for _, section in ipairs(O.PAGES[1].groups) do
-	if section[1] == "Sprache" then
-		spec = section[3][1]
-	end
-end
-check("L8 selector is in General", spec and spec.k == "zoneLanguage")
-local rows = {}
-O.ZoneLanguageMenu({
-	CreateTitle = function() end,
-	CreateButton = function(_, text, run) rows[#rows + 1] = { text = text, run = run } end,
-}, spec)
-check("L9 automatic and ten localized choices", #rows == 11)
+local spec = O.SETTINGS.zoneLanguage
+local choices = O.Options(spec)
+check("L7 the game's language and ten others to choose from, each by its own name", #choices == 11 and choices[1][1] == "auto"
+	and choices[2][2] == Q.LocaleName(Q.ZoneLocales[1]))
 local choose = {}
 for index, code in ipairs(Q.ZoneLocales) do
-	choose[code] = rows[index + 1].run
+	choose[code] = function() O.Set(spec, choices[index + 1][1]) end
 	choose[code]()
 	check("L10 " .. code .. " uses the right column", db.zoneLanguage == code and Q.ZoneLabel(elwynn) == expected[code])
 end
-rows[1].run()
+O.Set(spec, "auto")
 check("L11 auto restored without changing folds", db.zoneLanguage == "auto" and db.collapsed[elwynn])
 
 wow.log = {

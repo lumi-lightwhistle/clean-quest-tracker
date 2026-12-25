@@ -142,6 +142,7 @@ UnregisterStateDriver
 WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL
 _G
 assert
+debugprofilestop
 error
 geterrorhandler
 getmetatable

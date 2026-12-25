@@ -3,7 +3,7 @@
 -- A magnifying glass sits right of the zone tools (or first, without zones). Clicking it grows a box out of the icon
 -- while the Quests title fades. Typing filters the list (TrackerSearch.lua). Clicking away or Enter keeps the filter
 -- and gives the box a quieter resting look; clicking it again carries on typing. Esc, the X, or leaving the box empty
--- clears the search and closes the box. Motion follows the Animation speed setting.
+-- clears the search and closes the box. Motion follows the Animations setting.
 
 local _, Q = ...
 local F = Q.Frame

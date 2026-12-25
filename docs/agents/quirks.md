@@ -118,7 +118,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 
 ## The game's colour wheel (`ColorPickerFrame`)
 - Read in Blizzard's code (Dec 2026): it calls `swatchFunc` as it opens, with the colour it was given a hair off for rounding,
-  so a first call is no pick (`OpenWheel` in `UI/OptionsTheme.lua`). Esc and a click anywhere beside it count as Cancel. It is
+  so a first call is no pick (`OpenWheel` in `UI/OptionsRows.lua`). Esc and a click anywhere beside it count as Cancel. It is
   one of the game's own dialogs, so not while `Q.GamepadUI()` is true.
 
 ## Secrets and party data

@@ -216,6 +216,12 @@ function GetTime()
 	return WOW.now
 end
 
+-- The clock for measuring, in ms. WOW.work: how long everything of ours is to take.
+function debugprofilestop()
+	WOW.worked = (WOW.worked or 0) + (WOW.work or 0)
+	return WOW.now * 1000 + WOW.worked
+end
+
 C_Timer = {}
 function C_Timer.After(delay, fn)
 	WOW.timers[#WOW.timers + 1] = { at = WOW.now + (delay or 0), fn = fn }

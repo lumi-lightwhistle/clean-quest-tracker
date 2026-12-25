@@ -7,7 +7,7 @@
 -- client what changed.
 --
 -- One frame of the tracker's runs it, and only while there is something to see: not while the list is rolled up or hidden, and not in
--- combat, where it fades out. With Animation speed on None it holds still. They are plain textures, never secure frames.
+-- combat, where it fades out. With Animations off it holds still. They are plain textures, never secure frames.
 
 local _, Q = ...
 local F = Q.Frame
@@ -1037,7 +1037,7 @@ EFFECTS.wisp = { start = 0.6, still = 7.4, rest = false, draw = function(stage, 
 	for place = max(0, last - PLACES), last + 1 do
 		local index = place % (PLACES + 1)
 		local px, py, less, share = xs[index], ys[index], small[index], 1
-		local age = (since - place * GAP) / (PLACES * GAP)
+		local age = max(0, (since - place * GAP) / (PLACES * GAP)) -- rounding can have it just under 0
 		if place > last then -- up to where it is now; it comes in as it gets longer
 			px, py, less, share, age = x, y, zip, since / GAP - last, 0
 		end
@@ -1327,16 +1327,16 @@ function Stage:Maps(kit, kind)
 end
 
 -- Sets it up for an effect (an entry of Q.EFFECTS, or nil for none), as strong as `strength`, over the words if `front`. loose: nothing
--- is round the list; else radius: its lower corners'. Returns whether it is another effect than before.
+-- is round the list; else radius: its lower corners'. Returns whether it is another effect than before, and whether it changed places.
 function Stage:Set(effect, strength, front, loose, radius)
 	local kind = effect and EFFECTS[effect.key]
 	front, loose = front or false, loose or false
-	local other = self.kind ~= kind or self.front ~= front
-	if other then
+	local other, moved = self.kind ~= kind, self.front ~= front
+	if other or moved then
 		self:Clear()
 		self.kind, self.front, self.shape, self.bed = kind, front, nil, nil
 		self.kept = {} -- what the effect works out only now and then
-		self.time = kind and kind.start
+		self.time = not other and self.time or kind and kind.start
 	end
 	self.strength, self.loose = strength or 1, loose
 	if not kind then
@@ -1359,7 +1359,7 @@ function Stage:Set(effect, strength, front, loose, radius)
 		kit.built[kind] = true
 		kind.build(self)
 	end
-	return other
+	return other, moved
 end
 
 -- Whether it lays the zone's map itself, in the place of the one there.
@@ -1564,8 +1564,11 @@ function F.SetEffect(host, field, loose, radius)
 		end)
 		F.FollowEffect(field)
 	end
-	if stage:Set(effect, strength, front, loose, radius) then
+	local other, moved = stage:Set(effect, strength, front, loose, radius)
+	if other then
 		share = 0
+	elseif moved then -- it goes on where it was
+		stage:Step(0, Smooth(share))
 	end
 	Run()
 end

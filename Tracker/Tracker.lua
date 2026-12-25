@@ -138,7 +138,7 @@ local function Darken(color, amount)
 end
 local TITLE_DIM = 0.6 -- a dimmed title's share of its colour
 
--- A title colour as the Dimmed title marker shows it (also used by the settings window's sample).
+-- A title colour as the marker "A fainter name" shows it (also used by the settings window's sample).
 function T.DimTitle(color)
 	return Darken(color, TITLE_DIM)
 end
@@ -363,7 +363,7 @@ end
 -- One record per watched quest (and, with Show untracked quests on, per untracked one). The zone comes from the quest
 -- log; when a header is folded in the log the last zone seen for that quest is used, so folding the log never moves
 -- quests into "Other Quests".
--- With Show untracked quests on (Quest list page, or right-click the Quests bar), every other quest the log lists follows,
+-- With Show quests you don't track on (or right-click the Quests bar), every other quest the log lists follows,
 -- marked `untracked`, in log order: the game tracks T.MAX_WATCHES at most, so this is how the rest can be seen.
 -- version: of the log and the watch list as they are now (T.ListVersion), when that is known. A goal that moves on changes neither, so the
 -- list that was made from the same ones is still right but for what is finished; with `anew` it is made again all the same.
@@ -565,10 +565,10 @@ T._internal = {
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.MARKER_STYLES = {
-	{ key = "outline", name = "Chip", note = "A small labelled pill" },
-	{ key = "dot", name = "Dot", note = "A small dot beside the title" },
-	{ key = "eye", name = "Eye button", note = "A crossed-out eye in a square" },
-	{ key = "dim", name = "Dimmed title", note = "The title is shown fainter" },
+	{ key = "outline", name = 'The word "untracked"' },
+	{ key = "dot", name = "A dot" },
+	{ key = "eye", name = "A crossed-out eye" },
+	{ key = "dim", name = "A fainter name" },
 }
 local MARKER_KNOWN = {}
 for _, style in ipairs(T.MARKER_STYLES) do
@@ -677,7 +677,7 @@ local function MarkerDot(block)
 	return dot
 end
 
--- Eye button: a crossed-out eye (Media\PoiEye) in a square framed like Spoken's play button, the same size.
+-- Eye: a crossed-out eye (Media\PoiEye) in a square framed like Spoken's play button, the same size.
 local function MarkerEye(block)
 	local eye = block.qcMarkerEye
 	if not eye then
@@ -702,7 +702,7 @@ local function MarkerEye(block)
 	return eye
 end
 
--- Room the marker takes in the right-hand column, gap included (Dimmed title takes none).
+-- Room the marker takes in the right-hand column, gap included (a fainter name takes none).
 local function MarkerRoom(block, style)
 	if style == "outline" then
 		return math.max(Chip(block).qcWidth, CHIP_HEIGHT) + CHIP_GAP -- the pill is never narrower than tall
@@ -799,7 +799,7 @@ local function PlaceChip(block, offsetX, color)
 end
 
 -- Shows the marker in `style` `offsetX` in from the block's right edge; a nil offset hides every marker. Remembers
--- what shows (block.qcMarker: the marker frame, or the title for Dimmed title) for the settings' hover shading.
+-- what shows (block.qcMarker: the marker frame, or the title for a fainter name) for the settings' hover shading.
 local function PlaceMarker(block, offsetX, style)
 	HideMarkers(block)
 	block.qcMarker = style == "dim" and block.HeaderText or nil
@@ -886,7 +886,7 @@ end
 -- Finished titles use the player's completion colour. For active quests, use the difficulty that Forever's quest
 -- log assigns to this quest ID. The numeric quest level is only for the optional prefix, with the quest's type letter
 -- (Show quest type) inside its brackets: [60D].
--- Returns normal and hover text. Search matches are marked in the name, never in the level. `dim` (the Dimmed title
+-- Returns normal and hover text. Search matches are marked in the name, never in the level. `dim` (the fainter name
 -- marker of an untracked quest) darkens both.
 function T.Title(questID, info, isComplete, dim)
 	local db = Q.db
@@ -950,7 +950,7 @@ local function PaintLines(block)
 end
 
 -- Acquires the line first so its font size is right before Blizzard measures the text. Lines without a colour of
--- their own use the Objectives colour from the Look page.
+-- their own use the colour for what to do.
 local function AddLine(block, key, text, dashStyle, color)
 	local line = block:GetLine(key)
 	Q.Font(line.Text, Q.db.fontSize, Q.TextEdge())
@@ -1441,7 +1441,7 @@ function M:OnBlockHeaderEnter(block)
 			GameTooltip:SetText(T.QuestName(block.id))
 		end
 		GameTooltip:AddLine("Untracked", color.r, color.g, color.b)
-		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
+		GameTooltip:AddLine('The game isn\'t tracking this quest. It shows because "Show quests you don\'t track" is on. Right-click to track it.', 1, 1, 1, true)
 		GameTooltip:Show()
 	end
 end
@@ -1476,7 +1476,7 @@ function M:OnFreeBlock(block)
 	block.qcItemIndex = nil
 	block.qcAnchor = nil -- the pool has cleared its anchors
 	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup = nil, nil, nil, nil
-	block.qcUntracked, block.qcMarker = nil, nil
+	block.qcUntracked, block.qcMarker, block.qcLinesKept = nil, nil, nil
 	HideMarkers(block)
 	T.HideSearchMarks(block)
 	T.DropHover(block)
@@ -1509,8 +1509,10 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 			if isComplete then
 				if not db.foldComplete then
 					line = AddLine(block, index, text, hideDash, done)
-				elseif moves then
-					line = nil -- folded at once: the line is not added, so it is released at the end of this layout
+				elseif moves or block.qcLinesKept then
+					-- Folded at once, also when it is the setting that changed and not the quest: the line is not added, so it is
+					-- released at the end of this layout.
+					line = nil
 				elseif line and line.state ~= S.Faded then
 					line = AddLine(block, index, text, hideDash, done)
 					if not line.state or line.state == S.Present then
@@ -1571,6 +1573,7 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 			end
 		end)
 	end
+	block.qcLinesKept = isComplete and not db.foldComplete or nil
 	return completing
 end
 
@@ -1971,22 +1974,6 @@ function T.Update(size)
 	end
 	Q.Party.RefreshTooltip()
 	T.TakeSignature(readable)
-end
-
--- Rebuilds every block from scratch, for settings that change what a block is made of.
-function T.Rebuild()
-	if not module or InCombatLockdown() then
-		T.MarkDirty()
-		return
-	end
-	local blocks = {}
-	module:EnumerateActiveBlocks(function(block)
-		blocks[#blocks + 1] = block
-	end)
-	for _, block in ipairs(blocks) do
-		module:ForceRemoveBlock(block)
-	end
-	T.MarkDirty()
 end
 
 -- A fight is starting, and nothing is locked yet: what is still moving goes to its place, since the rows can't be moved

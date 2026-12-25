@@ -1,0 +1,706 @@
+-- Every setting in the settings window (UI/OptionsPages.lua), changed by hand there, without a theme and with each of them: what is saved
+-- is what was chosen and nothing else, the tracker is drawn again and the one in the window shows it, Undo says what it was and takes all
+-- of it back, and the blue arrow resets it. Then every choice there is, both ends of every slider, and the same without a mouse, the way a
+-- controller does it.
+--
+-- A new setting is tried here without anything to do. One that can't be seen on the window's own tracker is named in ELSEWHERE, with what
+-- it changes instead.
+local check = TEST.check
+local ROOT = rawget(_G, "CQT_ROOT") or "."
+local Window = dofile(ROOT .. "/tests/window.lua")
+
+local ELSEWHERE = {
+	width = "the real tracker", maxHeight = "the real tracker", autoHeight = "the real tracker", enabled = "the real tracker",
+	hideBlizzard = "the game's own tracker", partyShare = "a click on a badge", searchZones = "the tracker's own search",
+	questHover = "a quest under the mouse", alwaysShowIcons = "the top bar under the mouse", superFocus = "the top bar under the mouse",
+	animSpeed = "how it all moves", effect = "a moving scene", effectPlace = "a moving scene", effectStrength = "a moving scene",
+	backgroundSpeed = "a moving picture", focusEffect = "it plays once", zoneLanguage = "the game's names, which are made up here",
+	headMap = "the game's maps, of which there are none here", questMap = "the game's maps, of which there are none here",
+}
+-- What a setting changes with it, on purpose.
+local ALONG = { fontSize = { zoneSize = true }, superFocus = { focusQuest = true } }
+
+------------------------------------------------------------------------------------------------------------------------
+-- The window's own tracker, as something to compare
+------------------------------------------------------------------------------------------------------------------------
+local LISTS = { "color", "solid", "tint", "shades", "font", "shadow", "shift" }
+local function Places(piece)
+	local words = {}
+	for point, at in pairs(piece.points) do
+		words[#words + 1] = point .. tostring(at[3]) .. " " .. tostring(at[4]) .. " " .. tostring(at[5])
+	end
+	return table.concat(words, " ")
+end
+
+-- Every picture and text on it that shows, with where it is and its colours; but for what moves by itself (Media\Fx...).
+local function Picture(W)
+	local stage = W.O.sample.window
+	local on = W.on or { is = { [stage] = true }, upTo = 0 } -- what is on it, as far as looked
+	W.on = on
+	for index = on.upTo + 1, #W.made do
+		local piece = W.made[index]
+		if on.is[rawget(piece, "parent") or 0] and (piece.isFrame or piece.kind == "Texture" or piece.kind == "FontString") then
+			on.is[piece] = true
+			on[#on + 1] = piece
+		end
+	end
+	on.upTo = #W.made
+	local seen, places, out = { [stage] = 1 }, { [stage] = "" }, {}
+	for index, piece in ipairs(on) do
+		local under = rawget(piece, "parent")
+		local alpha = piece.shown and seen[under] and seen[under] * piece:GetAlpha() or 0
+		if piece.isFrame then
+			seen[piece], places[piece] = alpha > 0.004 and alpha or nil, alpha > 0.004 and places[under] .. Places(piece) or nil
+		elseif alpha > 0.004 and (piece.solid or piece.tint or {})[4] ~= 0 and not (piece.file and tostring(piece.file):find("\\Fx")) then
+			local words = { piece.text, tostring(piece.file), piece.wide or 0, piece.tall or 0, ("%.2f"):format(alpha), places[under], Places(piece) }
+			for _, list in ipairs(LISTS) do
+				for _, value in ipairs(rawget(piece, list) or {}) do
+					words[#words + 1] = type(value) == "number" and ("%.3f"):format(value) or tostring(value)
+				end
+			end
+			out[index] = table.concat(words, " ")
+		end
+	end
+	out.scale = tostring(W.O.sample.scale)
+	return out
+end
+
+-- What differs between two of them; `moving` is what does so by itself.
+local function Differs(one, other, moving)
+	for _, pair in ipairs({ { one, other }, { other, one } }) do
+		for index, words in pairs(pair[1]) do
+			if pair[2][index] ~= words and not (moving and moving[index]) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- A window where no line waits for another, and going through its lines
+------------------------------------------------------------------------------------------------------------------------
+local NOTHING = { settings = {}, themes = {} } -- as Q.ChangedSince has it
+
+local function Ready(theme)
+	local W = Window({ schema = TEST.Q.SCHEMA, theme = theme, bars = true, showUntracked = true, party = true, animSpeed = "snappy" })
+	W.client.SetAll({ backdrop = true, background = theme == "original" and "embers" or theme, border = true, effect = "none" })
+	W.Show()
+	W.rate = 15 -- pictures a second: enough for all of it to settle, and there is much of it
+	return W
+end
+
+-- Does visit(spec, row) for each line there is with this theme, on its first page and with its choices open. All that was changed there is
+-- taken back after it.
+local function EachLine(W, visit)
+	local O, client, seen = W.O, W.client, {}
+	for _, page in ipairs(O.PAGES) do
+		if page.id then
+			W.Page(page.id)
+			for _, entry in ipairs(page.rows) do
+				local spec = O.SETTINGS[type(entry) == "table" and entry[1] or entry]
+				local row = spec and spec.kind ~= "button" and not seen[spec.id] and W.Row(spec.id)
+				if row and not (spec.theme and not client.Look()) then
+					if spec.with then
+						W.Open(spec.with)
+						for _, one in ipairs(client.EFFECTS) do -- one that has it
+							if not row:Wanted() and one.theme == client.ThemeKey() then
+								W.Click(W.Choice(spec.with, one.key))
+							end
+						end
+					end
+					if spec.id == "theme" or row:Wanted() then
+						if spec.id ~= "theme" and row.body then
+							W.Open(spec.id)
+						end
+						seen[spec.id] = true
+						seen[#seen + 1] = spec.id
+						visit(spec, row)
+					end
+					while W.CanUndo() do
+						W.Undo()
+					end
+				end
+			end
+		end
+	end
+	return seen
+end
+
+local function Choices(W, spec)
+	local choices = {}
+	for _, option in ipairs(W.O.Options(spec)) do
+		choices[#choices + 1] = not option.alone and option[1] or nil
+	end
+	return choices
+end
+
+-- Changes a line to the next thing there is to choose; `press` is W.Click or W.Tap. Returns what that is.
+local function Next(W, spec, row, press)
+	local now = W.O.Get(spec)
+	if spec.kind == "switch" then
+		press(row.pill)
+		return not now
+	elseif spec.kind == "slider" then
+		local up = now < spec.max
+		press(up and row.more or row.less)
+		return tonumber(("%.2f"):format(now + (up and 1 or -1) * (spec.step or 1)))
+	elseif spec.kind == "steps" then
+		local choices, at = Choices(W, spec), nil
+		for index, choice in ipairs(choices) do
+			at = choice == now and index or at
+		end
+		local up = choices[at + 1] ~= nil
+		press(row.signs[up and 2 or 1])
+		return choices[at + (up and 1 or -1)]
+	end
+	for _, one in ipairs(row.body.squares or row.body.tiles) do
+		local choice = one.choice == "own" and W.client.Own(spec.id) or one.choice
+		if one.choice ~= "any" and choice ~= now then
+			press(one)
+			return choice
+		end
+	end
+end
+
+-- The saved settings that differ from what they were, by their keys; those of a theme that isn't on as "theme key".
+local function Changed(W, before)
+	local client, keys = W.client, {}
+	local was = client.ChangedSince(before) or NOTHING
+	for key in pairs(was.settings) do
+		keys[key] = true
+	end
+	for theme, entry in pairs(was.themes) do
+		local old, new = entry and entry.changes or {}, client.db.themes[theme] and client.db.themes[theme].changes or {}
+		for _, pair in ipairs({ { old, new }, { new, old } }) do
+			for key, value in pairs(pair[1]) do
+				if pair[2][key] ~= value then
+					keys[theme == client.ThemeKey() and key or theme .. " " .. key] = true
+				end
+			end
+		end
+	end
+	return keys
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- By hand
+------------------------------------------------------------------------------------------------------------------------
+local tried = {}
+for _, info in ipairs(TEST.Q.THEMES) do
+	local theme = info.key
+	local W = Ready(theme)
+	local O, client = W.O, W.client
+	local wrong = {}
+	local function Wrong(kind, spec, what)
+		wrong[kind] = wrong[kind] or {}
+		table.insert(wrong[kind], spec.id .. (what ~= nil and " (" .. tostring(what) .. ")" or ""))
+	end
+	local applied, late, apply = 0, 0, client.Apply
+	client.ready = true
+	client.Apply = function(...)
+		applied = applied + 1
+		apply(...)
+		if client.Tracker.IsDirty() then
+			late = late + 1
+		end
+	end
+	local lines = EachLine(W, function(spec, row)
+		tried[spec.id] = true
+		local before, was, came = client.Snapshot(), O.Get(spec), not O.IsChanged(spec)
+		W.Off()
+		W.Settle()
+		local still = Picture(W)
+		W.Settle(0.3)
+		local picture, moving = Picture(W), {}
+		for index, words in pairs(picture) do
+			moving[index] = still[index] ~= words or nil
+		end
+
+		applied = 0
+		local chosen = Next(W, spec, row, W.Click)
+		W.Off()
+		W.Settle()
+		if O.Get(spec) ~= chosen then
+			Wrong("saved", spec, tostring(O.Get(spec)) .. " for " .. tostring(chosen))
+		end
+		local keys = { theme = spec.id == "theme", preset = true } -- the name of the sizes and gaps goes by what they are
+		for _, key in ipairs(spec.keys) do
+			keys[key] = true
+		end
+		for key in pairs(Changed(W, before)) do
+			if not keys[key] and not (ALONG[spec.id] or {})[key] then
+				Wrong("more", spec, key)
+			end
+		end
+		if W.Last() ~= O.ChangeInWords(spec) or not W.Last():find(spec.long .. ", ", 1, true) then
+			Wrong("words", spec, W.Last())
+		end
+		local seen = Differs(picture, Picture(W), moving)
+		local changed = client.Snapshot()
+		if spec.id == "completeOrder" and not seen then -- the finished one is the last already: on to the top (for Undo all of it is one change)
+			W.Click(row.signs[1])
+			W.Click(row.signs[1])
+			seen = Differs(picture, Picture(W), moving)
+		end
+		if applied == 0 or not seen and not ELSEWHERE[spec.id] then
+			Wrong("seen", spec)
+		end
+
+		applied = 0
+		W.Undo()
+		W.Off()
+		W.Settle()
+		if client.ChangedSince(before) or O.Get(spec) ~= was or applied == 0 then
+			Wrong("undo", spec, O.Get(spec))
+		end
+		if Differs(picture, Picture(W), moving) then
+			Wrong("back", spec)
+		end
+
+		-- The blue arrow: there while the setting is another than it came with. (How dark comes with the picture, so that there is always one.)
+		if spec.id ~= "theme" then
+			client.PutBack(client.ChangedSince(changed) or NOTHING)
+			O.Refresh()
+			W.Settle()
+			local shows = row.back:IsVisible()
+			if shows ~= O.IsChanged(spec) or came and not shows then
+				Wrong("arrow", spec, shows and "there" or "not there")
+			elseif shows then
+				W.Click(row.back)
+				if O.IsChanged(spec) or row.back:IsVisible() or came and O.Get(spec) ~= was then
+					Wrong("arrow", spec, "resets to " .. tostring(O.Get(spec)))
+				end
+				if W.Last() ~= spec.long .. ", reset" then
+					Wrong("arrow", spec, W.Last())
+				end
+				W.Undo()
+			end
+			client.PutBack(client.ChangedSince(before) or NOTHING)
+			O.Refresh()
+			W.Settle()
+		end
+	end)
+	for _, kind in ipairs({ { "saved", "what is chosen is what is saved" }, { "more", "and nothing else is" }, { "words", "Undo says what it was" },
+		{ "seen", "the tracker is drawn again, and the one in the window shows it" }, { "undo", "Undo puts all of it back" },
+		{ "back", "and that one is as it was" }, { "arrow", "the blue arrow resets it" } }) do
+		check(("E1 %s: %s"):format(info.name, kind[2]), wrong[kind[1]] == nil, table.concat(wrong[kind[1]] or {}, ", "))
+	end
+	check("E1 " .. info.name .. ": nothing was left out", #lines >= 58, #lines)
+	check("E1 " .. info.name .. ": the real tracker is drawn in the same moment, frame and list together", late == 0, late)
+end
+local left = {}
+for id, spec in pairs(TEST.Q.Options.SETTINGS) do
+	left[#left + 1] = not tried[id] and spec.kind ~= "button" and id or nil
+end
+check("E2 every setting was tried", #left == 0, table.concat(left, " "))
+
+------------------------------------------------------------------------------------------------------------------------
+-- Every choice, and both ends of every slider
+------------------------------------------------------------------------------------------------------------------------
+-- What there is to choose from: a choice that goes missing takes the tracker of whoever has it to another. Those of a theme are for that
+-- theme only (test_theme.lua, test_effects.lua, test_styles.lua).
+do
+	local CHOICES = {
+		borderFinish = "none polished silver aged dark", titlePicture = "none adventurer thunder darnassus", textEdge = "game shadow outline",
+		levels = "none level type", questHover = "words edge band card", poiStyle = "game button glyph",
+		badgeStyle = "pill chip solid rim split plain", partyStyle = "icon text", preset = "comfortable compact custom", questSort = "none easy hard",
+		completeOrder = "top none bottom", untrackedMarker = "outline dot eye dim none", animSpeed = "off snappy smooth",
+	}
+	local wrong = {}
+	for id, wanted in pairs(CHOICES) do
+		local choices = {}
+		for index, option in ipairs(TEST.Q.Options.Options(TEST.Q.Options.SETTINGS[id])) do
+			choices[index] = option[1]
+		end
+		wrong[#wrong + 1] = table.concat(choices, " ") ~= wanted and id .. ": " .. table.concat(choices, " ") or nil
+	end
+	check("E3 all of the choices are there", #wrong == 0, table.concat(wrong, ", "))
+end
+
+for _, info in ipairs(TEST.Q.THEMES) do
+	local W = Ready(info.key)
+	local O, client, wrong, count = W.O, W.client, {}, 0
+	EachLine(W, function(spec, row)
+		local before = client.Snapshot()
+		local function Took(choice)
+			count = count + 1
+			if O.Get(spec) ~= choice then
+				wrong[#wrong + 1] = spec.id .. ": " .. tostring(O.Get(spec)) .. " for " .. tostring(choice)
+			end
+		end
+		if spec.kind == "slider" then
+			for _, x in ipairs({ -500, 5000 }) do -- as far as the hand goes
+				W.hand.x = x
+				W.Click(row.slider)
+				Took(x > 0 and spec.max or type(spec.min) == "function" and spec.min() or spec.min)
+			end
+			W.Click(row.edit.parent)
+			row.edit:SetText(spec.format and "77 %" or tostring(spec.max - 1))
+			row.edit.keep = true
+			row.edit:ClearFocus()
+			W.Settle()
+			Took(spec.format and 0.77 or spec.max - 1)
+		elseif spec.kind == "steps" then
+			local choices = Choices(W, spec)
+			for _ = 1, #choices do
+				W.Click(row.signs[1])
+			end
+			for index, choice in ipairs(choices) do
+				Took(choice)
+				W.Click(row.signs[index < #choices and 2 or 1])
+			end
+		elseif spec.kind == "pictures" then
+			local choices = Choices(W, spec)
+			for index = #choices - 1, 1, -1 do -- and back again: from each to the one on its other side
+				choices[#choices + 1] = choices[index]
+			end
+			for _, choice in ipairs(choices) do
+				if spec.id == "theme" then
+					W.Click(W.Choice("theme", choice))
+				else
+					W.Open(spec.id)
+					W.Click(W.Choice(spec.id, choice))
+				end
+				Took(choice)
+			end
+		end
+		while client.ChangedSince(before) and W.CanUndo() do
+			W.Undo()
+		end
+		if client.ChangedSince(before) then
+			wrong[#wrong + 1] = spec.id .. " isn't back"
+		end
+	end)
+	check("E3 " .. info.name .. ": every choice can be taken, sliders go to both ends and take a number", #wrong == 0 and count > 100,
+		count .. ": " .. table.concat(wrong, ", "))
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Without a mouse: a controller's cursor comes to things and clicks them, and no button goes down
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W = Ready("thunder")
+	local O, wrong = W.O, {}
+	EachLine(W, function(spec, row)
+		local before = W.client.Snapshot()
+		if row.frame then
+			W.On(row.frame)
+			W.Settle(0.3)
+			local line = type(spec.line) == "function" and spec.line() or spec.line
+			if W.Hint() ~= line then
+				wrong[#wrong + 1] = spec.id .. " says " .. W.Hint()
+			end
+		end
+		local chosen = Next(W, spec, row, W.Tap)
+		if O.Get(spec) ~= chosen then
+			wrong[#wrong + 1] = spec.id .. " is " .. tostring(O.Get(spec)) .. " for " .. tostring(chosen)
+		end
+		W.Tap(W.Button("Undo"))
+		if W.client.ChangedSince(before) then
+			wrong[#wrong + 1] = spec.id .. " isn't back"
+		end
+	end)
+	check("E4 a controller can do all of it, and is told what each is for", #wrong == 0, table.concat(wrong, ", "))
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- What the window's own tracker doesn't show
+------------------------------------------------------------------------------------------------------------------------
+do -- the real one's size
+	local W = Ready("original")
+	local client, O = W.client, W.O
+	client.Frame.Create()
+	local host = W.named.CleanQuestTrackerFrame
+	host.GetTop = function() return 1000 end
+	client.ready = true
+	local function Is()
+		client.Apply(true)
+		client.Frame.SetContent(200, 3)
+		W.Settle(1)
+		return ("%d %d %g"):format(host.wide, math.floor(host.tall + 0.5), host.scaled)
+	end
+	W.Page("place")
+	W.Click(W.Row("autoHeight").pill)
+	local seen = { Is() }
+	for index, id in ipairs({ "width", "maxHeight", "scale" }) do
+		W.Click(W.Row(id).more)
+		seen[index + 1] = Is()
+	end
+	W.Click(W.Row("autoHeight").pill)
+	seen[5] = Is()
+	for _ = 1, 4 do
+		W.Undo()
+	end
+	seen[6] = Is()
+	check("E5 the real tracker is as wide, as tall and as large as it says, and back with Undo", table.concat(seen, ", ")
+		== "320 520 1, 321 520 1, 321 521 1, 321 521 1.01, 321 234 1.01, 320 520 1", table.concat(seen, ", "))
+
+	-- Its border and background go with the hand while a slider is held, between the steps too.
+	client.SetAll({ backdrop = true, border = true })
+	local wrong, panel = {}, client.Frame.ApplyPanel
+	for _, id in ipairs({ "opacity", "backgroundStrength", "borderWeight", "cornerSize", "padding" }) do
+		local spec = O.SETTINGS[id]
+		if spec.follow ~= panel then
+			wrong[#wrong + 1] = id
+		end
+	end
+	W.Page("border")
+	local slider, drawn, between, painted = W.Row("padding").slider, {}, 0, 0
+	O.SETTINGS.padding.follow = function()
+		painted = painted + 1
+		panel()
+	end
+	W.hand.x = slider:GetLeft() + 20
+	W.Down(slider)
+	for step = 1, 4 do
+		W.hand.x = W.hand.x + 5.3
+		W.Settle(0.1)
+		drawn[step] = client.Get("padding")
+		between = between + (drawn[step] > (drawn[step - 1] or 0) and drawn[step] % 1 > 0.001 and 1 or 0)
+	end
+	W.Up()
+	check("E5b its frame follows a slider that is held, also between two steps, and settles on one", #wrong == 0 and between >= 3 and painted >= 4
+		and client.Get("padding") % 1 == 0, table.concat(wrong, " ") .. " " .. table.concat(drawn, " "))
+end
+
+do -- while a slider is dragged: at once in the window, and the real one as often as it can be without the hand's own part waiting for it
+	local W = Ready("thunder")
+	local client, O = W.client, W.O
+	client.ready = true
+	W.Page("spacing")
+	W.rate = 60
+	local slider, applied, apply = W.Row("questGap").slider, 0, client.Apply
+	client.Apply = function(...)
+		applied = applied + 1
+		return apply(...)
+	end
+	local function Drag(work)
+		W.env.WOW.work = work
+		W.hand.x = slider:GetLeft() + 10
+		W.Down(slider)
+		W.Settle(0.2)
+		applied = 0
+		local steps, last = 0, nil
+		for _ = 1, 60 do
+			W.hand.x = W.hand.x + (slider:GetWidth() - 20) / 60
+			W.Settle(1 / 60)
+			steps = steps + (client.db.questGap ~= last and 1 or 0)
+			last = client.db.questGap
+		end
+		local during = applied
+		W.Up()
+		W.Settle(0.3)
+		return steps, during
+	end
+	local steps, quick = Drag(0)
+	local _, slow = Drag(100) -- ms, far more than any list takes, for these steps to come sooner
+	W.env.WOW.work = 0
+	check("E5d a slider that is dragged draws the real tracker at each step when that is quick, and seldom when it is slow", steps >= 14
+		and quick >= steps - 1 and slow >= 3 and slow <= steps / 2, steps .. " " .. quick .. " " .. slow)
+	W.Click(W.Row("questGap").less)
+	applied = 0
+	W.Settle(0.5)
+	check("E5e and nothing is left to draw after a click", applied == 0 and not client.Tracker.IsDirty(), applied)
+end
+
+-- How many animations run on the window's own tracker.
+local function Running(W)
+	local count = 0
+	for _, piece in ipairs(W.made) do
+		local under = rawget(piece, "state") == "playing" and piece
+		while under and under ~= W.O.sample.window do
+			under = rawget(under, "parent")
+		end
+		count = count + (under and 1 or 0)
+	end
+	return count
+end
+do -- what is only there under the mouse
+	local W = Ready("thunder")
+	local O, wrong = W.O, {}
+	W.client.db.questHover = "card"
+	O.Refresh()
+	for id, page in pairs({ questHover = "quests", alwaysShowIcons = "top" }) do
+		W.Page(page)
+		W.Off()
+		W.Settle()
+		local picture = Picture(W)
+		W.On(W.Row(id).frame)
+		W.Settle()
+		local lit = Differs(picture, Picture(W)) and (id ~= "questHover" or O.sample.light and O.sample.light:GetAlpha() == 1)
+		W.Off()
+		W.Settle()
+		wrong[#wrong + 1] = (not lit or Differs(picture, Picture(W))) and id or nil
+	end
+	check("E5c pointing at a line shows what is only there under the mouse, and it goes again", #wrong == 0, table.concat(wrong, " "))
+end
+do -- a moving picture
+	local wrong = {}
+	for _, background in ipairs({ "embers", "stardust" }) do
+		local W = Ready("original")
+		W.client.Set("background", background)
+		W.O.Refresh()
+		W.Settle(1)
+		local moving, seen = Running(W), {}
+		W.O.Toggle()
+		W.Settle()
+		seen[1] = Running(W) == 0
+		W.O.Toggle()
+		W.Settle()
+		seen[2] = Running(W) == moving
+		W.Page("general")
+		W.Click(W.Row("animSpeed").signs[1])
+		seen[3] = W.client.db.animSpeed == "off" and Running(W) == 0
+		W.O.Toggle()
+		W.Settle()
+		W.O.Toggle()
+		W.Settle()
+		seen[4] = Running(W) == 0
+		W.Click(W.Row("animSpeed").signs[2])
+		seen[5] = Running(W) == moving
+		W.Page("background")
+		W.client.Set("backgroundSpeed", 0)
+		W.O.Refresh()
+		W.Settle()
+		seen[6] = Running(W) == 0
+		for index = 1, 6 do
+			wrong[#wrong + 1] = (moving == 0 or not seen[index]) and background .. " " .. index or nil
+		end
+	end
+	check("E6 a moving picture moves there while the window is open, also the second time, and stands still with Animations Off", #wrong == 0,
+		table.concat(wrong, ", "))
+end
+do -- a moving scene, and what plays on a quest
+	local W = Ready("darnassus")
+	local O, client = W.O, W.client
+	W.Page("background")
+	W.Open("effect")
+	W.Click(W.Choice("effect", "wisp"))
+	W.Off()
+	W.Settle()
+	local stage, seen = O.sample.stage, {}
+	local function Moves()
+		local from = stage.time
+		W.Settle(0.5)
+		return stage.time ~= from
+	end
+	seen[1] = Moves()
+	O.Toggle()
+	W.Settle()
+	seen[2] = not Moves()
+	O.Toggle()
+	W.Settle()
+	seen[3] = Moves()
+	W.Page("general")
+	W.Click(W.Row("animSpeed").signs[1])
+	seen[4] = not Moves()
+	W.Undo()
+	seen[5] = Moves()
+	W.Page("icons")
+	W.Open("focusEffect")
+	local star = W.Choice("focusEffect", "star") or W.O.Showing().rows.focusEffect.tiles[3]
+	W.Off()
+	W.Settle(3)
+	W.Click(star)
+	W.Settle(0.1)
+	seen[6] = O.sample.focus and O.sample.focus:Playing() and true or false
+	W.Off()
+	W.Settle(4)
+	seen[7] = not O.sample.focus:Playing()
+	local wrong = {}
+	for index = 1, 7 do
+		wrong[#wrong + 1] = not seen[index] and index or nil
+	end
+	check("E6b so does a moving scene, and an effect on a quest plays once as it is chosen", #wrong == 0 and client.Get("focusEffect") == star.choice,
+		table.concat(wrong, " "))
+end
+
+do -- a scene goes on where it was as it is put in front of the words
+	local W = Ready("thunder")
+	W.client.Set("effect", "grass")
+	W.O.Refresh()
+	W.Page("background")
+	W.Open("effect")
+	W.Off()
+	W.Settle(2)
+	local sample = W.O.sample
+	local time = sample.stage.time
+	W.Click(W.Row("effectPlace").pill)
+	check("E6c a scene goes on where it was as it is put in front of the words", sample.stage.front and sample.share == 1 and time > 1
+		and sample.stage.time >= time, ("%s %.2f %.2f %.2f"):format(tostring(sample.stage.front), sample.share, time, sample.stage.time))
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Numbers a theme holds higher than they are saved, and settings that two saved ones stand behind
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W = Ready("thunder")
+	local O, client, db = W.O, W.client, W.client.db
+	client.ApplyPreset("compact")
+	O.Refresh()
+	W.Page("spacing")
+	local row, before = W.Row("questGap"), client.Snapshot()
+	local shown = row.value.text
+	W.Click(row.less)
+	W.Page("place")
+	check("E7 at its end - does nothing, also where the theme needs more than Tight has", db.questGap == 2 and shown == "3"
+		and not client.ChangedSince(before) and O.InWords(O.SETTINGS.preset) == "Tight", shown .. " " .. db.questGap)
+	W.Page("spacing")
+	local slider = W.Row("questGap").slider
+	W.hand.x = 5000
+	W.Click(slider)
+	local most = db.questGap
+	W.hand.x = -5000
+	W.Click(slider)
+	check("E7a and dragged there it is Tight's own again", most == 20 and db.questGap == 2, most .. " " .. db.questGap)
+	db.questGap = 0
+	O.Refresh()
+	W.Click(W.Row("questGap").less)
+	check("E7d what was chosen without a theme stays too", db.questGap == 0, db.questGap)
+	db.zoneGap = 0
+	check("E7b and the list of changes says what the slider does", O.InWords(O.SETTINGS.zoneGap) == "4", O.InWords(O.SETTINGS.zoneGap))
+	db.poiSize = 40
+	O.Refresh()
+	W.Page("spacing")
+	local least, at = client.Frame.LeastQuestGap(), client.Frame.ThemeSpacing().quest
+	W.Click(W.Row("questGap").more)
+	local moved = client.Frame.ThemeSpacing().quest
+	W.Click(W.Row("questGap").more)
+	check("E7c with big icons its first step already does something", least > 3 and db.questGap == least + 2 and moved > at
+		and client.Frame.ThemeSpacing().quest == moved + 1, least .. " " .. at .. " " .. moved)
+end
+do
+	local W = Ready("original")
+	local O, client, db = W.O, W.client, W.client.db
+	local dark = O.SETTINGS.opacity
+	client.SetAll({ background = "embers", pictureOpacity = 0.3 })
+	local embers = O.IsChanged(dark)
+	client.SetAll({ background = "plain" })
+	local plain = O.IsChanged(dark)
+	client.SetAll({ opacity = 0.2 })
+	O.Reset({ dark }, "reset")
+	check("E8 How dark is one setting for Plain dark and one for pictures: each with its own arrow", embers and not plain
+		and db.opacity == client.defaults.opacity and db.pictureOpacity == 0.3, tostring(embers) .. " " .. tostring(plain) .. " " .. db.pictureOpacity)
+
+	client.SetTheme("thunder")
+	client.SetAll({ effect = "grass", effectPlace = "front", effectStrength = 0.5 })
+	local function Listed(id)
+		for _, spec in ipairs((O.Changes())) do
+			if spec.id == id then
+				return true
+			end
+		end
+		return false
+	end
+	local there = Listed("effectPlace")
+	client.Set("effect", "windmill")
+	local gone = not Listed("effectPlace") and Listed("effectStrength")
+	O.ShowChanges()
+	W.Settle()
+	W.Click(W.Button(("Undo your %d changes to Thunder Bluff"):format(#O.Changes())))
+	W.Settle(1)
+	client.Set("effect", "grass")
+	check("E8b a change without a line now isn't listed, and doesn't come up again after all of the theme's went back", there and gone
+		and client.Get("effectPlace") == "behind" and #O.Changes() == 1, #O.Changes() .. " " .. tostring(client.Get("effectPlace")))
+end

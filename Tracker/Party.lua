@@ -333,21 +333,21 @@ local function LabelSize()
 	return math.max(10, Q.db.fontSize - 1)
 end
 
-local function Label(count)
-	if Q.db.partyStyle == "text" then
-		return ("[%d %s]"):format(count, Q.Text("PARTY", "party"))
-	end
-	return tostring(count)
+-- The word that stands in the little person's place ("Party", in the game's language), or nil for the person.
+local function Word()
+	return Q.db.partyStyle == "text" and Q.Text("PARTY", "Party") or nil
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Badge styles. All but Plain draw the count in a small container, so it can't be mistaken for the zone's quest
 -- count. The containers are rounded images, nine-sliced so their corners keep their shape at any width. Every style
--- takes the theme's Party badge colour, the same however many members share the quest.
+-- takes the theme's Party badge colour, the same however many members share the quest. Each has a little person before
+-- the number, or the word Party in its place and its colour (partyStyle).
 ------------------------------------------------------------------------------------------------------------------------
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local HEIGHT = 18
 local PAD_LEFT, PAD_RIGHT, ICON_GAP, SPLIT_ICON = 5, 6, 3, 18
+local WORD_PAD, WORD_GAP = 7, 5 -- the same round a word, which has no space of its own at its sides
 local BADGE_GAP = 3 -- clear space kept between badges on neighbouring rows
 local SHAPES = {
 	round = { file = MEDIA .. "BadgeRound", edge = MEDIA .. "BadgeRoundEdge", margin = 6 },
@@ -360,12 +360,12 @@ local TEAL = { r = 0.247, g = 0.663, b = 0.788 }
 
 -- In the order the settings window shows them.
 P.STYLES = {
-	{ key = "pill", name = "Pill", note = "Soft fill, rounded ends" },
-	{ key = "chip", name = "Dark chip", note = "Quiet, with a faint edge" },
-	{ key = "solid", name = "Solid", note = "Filled, the most visible" },
-	{ key = "rim", name = "Forever rim", note = "Dark, with a teal rim light" },
-	{ key = "split", name = "Split", note = "Icon block and number" },
-	{ key = "plain", name = "Plain", note = "No container, as before" },
+	{ key = "pill", name = "Soft" },
+	{ key = "chip", name = "Dark" },
+	{ key = "solid", name = "Filled" },
+	{ key = "rim", name = "Blue line" },
+	{ key = "split", name = "Two parts" },
+	{ key = "plain", name = "No box" },
 }
 local KNOWN = {}
 for _, style in ipairs(P.STYLES) do
@@ -376,6 +376,7 @@ local function CurrentStyle()
 	local key = Q.db and Q.db.badgeStyle
 	return KNOWN[key] and key or "pill"
 end
+P.Style = CurrentStyle
 
 local function Shade(color, amount)
 	return { r = color.r * amount, g = color.g * amount, b = color.b * amount }
@@ -412,11 +413,11 @@ end
 -- most four other members, so only 1 to 4 are measured. A zero (the font not ready yet) is never kept.
 local slotKey, slotWidth
 local function SlotWidth()
-	local key = LabelSize() .. Label(1) .. (Q.TextEdge() or "")
+	local key = LabelSize() .. (Q.TextEdge() or "")
 	if key ~= slotKey then
 		local widest = 0
 		for count = 1, 4 do
-			widest = math.max(widest, TextWidth(Label(count)))
+			widest = math.max(widest, TextWidth(count))
 		end
 		if widest <= 0 then
 			return slotWidth or 0
@@ -426,9 +427,24 @@ local function SlotWidth()
 	return slotWidth
 end
 
--- Whether that width is known yet.
+-- The word's, kept the same way.
+local wordKey, wordWidth
+local function WordWidth()
+	local word = Word()
+	local key = word and LabelSize() .. word .. (Q.TextEdge() or "")
+	if key and key ~= wordKey then
+		local width = TextWidth(word)
+		if width <= 0 then
+			return wordWidth or 0
+		end
+		wordKey, wordWidth = key, width
+	end
+	return wordWidth
+end
+
+-- Whether those widths are known yet.
 function P.Measured()
-	return SlotWidth() > 0
+	return SlotWidth() > 0 and (not Word() or WordWidth() > 0)
 end
 
 -- The shortest a quest's row may be, with a badge on it, so badges on neighbouring rows keep BADGE_GAP between them. A
@@ -441,8 +457,8 @@ end
 -- How wide the badge is. Every style and every count uses the Pill's width, so switching styles never moves the
 -- titles or the badge. The tracker reserves this much room so titles wrap clear of it.
 function P.BadgeWidth()
-	local textMode = Q.db.partyStyle == "text"
-	return PAD_LEFT + (textMode and 2 or ICON_SIZE + ICON_GAP) + SlotWidth() + PAD_RIGHT
+	local before = Word() and WORD_PAD + WordWidth() + WORD_GAP or PAD_LEFT + ICON_SIZE + ICON_GAP
+	return before + SlotWidth() + PAD_RIGHT
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -645,27 +661,35 @@ local function Build(badge)
 	badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 2)
 	badge.icon:SetTexture(ICON)
 	badge.icon:SetSize(ICON_SIZE - 1, ICON_SIZE - 1)
+	badge.word = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	badge.label = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 end
 
 -- Draws a badge for `count` party members in a style. It looks the same whatever the count: only the number changes.
 local function Paint(badge, count, style)
-	local textMode = Q.db.partyStyle == "text"
+	local written = Word()
 	local tint = Q.Color("colorBadge")
-	local fill, edge, block, rim, icon, label = badge.fill, badge.edge, badge.block, badge.rim, badge.icon, badge.label
+	local fill, edge, block, rim, label = badge.fill, badge.edge, badge.block, badge.rim, badge.label
+	local icon, word = badge.icon, badge.word
 
-	-- Solid's number is dark on a light fill: a black outline would fill it in.
-	Q.Font(label, LabelSize(), style ~= "solid" and Q.TextEdge() or nil)
-	label:SetText(Label(count))
+	-- Dark letters on a light fill take no edge: a black outline would fill them in, and a shadow smudge them.
+	Q.Font(label, LabelSize(), style == "solid" and "FLAT" or Q.TextEdge())
+	label:SetText(count)
+	word:SetShown(written ~= nil)
+	if written then
+		Q.Font(word, LabelSize(), (style == "solid" or style == "split") and "FLAT" or Q.TextEdge())
+		word:SetText(written)
+		word:ClearAllPoints()
+	end
 	local width = P.BadgeWidth()
 	badge:SetWidth(width)
 	-- Centres this count's label in the shared width (a narrow "1" sits in the middle, not against the icon).
-	local nudge = math.floor((SlotWidth() - TextWidth(Label(count))) / 2)
+	local nudge = math.floor((SlotWidth() - TextWidth(count)) / 2)
 	fill:Hide()
 	edge:Hide()
 	block:Hide()
 	rim:Hide()
-	icon:SetShown(not textMode)
+	icon:SetShown(not written)
 	icon:ClearAllPoints()
 	label:ClearAllPoints()
 
@@ -701,27 +725,30 @@ local function Paint(badge, count, style)
 		SetShape(edge, "round", true)
 		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.5)
 		edge:Show()
-		if not textMode then
-			SetShape(block, "round")
-			block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
-			block:Show()
-		end
+		SetShape(block, "round")
+		block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
+		block:SetWidth(written and WordWidth() + 2 * (WORD_PAD - 2) or SPLIT_ICON)
+		block:Show()
 		iconColor = INK
 	end
 
 	icon:SetVertexColor(iconColor.r, iconColor.g, iconColor.b)
+	word:SetTextColor(iconColor.r, iconColor.g, iconColor.b)
 	label:SetTextColor(textColor.r, textColor.g, textColor.b)
 	-- Plain places its icon and number where the Pill does, just without the container.
 	if style == "split" then
 		icon:SetPoint("CENTER", block, "CENTER", 0, 0)
-		-- The number is centred in what the icon block leaves. The game font's digits sit about a pixel high in their
+		word:SetPoint("LEFT", WORD_PAD - 2, -1)
+		-- The number is centred in what the icon block leaves, on the word's line. The game font's digits sit about a pixel high in their
 		-- line (the line leaves room for letters that hang below), and its "1" has its ink to the right of its cell,
 		-- so both are pulled back to the box's centre.
-		local left = textMode and 0 or SPLIT_ICON
-		local inkX = (not textMode and count == 1) and -1 or 0
+		local left = block:GetWidth()
+		local inkX = count == 1 and -1 or 0
 		label:SetPoint("LEFT", left + math.floor((width - left - SlotWidth()) / 2) + nudge + inkX, -1)
-	elseif textMode then
-		label:SetPoint("LEFT", PAD_LEFT + 2 + nudge, 0)
+	elseif written then
+		local lift = style == "rim" and 1 or 0 -- clear of its line, for letters that hang down
+		word:SetPoint("LEFT", WORD_PAD, lift)
+		label:SetPoint("LEFT", WORD_PAD + WordWidth() + WORD_GAP + nudge, lift)
 	else
 		icon:SetPoint("LEFT", PAD_LEFT, 0)
 		label:SetPoint("LEFT", icon, "RIGHT", ICON_GAP + nudge, 0)

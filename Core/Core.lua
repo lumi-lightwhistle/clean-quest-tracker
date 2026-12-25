@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 10
+Q.SCHEMA = 11
 
 Q.defaults = {
 	enabled = true,
@@ -18,7 +18,6 @@ Q.defaults = {
 	-- look: here they are the plain tracker's, and each theme keeps its own of them. Read those with Q.Get and Q.Color, and
 	-- save them with Q.Set.
 	theme = "original",
-	lastTheme = "adventurer", -- the one that turning themes on brings back
 	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
 	grouping = true,
@@ -66,7 +65,6 @@ Q.defaults = {
 	scale = 1,
 	width = 320,
 	maxHeight = 520,
-	showSections = true, -- settings window: list the open page's sections under it in the side column
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
 	-- background: a panel behind the list (UI/FrameBorder.lua), and what it shows (Core/Backgrounds.lua)
 	backdrop = false,
@@ -74,7 +72,7 @@ Q.defaults = {
 	opacity = 0.6, -- how dark the plain panel is
 	pictureOpacity = 0.84, -- and the panel under a picture
 	backgroundStrength = 1, -- how strongly a picture shows
-	backgroundSpeed = "normal", -- how fast it moves: "still", "slow", "normal" or "lively"
+	backgroundSpeed = 1, -- how fast it moves: 0 stands still, 2 is twice as fast
 	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
 	titlePicture = "none", -- behind the Quests title: a theme's key, for that one's, or "none"
 	headMap = 0, -- how strongly the zone's map shows on its heading, 0 to 1
@@ -86,7 +84,7 @@ Q.defaults = {
 	-- border, and what it shares with the background (ranges in FrameBorder.lua, F.BACKDROP_LIMITS)
 	border = false,
 	borderFinish = "polished", -- its metal: "polished", "aged", "dark", "silver" or "bluff" (F.BORDERS in FrameBorder.lua)
-	borderWeight = "fine", -- how thick it is: "fine", "standard" or "heavy"
+	borderWeight = 1.5, -- how thick it is, in pixels
 	cornerSize = 10, -- the corners' radius, 0 for square
 	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
 	textEdge = "game", -- the edge of the tracker's text: "game", "shadow" or "outline" (Q.TEXT_EDGES)
@@ -178,8 +176,8 @@ function Q.HasAtlas(name)
 end
 
 -- The shadow under text: its font's own (`kind` nil), "deep" (the same, further out; at twice as far the
--- letters look doubled) or "bold" (in the text's own `color`, one pixel across, which thickens the letters). Only
--- touches it when that changes, but for bold, whose colour can.
+-- letters look doubled), "none" (for dark letters on a light ground, which a dark shadow smudges) or "bold" (in the text's own
+-- `color`, one pixel across, which thickens the letters). Only touches it when that changes, but for bold, whose colour can.
 function Q.Shadow(text, kind, color)
 	if text.qcShadowKind == kind and kind ~= "bold" then
 		return
@@ -197,13 +195,13 @@ function Q.Shadow(text, kind, color)
 		text:SetShadowOffset(1, 0)
 	else
 		local far = kind == "deep" and 1.5 or 1
-		text:SetShadowColor(own.r, own.g, own.b, own.a)
+		text:SetShadowColor(own.r, own.g, own.b, kind == "none" and 0 or own.a)
 		text:SetShadowOffset(own.x * far, own.y * far)
 	end
 end
 
--- Sets a FontString's size while keeping its font file. `flags` ("OUTLINE", or "SHADOW" for the deeper shadow, which is
--- ours and not a font's) replaces the flags it had first; leave it out to keep them. Only touches the font when
+-- Sets a FontString's size while keeping its font file. `flags` ("OUTLINE", or "SHADOW" for the deeper shadow and "FLAT" for
+-- none, which are ours and not a font's) replaces the flags it had first; leave it out to keep them. Only touches the font when
 -- something changes.
 function Q.Font(fontString, size, flags)
 	if not fontString then
@@ -213,8 +211,8 @@ function Q.Font(fontString, size, flags)
 		local _, _, baseFlags = fontString:GetFont()
 		fontString.qcBaseFlags = baseFlags or ""
 	end
-	Q.Shadow(fontString, flags == "SHADOW" and "deep" or nil)
-	flags = flags ~= "SHADOW" and flags or fontString.qcBaseFlags
+	Q.Shadow(fontString, flags == "SHADOW" and "deep" or flags == "FLAT" and "none" or nil)
+	flags = flags ~= "SHADOW" and flags ~= "FLAT" and flags or fontString.qcBaseFlags
 	if fontString.qcSize == size and fontString.qcFlags == flags then
 		return
 	end
@@ -460,6 +458,26 @@ local function MigrateFromMoonglow(saved)
 	end
 end
 
+-- The border's thickness and the speed of a background were a few words to choose from; now they are numbers.
+local NUMBERS = { borderWeight = { fine = 1.5, standard = 2.5, heavy = 3.5 }, backgroundSpeed = { still = 0, slow = 0.5, normal = 1, lively = 2 } }
+local function MigrateFromWords(saved)
+	local function Read(settings)
+		for key, numbers in pairs(NUMBERS) do
+			if type(settings) == "table" and settings[key] ~= nil and type(settings[key]) ~= "number" then
+				settings[key] = numbers[settings[key]]
+			end
+		end
+	end
+	Read(saved)
+	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or {}) do
+		if type(entry) == "table" then
+			Read(entry.changes)
+			Read(entry.base)
+		end
+	end
+	saved.showSections, saved.lastTheme = nil, nil -- for the switches of the settings window as it was then
+end
+
 local function Migrate(saved)
 	local schema = saved.schema or 1
 	if schema < Q.SCHEMA and next(saved) ~= nil then
@@ -520,6 +538,9 @@ local function Migrate(saved)
 		end
 		if schema < 10 then
 			MigrateFromMoonglow(saved)
+		end
+		if schema < 11 then
+			MigrateFromWords(saved)
 		end
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -613,13 +634,17 @@ function Q.ResetSettings()
 	db.themes = {}
 	db.collapsed = {}
 	db.collapsedBeforeFocus = nil
-	Q.Apply()
+	Q.Apply(true)
 end
 
 -- Applies every setting: frame geometry and look, native tracker visibility and a fresh quest layout. The settings
 -- panel passes `fromPanel` so a control being dragged is not reset under the cursor, and `light` for a setting that
 -- leaves the quests' own rows as they are (OptionsPages.lua): the list is only laid out again, a quarter of the work.
+-- The panel's change is drawn at once, frame and list together: the game may show a picture before a timer runs, and in it
+-- the one would be new and the other old.
+local soon -- a change that is still to be drawn: { light }
 function Q.Apply(fromPanel, light)
+	soon = nil
 	if not Q.ready then
 		return
 	end
@@ -628,9 +653,33 @@ function Q.Apply(fromPanel, light)
 	Q.Frame.Apply()
 	-- Settings changes re-flow the list at once; gliding every row on each slider step would only get in the way.
 	Q.Tracker[light and "MarkChanged" or "MarkDirty"](true)
-	if not fromPanel and Q.Options and Q.Options.Refresh then
+	if fromPanel then
+		Q.Tracker.RunQueued()
+	elseif Q.Options and Q.Options.Refresh then
 		Q.Options.Refresh()
 	end
+end
+
+-- The same for what is dragged. A long list takes longer to draw than the game has for one picture, and the hand's own part would
+-- stutter: so the tracker rests between two of them, for REST times as long as the last one took.
+local REST = 3
+local ready = 0 -- when it has rested enough, by the game's clock for measuring (ms)
+function Q.ApplySoon(light)
+	if soon then
+		soon.light = soon.light and light
+		return
+	end
+	local mine = { light = light }
+	soon = mine
+	Q.ReadLook() -- what the window draws meanwhile goes by it too
+	C_Timer.After(math.max(0, ready - debugprofilestop()) / 1000, function()
+		if soon == mine then
+			local start = debugprofilestop()
+			Q.Apply(true, mine.light)
+			local now = debugprofilestop()
+			ready = now + REST * (now - start)
+		end
+	end)
 end
 
 function Q.Refresh()
@@ -641,7 +690,7 @@ end
 
 function Q.SetLocked(locked)
 	db.locked = locked and true or false
-	Q.Frame.Apply()
+	Q.Apply(true, true)
 	if Q.Options and Q.Options.Refresh then
 		Q.Options.Refresh()
 	end
@@ -670,7 +719,7 @@ local function Start()
 	end
 	if db.moonglowNote then
 		db.moonglowNote = nil
-		Print("The Moonglow theme is gone, so this is your plain tracker again. Two new themes are on the Look page of the settings.")
+		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are on the page Theme of the settings.")
 	end
 end
 

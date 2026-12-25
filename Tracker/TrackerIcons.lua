@@ -1,25 +1,25 @@
--- Clean Quest Tracker: the quest icon's styles (Look page, Icons) and the blue icon that untracked quests wear in
+-- Clean Quest Tracker: the quest icon's styles and the blue icon that untracked quests wear in
 -- every style.
 
 local _, Q = ...
 local T = Q.Tracker
 
 ------------------------------------------------------------------------------------------------------------------------
--- Styles (saved keys in brackets). Blizzard's (game) is the game's own icon. Clean (button) and Glyph only
+-- Styles (saved keys in brackets). The game's own (game) is Blizzard's. Thin ring (button) and No ring
 -- (glyph) are our own art (Media\PoiIcons and PoiMarks, drawn from exact shapes by tools/poi_icons.py): the game's look, in the same
 -- 32-unit square as its art, but with every piece centred exactly (the game's own dots sit a little high). A theme
--- brings its own: Clean's gold dots and "?", always as big and as bright, in something that belongs to the theme and
+-- brings its own: Thin ring's gold dots and "?", always as big and as bright, in something that belongs to the theme and
 -- opens round the quest you focus (HOUSED). Adventurer's is the Compass (compass), Thunder Bluff's the Floating stones (stones),
 -- and Darnassus's the Moon and wisp (wispmoon).
 -- Untracked quests use the same art, desaturated and tinted with the Untracked quests colour, so their icon is the
--- style's icon in blue (Clean's centre stays black), and one you focus has its style's focused look in blue, glow included.
+-- style's icon in blue (Thin ring's centre stays black), and one you focus has its style's focused look in blue, glow included.
 -- Only what lights up in a theme's own icon (the gold light, the one under the stones, the wisp) keeps its colours there (LIGHTS).
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them; one with a `theme` is only there while that is on.
 T.POI_STYLES = {
-	{ key = "game", name = "Blizzard's" },
-	{ key = "button", name = "Clean" },
-	{ key = "glyph", name = "Glyph only" },
+	{ key = "game", name = "The game's own" },
+	{ key = "button", name = "Thin ring" },
+	{ key = "glyph", name = "No ring" },
 	{ key = "compass", name = "Compass", theme = "adventurer" },
 	{ key = "stones", name = "Floating stones", theme = "thunder" },
 	{ key = "wispmoon", name = "Moon and wisp", theme = "darnassus" },
@@ -53,10 +53,10 @@ local ART_SCALE, GLOW_SCALE = 1.6, 3.2
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 -- Our art: four 64x64 cells, each the same square as the game's 32-unit art and centred like it (tools/poi_icons.py).
 local ICONS = MEDIA .. "PoiIcons"
--- Glyph only has no ring round its marks, so draws them larger (about the game's own size).
+-- No ring has no ring round its marks, so draws them larger (about the game's own size).
 local GLYPH_ONLY_SCALE = 1.25
 -- The marks with something round them have cells of their own, in the same order: bigger, to be read at a glance. A theme's own icon shows
--- them as wide as what is round them (HOUSED_SCALE), and Clean, whose ring leaves less room, a little smaller.
+-- them as wide as what is round them (HOUSED_SCALE), and Thin ring, which leaves less room, a little smaller.
 local MARKS = MEDIA .. "PoiMarks"
 local CLEAN_MARKS_SCALE = 1.11
 local CELLS = { ring = 0, dots = 1, dotsFocused = 2, turnIn = 3 }
@@ -122,7 +122,7 @@ end
 local function RGB(hex)
 	return { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
 end
--- The focused (lit) centre and the dots on it (their cells are white). Clean's is a soft gold, deeper than the game's cream
+-- The focused (lit) centre and the dots on it (their cells are white). Thin ring's is a soft gold, deeper than the game's cream
 -- (ffffc4 to f2dd64), with near-black dots; in Thunder Bluff it is sage with the theme's darkest blue-green.
 -- The ring, the "?" and the glow keep the game's colours (docs/decisions/icons.md). An untracked quest's is blue
 -- (LitTint), as light as the other: `pale` and `deep`.
@@ -130,7 +130,7 @@ local LIT = {
 	usual = { top = RGB("f2d67c"), bottom = RGB("d0a038"), dots = RGB("1a1005"), pale = 0.44, deep = 0.7 },
 	thunder = { top = RGB("bccb9c"), bottom = RGB("86a67e"), dots = RGB("0a3a3c"), pale = 0.3, deep = 0.62 },
 }
-local GLYPH_DOTS = RGB("4a2a22") -- Glyph only's have no centre under them: the game's brown, on its glow
+local GLYPH_DOTS = RGB("4a2a22") -- No ring's have no centre under them: the game's brown, on its glow
 -- The focused icon of an untracked quest, worked out from the Untracked quests colour: the centre, from a paler shade to a
 -- deeper one, and the very dark dots.
 local function LitTint(color, usual)
@@ -278,7 +278,7 @@ function Art.Draw(art, style, state, size)
 		DrawHousing(art, style, tint)
 	end
 
-	-- The glyph: dots in progress, a "?" when finished; dark dots when focused, on the lit shape (or, for Glyph only,
+	-- The glyph: dots in progress, a "?" when finished; dark dots when focused, on the lit shape (or, for No ring,
 	-- on the glow), as the game's own focused icon has them. A theme's own icon keeps the gold ones.
 	local glyph = art.glyph
 	local glyphKey = state.complete and "turnIn" or "dots"

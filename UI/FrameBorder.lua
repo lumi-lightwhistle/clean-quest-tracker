@@ -15,7 +15,7 @@ local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local PANEL = { 0.03, 0.04, 0.06 }
 
 -- The ranges of the sliders for these settings (the settings window reads them from here).
-F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 0, 14 }, backgroundStrength = { 0.1, 1 } }
+F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 0, 14 }, borderWeight = { 1, 4 }, backgroundStrength = { 0.1, 1 } }
 
 -- The padding and rounded corners belong to the background and the border, so they apply only while one shows.
 function F.Framed()
@@ -28,10 +28,8 @@ function F.Darkness()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The metal: line weights, finishes and the layers of the line
+-- The metal: finishes and the layers of the line
 ------------------------------------------------------------------------------------------------------------------------
-local WEIGHTS = { fine = 1.5, standard = 2.5, heavy = 3.5 }
-
 -- Each finish's five colours, as the approved preview has them. Two come with a theme only (F.BORDERS).
 local FINISHES = {
 	polished = { "f6e0ac", "c99456", "7b4b23", "d9a86a", "6a4120" },
@@ -97,9 +95,6 @@ end
 
 -- Worked out once: a line's layers by its weight, and its metal's gradient by its finish.
 local LAYERS, METALS = {}, {}
-for key, weight in pairs(WEIGHTS) do
-	LAYERS[key] = Layers(weight)
-end
 for key, finish in pairs(FINISHES) do
 	METALS[key] = {}
 	for index, stop in ipairs(OWN_STOPS[key] or STOPS) do
@@ -367,7 +362,9 @@ function F.ReadShape(look)
 	look.radius = framed and Setting("cornerSize") or 0
 	look.inside, look.outside = 0, 0
 	if look.border then
-		look.layers = LAYERS[Q.Get("borderWeight")] or LAYERS[Q.defaults.borderWeight]
+		local weight = Setting("borderWeight")
+		LAYERS[weight] = LAYERS[weight] or Layers(weight)
+		look.layers = LAYERS[weight]
 		look.stops = METALS[F.BorderFinish()]
 		look.inside, look.outside = look.layers.weight / 2 + 0.75, look.layers.weight / 2 + 1.5
 	end
@@ -383,11 +380,6 @@ function Backdrop:Read(darkness)
 	look.background = Q.Background()
 	look.colors = shown and look.background.layers and look.background or PLAIN
 	look.sky = look.colors ~= PLAIN and Setting("backgroundStrength") * math.min(1, darkness / Q.defaults.pictureOpacity) or 0
-	-- A theme's border is never empty: with no background, its own dark fills it.
-	local art = F.ThemeArt()
-	if art and look.border and not shown then
-		darkness, look.colors = F.THEME_PANEL, art.panel
-	end
 	look.darkness = darkness
 end
 

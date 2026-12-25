@@ -124,24 +124,24 @@ function M.run2()
 		count("after all") M.back()
 	end)
 end
--- The settings window: each page and the Look page's tabs, the first time and again.
+-- The settings window: each page and some lines that open, the first time and again.
 local function run3()
 	M.keep() M.rest = 0 mem("before the settings")
 	act("open the settings, first", function() O.Toggle() end, 1, 1)
 	act("close", function() O.Toggle() end, .6, 1)
 	act("open the settings, again", function() O.Toggle() end, .8, 1)
 	for round = 1, 2 do
-		for i, p in ipairs(O.PAGES) do act(("page %s, time %d"):format(p.name, round), function() O.GoToPage(i) end, 1, 1) end
+		for _, p in ipairs(O.PAGES) do if p.id then act(("page %s, time %d"):format(p.name, round), function() O.Open(p.id) end, 1, 1) end end
 	end
 	mem("every page")
 	for _, k in ipairs({ "background", "borderFinish", "colorTitle", "poiStyle", "textEdge" }) do
-		for round = 1, 2 do act(("tab %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.2, 1) end
+		for round = 1, 2 do act(("line %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.2, 1) end
 	end
 	theme("adventurer", nil, "coast", "coin") W(1)
 	for _, k in ipairs({ "titlePicture", "effect", "focusEffect", "background" }) do
-		for round = 1, 2 do act(("Adventurer, tab %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.5, 1) end
+		for round = 1, 2 do act(("Adventurer, line %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.5, 1) end
 	end
-	rest("the settings open") mem("every tab") act("close", function() O.Toggle() end, .6, 1) mem("settings shut") M.back()
+	rest("the settings open") mem("every line") act("close", function() O.Toggle() end, .6, 1) mem("settings shut") M.back()
 end
 function M.run3() go(run3) end
 -- Every zone open, back to back.

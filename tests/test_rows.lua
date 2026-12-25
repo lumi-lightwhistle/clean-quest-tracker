@@ -361,7 +361,35 @@ module:FreeUnusedTimerBars()
 check("K16 a timer let go is no longer its old quest's", gone.addedRegions[bar] == nil and module.usedTimerBars[gone] == nil)
 
 ------------------------------------------------------------------------------------------------------------------------
--- Sliders that leave the quests' own rows as they are (`light` in OptionsPages.lua): dragging one only lays the list out again
+-- Finished quests: only their name, or their goals too
+------------------------------------------------------------------------------------------------------------------------
+do
+	local db = Q.db
+	db.foldComplete = true
+	WOW.objectives[1] = { { 9, 9, true } }
+	WOW.complete[1] = true
+	local glow = T.Glow
+	T.Glow = function() end
+	local row = module:GetExistingBlock(1)
+	T.Update()
+	local plays = row.usedLines[1] and row.usedLines[1].state == LINE.Completing
+	row.usedLines[1].state = LINE.Faded -- the game's own has run
+	T.Update()
+	local gone = row.usedLines[1] == nil
+	db.foldComplete = false
+	T.Update()
+	local there = row.usedLines[1] and row.usedLines[1].state ~= LINE.Completing
+	db.foldComplete = true
+	T.Update()
+	check("K17c a quest's last goal plays its end, then goes", plays and gone, tostring(plays) .. " " .. tostring(gone))
+	check("K17d the setting brings goals back and takes them away at once, in the same row", there and row.usedLines[1] == nil
+		and module:GetExistingBlock(1) == row, tostring(there))
+	T.Glow, WOW.complete[1], db.foldComplete = glow, nil, Q.defaults.foldComplete
+	T.Update()
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Settings that leave the quests' own rows as they are (`light` in OptionsPages.lua): changing one only lays the list out again
 ------------------------------------------------------------------------------------------------------------------------
 -- Every setting read while a quest's row is drawn. Where the row goes is worked out again for the ones that stay too, so what
 -- is read for that alone (AnchorBlock) doesn't count.
@@ -402,16 +430,14 @@ Q.SetTheme("original")
 Q.ReadLook()
 T.Update()
 local light, wrong, seen = {}, {}, 0
-for _, page in ipairs(Q.Options.PAGES) do
-	for _, group in ipairs(page.groups) do
-		for _, spec in ipairs(group[3]) do
-			if spec.light then
-				light[#light + 1] = spec
-				wrong[#wrong + 1] = read[spec.k] and spec.k or nil
-			elseif spec.min and read[spec.k] then
-				seen = seen + 1
-			end
+for id, spec in pairs(Q.Options.SETTINGS) do
+	if spec.light then
+		light[#light + 1] = spec
+		for _, key in ipairs(spec.keys) do
+			wrong[#wrong + 1] = read[key] and key or nil
 		end
+	elseif spec.min and read[id] then
+		seen = seen + 1
 	end
 end
 check("K17 no quest's row is drawn from a setting said to leave them alone", #light > 0 and #wrong == 0, table.concat(wrong, " "))

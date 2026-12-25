@@ -1,5 +1,57 @@
 # Decisions: the settings window
 
+## Fourteen pages, by what you look at (25 Dec 2026)
+Asked for: "I just want to make it 100 times better and more easy to use", for "a 10-year-old who's just started playing the game to someone
+who's a veteran", with texts that "must not be ambiguous"; and, of a first picture, "things should not be compact ... Things should be nicely
+and evenly spaced out ... scalable to more themes". Six reviewers (a child, a grown-up who never opens settings, a veteran, a designer, a words
+editor and a sceptic) sorted all settings into groups of their own, then judged three rounds of pictures. The user saw the last one and
+said "Build it". It takes the place of the pages under "The Look page", "The Theme page", "Six pages" and "Seven pages" below;
+"How it feels" stands, with the changes at its end.
+
+- **A list at the left under three headings:** Look (Theme, Background, Border, Colours), Parts (Top bar, Zone names, Quest text, Quest icons,
+  Progress bars, Party badge) and Tracker (Size and place, Spacing, Which quests, General). The search box is over it.
+- **The tracker alone in the middle,** at its real size, always in the same place. **A click on any part of it opens that part's settings.** One line
+  under it says what the mouse is on, or what a control does.
+- **One setting a line at the right,** with the same height and room for each. Pictures and colours show under their line when it is opened, one at a time.
+  Few pages roll, and only while something is open.
+- **What a change touches is said once, at the top of its block:** "Changes only the Darnassus theme" or "Changes all themes together".
+- **At the foot: Undo, with the last change in words,** All your changes, and Done. All your changes lists what differs from how it came, each with a blue
+  arrow that resets only that; the same arrow stands beside a changed setting's name on its page. Undo goes on after the window was closed ("Undo older").
+- **A setting that waits for another is dimmed and says "First turn on ...".** Open, it stays open while its switch goes off, so nothing jumps.
+- **Words have one reading.** They were tested on a reader who saw nothing else: sure of 40 of 71 at first, of 65 of 73 in the end, no guesses.
+  Names are what you see ("Between quests"), values are plain ("A fainter name"), hints have no full stop at their end.
+- **Everyone's settings look as they did.** The border's thickness and a picture's speed were words and are numbers now; the old words are read (schema 11).
+
+What it changes of earlier picks:
+- 24 Dec, the Theme page's words under the tracker, then tabs, with the backgrounds in named sets: now pages in the list. The plain tracker's 17 backgrounds are
+  in two halves with a button between them.
+- 24 Dec, the tracker over its choices: now beside them.
+- 22 Dec, seven pages by what you want to do, each setting in one place: a colour is on Colours and on its part, and Text size on Quest text and on Size
+  and place. The links between sections went, as nothing is apart any more.
+- **Text size moves quests and zone names together;** Zone names still has a size of its own, which starts one over the text's.
+- A theme with No picture has nothing filled behind it: its border was. How dark rests at 0% there, and dragging it puts Plain dark behind the quests.
+
+Taken away: Show sections, the Themes switch ("No theme" is a picture), the Custom card, the links, the long boxes of text, and two ways to mark
+searched letters (whoever has one keeps it).
+
+Found while building it, and different from the pictures:
+- The window's own tracker shows a dungeon quest, [58D], and a group's, [60+], so that How levels look has something to show.
+- All your changes is in the order of the pages, and shows a colour as its square. Undo calls one from the squares "a new colour".
+- Four texts promised something else than the tracker does, and were changed: Colour of zone names without a theme is of "All zone names" alike;
+  Text edge helps "on a bright background"; Lines of a quest is "The gap under a quest's name, and between the things to do"; Above zone names with
+  a theme is also the gap "below it".
+
+After the first look at it in the game (25 Dec 2026):
+- "I noticed you have removed the party styles for the words type": the window had squeezed the badge's six word styles into one, "In words".
+  They are back, as a line of their own, **Beside the number: A little person / The word Party**, over Style, whose six pictures follow it. The
+  words were asked to be "redesigned a wee bit": the word stands where the person does, in its colour, before the number, without
+  brackets; Two parts gives it a block of its own; dark letters on a light box have no shadow any more, the number beside the person too.
+- "It's flickering": a change emptied the real tracker's list and drew it a picture later. **A click, a switch and Undo now change it in one
+  go;** what is dragged is followed as often as the list can be drawn with rests between. Settings that touch no quest leave the quests alone.
+
+Shown and not picked: everything about a part in one column with the themes under the tracker ("it looks really cluttered"); small pictures on closed
+lines; arrows that go round at their ends; a finished quest that leads to its place in the list instead of its colour.
+
 ## The Look page: themes on a switch, and Title & maps (24 Dec 2026)
 Asked for: to "customize basically anything around these new themes", their header and the strength of the maps too, and a preview that
 is what the tracker really looks like. Picked from pictures. It is the page below with these changes:
@@ -78,6 +130,11 @@ Different from the Log: **the wheel turns a slider only right on its track, knob
 elsewhere on the row, and while the page is rolling past under a still mouse, it scrolls. **The real tracker changes at once,** without
 blending: it is drawn from Blizzard's own parts, and drawing all of it each frame costs too much. Animation speed None (and combat)
 makes every movement instant.
+
+Changed with the fourteen pages (25 Dec 2026): **after a line opens or closes, or a page turns, nothing counts as clicked until the mouse has moved 6 units,**
+as something else may stand under it by then; only a second click on the same line closes it at once. The window's own tracker is always in view, and every
+setting is tried on it, not only looks. Undo reaches back to before the window was opened. **While the real tracker is moved the window steps aside.** With a
+controller the line under the tracker follows it, and a press does all that a click does.
 
 ## Six pages, and a Theme page with tabs (24 Dec 2026)
 Asked for: things to take away and tidy round the themes, "potentially even adding in like horizontal tabs". What the themes

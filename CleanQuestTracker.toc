@@ -42,7 +42,11 @@ UI\FrameSky.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua
 UI\OptionsMotion.lua
-UI\Options.lua
-UI\OptionsTheme.lua
+UI\OptionsDraw.lua
+UI\OptionsSample.lua
 UI\OptionsPages.lua
+UI\OptionsChanges.lua
+UI\OptionsPictures.lua
+UI\OptionsRows.lua
 UI\OptionsSearch.lua
+UI\Options.lua

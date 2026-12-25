@@ -1,5 +1,5 @@
 -- Quest icon styles and untracked marker styles (TrackerIcons.lua, Tracker.lua): saved values are checked against the
--- lists, every icon style has its art in Media, Clean's focused icon has its own colours, and a dimmed title is darker
+-- lists, every icon style has its art in Media, Thin ring's focused icon has its own colours, and a fainter name is darker
 -- than a normal one.
 local T, Q, F, check = TEST.T, TEST.Q, TEST.Q.Frame, TEST.check
 local db = Q.db
@@ -52,8 +52,8 @@ Q.SetTheme(theme)
 Q.Set("poiStyle", "sparkly")
 check("S4 an unknown icon style falls back to Blizzard's", T.PoiStyle() == "game", T.PoiStyle())
 
--- Clean's focused icon: near-black dots on soft gold. The pool draws the same textures again for other quests and
--- styles, so each case is drawn right after Clean's and has to put the dots' colour back.
+-- Thin ring's focused icon: near-black dots on soft gold. The pool draws the same textures again for other quests and
+-- styles, so each case is drawn right after Thin ring's and has to put the dots' colour back.
 local snap = T.SnapToPixels
 T.SnapToPixels = function(_, size) return size end -- there is no screen here
 local art = T.NewPoiArt(CreateFrame("Frame"))
@@ -85,7 +85,7 @@ end
 local WHITE, CLEAN, BROWN = "ffffff", "1a1005", "4a2a22"
 local focused = { focused = true }
 art:Draw("button", focused, 20)
-check("S4b Clean's focused dots are near-black", ink == CLEAN, ink)
+check("S4b Thin ring's focused dots are near-black", ink == CLEAN, ink)
 check("S4c on soft gold, in the game's glow", fill == "f2d67c d0a038" and glow == WHITE, fill .. " " .. glow)
 local both, blue = { focused = true, untracked = true }, Q.defaults.colorUntracked
 art:Draw("button", both, 20)
@@ -99,9 +99,9 @@ check("S4d4 all of it follows the Untracked quests colour", ink == "241200" and 
 Q.Set("colorUntracked", saved.colorUntracked)
 art:Draw("button", { focused = true, untracked = true, complete = true }, 20)
 check("S4d3 and its ? is blue when finished", ink == blue, ink)
--- Blizzard's and Glyph only are all blue the same way: the game's own focused art greyed and tinted, and Glyph
--- only's dots the dark blue of Clean's.
-for name, case in pairs({ ["Blizzard's"] = { "game", blue }, ["Glyph only"] = { "glyph", "101b42" } }) do
+-- The game's own and No ring are all blue the same way: the game's own focused art greyed and tinted, and Glyph
+-- only's dots the dark blue of Thin ring's.
+for name, case in pairs({ ["Blizzard's"] = { "game", blue }, ["No ring"] = { "glyph", "101b42" } }) do
 	for _, complete in ipairs({ false, true }) do
 		art:Draw(case[1], focused, 20)
 		art:Draw(case[1], { focused = true, untracked = true, complete = complete }, 20)
@@ -114,15 +114,15 @@ for name, case in pairs({ ["Blizzard's"] = { "game", blue }, ["Glyph only"] = { 
 end
 for name, case in pairs({
 	["Blizzard's"] = { "game", focused, WHITE },
-	["Glyph only"] = { "glyph", focused, BROWN },
-	["Clean, in progress"] = { "button", {}, WHITE },
-	["Clean, finished and focused"] = { "button", { focused = true, complete = true }, WHITE },
-	["Clean, untracked"] = { "button", { untracked = true }, blue },
+	["No ring"] = { "glyph", focused, BROWN },
+	["Thin ring, in progress"] = { "button", {}, WHITE },
+	["Thin ring, finished and focused"] = { "button", { focused = true, complete = true }, WHITE },
+	["Thin ring, untracked"] = { "button", { untracked = true }, blue },
 }) do
 	for _, before in ipairs({ focused, both }) do
 		art:Draw("button", before, 20)
 		art:Draw(case[1], case[2], 20)
-		check("S4e Clean's colours stay in Clean: " .. name, ink == case[3], ink)
+		check("S4e Thin ring's colours stay in Thin ring: " .. name, ink == case[3], ink)
 		check("S4g and their glow isn't blue: " .. name, not case[2].focused or glow == WHITE, glow)
 		check("S4h nor left without its colours: " .. name, not case[2].focused or not (grey[art.glow] or grey[art.glyph]))
 	end
@@ -256,7 +256,7 @@ do
 		looks = table.concat(looks, "; ")
 		check("S13g what is round the marks under the mouse: " .. style, times == (own and 9 or 3) and (not own and not looks:find("mouse") or looks == wanted), looks .. " " .. times)
 	end
-	-- Clean's are wider than its ring by as many pixels on one side as on the other, so they are on its middle at every size and scale.
+	-- Thin ring's are wider than its ring by as many pixels on one side as on the other, so they are on its middle at every size and scale.
 	local unsnapped, uneven = T.SnapToPixels, {}
 	for _, perUnit in ipairs({ 0.71, 1, 1.42, 1.8, 2.3 }) do
 		T.SnapToPixels = function(_, size)
@@ -271,7 +271,7 @@ do
 		end
 	end
 	T.SnapToPixels = unsnapped
-	check("S13f Clean's marks are on the middle of its ring", #uneven == 0, table.concat(uneven, ", "))
+	check("S13f Thin ring's marks are on the middle of its ring", #uneven == 0, table.concat(uneven, ", "))
 	Seen("button", {})
 	art:SetPressed(true)
 	check("S13e the others stay as they are", seen.base == "PoiDiscFill")
@@ -283,13 +283,13 @@ do
 
 	local SAGE, TEAL = "bccb9c 86a67e", "0a3a3c"
 	Q.SetTheme("thunder")
-	check("S12g Clean is sage in Thunder Bluff, with the game's own light", Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiMarks2" and fill == SAGE
+	check("S12g Thin ring is sage in Thunder Bluff, with the game's own light", Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiMarks2" and fill == SAGE
 		and ink == TEAL and glow == WHITE, fill)
-	check("S12h and Glyph only as everywhere", Seen("glyph", focused) == "game - - PoiIcons2" and ink == BROWN and glow == WHITE)
+	check("S12h and No ring as everywhere", Seen("glyph", focused) == "game - - PoiIcons2" and ink == BROWN and glow == WHITE)
 	check("S12i Blizzard's too", Seen("game", focused) == "game game - game" and ink == WHITE and not grey[art.base])
 	for _, on in ipairs({ "adventurer", "darnassus" }) do
 		Q.SetTheme(on)
-		check("S12j Clean is the soft gold in " .. on, Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiMarks2" and fill == "f2d67c d0a038" and ink == CLEAN)
+		check("S12j Thin ring is the soft gold in " .. on, Seen("button", focused) == "game PoiDiscFill0 PoiIcons0 PoiMarks2" and fill == "f2d67c d0a038" and ink == CLEAN)
 	end
 	Q.SetTheme(theme)
 end
@@ -522,13 +522,13 @@ for _, style in ipairs(T.MARKER_STYLES) do
 end
 check("S5 every listed marker style is accepted", table.concat(keys, " ") == "outline dot eye dim", table.concat(keys, " "))
 db.markerStyle = "edgebar"
-check("S6 an unknown marker style falls back to Chip", T.MarkerStyle() == "outline", T.MarkerStyle())
+check("S6 an unknown marker style falls back to the word", T.MarkerStyle() == "outline", T.MarkerStyle())
 db.untrackedMarker = false
 check("S7 no marker while the marker is off", T.MarkerStyle() == nil, T.MarkerStyle())
 check("S7b the style still reads back while it is off", T.MarkerStyle(true) == "outline", T.MarkerStyle(true))
 
 local dim = T.DimTitle({ r = 1, g = 0.5, b = 0 })
-check("S8 a dimmed title is darker in every channel", dim.r < 1 and dim.g < 0.5 and dim.b == 0)
+check("S8 a fainter name is darker in every channel", dim.r < 1 and dim.g < 0.5 and dim.b == 0)
 
 -- A player can hide objectives on the world map and still click the tracker's icons, or do the reverse.
 local getCVarBool, showFocusIcons = GetCVarBool, db.showFocusIcons
@@ -549,4 +549,35 @@ GetCVarBool, db.showFocusIcons = getCVarBool, showFocusIcons
 
 for key, value in pairs(saved) do
 	Q.Set(key, value)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The party badge: every style with the little person, and with the word Party in its place
+------------------------------------------------------------------------------------------------------------------------
+do
+	local Window = dofile((rawget(_G, "CQT_ROOT") or ".") .. "/tests/window.lua")
+	local W = Window({ schema = TEST.Q.SCHEMA, partyStyle = "icon" })
+	local P, db = W.client.Party, W.client.db
+	local badge, wrong, widths = P.CreatePreview(W.env.UIParent), {}, {}
+	for _, kind in ipairs({ "icon", "text" }) do
+		db.partyStyle = kind
+		for _, style in ipairs(P.STYLES) do
+			badge:ShowStyle(style.key)
+			local lead, other = kind == "text" and badge.word or badge.icon, kind == "text" and badge.icon or badge.word
+			local dark = style.key == "solid"
+			widths[kind .. badge:GetWidth()] = true
+			widths[kind] = badge:GetWidth()
+			if not lead:IsShown() or other:IsShown() or badge.label.text ~= "1" or badge.block:IsShown() ~= (style.key == "split")
+				or badge.label.shadow[4] ~= (dark and 0 or 1)
+				or kind == "text" and (lead.text ~= "Party" or lead.shadow[4] ~= ((dark or style.key == "split") and 0 or 1)) then
+				wrong[#wrong + 1] = kind .. " " .. style.key
+			end
+		end
+	end
+	local kinds = 0
+	for _ in pairs(widths) do
+		kinds = kinds + 1
+	end
+	check("P1 each style has the person or the word, the number, and no shadow under dark letters", #wrong == 0, table.concat(wrong, ", "))
+	check("P2 going from one style to another never moves a quest's name", kinds == 4 and widths.text > widths.icon, kinds)
 end
