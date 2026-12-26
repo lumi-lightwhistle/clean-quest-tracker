@@ -512,7 +512,7 @@ function M.Wait(but)
 	lay = { x = x, y = y, but = but }
 end
 
-function M.Waiting(button)
+local function Waiting(button)
 	if lay then
 		local x, y = GetCursorPosition()
 		local scale = UIParent:GetEffectiveScale()
@@ -520,7 +520,7 @@ function M.Waiting(button)
 			lay = nil
 		end
 	end
-	return lay ~= nil and (button == nil or lay.but ~= button)
+	return lay ~= nil and lay.but ~= button
 end
 
 -- Whether the click that comes now is a press that didn't count.
@@ -538,7 +538,7 @@ function M.Counts(button, which)
 	if (which or "LeftButton") ~= "LeftButton" or button.IsEnabled and button:IsEnabled() == false then
 		return false
 	end
-	button.dead = M.Waiting(button) or nil
+	button.dead = Waiting(button) or nil
 	if not button.dead then
 		M.pressed()
 	end

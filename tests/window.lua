@@ -339,6 +339,19 @@ return function(saved)
 		W.Up()
 		W.Settle()
 	end
+	-- The wheel over something on the page: the game gives it to what is nearest there that takes it.
+	function W.Wheel(button, delta)
+		W.On(button)
+		local at, x = button, hand.x
+		while at and not (rawget(at, "scripts") and at.scripts.OnMouseWheel) do
+			at = rawget(at, "parent")
+		end
+		hand.x = 5000 -- not over the tracker at the window's left
+		if at then
+			Run(at, "OnMouseWheel", delta)
+		end
+		hand.x = x
+	end
 	-- A controller's: no mouse button goes down.
 	function W.Tap(button)
 		assert(button and button:IsVisible(), "what is clicked isn't there")

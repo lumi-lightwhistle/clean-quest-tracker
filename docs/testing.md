@@ -290,8 +290,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Minimised:** with each module fold the list and open it again: the bar at the top stays exactly as tall.
 - [ ] **How the settings feel** (also covered by the offline motion and settings suites). A switch, an arrow and a picture change as the
       mouse goes down; slide off before letting go and it goes back. Hold and slide along a line of colours. With the gamepad interface on, hold - or +: it goes on, and one Undo takes all of it back. Drag a slider: the
-      knob stays under the mouse, catches lightly at its usual value, and a double click goes back there; drag Scale and Width too, and let go outside the window. The wheel turns a slider right on its track or number, and scrolls the page everywhere
-      else. With the mouse on a setting the arrow keys turn it, and your character still walks with every other key; type in
+      knob stays under the mouse, catches lightly at its usual value, and a double click goes back there; drag Scale and Width too, and let go outside the window. The wheel scrolls the page, over a slider's
+      track, knob and number too, and changes nothing. With the mouse on a setting the arrow keys turn it, and your character still walks with every other key; type in
       chat meanwhile. Undo says what it takes back (a whole drag at once), also after the window was closed and opened again.
       Click a number to type one: Enter and a click elsewhere keep it, Esc doesn't.
       Click pages faster than they can come: the last one shows, alone, with nothing of the others left. Start a fight with

@@ -240,11 +240,11 @@ https://claude.ai/artifact/KFhLzT2AuqjqJD6cxdruE3. The look is unchanged and no 
 - **Pages and tabs change softly:** the old words are gone before the new ones come. A link or a search result opens its page
   at the setting, instead of at the top and then scrolling to it.
 - **One Undo for the last change,** beside Done, on every page, until the window closes; it took the place of one on the Theme
-  page. A drag, or a run of steps with the wheel or the arrow keys, is one change; what else happened between two steps (the
+  page. A drag, or a run of steps with the arrow keys, is one change; what else happened between two steps (the
   tracker moved, a zone pinned) stays. `/cqt compact`, `comfortable` and `reset` count too while the window is open.
 
-Different from the Log: **the wheel turns a slider only right on its track, knob or number,** since these pages scroll and its don't;
-elsewhere on the row, and while the page is rolling past under a still mouse, it scrolls. **The real tracker changes at once,** without
+Different from the Log: **the wheel never turns a slider,** since these pages scroll and its don't: over one it scrolls the page, as
+everywhere else. Until 26 Dec 2026 it turned one right under the mouse, and the user kept changing settings by accident while scrolling. **The real tracker changes at once,** without
 blending: it is drawn from Blizzard's own parts, and drawing all of it each frame costs too much. Animation speed None (and combat)
 makes every movement instant.
 

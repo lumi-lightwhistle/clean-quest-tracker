@@ -517,19 +517,12 @@ end)
 ------------------------------------------------------------------------------------------------------------------------
 -- The wheel, and the arrow keys
 ------------------------------------------------------------------------------------------------------------------------
--- The wheel rolls the open page. While something is held down it does nothing: the page would go from under the hand.
-local rolledX, rolledY -- where the mouse was
+-- The wheel rolls the open page, and nothing on it takes the wheel for itself. While something is held down it does nothing: the page would
+-- go from under the hand.
 function O.Wheel(delta)
 	if not M.Holding() then
-		rolledX, rolledY = GetCursorPosition()
 		showing:Roll(delta)
 	end
-end
-
--- Whether the page is being rolled with the mouse lying still: what comes under it then isn't what the wheel is for.
-function O.Rolling()
-	local x, y = GetCursorPosition()
-	return x == rolledX and y == rolledY and (showing.range or 0) > 0
 end
 
 -- The arrow keys turn the setting the mouse is on: a slider a step, a choice or a picture to the next, a switch off and on. Every other key

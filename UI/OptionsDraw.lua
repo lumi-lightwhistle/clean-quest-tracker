@@ -13,8 +13,8 @@
 --
 -- How it answers the hand (OptionsMotion.lua has the movement itself): settings change as the mouse goes down, and change back if it slides
 -- off before it is let go (Pick); what marks the one in use glides from one to the next; a slider's knob goes with the hand. The arrow
--- keys, and the wheel right on a slider, turn the setting the mouse is on. Every change can be taken back, the last one first (Keep). All of
--- that is on the window's own tracker, until it is saved.
+-- keys turn the setting the mouse is on. The wheel only ever rolls the page, over a slider too. Every change can be taken back, the last one
+-- first (Keep). All of that is on the window's own tracker, until it is saved.
 
 local _, Q = ...
 local O = Q.Options
@@ -341,7 +341,7 @@ end
 
 -- Notes a change that is over, for Undo. `before` is Q.Snapshot() from before it, and `words` says what it was ("Border style, Silver"), or
 -- is a function that does, asked now that it is made; that can say too which setting it was (O.ChangeInWords). A `run` is what is turned step
--- by step (the arrow keys, the wheel, the buttons beside a slider): all its steps together are one change, and what happened between two of
+-- by step (the arrow keys, the buttons beside a slider): all its steps together are one change, and what happened between two of
 -- them is not part of it.
 local function Keep(before, words, run)
 	local was = Q.ChangedSince(before)
@@ -578,7 +578,7 @@ end
 -- write(words) shows the value, `words` says what the change was (Keep), and with follow(value, stepped) what it changes goes with the hand
 -- between two steps too; `stepped`: it came to another step.
 -- The knob goes where the hand does, from where it was taken hold of, or to the hand from elsewhere; it settles on a step when it is let go.
--- By the usual value it catches lightly, and a double click goes there. The wheel turns it, right on it. slider:Step(1) moves it one step on,
+-- By the usual value it catches lightly, and a double click goes there. slider:Step(1) moves it one step on,
 -- slider:Nudge(1) as well but as a change for Undo, slider:Take(number) is a number that was typed, slider:Refresh() shows what is saved.
 local KNOB, RING = 16, 18
 local GRAB = 18 -- how near the knob counts as on it
@@ -796,16 +796,6 @@ local function SliderBar(parent, spec, width, how)
 		end, how.words)
 		slider:Refresh()
 	end
-	slider:EnableMouseWheel(true)
-	slider:SetScript("OnMouseWheel", function(_, delta)
-		-- Only right on it, which its place for the mouse is more than: elsewhere, and while the page is being rolled past under a mouse
-		-- that lies still, the wheel is the page's.
-		if not slider:IsMouseOver() or O.Rolling() or M.Waiting() then
-			O.Wheel(delta)
-		elseif not M.Holding() then
-			slider:Nudge(delta > 0 and 1 or -1)
-		end
-	end)
 	function slider:Refresh()
 		if not held then
 			local shown = Shown()

@@ -1267,7 +1267,7 @@ do
 	end
 	check("S12 a line that waits is covered and dimmed, and says why", why == "Requires Show progress bars" and covers == 1
 		and row.control:GetAlpha() <= 0.5 and row.under:GetAlpha() == 1, why .. " " .. covers)
-	W.Run(cover, "OnMouseWheel", 1)
+	W.Wheel(cover, 1)
 	check("S12g the wheel turns nothing that waits", client.Get("barHeight") == was)
 	W.Click(row.back)
 	check("S12b what was changed there can still be reset", was == 4 and client.Get("barHeight") == 3 and row.back:GetFrameLevel() > row.slider:GetFrameLevel())
@@ -1862,36 +1862,68 @@ do
 	check("H6 a typed number is taken as near as there is, Esc and nonsense change nothing", table.concat(typed, " ") == "2 6 3 3 3",
 		table.concat(typed, " "))
 
-	-- The wheel.
-	local wheels, wheel = 0, O.Wheel
-	O.Wheel = function(...)
-		wheels = wheels + 1
-		return wheel(...)
-	end
+	-- The wheel: over any part of any slider it rolls the page as it does over the line's name, and turns nothing. Every slider of every page.
 	while W.CanUndo() do
 		W.Undo()
 	end
 	Place(2)
-	W.On(slider)
-	W.Off()
-	W.Run(slider, "OnMouseWheel", 1) -- on its place for the mouse, which is taller than it
-	check("H7 the wheel beside a slider's track is the page's", wheels == 1 and client.Get("barHeight") == 2, wheels)
-	W.On(slider)
-	W.Run(slider, "OnMouseWheel", 1)
-	W.Run(slider, "OnMouseWheel", 1)
-	W.Settle()
-	local turned = client.Get("barHeight")
-	W.Undo()
-	check("H7b right on it, it turns it, and all its notches are one change", wheels == 1 and turned == 4 and client.Get("barHeight") == 2, turned)
-	W.On(row.pill or row.frame)
-	W.On(slider)
-	local page = O.Showing()
-	page.range = 200 -- as if there were more on the page than fits
-	O.Wheel(-1)
-	W.Run(slider, "OnMouseWheel", 1)
-	check("H7c but not as the page is rolled past under a mouse that lies still", wheels == 3 and client.Get("barHeight") == 2, wheels)
-	W.Settle(1)
 	do
+		local wrong, sliders, rolled, short = {}, 0, 0, 0
+		local function Over(id, row)
+			local page = O.Showing()
+			local before, at, way = client.Snapshot(), page.to, page.to < page.range and -1 or 1
+			local function Goes(part)
+				W.Wheel(part, way)
+				local to, changed = page.to, client.ChangedSince(before)
+				W.Wheel(part, -way)
+				changed = changed or client.ChangedSince(before)
+				page.to = at
+				return to, changed
+			end
+			local to = Goes(row.frame)
+			for name, part in pairs({ track = row.slider, less = row.less, more = row.more, number = row.edit.parent, typed = row.edit, switch = row.pill,
+				off = row.off }) do
+				local goes, changed = Goes(part)
+				wrong[#wrong + 1] = (goes ~= to or changed) and id .. " " .. name or nil
+			end
+			wrong[#wrong + 1] = (to ~= at) ~= (page.range > 0) and id .. " rolls" or nil
+			sliders, rolled, short = sliders + 1, rolled + (to ~= at and 1 or 0), short + (to == at and 1 or 0)
+		end
+		local function Pages(tracker)
+			for id, item in pairs(O.items) do
+				if item.button:IsVisible() and (O.PAGE[id].group == "tracker") == tracker then
+					W.Click(item.button)
+					local page = O.Showing()
+					for _, rows in ipairs({ page.rows, page.foot and page.foot.rows or {} }) do
+						for setting in pairs(rows) do
+							local row = W.Row(setting)
+							if row.slider and row.frame:IsVisible() then
+								Over(id .. " " .. setting, row)
+							end
+						end
+					end
+				end
+			end
+		end
+		for _, tab in ipairs(O.shelf.tabs) do
+			W.Click(tab)
+			Pages(false)
+		end
+		W.Tracker()
+		Pages(true)
+		check("H7 the wheel over a slider rolls the page and changes nothing", #wrong == 0 and sliders > 0, #wrong .. " of " .. sliders .. ": " .. table.concat(wrong, ", "))
+		check("H7b a page that is all in view stays where it is", rolled > 0 and short > 0, rolled .. " " .. short)
+		while (W.Last() or ""):find("^Module,") do -- those that were opened on the way
+			W.Undo()
+		end
+		check("H7c and nothing is there to undo", not W.CanUndo())
+		W.Module("original")
+		W.Page("bars")
+		row = W.Row("barHeight")
+	end
+	do
+		local page = O.Showing()
+		page.range = 200 -- as if there were more on the page than fits
 		O.Wheel(1)
 		O.Wheel(-1)
 		local gliding = page.to ~= page.offset

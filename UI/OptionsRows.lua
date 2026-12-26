@@ -188,10 +188,6 @@ local function SliderSwitch(row, left)
 	local pill = D.Pill(parent)
 	local cover = CreateFrame("Button", nil, parent)
 	cover:SetFrameLevel(row.frame:GetFrameLevel() + 18) -- under the one of all the line, over the slider
-	cover:EnableMouseWheel(true)
-	cover:SetScript("OnMouseWheel", function(_, delta)
-		O.Wheel(delta)
-	end)
 	row:Hover(cover)
 	row:Hover(pill)
 	D.Pick(pill, function()
@@ -268,7 +264,7 @@ function CONTROLS.slider(row)
 		M.Reach(slider, 4, 4, y - 9, y - 9) -- as tall as the line
 	end
 	row:Hover(slider)
-	-- A controller has no wheel and no arrow keys here, and can't drag: it gets two signs to click. In a cell they are at the ends of the slider,
+	-- A controller has no arrow keys here, and can't drag: it gets two signs to click. In a cell they are at the ends of the slider,
 	-- which is that much shorter then: over it there is only room for its name and its number.
 	local from, to = cell and left + 7 or left - 44, cell and row.right - 7 or left - 18
 	local less = Sign(bed, from, y, 0.7, Strokes(bed, from, y))
@@ -643,10 +639,6 @@ local function Name(row, frame, y)
 	cover:SetAllPoints()
 	cover:SetFrameLevel(frame:GetFrameLevel() + 20)
 	cover:Hide()
-	cover:EnableMouseWheel(true) -- it would turn the slider under it
-	cover:SetScript("OnMouseWheel", function(_, delta)
-		O.Wheel(delta)
-	end)
 	row:Hover(cover)
 	row.waiting = M.Spring(function(x)
 		local alpha = 1 - (1 - D.DIM) * x
