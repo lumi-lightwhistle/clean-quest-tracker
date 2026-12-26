@@ -77,8 +77,6 @@ local TOP = 23 -- how far down its place in the window its own list starts: alwa
 local HEAD = { 13, 32 }
 local THEME_HEAD = { 10.2, 26 }
 local HEADER_ART = "UI-QuestTracker-Secondary-Objective-Header"
-local GOLD = { r = 1, g = 0.82, b = 0 } -- the minimise button without a theme
-local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- the other buttons, as on the Quests bar (Frame.lua)
 local MATCHED = 4 -- the letters marked while the colour for them is open, as if they were being searched for
 local ICON = 0.625 -- how wide the ring of a quest icon is, for the setting's number
 local LIGHTER = 0.35 -- how much whiter the words of a quest under the mouse are
@@ -291,7 +289,7 @@ local Make = {}
 
 -- The Quests bar's buttons, on both sides of its word: they show while the setting has them always there, or while the mouse is on a
 -- setting for them.
-local LEFT_BUTTONS, RIGHT_BUTTONS = { "FocusZone", "ExpandAll", "Search" }, { "Locked", "Settings", "FocusTarget" }
+local LEFT_BUTTONS, RIGHT_BUTTONS = { "pin", "expand", "search" }, { "lock", "cog", "focus" }
 local BUTTON, BUTTON_GAP, MINUS = 18, 5, 18 -- the last: from the right to the first of them, past the minimise button
 local function HeadButtons(self, list)
 	local holder, buttons = CreateFrame("Frame", nil, list), {}
@@ -299,8 +297,7 @@ local function HeadButtons(self, list)
 	for side, names in ipairs({ LEFT_BUTTONS, RIGHT_BUTTONS }) do
 		for index, name in ipairs(names) do
 			local button = holder:CreateTexture(nil, "ARTWORK")
-			button:SetTexture(MEDIA .. name)
-			button:SetSize(BUTTON, BUTTON)
+			button:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
 			local far = (index - 1) * (BUTTON + BUTTON_GAP) + BUTTON / 2
 			button:SetPoint("CENTER", list, "TOPLEFT", side == 1 and self.left + 6 + far or self.right - MINUS - BUTTON_GAP - far, 0)
 			buttons[name] = button
@@ -311,19 +308,18 @@ local function HeadButtons(self, list)
 		holder:SetShown(alpha > 0)
 	end, 0.01)
 	return function()
-		local tint = Q.HasThemeColor("icon") and Q.Color("icon") or EDGE
-		for _, button in pairs(buttons) do
-			button:SetVertexColor(tint.r, tint.g, tint.b)
+		for name, button in pairs(buttons) do
+			F.DrawTitleIcon(button, name)
 		end
-		buttons.FocusTarget:SetShown(Q.db.superFocus)
-		buttons.FocusZone:SetShown(Q.db.grouping)
-		buttons.ExpandAll:SetShown(Q.db.grouping)
-		buttons.Search:SetPoint("CENTER", list, "TOPLEFT", self.left + 6 + (Q.db.grouping and 2 or 0) * (BUTTON + BUTTON_GAP) + BUTTON / 2, 0)
-		shown:Go((Q.db.alwaysShowIcons or self.buttons or self.folded) and 1 or 0, not self.look)
+		buttons.focus:SetShown(Q.db.superFocus)
+		buttons.pin:SetShown(Q.db.grouping)
+		buttons.expand:SetShown(Q.db.grouping)
+		buttons.search:SetPoint("CENTER", list, "TOPLEFT", self.left + 6 + (Q.db.grouping and 2 or 0) * (BUTTON + BUTTON_GAP) + BUTTON / 2, 0)
+		shown:Go((Q.db.alwaysShowIcons or self.buttons) and 1 or 0, not self.look)
 	end
 end
 
--- `folded`: that of a minimised tracker, with nothing under it.
+-- `folded`: that of a minimised tracker, with nothing under it and no buttons.
 function Make.head(self, line)
 	self.folded = line.folded
 	local list, left, width = self.list, self.left, self.right - self.left
@@ -334,21 +330,18 @@ function Make.head(self, line)
 	local picture = self:Spot("titlePicture", left, -14, width, 26, nil, 3)
 	local word = self:Spot("colorHead", 0, -9, 1, 18)
 	local over = self.over
-	local minus = Solid(list, "ARTWORK", C.white)
-	minus:SetSize(8, 1.6)
-	minus:SetPoint("CENTER", list, "TOPLEFT", self.right - 9, 0)
+	local minimize = not line.folded and list:CreateTexture(nil, "ARTWORK") or nil
+	if minimize then
+		minimize:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
+		minimize:SetPoint("CENTER", list, "TOPLEFT", self.right - 10, 0)
+	end
 	local art = list:CreateTexture(nil, "BACKGROUND")
 	if Q.HasAtlas(HEADER_ART) then
 		At(art, list, left - 4, -HEAD[1], width + 8, 26):SetAtlas(HEADER_ART)
 	else
 		At(art, list, left, 21 - HEAD[1], width, 1.2):SetColorTexture(0.75, 0.6, 0.25, 0.8)
 	end
-	local plus = line.folded and Solid(list, "ARTWORK", C.white) or nil
-	if plus then
-		plus:SetSize(1.6, 8)
-		plus:SetPoint("CENTER", minus)
-	end
-	local PaintButtons = (self.open or line.folded) and HeadButtons(self, list) or nil
+	local PaintButtons = self.open and HeadButtons(self, list) or nil
 	table.insert(self.paints, function(look)
 		Tint(title, Q.Color("colorHead"))
 		if word then
@@ -359,10 +352,8 @@ function Make.head(self, line)
 		if PaintButtons then
 			PaintButtons()
 		end
-		local fold = look.own and Q.Color("fold") or GOLD
-		minus:SetColorTexture(fold.r, fold.g, fold.b, 1)
-		if plus then
-			plus:SetColorTexture(fold.r, fold.g, fold.b, 1)
+		if minimize then
+			F.DrawTitleIcon(minimize, "minus")
 		end
 		art:SetShown(not F.ThemeArt()) -- else its line is drawn with the bands (Sample:Dress)
 	end)

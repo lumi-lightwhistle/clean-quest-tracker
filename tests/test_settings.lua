@@ -174,7 +174,7 @@ do
 	end
 	check("S2d with a slip or two in the typing", #wrong == 0, table.concat(wrong, ", "))
 	local american, british = select(2, Find("color")), select(2, Find("colour"))
-	check("S2e every colour by either spelling", american == 10 and british == 10, american .. " " .. british)
+	check("S2e every colour by either spelling, and the icons in Running colours", american == 10 and british == 11, american .. " " .. british)
 	local without = Find("background effect")
 	Q.SetTheme("adventurer")
 	local with = Find("background effect")

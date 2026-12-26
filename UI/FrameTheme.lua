@@ -29,25 +29,28 @@ end
 -- The themes. picture: the game's files side by side, each `size` pixels wide and high. The crop is `wide` pixels round `middle`
 -- in the usual tracker (USUAL units) and ends at `foot`; a wider tracker shows more of the sides, as far as `from` and `to`. tint: its
 -- colour, or `tints`: which colour it has at which of its pixels across, from the left, each running into the next.
--- shade, lines, light: which piece of our own art. ink: the dark of the bands and of a panel with no background.
+-- name: in those of its bars (F.TITLE_BARS). shade, lines, light: which piece of our own art. ink: the dark of the bands and of a panel with no background.
 ------------------------------------------------------------------------------------------------------------------------
 local USUAL = 315.2 -- the inside of a tracker 306 wide, which the art was drawn for
 local VIOLET, WELL = RGB("a884f8"), RGB("6ff0ea")
 local ART = {
 	-- The Eastern Kingdoms on the loading screen's old map, between the two characters who stand on it.
 	adventurer = {
+		name = "Adventurer",
 		picture = { files = { 1498773 }, size = { 2048, 1024 }, from = 656, to = 1540, wide = 600,
 			middle = 1016, foot = 467.2, grey = 0.38, tint = { 0.98, 0.98 * 0.839, 0.98 * 0.643 } },
 		shade = 0, line = 0, light = "ThemeLightA", ink = RGB("100c08"), dark = RGB("080604"), follow = 0.10,
 	},
 	-- Mulgore, from the scene behind the Tauren as a character is made.
 	thunder = {
+		name = "Thunder",
 		picture = { files = { 605334, 605333, 605332 }, size = { 512, 512 }, from = 0, to = 1536, wide = 1400,
 			middle = 836, foot = 428.8, grey = 0.1, tint = { 0.56, 0.84, 0.94 } },
 		shade = 1, line = 3, light = "ThemeLightT", ink = RGB("0c0c0e"), dark = RGB("050506"), follow = 0.11,
 	},
 	-- A temple of Elune by night, from one of the game's loading screens: violet, and its two fires a moonwell's turquoise.
 	darnassus = {
+		name = "Darnassus",
 		picture = { files = { 1472862 }, size = { 2048, 1024 }, from = 0, to = 2048, wide = 1500,
 			middle = 1150, foot = 690, grey = 0.92, tints = { { 0, VIOLET }, { 700, VIOLET }, { 805, WELL }, { 880, WELL }, { 985, VIOLET },
 				{ 1270, VIOLET }, { 1360, WELL }, { 1480, WELL }, { 1600, VIOLET }, { 2048, VIOLET } } },
@@ -71,6 +74,23 @@ local LOOSE_INK = RGB("0c0c0e") -- under the headings with nothing round the lis
 -- Those two take only the middle of their strip, stretched over whole rows of pixels: headings lie anywhere between two rows, where a
 -- strip would come out thin under one zone and thick under the next. thick: how much of a unit they are.
 local LINE = { title = 0, ends = 1, foot = 2, height = 8, share = 32 / 512, thick = { ends = 0.9, foot = 0.56 } }
+-- What a theme's title bar can have in the place of the picture, in the theme's colours. Each is a picture of the whole bar, which stretches
+-- with it (tools/title_bars.py). rim: glass, with light along its edge.
+F.TITLE_BARS = {
+	{ key = "glass", name = "Frosted glass", file = "TitleGlass", rim = true },
+	{ key = "silk", name = "Silk", file = "TitleSilk" },
+	{ key = "two", name = "Two colours", file = "TitleTwo" },
+}
+for _, art in pairs(ART) do
+	art.bars = {}
+	for _, bar in ipairs(F.TITLE_BARS) do
+		art.bars[bar.key] = { files = { MEDIA .. bar.file .. art.name }, rim = bar.rim }
+	end
+end
+local BAR = { width = 256, height = 32 }
+-- How bright the light on that edge is, from the upper left: from the left to the right of each piece. steady: how far along the top it stays as bright.
+local RIM = { thick = 0.8, steady = 0.25, top = { 0.545, 0.27 }, steadyEnds = { 0.545, 0.545 }, bottom = { 0.14, 0.3 }, left = { 0.3, 0.3 }, right = { 0.18, 0.18 },
+	corners = { { 0.3, 0.545 }, { 0.27, 0.18 }, { 0.3, 0.14 }, { 0.3, 0.18 } } } -- in the order of F.SetRingTexture
 local LEAST = 0.62 -- how bright the strongest part of a colour is at least: a dark one of the player's own would hide the lines
 local SHADES = 4 -- how many title shades ThemeShade has room for, one under the other
 local FOOT_ALPHA = 0.8
@@ -305,11 +325,10 @@ end
 
 -- Lays it over `width` by `height` units from (x, y), counted from the owner's top-left corner. radius: its upper corners', and
 -- with `folded` (nothing under it) the lower ones' too. line: how much of the line under it shows. `loose`: soft ends in the place
--- of corners.
+-- of corners. What is drawn is the player's choice: the art's picture with its shade, one of F.TITLE_BARS, or nothing.
 function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 	local owner, pick = self.owner, Q.Get("titlePicture")
-	local from = ART[pick] or art -- whose picture and shade
-	local picture = from.picture
+	local picture, bar = art.picture, art.bars and art.bars[pick]
 	if width <= 0 or height <= 0 then
 		return
 	end
@@ -322,6 +341,12 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 	scale = wide / width
 	local left = math.max(picture.from, math.min(picture.to - wide, picture.middle - wide / 2))
 	local top = picture.foot - height * scale
+	local rise = scale -- pixels a unit, down
+	local files, across, down = picture.files, picture.size[1], picture.size[2]
+	if bar then
+		files, across, down = bar.files, BAR.width, BAR.height
+		left, top, scale, rise = 0, 0, across / width, down / height
+	end
 	-- The bar in pieces: a column between its corners, and either side above, beside and below them.
 	local r = loose and 0 or math.max(0, math.min(radius, width / 2, folded and height / 2 or height))
 	local right = width - r
@@ -345,7 +370,7 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 		Place(self.ends, x, y, width, height, owner)
 		ends = self.ends
 	end
-	local used, across, down = 0, picture.size[1], picture.size[2]
+	local used = 0
 	local function Lay(cut, from, to, sublevel)
 		used = used + 1
 		local piece = self:Piece(used, sublevel)
@@ -354,9 +379,9 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 		Place(piece, x + from, y + cut[2], to - from, cut[4], owner)
 		return piece
 	end
-	local tints = picture.tints
+	local tints = not bar and picture.tints or nil
 	for _, cut in ipairs(cuts) do
-		for index, file in ipairs(picture.files) do
+		for index, file in ipairs(files) do
 			for stretch = 1, tints and #tints - 1 or 1 do
 				-- What of this piece this file covers, and of that the stretch between two of its tints.
 				local first, last = (index - 1) * across, index * across
@@ -368,20 +393,20 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 					local piece = Lay(cut, from, to, -4)
 					piece:SetTexture(file)
 					piece:SetTexCoord((left + from * scale) / across - index + 1, (left + to * scale) / across - index + 1,
-						(top + cut[2] * scale) / down, (top + (cut[2] + cut[4]) * scale) / down)
-					piece:SetDesaturation(picture.grey)
+						(top + cut[2] * rise) / down, (top + (cut[2] + cut[4]) * rise) / down)
+					piece:SetDesaturation(bar and 0 or picture.grey)
 					if tints then
 						piece.tint, piece.goes = Between(tints, stretch, left + from * scale), Between(tints, stretch, left + to * scale)
 					else
-						piece.tint, piece.goes = picture.tint, nil
+						piece.tint, piece.goes = bar and WHITE or picture.tint, nil
 					end
 				end
 			end
 		end
-		if cut[3] > 0.01 and cut[4] > 0.01 then
+		if not bar and cut[3] > 0.01 and cut[4] > 0.01 then
 			local piece = Lay(cut, cut[1], cut[1] + cut[3], -3)
 			local inset = 0.5 / 64 / SHADES -- half a pixel, so the next theme's never blends in
-			local first = from.shade / SHADES + inset
+			local first = art.shade / SHADES + inset
 			local tall = 1 / SHADES - 2 * inset
 			piece:SetTexture(MEDIA .. "ThemeShade")
 			piece:SetTexCoord(cut[1] / width, (cut[1] + cut[3]) / width, first + cut[2] / height * tall,
@@ -394,6 +419,7 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 		Paint.Hide(self.pieces[index])
 	end
 	self.used = used
+	self:Rim(bar and bar.rim and not loose, x, y, width, height, r, folded)
 	self:Dim(self.dim)
 	self.line:SetShown(line > 0)
 	if line > 0 then
@@ -403,6 +429,51 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 		self.line:SetPoint("LEFT", owner, "TOPLEFT", x, -(y + height + TITLE_LINE - TITLE_FOOT))
 		self.line:SetSize(width, LineHeight(self.line))
 	end
+end
+
+-- The light on a glass bar's edge, round its corners; it takes the pieces away when there is none (`shown`).
+function Title:Rim(shown, x, y, width, height, radius, folded)
+	local rim = self.rim
+	if not shown then
+		for _, piece in ipairs(rim or {}) do
+			Paint.Hide(piece)
+		end
+		return
+	end
+	local owner = self.owner
+	if not rim then
+		rim = {}
+		for index = 1, 9 do
+			rim[index] = Flat(owner, -2)
+			rim[index]:SetBlendMode("ADD")
+		end
+		self.rim = rim
+	end
+	local thick = math.max(RIM.thick, 1 / Q.Tracker.PixelsPerUnit(owner))
+	local right, foot = x + width, y + height
+	for corner = 1, 4 do
+		local piece, round = rim[corner], (corner <= 2 or folded) and radius > thick and radius or 0
+		piece.ends = RIM.corners[corner]
+		local ratio = round > 0 and 1 - thick / round or 0
+		if piece.ratio ~= ratio then -- not on every frame as the bar folds up
+			piece.ratio = ratio
+			F.SetRingTexture(piece, corner, ratio)
+		end
+		Place(piece, corner % 2 == 1 and x or right - round, corner <= 2 and y or foot - round, round, round, owner)
+	end
+	local upper = radius > thick and radius or 0
+	local lower = folded and upper or 0
+	local steady = math.max(upper, width * RIM.steady)
+	local function Lay(index, ends, px, py, wide, tall)
+		rim[index].ends = ends
+		Place(rim[index], px, py, wide, tall, owner)
+	end
+	Lay(5, RIM.steadyEnds, x + upper, y, steady - upper, thick)
+	Lay(6, RIM.top, x + steady, y, width - upper - steady, thick)
+	Lay(7, RIM.bottom, x + lower, foot - thick, width - 2 * lower, thick)
+	local from, to = math.max(upper, thick), math.max(lower, thick)
+	Lay(8, RIM.left, x, y + from, thick, height - from - to)
+	Lay(9, RIM.right, right - thick, y + from, thick, height - from - to)
 end
 
 function Title:LineEnds()
@@ -426,10 +497,16 @@ function Title:Dim(share)
 			piece:SetVertexColor(tint[1] * r, tint[2] * g, tint[3] * b)
 		end
 	end
+	for index, piece in ipairs(self.rim or {}) do
+		local ends = piece.ends
+		local Draw = index <= 4 and Paint.Grade or Paint.Shade -- a corner is a picture
+		Draw(piece, "HORIZONTAL", 1, 1, 1, ends[1] * r, 1, 1, 1, ends[2] * r)
+	end
 end
 
 function Title:Hide()
 	Paint.HideAll(self.pieces)
+	self:Rim(false)
 	self.line:Hide()
 	wipe(self.laid)
 end

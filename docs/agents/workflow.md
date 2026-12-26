@@ -16,10 +16,14 @@
 - `measure/run.py`: what each thing the tracker does asks of the game, counted offline; the size of everything; and the timing kit for the
   running game. How to use them for a before and after: `docs/rework.md`, Measuring again.
 - `pictures.py`: how a picture is saved, for the scripts below: a large one compressed (BLP), a small one as an exact TGA.
-- `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `target_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
+- `img.py`, `badges.py`, `make_icon.py`, `search_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
 - `border.py`: the rounded corners of the border and the background, and a soft glow (`python tools/border.py Media`).
 - `theme_art.py`: the shades, light and lines of the themes (`python tools/theme_art.py Media`; needs numpy). The pictures in
   their title bars are the game's own files, not ours.
+- `title_bars.py`: what a theme's title bar can have in the place of its picture, frosted glass, silk and two colours (`python tools/title_bars.py Media`;
+  needs numpy and Pillow).
+- `title_icons.py`: the title bar's icons, one picture for each set and module (`python tools/title_icons.py Media`; needs numpy and Pillow),
+  from the lossless sheets in `tools/art-src/title-icons`. Its docstring has their places; `F.DrawTitleIcon` in `UI/Frame.lua` counts on them.
 - `effects_art.py`: the pictures of the themes' effects (`python tools/effects_art.py Media [name ...]`; needs numpy and Pillow), from the
   lossless sources in `tools/art-src/effects`. Its docstring has every picture's size and cells; `UI/FrameEffects.lua` counts on them.
 - `stars.py`: the star dust and stars of the night backgrounds (`python tools/stars.py Media`; needs numpy) and their star list.
@@ -51,8 +55,8 @@
 
 ## Testing in game
 - Nothing runs from here, so a change is tried in the open game, only when the user asks, and never in a second client.
-  `python tools/sync_game.py` shows what differs from the installed add-on; `--apply PATH ...` copies your files and says
-  whether the game needs `/reload` or a restart. Name your files: another branch may be on trial there too.
+  `python tools/sync_game.py` shows what differs from the installed add-on; `--apply PATH ...` copies your files, and a
+  `/reload` loads them, new pictures too. Name your files: another branch may be on trial there too.
 - **Don't make backups when copying.** Git is the backup, and `sync_game.py` refuses to replace a file whose content is
   saved nowhere else. If it does, save that version (commit it on its branch) before `--force`. Saved settings are not in
   git; leave them alone.

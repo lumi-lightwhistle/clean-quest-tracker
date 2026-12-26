@@ -19,7 +19,7 @@ local _, Q = ...
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge", "colorSearch" }
-local OTHERS = { "titlePicture", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
+local OTHERS = { "titlePicture", "titleIcons", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
@@ -36,7 +36,7 @@ Q.SIZE_KEYS = SIZES
 -- Every setting that no quest's own row is drawn from: with one of these changed the list is only laid out again, a quarter of the work
 -- (Q.RowsChanged; tests/test_rows.lua has them all looked for). Any other counts as one the rows are drawn from.
 Q.NOT_ON_ROWS = {}
-for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titlePicture", "headMap",
+for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titlePicture", "titleIcons", "headMap",
 	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
 	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "animSpeed", "point", "x", "y" }) do
@@ -97,9 +97,8 @@ local LOOKS = {
 			goalCount = "cccccc", -- the 3/9 in a goal
 			goalDone = "1aff1a", -- a finished goal's words, beside the game's tick
 			badgeNumber = "ffffff",
-			fold = "ffd100", -- the minimise button, and the words over the list while the tracker is unlocked
-			icon = "f0dcae", -- the Quests bar's icons and the unlock controls
-			iconLit = "fff0b8",
+			fold = "ffd100", -- the words over the list while the tracker is unlocked
+			icon = "f0dcae", -- the unlock controls
 			rule = "d9b04a", -- thin lines: the search box and the scrollbar
 			barStart = "1f9eff", -- a progress bar goes from this, through colorBar, to barTip
 			barTip = "1f9eff",
@@ -162,7 +161,6 @@ local LOOKS = {
 			badgeNumber = "ffffff",
 			fold = "fffbe6",
 			icon = "d5f2e4",
-			iconLit = "ffffff",
 			rule = "b4e07c",
 			barStart = "1c7fd0",
 			barTip = "dcf98c",
@@ -217,7 +215,6 @@ local LOOKS = {
 			badgeNumber = "ffffff",
 			fold = "f6f0fe",
 			icon = "bfaae2",
-			iconLit = "ffffff",
 			rule = "7cd8d8",
 			barStart = "5428a4",
 			barTip = "a4fff2",
@@ -521,7 +518,8 @@ function Q.SoundModules(themes)
 		if type(entry) == "table" and type(entry.changes) == "table" then
 			local changes = {}
 			for key, value in pairs(entry.changes) do
-				if Q.defaults[key] == nil or type(value) == type(Q.defaults[key]) then
+				local another = key == "titlePicture" and LOOKS[value] and value ~= theme -- until 26 Dec 2026 a theme could have another's
+				if not another and (Q.defaults[key] == nil or type(value) == type(Q.defaults[key])) then
 					changes[key] = value
 				end
 			end

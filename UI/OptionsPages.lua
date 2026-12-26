@@ -65,6 +65,14 @@ local function Named(list, first)
 	end
 end
 
+-- What a theme can have behind the title: its own picture, and the bars that every theme has in its own colours.
+local TITLES = {
+	{ key = "adventurer", name = "Old map", theme = "adventurer" },
+	{ key = "thunder", name = "Mulgore", theme = "thunder" },
+	{ key = "darnassus", name = "Moonlit temple", theme = "darnassus" },
+	unpack(F.TITLE_BARS),
+}
+
 -- What can be chosen from a list that is the same with every theme.
 local function Listed(list)
 	local options = {}
@@ -226,9 +234,14 @@ O.SETTINGS = {
 		line = "Matching letters while you search the tracker", words = "find filter match" },
 
 	-- Title bar
-	titlePicture = { kind = "pictures", name = "Title bar artwork", theme = true, line = "The picture behind the title",
-		options = { { "none", "None" }, { "adventurer", "Old map" }, { "thunder", "Mulgore" }, { "darnassus", "Moonlit temple" } },
-		picture = "title", columns = 2, tall = 44, bare = true, mark = "titlePicture", words = "top bar header picture image off" },
+	titlePicture = { kind = "pictures", name = "Title bar background", theme = true, line = "What is behind the title",
+		options = Named(TITLES, { "none", "None" }),
+		picture = "title", columns = 3, tall = 44, bare = true, mark = "titlePicture", words = "top bar header artwork picture image off frosted" },
+	titleIcons = { kind = "pictures", name = "Title bar icons", line = "Design of the buttons in the title bar", show = { buttons = true },
+		options = Listed(F.TITLE_ICONS), picture = "titleIcons", columns = 3, mark = "titlePicture",
+		get = function()
+			return F.TitleIcons().key
+		end, words = "top header buttons iconography style pin cog magnifying glass padlock" },
 	alwaysShowIcons = { kind = "switch", mark = "titlePicture", name = "Always show buttons", long = "Always show title bar buttons",
 		line = "When off, they appear as you hover over the title bar", show = { buttons = true },
 		words = "top header icons cog magnifying glass padlock fade mouseover" },
@@ -449,7 +462,7 @@ O.PAGES = {
 	{ id = "colours", group = MODULE, column = 1, name = "Colours", overview = true, row = 52, rows = { "colorHead", "colorZone", "colorCount", "colorTitle",
 		"colorObjective", "colorDone", "colorBar", "colorUntracked", "colorBadge", "colorSearch" } },
 	{ id = "spacing", group = MODULE, column = 1, name = "Spacing", overview = true, rows = { "preset", "questGap", "spacing", "zoneGap", "barGap", "indent" } },
-	{ id = "title", group = MODULE, column = 2, name = "Title bar", rows = { "titlePicture", "colorHead", SHARED, "alwaysShowIcons", "superFocus",
+	{ id = "title", group = MODULE, column = 2, name = "Title bar", rows = { "titlePicture", "titleIcons", "colorHead", SHARED, "alwaysShowIcons", "superFocus",
 		"searchZones" } },
 	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { "zoneSize", "boldZones", "colorZone", "colorCount", "headMap", "zoneGap",
 		SHARED, "grouping", "zoneLanguage", "currentFirst" } },

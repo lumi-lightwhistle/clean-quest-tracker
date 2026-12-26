@@ -49,7 +49,7 @@ Asked for: "I want each section to be easy for the user to change ... if they're
 - **Zone heading map and Quest map have a switch before their slider** (schema 14): off is a choice of its own, and the strength is kept for when it goes on
   again. The slider starts at 5% now; one that stood lower became a switch that is off.
 - **A page fades at an end that has more past it,** in the ground's own colour, and not where it ends.
-- **Title bar artwork shows the minimized bar alone,** two in a row, with the look's own rim and buttons. A choice's picture shows only what is chosen.
+- **Title bar background** (Title bar artwork until 26 Dec 2026) **shows the minimized bar alone,** three in a row, with the look's own rim and only the word on it. A choice's picture shows only what is chosen: the buttons have a choice of their own.
 Shown and not picked: A, one section "Title & headings".
 
 ### Changes are saved first (26 Dec 2026)

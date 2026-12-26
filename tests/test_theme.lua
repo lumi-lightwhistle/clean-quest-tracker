@@ -58,7 +58,7 @@ check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == 
 	.. "barGap barHeight barStyle bars boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorSearch colorTitle "
 	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect fontSize headMap "
 	.. "indent levels opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle questGap questHover questMap questType showFocusIcons showHeadMap showQuestMap spacing "
-	.. "textEdge titlePicture zoneGap zoneSize", table.concat(LOOK, " "))
+	.. "textEdge titleIcons titlePicture zoneGap zoneSize", table.concat(LOOK, " "))
 local wrong = {}
 for _, key in ipairs(LOOK) do
 	wrong[#wrong + 1] = Q.defaults[key] == nil and key or nil
@@ -131,12 +131,12 @@ for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
 		colours = colours + 1
 		wrong[#wrong + 1] = not Same(Q.Color(name), hex) and name or nil
 	end
-	for _, name in ipairs({ "zoneShade", "zoneLine", "goalCount", "goalDone", "badgeNumber", "fold", "icon", "iconLit", "rule",
+	for _, name in ipairs({ "zoneShade", "zoneLine", "goalCount", "goalDone", "badgeNumber", "fold", "icon", "rule",
 		"barStart", "barTip", "barTrack", "strip", "hoverLight", "hoverBright", "difficulty0", "difficulty1", "difficulty2",
 		"difficulty3", "difficulty4" }) do
 		wrong[#wrong + 1] = not Q.HasThemeColor(name) and name or nil
 	end
-	check("M9 every colour a theme draws with is there and can be read, " .. theme, colours == 20 and #wrong == 0,
+	check("M9 every colour a theme draws with is there and can be read, " .. theme, colours == 19 and #wrong == 0,
 		colours .. " colours, wrong: " .. table.concat(wrong, ", "))
 	wrong = {}
 	for key, value in pairs(Q.Look().starts) do
@@ -946,7 +946,7 @@ end
 local over, away, open = Strength(rows[1], true), Strength(rows[1]), Strength(rows[2])
 check("M21f a closed zone's map comes up under the mouse", over == open and away < over and Strength(rows[2], true) == open, over .. " " .. away)
 list:Hide()
--- The title picture is a setting: the other theme's, or none, where the line under the title stays.
+-- The title picture is a setting: the theme's own, one of the bars, or none, where the line under the title stays.
 Q.SetTheme("adventurer")
 local function TitleFile()
 	local canvas, line = Canvas(), 0
@@ -960,12 +960,75 @@ local function TitleFile()
 	return "none, " .. line .. " line"
 end
 local files = { TitleFile() }
-for _, choice in ipairs({ "thunder", "none", "adventurer" }) do
+for _, choice in ipairs({ "none", "adventurer" }) do
 	Q.Set("titlePicture", choice)
 	files[#files + 1] = tostring(TitleFile())
 end
-check("M29 the title has any theme's picture, or none and its line", files[1] == 1498773 and files[2] ~= "1498773" and tonumber(files[2])
-	and files[3] == "none, 1 line" and files[4] == "1498773", table.concat(files, "; "))
+check("M29 the title has the theme's picture, or none and its line", files[1] == 1498773 and files[2] == "none, 1 line" and files[3] == "1498773",
+	table.concat(files, "; "))
+do
+	local offers = {}
+	for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
+		Q.WithLook(Q.Resolve(theme), function()
+			for _, option in ipairs(Q.Options.Options(Q.Options.SETTINGS.titlePicture)) do
+				offers[#offers + 1] = option[1]
+			end
+		end)
+	end
+	check("M29b each theme offers none, its own picture and the bars all of them have", table.concat(offers, " ") == "none adventurer glass silk two none thunder glass silk two "
+		.. "none darnassus glass silk two", table.concat(offers, " "))
+	local sound = Q.SoundModules({ adventurer = { changes = { titlePicture = "thunder", fontSize = 15 } }, thunder = { changes = { titlePicture = "none" } },
+		darnassus = { changes = { titlePicture = "glass" } } })
+	check("M29c one that had another theme's has its own again, and None and Frosted glass stay", sound.adventurer.changes.titlePicture == nil
+		and sound.adventurer.changes.fontSize == 15 and sound.thunder.changes.titlePicture == "none" and sound.darnassus.changes.titlePicture == "glass")
+
+	-- Each of those bars covers the whole bar once with its own file, whatever its width and corners; glass alone has light on its edge, where it has an edge.
+	local wrong, files = {}, {}
+	for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
+		for _, bar in ipairs(F.TITLE_BARS) do
+			Q.WithLook(Q.Resolve(theme, { titlePicture = bar.key }), function()
+				for _, width in ipairs({ 220, 700 }) do
+					for _, radius in ipairs({ 0, 10 }) do
+						for _, way in ipairs({ "open", "folded", "loose" }) do
+							local title = F.NewThemeTitle(Canvas())
+							title:Layout(F.ThemeArt(), 0, 0, width, 28, radius, way == "folded", 1, way == "loose")
+							local area, seen, lit = 0, 0, 0
+							for _, piece in ipairs(title.pieces) do
+								if piece:IsShown() then
+									files[piece.file] = true
+									area = area + piece.width * piece.height
+									seen = seen + (piece.part[2] - piece.part[1]) * (piece.part[4] - piece.part[3])
+								end
+							end
+							for _, piece in ipairs(title.rim or {}) do
+								lit = lit + (piece:IsShown() and 1 or 0)
+							end
+							local edge = bar.key == "glass" and way ~= "loose" and 5 + (radius > 0 and (way == "folded" and 4 or 2) or 0) or 0
+							if math.abs(area - width * 28) > 0.1 or math.abs(seen - 1) > 0.001 or lit ~= edge then
+								wrong[#wrong + 1] = ("%s %s %d %d %s: %.0f %.3f %d"):format(theme, bar.key, width, radius, way, area, seen, lit)
+							end
+							title:Hide()
+							for _, piece in ipairs(title.rim or {}) do
+								wrong[#wrong + 1] = piece:IsShown() and theme .. " still lit" or nil
+							end
+						end
+					end
+				end
+			end)
+		end
+	end
+	local missing, count = {}, 0
+	for name in pairs(files) do
+		count = count + 1
+		local file = io.open(ROOT .. "/Media/" .. name:match("Media\\(%a+)$") .. ".tga", "rb")
+		missing[#missing + 1] = not file and name or nil
+		if file then
+			file:close()
+		end
+	end
+	check("M29d the other bars fill the title bar in every theme, and glass has light on its edge", #wrong == 0, table.concat(wrong, "; "))
+	check("M29e each has a picture for each theme", count == 9 and #missing == 0, count .. " " .. table.concat(missing, ", "))
+end
 T.PixelsPerUnit = pixelsPerUnit
 Q.Set("headMap", 1)
 Q.Set("colorHead", "8ec9f0")
@@ -1386,6 +1449,78 @@ for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
 		file:close()
 	end
 end
+-- The title bar's icons: a picture for every set in every module's colours.
+local icon, icons, wrong = { SetTexture = function(self, file)
+	self.file = file
+end, SetTexCoord = function(self, left, right, top, bottom)
+	self.at = { left, right, top, bottom }
+end }, {}, {}
+for _, info in ipairs(Q.THEMES) do
+	for _, set in ipairs(F.TITLE_ICONS) do
+		Q.WithLook(Q.Resolve(info.key, { titleIcons = set.key }), function()
+			local places = {}
+			for _, sign in ipairs({ "pin", "expand", "collapse", "search", "focus", "cog", "lock", "unlock", "minus", "plus" }) do
+				for _, lit in ipairs({ false, true }) do
+					F.DrawTitleIcon(icon, sign, lit)
+					local at = icon.at
+					local place = table.concat(at, " ")
+					wrong[#wrong + 1] = (at[1] < 0 or at[2] > 1 or at[3] < 0 or at[4] > 1 or places[place]) and info.key .. " " .. sign or nil
+					places[place] = true
+				end
+			end
+		end)
+		local name = icon.file:match("Media\\(%a+)$")
+		named[name], icons[name] = true, (icons[name] or "") .. info.key .. " "
+	end
+end
+check("M16a each icon of the title bar has a place of its own in its picture, at rest and lit", #wrong == 0, table.concat(wrong, ", "))
+check("M16b Framed has Original's icons, and each theme its own", icons.TitleSoftOriginal == "original framed " and icons.TitleSoftAdventurer == "adventurer "
+	and icons.TitlePolishedThunder == "thunder " and icons.TitleRunDarnassus == "darnassus ")
+Q.Set("titleIcons", "soft")
+local plain, other = F.TitleIcons().key, nil
+Q.WithLook(Q.Resolve("darnassus"), function()
+	other = F.TitleIcons().key
+end)
+Q.Set("titleIcons", "of another version")
+check("M16c a new player has Polished, each module keeps its own choice, and one that isn't there is Polished", Q.defaults.titleIcons == "polished"
+	and plain == "soft" and other == "polished" and F.TitleIcons().key == "polished")
+Q.Set("titleIcons", nil)
+
+-- What a button of the title bar does with the mouse on it: lit, a little lower while pressed, and lit without it while what it turns on is on.
+do
+	local button, says = CreateFrame("Button"), {}
+	button.CreateTexture = function()
+		return { SetSize = function() end, SetTexture = function() end, SetTexCoord = function(self, _, _, top)
+			self.lit = top > 0.5
+		end, SetPoint = function(self, _, _, y)
+			self.y = y or 0
+		end }
+	end
+	F._internal.DressButton(button, "pin")
+	local function Say(name, which)
+		if name then
+			button:GetScript(name)(button, which)
+		end
+		says[#says + 1] = (button.icon.lit and "lit" or "rest") .. (button.icon.y < 0 and " down" or "")
+	end
+	Say()
+	Say("OnEnter")
+	Say("OnMouseDown", "RightButton")
+	Say("OnMouseDown", "LeftButton")
+	Say("OnMouseUp", "LeftButton")
+	Say("OnMouseDown", "LeftButton")
+	Say("OnLeave")
+	Say("OnEnter")
+	Say("OnHide")
+	F._internal.SetSign(button, "pin", true)
+	Say()
+	Say("OnEnter")
+	Say("OnLeave")
+	F._internal.SetSign(button, "pin", false)
+	Say()
+	check("M16d a button of the title bar is lit under the mouse and while it is on, and goes down with a left press only", table.concat(says, ", ")
+		== "rest, lit, lit, lit down, lit, lit down, rest, lit, rest, lit, lit, lit, rest", table.concat(says, ", "))
+end
 local count = 0
 for name in pairs(named) do
 	count = count + 1
@@ -1396,7 +1531,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 106 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 113 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

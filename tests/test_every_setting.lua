@@ -342,7 +342,7 @@ check("E2 every setting was tried", #left == 0, table.concat(left, " "))
 -- theme only (test_theme.lua, test_effects.lua, test_styles.lua).
 do
 	local CHOICES = {
-		borderFinish = "none polished silver aged dark", titlePicture = "none adventurer thunder darnassus", textEdge = "game shadow outline",
+		borderFinish = "none polished silver aged dark", titleIcons = "polished soft run", textEdge = "game shadow outline",
 		levels = "none level type", questHover = "words edge band card", poiStyle = "game button glyph",
 		badgeStyle = "pill chip solid rim split plain", partyStyle = "icon text", preset = "comfortable compact custom", questSort = "none easy hard",
 		completeOrder = "top none bottom", untrackedMarker = "outline dot eye dim none", animSpeed = "off snappy smooth",

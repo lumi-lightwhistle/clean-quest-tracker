@@ -64,6 +64,7 @@ Q.defaults = {
 	scale = 1,
 	width = 320,
 	maxHeight = 520,
+	titleIcons = "polished", -- the title bar's icons: "polished", "soft" or "run" (F.TITLE_ICONS)
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
 	-- background: a panel behind the list (UI/FrameBorder.lua), and what it shows (Core/Backgrounds.lua)
 	backdrop = false,
@@ -73,7 +74,7 @@ Q.defaults = {
 	backgroundStrength = 1, -- how strongly a picture shows
 	backgroundSpeed = 1, -- how fast it moves: 0 stands still, 2 is twice as fast
 	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
-	titlePicture = "none", -- behind the Quests title: a theme's key, for that one's, or "none"
+	titlePicture = "none", -- behind the Quests title: "none", or in a theme its key, for its own picture, or one of F.TITLE_BARS
 	headMap = 0, -- how strongly the zone's map shows on its heading, 0 to 1
 	showHeadMap = true, -- and whether it does (Q.MapStrength)
 	questMap = 0, -- the same behind its quests

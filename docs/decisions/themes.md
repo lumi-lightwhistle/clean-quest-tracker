@@ -27,7 +27,12 @@ of it is in.
   the user a slider." On headings starts at 60%, which is the look that was picked, and goes on from there to the map in all its colours,
   on closed zones too. Behind quests starts at 30%. The shade under a heading's count stays at any strength. A closed zone's map is
   fainter, and comes up while the mouse is on its heading.
-- **The title's picture and colour are the player's too:** any theme's picture, or none, in any theme.
+- **The title's picture and colour are the player's too:** the theme's own picture, or none. Since 26 Dec 2026 a theme no longer offers the others' pictures: "Those should still be only for
+  each module."
+- **Three more backgrounds for the title bar, in every theme's own colours** (26 Dec 2026), for players who want "more of a vibe" than "a real image". A theme still starts with its picture.
+  **Frosted glass:** that picture melted into soft colours, with a thin light round its edge. **Silk:** slow folds of the theme's two colours. **Two colours:** one from each side,
+  dark between. Original and Framed don't have them; their titles have rounds of their own. Not picked: clear glass, glass capsules, soft light from above, sheen, a plain tint.
+  The game can't blur what is behind the tracker, so the frost is made beforehand from the theme's picture.
 - **A closed zone's heading is as tall as an open one's.** It was a little lower at first: "I don't think that's intended."
 - **The theme's line lies where a zone's quests end** (25 Dec 2026), from edge to edge on top of the heading that follows, with two units
   more room over it. Every heading, open or closed, has only a faint line at its foot. Both lie over a dark

@@ -1,4 +1,18 @@
-# Decisions: quest icons
+# Decisions: icons
+
+## The title bar's buttons (26 Dec 2026)
+Asked for: better title bars and icons, then: "Add in our choices there as choices so the user can actually select their iconography then for each of the themes."
+Three sets to choose from on the Title bar page, and every module keeps its own choice. Each set has the module's own colours; Framed's are Original's.
+- **Every icon is as large as the flat gold one it took the place of,** in all three sets: its bright part is, and the thin dark edge lies outside that (26 Dec 2026, "they should all
+  remain at their original size, technically, despite the new look"). First they were up to a fifth larger.
+- **Polished,** what everybody starts with, in place of the flat gold ones and the game's own minimise button: the same signs with light from above, a dark edge and a shadow.
+- **Soft:** rounder, with a small mark of the module's own in the middle of some (a compass star, a green light, a crescent). "Whenever I mean soft, I mean like each theme has its own soft variant."
+- **Running colours:** one colour runs into another from the top left to the bottom right.
+- **A button lights up** under the mouse, and stays lit while what it turns on is on (the pin, focus mode, unlocked). There is no square behind it any more.
+- **Each choice shows only its icons,** on the plain dark ground the quest icons have, all three in one row. Whole title bars were "too much visually".
+- **Not picked, and not to come back:** quiet colours, small emblems, painted and carved ones, ones made of the theme's things ("terrible ... way too garish"), and a second round
+  by designers who had seen none of it ("even worse icons than before"). No new shapes: the signs are the ones the bar had.
+
 
 ## Clean's focused icon (24 Dec 2026)
 Asked for: something other than the brown dots on cream. Picked: **soft gold with near-black dots** (centre `f2d67c` to

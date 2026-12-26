@@ -143,11 +143,11 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   few is worth nothing if it takes a table and four comparisons to do it. What costs is work done again for every piece on every frame.
 - TGAs: 32-bit, stored bottom-up (descriptor 8). Pictures are white with alpha so the game can tint them. In colours of their own:
   the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`) and the Look page's (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
+  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`), the title bar's icons and backgrounds (`Media/Title*`, by `tools/title_icons.py` and `tools/title_bars.py`) and the Look page's (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
 - **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
   it. A picture on a sibling of the same level hid all of the Look page's tracker: give the clipping frame the higher level.
 - **The pictures in the themes' title bars are the game's own files, used by number** (`UI/FrameTheme.lua`): cropped with
-  `SetTexCoord`, tinted with `SetDesaturation` and `SetVertexColor`, which can only darken (it stops at 1). Our repo holds no copy.
+  `SetTexCoord`, tinted with `SetDesaturation` and `SetVertexColor`, which can only darken (it stops at 1). Our repo holds no copy, only a blur of each, 64 x 8 pixels, for the frosted glass (`tools/title_bars.py`).
 - **A zone's map comes in 12 files of 256 pixels** (`C_Map.GetMapArtLayerTextures`; the map is 1002 x 668 of that), blank parchment under
   names and all. What was explored is more files over it (`C_MapExplorationInfo.GetExploredMapTextures`), whose last column and row are cut
   to the next power of two, and which lap over each other. So a half see-through map shows the parchment through the explored part, which

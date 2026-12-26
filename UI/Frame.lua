@@ -16,14 +16,13 @@ local SCROLL_THUMB = { r = 0.85, g = 0.67, b = 0.3 }
 local SCROLL_RAIL = { r = 0.65, g = 0.5, b = 0.2 }
 local MIN_WIDTH, MAX_WIDTH = 220, 700
 local MIN_HEIGHT, MAX_HEIGHT = 120, 1200
--- The frame's own colours: the Quests title, its icons and controls, and an icon that is on. A theme has its own of each
--- (Core/Themes.lua, by the names in brackets).
+-- The frame's own colours: the Quests title, and the unlock controls. A theme has its own (Core/Themes.lua, by the name in brackets).
 local GOLD = { r = 1, g = 0.82, b = 0 } -- (title)
 local TITLE_FONT = "ObjectiveTrackerHeaderFont"
 local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- (icon)
-local BRIGHT = { r = 1, g = 0.93, b = 0.55 } -- (iconLit)
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
-local ICON_SIZE = 18 -- header icons share one size and centre line
+local ICON_SIZE = 18 -- header buttons share one size and centre line
+local ART_SIZE = 22.5 -- how wide the picture on one is drawn, its shadow included
 local ICON_GAP = 5 -- space between neighbouring header icons
 local GUARD_MARGIN = 6 -- how far the click guards reach past the outer icons
 
@@ -698,6 +697,75 @@ local function PlaceGuards()
 	right:SetPoint("RIGHT", header.minimize, "LEFT")
 end
 
+-- The icons on them: a set of the player's choice (titleIcons), which every module has in its own colours. Each is a picture made by
+-- tools/title_icons.py, with the signs of SIGNS side by side, at rest and under them lit: under the mouse, or on. As both are in one
+-- file, the mouse never waits for a picture.
+F.TITLE_ICONS = {
+	{ key = "polished", name = "Polished", file = "TitlePolished" },
+	{ key = "soft", name = "Soft", file = "TitleSoft" },
+	{ key = "run", name = "Running colours", file = "TitleRun" },
+}
+F.TITLE_ART_SIZE = ART_SIZE
+local TITLE_COLORS = { adventurer = "Adventurer", thunder = "Thunder", darnassus = "Darnassus" } -- the plain tracker's, framed or not: Original
+local SIGNS = { pin = 0, expand = 1, collapse = 2, search = 3, focus = 4, cog = 5, lock = 6, unlock = 7, minus = 8, plus = 9 }
+local SHEET = { width = 1024, height = 256, cell = 80, left = 12, top = 12, across = 100, down = 128 }
+
+-- The set in use. One this version doesn't know gives way to the first.
+function F.TitleIcons()
+	local key = Q.Get("titleIcons")
+	for _, set in ipairs(F.TITLE_ICONS) do
+		if set.key == key then
+			return set
+		end
+	end
+	return F.TITLE_ICONS[1]
+end
+
+-- Puts `sign` on `texture`, in the look in use. Also for the tracker in the settings window.
+function F.DrawTitleIcon(texture, sign, lit)
+	local left, top = SHEET.left + SIGNS[sign] * SHEET.across, SHEET.top + (lit and SHEET.down or 0)
+	texture:SetTexture(MEDIA .. F.TitleIcons().file .. (TITLE_COLORS[Q.ThemeKey()] or "Original"))
+	texture:SetTexCoord(left / SHEET.width, (left + SHEET.cell) / SHEET.width, top / SHEET.height, (top + SHEET.cell) / SHEET.height)
+end
+
+-- A button's `sign`, lit while the mouse is on it or what it turns on is `on`.
+local DrawSign = Q.InDrawnLook(function(button)
+	F.DrawTitleIcon(button.icon, button.sign, button.over or button.on)
+end)
+
+local function SetSign(button, sign, on)
+	button.sign, button.on = sign, on or false
+	DrawSign(button)
+end
+
+-- Gives a button its picture, which answers the mouse: lit under it, and a little lower while it is pressed.
+local function DressButton(button, sign)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(ART_SIZE, ART_SIZE)
+	icon:SetPoint("CENTER")
+	button.icon = icon
+	SetSign(button, sign)
+	local function Answer(over)
+		return function()
+			if button.over ~= over then
+				button.over = over
+				DrawSign(button)
+			end
+			icon:SetPoint("CENTER", 0, 0)
+		end
+	end
+	button:HookScript("OnEnter", Answer(true))
+	button:HookScript("OnLeave", Answer(false))
+	button:HookScript("OnHide", Answer(false))
+	button:HookScript("OnMouseDown", function(_, which)
+		icon:SetPoint("CENTER", 0, which == "LeftButton" and -1 or 0) -- the others do nothing
+	end)
+	button:HookScript("OnMouseUp", function()
+		icon:SetPoint("CENTER", 0, 0)
+	end)
+end
+F._internal = { DressButton = DressButton, SetSign = SetSign } -- for the offline tests
+
 -- Header icons appear on hover. One that shows an active state (unlocked, zone focus, focus mode) stays visible while active.
 local function ShowControls(show)
 	for _, button in ipairs(controls) do
@@ -721,23 +789,13 @@ local function HeaderLeave()
 	end
 end
 
-local function HeaderButton(texture, fallback, size, tooltip, onClick)
+local function HeaderButton(sign, tooltip, onClick)
 	local button = CreateFrame("Button", nil, header)
-	button:SetSize(size, size)
+	button:SetSize(ICON_SIZE, ICON_SIZE)
 	-- Clickable across the bar's full height and halfway into the gap on each side, so neighbouring icons meet and a
 	-- click just off one still uses it. Above the click guards, which catch what's left.
-	button:SetHitRectInsets(-ICON_GAP / 2, -ICON_GAP / 2, -(HEADER_HEIGHT - size) / 2, -(HEADER_HEIGHT - size) / 2)
+	button:SetHitRectInsets(-ICON_GAP / 2, -ICON_GAP / 2, -(HEADER_HEIGHT - ICON_SIZE) / 2, -(HEADER_HEIGHT - ICON_SIZE) / 2)
 	button:SetFrameLevel(header:GetFrameLevel() + 2)
-	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetAllPoints()
-	if HasAtlas(texture) then
-		icon:SetAtlas(texture)
-	else
-		icon:SetTexture(fallback)
-	end
-	icon:SetVertexColor(EDGE.r, EDGE.g, EDGE.b)
-	button.icon = icon
-	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	button:SetScript("OnEnter", function(self)
 		ShowControls(true)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -749,14 +807,13 @@ local function HeaderButton(texture, fallback, size, tooltip, onClick)
 		HeaderLeave()
 	end)
 	button:SetScript("OnClick", onClick)
+	DressButton(button, sign)
 	controls[#controls + 1] = button
 	return button
 end
 
--- For header icons built in other files (the search icon, FrameSearch.lua): same size, tint and hover behaviour.
-function F.HeaderButton(texture, tooltip, onClick)
-	return HeaderButton("", texture, ICON_SIZE, tooltip, onClick)
-end
+-- Also for the search icon (FrameSearch.lua).
+F.HeaderButton = HeaderButton
 
 function F.ShowControls(show)
 	ShowControls(show)
@@ -812,17 +869,7 @@ local function CreateHeader()
 	local minimize = CreateFrame("Button", nil, header)
 	minimize:SetSize(16, 16)
 	minimize:SetPoint("RIGHT", -2, 0)
-	minimize.normal = minimize:CreateTexture(nil, "ARTWORK")
-	minimize.normal:SetAllPoints()
-	minimize.pushed = minimize:CreateTexture(nil, "ARTWORK")
-	minimize.pushed:SetAllPoints()
-	minimize:SetNormalTexture(minimize.normal)
-	minimize:SetPushedTexture(minimize.pushed)
-	if HasAtlas("ui-questtrackerbutton-yellow-highlight") then
-		minimize:SetHighlightAtlas("ui-questtrackerbutton-yellow-highlight", "ADD")
-	else
-		minimize:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	end
+	DressButton(minimize, "minus")
 	minimize:SetScript("OnClick", function()
 		F.SetMinimized(not Q.db.minimized)
 	end)
@@ -832,7 +879,7 @@ local function CreateHeader()
 		return Q.db.locked and Q.Text("UNLOCK_FRAME", "Unlock to move and resize")
 			or Q.Text("LOCK_FRAME", "Lock position and size")
 	end
-	local lock = HeaderButton("", MEDIA .. "Locked", ICON_SIZE, LockTip, function()
+	local lock = HeaderButton("lock", LockTip, function()
 		Q.SetLocked(not Q.db.locked)
 		GameTooltip:SetText(LockTip())
 	end)
@@ -846,7 +893,7 @@ local function CreateHeader()
 	local function Grouped()
 		return Q.db and Q.db.grouping
 	end
-	local focus = HeaderButton("", MEDIA .. "FocusZone", ICON_SIZE, function()
+	local focus = HeaderButton("pin", function()
 		if Q.db.focusZone then
 			return "Show all zones again"
 		end
@@ -870,7 +917,7 @@ local function CreateHeader()
 	local function ExpandTip()
 		return Q.Tracker.AllExpanded() and "Collapse all zones" or "Expand all zones"
 	end
-	local expand = HeaderButton("", MEDIA .. "ExpandAll", ICON_SIZE, ExpandTip, function()
+	local expand = HeaderButton("expand", ExpandTip, function()
 		Q.Tracker.ToggleAll()
 		F.UpdateHeader()
 	end)
@@ -881,8 +928,7 @@ local function CreateHeader()
 	-- The magnifying glass and its box, right of the arrows (FrameSearch.lua).
 	F.CreateSearch(header)
 
-	-- Drawn in the same flat style as the padlock and pin, so it takes the same gold tint and size.
-	local cog = HeaderButton("", MEDIA .. "Settings", ICON_SIZE, function()
+	local cog = HeaderButton("cog", function()
 		local settings = Q.Text("SETTINGS")
 		return settings and ("Clean Quest Tracker · " .. settings) or "Clean Quest Tracker settings"
 	end, function()
@@ -899,7 +945,7 @@ local function CreateHeader()
 		end
 		return "Focus mode: fold every quest but the one you focus"
 	end
-	local target = HeaderButton("", MEDIA .. "FocusTarget", ICON_SIZE, FocusTip, function()
+	local target = HeaderButton("focus", FocusTip, function()
 		Q.Tracker.ToggleFocusMode()
 		F.UpdateHeader()
 		GameTooltip:SetText(FocusTip())
@@ -989,7 +1035,7 @@ function F.UpdateZoneTools()
 		return
 	end
 	local expand = header.expand
-	expand.icon:SetTexture(MEDIA .. (Q.Tracker.AllExpanded() and "CollapseAll" or "ExpandAll"))
+	SetSign(expand, Q.Tracker.AllExpanded() and "collapse" or "expand")
 	if GameTooltip:IsOwned(expand) then
 		GameTooltip:SetText(Q.Tracker.AllExpanded() and "Collapse all zones" or "Expand all zones")
 	end
@@ -1007,24 +1053,12 @@ function F.PaintTitle()
 end
 
 -- Paints the frame's own pieces for the theme that is on, or back as they were made: the Quests bar, the scrollbar and
--- the unlock controls. The icons that show a state (pin, focus mode, padlock) get theirs from F.UpdateHeader after this.
+-- the unlock controls. The buttons get their icons from F.UpdateHeader after this.
 local function PaintLook()
 	local look = Q.Look()
-	local gold, edge = Tone("fold", GOLD), Tone("icon", EDGE)
-	for _, button in ipairs(controls) do
-		button.icon:SetVertexColor(edge.r, edge.g, edge.b)
-	end
+	local edge = Tone("icon", EDGE)
 	F.PaintTitle()
 	header.art:SetShown(not F.ThemeArt()) -- else there is a line from edge to edge, and in a theme a picture (FrameTheme.lua)
-	-- The game's minimise button is yellow art; a theme greys and tints it.
-	for _, texture in ipairs({ header.minimize.normal, header.minimize.pushed, header.minimize:GetHighlightTexture() }) do
-		texture:SetDesaturated(look ~= nil)
-		if look then
-			texture:SetVertexColor(gold.r, gold.g, gold.b)
-		else
-			texture:SetVertexColor(1, 1, 1)
-		end
-	end
 	local bar, rail = Tone("rule", SCROLL_THUMB), Tone("rule", SCROLL_RAIL)
 	slider:GetThumbTexture():SetVertexColor(bar.r, bar.g, bar.b, look and 0.75 or 0.9)
 	slider.rail:SetColorTexture(rail.r, rail.g, rail.b, look and 0.18 or 0.25)
@@ -1044,27 +1078,14 @@ F.UpdateHeader = Q.InDrawnLook(function()
 	title:ClearAllPoints()
 	title:SetPoint("LEFT", 50, 0)
 	title:SetPoint("RIGHT", -50 - F.ExtraRight(), 0)
-	local edge, bright = Tone("icon", EDGE), Tone("iconLit", BRIGHT)
-	local focusColor = db.focusZone and bright or edge
-	header.focus.icon:SetVertexColor(focusColor.r, focusColor.g, focusColor.b)
-	local modeColor = Q.Tracker.FocusModeOn() and bright or edge
-	header.target.icon:SetVertexColor(modeColor.r, modeColor.g, modeColor.b)
+	SetSign(header.focus, "pin", db.focusZone)
+	SetSign(header.target, "focus", Q.Tracker.FocusModeOn())
+	SetSign(header.lock, db.locked and "lock" or "unlock", not db.locked) -- unlocked it is lit, and kept on screen
+	SetSign(header.minimize, db.minimized and "plus" or "minus")
+	SetSign(header.cog, "cog")
+	SetSign(header.find, "search")
 	F.UpdateZoneTools()
 	F.PlaceSearch()
-	local minimize = header.minimize
-	local atlas = db.minimized and "ui-questtrackerbutton-secondary-expand" or "ui-questtrackerbutton-secondary-collapse"
-	if HasAtlas(atlas) then
-		minimize.normal:SetAtlas(atlas)
-		minimize.pushed:SetAtlas(HasAtlas(atlas .. "-pressed") and atlas .. "-pressed" or atlas)
-	else
-		minimize.normal:SetTexture(db.minimized and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-		minimize.pushed:SetTexture(db.minimized and "Interface\\Buttons\\UI-PlusButton-Down" or "Interface\\Buttons\\UI-MinusButton-Down")
-	end
-	-- Locked: closed padlock in the header gold. Unlocked: open padlock, brighter, and kept on screen.
-	local lockIcon = header.lock.icon
-	lockIcon:SetTexture(MEDIA .. (db.locked and "Locked" or "Unlocked"))
-	local color = db.locked and edge or bright
-	lockIcon:SetVertexColor(color.r, color.g, color.b)
 	ShowControls(header:IsMouseOver())
 end)
 

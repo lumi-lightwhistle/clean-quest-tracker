@@ -109,7 +109,7 @@ function PICTURES.border(tile, choice, width, height)
 	end
 end
 
--- The title bar alone, as a minimised tracker has it.
+-- The title bar alone, as a minimised tracker has it, with no buttons on it.
 local FOLDED = { { "head", folded = true } }
 function PICTURES.title(tile, choice, width, height)
 	Small(tile, choice, 1, 3, function()
@@ -117,11 +117,39 @@ function PICTURES.title(tile, choice, width, height)
 	end, FOLDED, 0, 0, width, height)
 end
 
+-- Icons stand on a plain dark ground, with nothing else to look at.
+local GROUND = { 0.03, 0.045, 0.085 }
+
+-- The title bar's icons, a little larger than there, in the module's colours.
+local SIGNS = { "pin", "expand", "search", "focus", "cog", "lock" }
+function PICTURES.titleIcons(tile, choice)
+	Solid(tile.face, "BACKGROUND", GROUND):SetAllPoints()
+	local icons, drawn = {}, nil
+	for spot, sign in ipairs(SIGNS) do
+		local icon = tile.face:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(28, 28)
+		icon:SetPoint("CENTER", (spot - (#SIGNS + 1) / 2) * 30, 0)
+		icons[sign] = icon
+	end
+	function tile.paint()
+		local theme = Q.ThemeKey()
+		if theme == drawn then
+			return
+		end
+		drawn = theme
+		Q.WithLook(Q.Resolve(theme, { titleIcons = choice }), function()
+			for sign, icon in pairs(icons) do
+				F.DrawTitleIcon(icon, sign)
+			end
+		end)
+	end
+end
+
 -- A quest icon: still to do, ready to hand in, and the quest you clicked.
 local STATES = { {}, { complete = true }, { focused = true } }
 function PICTURES.icon(tile, choice, width)
 	local step = math.min(46, width * 0.31)
-	Solid(tile.face, "BACKGROUND", { 0.03, 0.045, 0.085 }):SetAllPoints()
+	Solid(tile.face, "BACKGROUND", GROUND):SetAllPoints()
 	for spot, state in ipairs(STATES) do
 		local slot = CreateFrame("Frame", nil, tile.face)
 		slot:SetSize(26, 26)

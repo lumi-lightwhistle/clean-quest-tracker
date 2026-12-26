@@ -188,12 +188,16 @@ Walk the lines that match the change. Note in the PR which ones you did.
       Hover a quest with a finished goal and leave: its words fade back. Reset all settings (General page) in a theme,
       with a width you chose, goes back to the plain tracker without an error. After a theme and back, Edit Mode's text size
       for the game's tracker still resizes the Quests title.
+- [ ] **Title bar icons** (Title bar page). In every module choose Polished, Soft and Running colours: the preview changes at once, the tracker when you
+      save, and each module keeps its own. On the tracker each button lights up under the mouse, goes down a little as you press it, and stays lit while what
+      it turns on is on: the pin, focus mode, and the padlock while unlocked. The arrows turn round as all zones open, and the minus is a plus while minimised.
+      With a controller, the button it is on can be told from the others.
 - [ ] **Zone maps** (a theme on). Each heading has its own zone's map, with a place's name between the zone's name and its count, and
       it goes on behind an open zone's quests with no step between the two. Dungeons and raids have a painting. The words and counts
       read on all of them, at 60% and at 100%. A place you haven't explored is blank there, as on the game's map; explore some of it and it
       fills in within a second. Fold and unfold zones, scroll, search, minimise, change the width and the text size: the maps go with their headings, and nothing
       jumps or stutters. With no picture, no border and neither. Drag Zone heading map and Quest map (Background page): both trackers follow the
-      hand; at 0% there is no map. Choose each picture on the Title bar page, and None. Each theme keeps its own, also after /reload. Closed
+      hand; at 0% there is no map. Choose each background on the Title bar page, None too; no other theme's picture is there. With each: narrow and wide, square and very round corners, no border, neither border nor background, minimised, and with the search open. Each theme keeps its own, also after /reload. Closed
       headings are as tall as open ones. The theme's line lies where each open zone's quests end, also with no border or background; every
       heading has a faint line at its foot with a dark one under it, each as strong as the next at any UI scale. The line over the next heading
       goes with the quests as a zone folds, and slides down from the heading as one opens. Folding a zone, the map behind its quests fades out with them. With Group quests by zone off
