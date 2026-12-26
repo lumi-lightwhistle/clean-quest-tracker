@@ -70,7 +70,7 @@ function T.HoverReach()
 	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
 	local quests = spacing and spacing.quest or Q.Get("questGap")
 	local zones = spacing and spacing.zone or Q.db.grouping and Q.Get("zoneGap") or math.huge -- the plain list has no zones when not by zone
-	local line = Q.Get("fontSize") + 1
+	local line = Q.Get("fontSize")
 	local room = math.min(quests / 2, quests - T.PoiPast(line / 2, line), zones - ZONE_CLEAR)
 	return math.max(LEAST, math.min(MOST, room))
 end

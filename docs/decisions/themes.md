@@ -1,5 +1,16 @@
 # Decisions: themes, backgrounds and hover
 
+## Sizes: icons and titles as in Original (26 Dec 2026)
+Asked for: "for all of our themes, can you bring the size of the icons ... so as they match the size of Blizzard's default? ... in our themes, it looks like
+the text size is actually bigger than what it is in original and framed."
+
+- **A setting means the same in every module.** Text size 13 writes a quest's name at 13. A theme's were written at 14 since 24 Dec, to stand
+  out, and no setting said so. Icon size 24 gives a round part of about 14.5 units in every style; a theme's were 19 to 21 (`icons.md`).
+- **Picked: 3 + 4** (Blizzard's size with a larger "?", and titles as in Original). Not picked: icons halfway, and all of the icon shrunk alike, where the "?" is as small as it was when it
+  was called "really small and hard to see".
+- The deeper Text shadow the themes start with stays: it is a setting.
+- Lists get shorter by it: about 4 in 100 for a usual one, 12 for ten quests of one line. The 6 units more between two quests stay.
+
 ## Adventurer and Thunder Bluff (24 Dec 2026)
 Asked for: themes with an idea of their own instead of recolours of one design, made from the game's art, where "content is king".
 Locked from pictures after thirteen rounds, and the maps' strengths and their settings after a fourteenth. Built in steps, and all
@@ -8,7 +19,7 @@ of it is in.
 - **Your plain tracker is no theme.** It stays exactly as it is (but in a border or on a background: the section after Darnassus), and themes are off until a player turns one on. What was called
   Original was called "Your plain tracker" then (Original again since 25 Dec, below); its saved name is still `original`.
 - **The same layout, darkness and bands in all of them.** Only the title's picture, the border, the colours and the icons differ. Quest titles
-  are a size larger than the plain tracker's and coloured by difficulty.
+  are coloured by difficulty. (They were also a size larger than the setting said until 26 Dec 2026: Sizes, above.)
 - **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Compass icons (`icons.md`).
 - **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Floating stones icons.
 - **The title pictures are the game's own files,** cropped and tinted while playing: the Eastern Kingdoms loading screen, and the scene

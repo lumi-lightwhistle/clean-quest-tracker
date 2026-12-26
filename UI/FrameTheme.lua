@@ -873,7 +873,7 @@ function F.ThemeSpacing(size)
 	local db = Q.db
 	local gap = math.max(4, Q.Get("zoneGap"))
 	-- The light on the quest you focus stays off its neighbours, also where it makes room for a big icon.
-	local past = Q.Tracker.PoiPast((Q.Get("fontSize") + 1) / 2, Q.Get("fontSize") + 1, size)
+	local past = Q.Tracker.PoiPast(Q.Get("fontSize") / 2, Q.Get("fontSize"), size)
 	local zone = math.max(gap, past)
 	return { band = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1) + gap + 5, zone = zone, after = zone + LINE_ROOM,
 		quest = math.max(Q.Get("questGap") + QUEST_ROOM, past + OUTLINE), apart = Q.Tracker.PoiApart(size) }
@@ -881,7 +881,7 @@ end
 
 -- The least gap between quests that the setting can still make smaller: the light round a big icon takes more.
 function F.LeastQuestGap()
-	local size = Q.Get("fontSize") + 1
+	local size = Q.Get("fontSize")
 	return math.max(3, math.floor(Q.Tracker.PoiPast(size / 2, size) + OUTLINE - QUEST_ROOM))
 end
 

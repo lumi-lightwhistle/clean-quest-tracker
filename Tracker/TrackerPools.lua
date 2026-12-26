@@ -134,7 +134,7 @@ local function BlockAddPOIButton(self)
 	local scale = button:GetScale()
 	button:ClearAllPoints()
 	-- Offsets count in the button's own (scaled) units.
-	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -T.PoiGap() / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
+	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -T.POI_GAP / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
 	button:SetPingWorldMap(nil)
 end
 

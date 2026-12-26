@@ -497,6 +497,25 @@ check("K19c also when its row is kept as it was", kept)
 Q.SetTheme("original")
 T.Update()
 check("K19b without a theme the gap is the setting's", -module:GetExistingBlock(2).qcAnchorY == Q.Get("questGap"), module:GetExistingBlock(2).qcAnchorY)
+-- A quest's name is written at the size the setting says, in every module.
+local write, written, wrong = Q.Font, nil, {}
+Q.Font = function(text, size, ...)
+	local first = module:GetExistingBlock(1)
+	written = first and text == first.HeaderText and size or written
+	return write(text, size, ...)
+end
+for _, theme in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
+	Q.SetTheme(theme)
+	written = nil
+	T.Update()
+	if written ~= Q.Get("fontSize") then
+		wrong[#wrong + 1] = theme .. " " .. tostring(written)
+	end
+end
+Q.Font = write
+check("K19d a quest's name is as large as Text size says in every module", #wrong == 0, table.concat(wrong, ", "))
+Q.SetTheme("original")
+T.Update()
 -- In a theme a heading that follows quests stands a little further down than a quest under its heading, for the line between them.
 local log = WOW.log
 WOW.log = { { title = "Westfall", isHeader = true }, { questID = 1 }, { title = "Duskwood", isHeader = true }, { questID = 2 }, { questID = 3 } }

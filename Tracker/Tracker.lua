@@ -36,18 +36,9 @@ T.ZONE_TEMPLATE = ZONE_TEMPLATE
 local OTHER_ZONE = Q.OTHER_ZONE
 -- Quest icons. The icon is poiSize wide and its right edge sits POI_GAP left of the title. With an indent of 0 it
 -- starts POI_OVERHANG left of the list's edge, about where it was before the size became a setting. "Room" is how far
--- in the title starts at that point. TrackerPools.lua anchors the icon with T.PoiGap.
-local POI_GAP = 7
-local POI_OVERHANG = 3
-
--- A theme's own icon goes further than its width (T.PoiReach), so one bigger than usual has its title a little further off.
-local POI_USUAL, POI_GAP_GROWS = 24, 3 / 16
-function T.PoiGap()
-	if not T.PoiReach() then
-		return POI_GAP
-	end
-	return POI_GAP + math.floor(math.max(0, T.PoiSize() - POI_USUAL) * POI_GAP_GROWS + 0.5)
-end
+-- in the title starts at that point. TrackerPools.lua anchors the icon with T.POI_GAP.
+local POI_GAP, POI_OVERHANG = 7, 3
+T.POI_GAP = POI_GAP
 
 -- The tracker controls both the buttons and the room kept for them, even with world map objectives hidden.
 function T.PoiShown()
@@ -83,10 +74,7 @@ end
 
 -- `size` is only passed by the settings migration, which has a saved size that is not the current one yet.
 function T.PoiRoom(size)
-	if size then
-		return size + POI_GAP - POI_OVERHANG
-	end
-	return T.PoiSize() + T.PoiGap() - POI_OVERHANG
+	return (size or T.PoiSize()) + POI_GAP - POI_OVERHANG
 end
 
 -- Two neighbouring icons may overlap by this many pixels before a row is stretched: the ring's art has a margin of
@@ -1697,7 +1685,7 @@ function M:QCQuest(quest, grouped)
 	end
 
 	block.qcTitle, block.qcTitleHi = T.Title(questID, info, isComplete, markerStyle == "dim")
-	Q.Font(block.HeaderText, Q.Get("fontSize") + (Q.Look() and 1 or 0), Q.TextEdge()) -- a theme's titles stand out more
+	Q.Font(block.HeaderText, Q.Get("fontSize"), Q.TextEdge())
 	block:SetHeader(block.isHighlighted and block.qcTitleHi or block.qcTitle)
 	local measured = block.height > 0 and (not members or Q.Party.Measured())
 	-- Flare once when a quest seen in progress turns complete (not for quests already complete at login).

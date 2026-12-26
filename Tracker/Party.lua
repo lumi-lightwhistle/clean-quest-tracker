@@ -349,14 +349,9 @@ local LABEL, LABEL_WORD = 0.92, 0.85 -- the number; with the word, both a little
 local LEAST_LABEL, LEAST_ICON = 9, 8 -- as small as they can be read
 local HIGH = 0.035 -- the game sets letters this share of their size above the middle of their line
 
--- How big a quest's name is written (Tracker.lua, QCQuest): a theme's stands out more.
-local function TitleSize()
-	return Q.Get("fontSize") + (Q.Look() and 1 or 0)
-end
-
 local sizes = {}
 local function Sizes()
-	local title, written = TitleSize(), Word() ~= nil
+	local title, written = Q.Get("fontSize"), Word() ~= nil
 	if sizes.title ~= title or sizes.written ~= written then
 		sizes.title, sizes.written = title, written
 		for key, share in pairs(SHARES) do
@@ -371,7 +366,7 @@ end
 
 -- How far under the top of a quest its badge has its middle: on the capitals of the first line of its name.
 function P.Middle(name)
-	return Q.Tracker.FirstLineHeight(name) / 2 - HIGH * TitleSize()
+	return Q.Tracker.FirstLineHeight(name) / 2 - HIGH * Q.Get("fontSize")
 end
 
 function P.BadgeHeight()

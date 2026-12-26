@@ -81,7 +81,7 @@ function SHADERS.ind(block, index)
 	if T.PoiShown() then
 		-- With quest icons on, the indent is the space from the list's left edge to the icon, so the shading
 		-- sits to the left of the icon (always a sliver, so it can be seen at 0).
-		local icon = T.PoiGap() + T.PoiSize()
+		local icon = T.POI_GAP + T.PoiSize()
 		return Strip(index, block, -offset, math.max(-offset + 4, -icon))
 	end
 	-- Otherwise from where zone names start (or the left edge, without zones) to where the quest starts.

@@ -159,7 +159,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       its quest and inside the outline under the mouse (Hovering a quest: Card), also for a quest focused with the mouse on it and for the
       last on the list, and the glow round it isn't cut off at the left. With two finished quests of one line, one under the other, one of them
       focused and the mouse on the other: the icons don't touch, and the outline has all of its own icon in it, none of the other, and the
-      title in its middle, at Comfortable, Compact and icon size 40. Focusing a quest moves none. Their dots and "?" stay as big when you focus a quest,
+      title in its middle, at Comfortable, Compact and icon size 40. In each theme the icon is about as big as Blizzard's is in Original, and the titles are the same size there. Focusing a quest moves none. Their dots and "?" stay as big when you focus a quest,
       under the mouse they get a soft light from behind (every other icon the game's bright ring), and pressed what is round the dots
       sinks a little. Clean's focused centre is sage in Thunder Bluff, and soft gold elsewhere. Blizzard's is the game's own icon; Clean and Glyph only use our own ring, dots
       and "?" (shaped like the game's); an untracked quest's icon is the

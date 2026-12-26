@@ -34,8 +34,7 @@ in the tracker today". Five ideas for each were drawn on the real tracker, and p
   pales a little. Picked: "A for both". Not picked: a needle that turns to the quest, lamplight inside; a crescent lit on the moon, its water shining. Clean, Glyph only and
   Blizzard's keep the game's own bright ring there. On an untracked quest what lights up, and the soft light behind the icon, have the colours they have on any
   other: "should be the same color ... Stop making it all one color". Only the icon itself and its marks are blue.
-- **All of them:** an untracked one's middle is as dark as a tracked one's, focused too, so the blue marks show; the light under the mouse ends inside the outline;
-  and above the usual size the title stands a little further off (`T.PoiGap`), as three of the four touched it, or nearly, at the largest.
+- **All of them:** an untracked one's middle is as dark as a tracked one's, focused too, so the blue marks show; and the light under the mouse ends inside the outline.
 
 **The Horns gave way to Floating stones** (25 Dec 2026): "I'm unsure now about the horns. ... I think we need something like, you know, much like what we've done with
 Adventurer and with Darnassus, is something a bit more circular with a unique way to show it being hovered, and not hovered, focused." Five were drawn. Picked: "floating stones
@@ -44,8 +43,13 @@ it is at rest too.** Not picked: a windmill whose sails swing open ("whenever it
 ring that lifts its head, a hoop with a spear through it, and a carved totem's face whose eyes blaze. Tried and dropped: the eye of a storm (it looked like claws).
 
 What holds for all of them:
+- **They are as big as Blizzard's** (26 Dec 2026): "bring the size of the icons ... to all of them, so as they match the size of Blizzard's default". What is round the dots was 19 to 21
+  units across at Icon size 24, where Blizzard's ring is 14.5; now it is 14.5 to 16, and all else shrank with it by the same share, a quarter. **One number says it** (`HOUSED_SCALE`):
+  the picture, its marks, its light and the room the list makes for it go by it, and a test measures each picture against the game's ring. A new style has to fit that too. The title then
+  no longer has to stand further off beside a large icon. Clean's ring, a unit or so wider, was left alone.
+- **The "?" shrank less,** by a sixth: it is 1.12 times what the dots beside it would have it. Shrunk alike it was as small as before "B for all" (below); at 1.2 times it touched the gold ring.
 - **The dots and the "?" are gold like Clean's,** the same size and as bright in every state, also when a quest is focused.
-- **They are as big as the icon lets them be without growing itself** (25 Dec 2026): "the question mark icon is really small and hard to see ... nested really deep in a lot of these
+- **They are as big as the icon let them be without growing itself** (25 Dec 2026): "the question mark icon is really small and hard to see ... nested really deep in a lot of these
   ... without actually increasing the size of the overall iconography". The rings grew thinner inwards, the outlines stayed the same to the pixel, and the "?" is 1.35 times what it was
   (1.2 in Clean, whose ring leaves less room), the dots nearly as much. Picked: "B for all". Not picked: 1.2 times in the same rings, and 1.5 times, where the "?" nearly touched
   the ring in two of them and the moon was only a ring. Glyph only and Blizzard's stayed as they were. This replaces "those must not change size" above.

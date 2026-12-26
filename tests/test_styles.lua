@@ -177,9 +177,9 @@ do
 			Seen(style, state)
 			marks[#marks + 1] = ink .. " " .. wide.glyph .. " " .. disc .. " " .. tostring(grey[art.glyph] or grey[art.base])
 		end
-		local same = "ffffff " .. wide.base .. " ffffff false"
-		check("S12b its dots and ? are as big and as bright in all of them, in the square of what is round them: " .. style, marks[1] == same
-			and marks[2] == same and marks[3] == same and marks[4] == same, table.concat(marks, ", ") .. " / " .. same)
+		local dots, turnIn = "ffffff " .. wide.base .. " ffffff false", "ffffff " .. wide.base + 2 * T.SnapToPixels(art, wide.base * 0.06) .. " ffffff false"
+		check("S12b its dots and ? are as big and as bright, focused or not, on the middle of what is round them, the ? a little larger: " .. style,
+			marks[1] == dots and marks[2] == dots and marks[3] == turnIn and marks[4] == turnIn, table.concat(marks, ", ") .. " / " .. dots .. ", " .. turnIn)
 		check("S12c untracked, the same in blue: " .. style, Seen(style, { untracked = true }) == ("- %s0low - PoiMarks1"):format(own[1]) and ink == blue
 			and disc == blue and grey[art.glyph] and Seen(style, both) == ("- %s1low - PoiMarks1"):format(own[1]) and ink == blue and disc == blue)
 
@@ -305,6 +305,12 @@ do
 	local OWN = { compass = "adventurer", stones = "thunder", wispmoon = "darnassus" }
 	local PICTURES = { compass = "PoiCompass", stones = "PoiStones", wispmoon = "PoiWispMoon" }
 
+	local scale -- how wide their pictures are drawn beside the game's, which is 32 in a button of 20
+	function art.base:SetSize(width)
+		scale = width / 32
+	end
+	art:Draw("compass", {}, 20)
+	art.base.SetSize = nil
 	local function Tall(bytes) -- how many rows of texels a picture has
 		return bytes:byte(15) + bytes:byte(16) * 256
 	end
@@ -322,7 +328,24 @@ do
 				end
 			end
 		end
-		return most * 1.25 -- as wide as it is drawn
+		return most * scale
+	end
+	-- How far across what is round the marks is, in the units of the game's button: as far as it is solid on its way out from the middle, by the
+	-- half of all directions where that is least, so that points don't count.
+	local function Across(name)
+		local file = io.open(ROOT .. "/Media/" .. name .. ".tga", "rb")
+		local bytes = file:read("*a")
+		file:close()
+		local bottom, far = Tall(bytes) - 1, {}
+		for turn = 0, 71 do
+			local x, y, out = math.cos(math.rad(turn * 5)), math.sin(math.rad(turn * 5)), 31
+			while bytes:byte(18 + ((bottom - math.floor(32 + y * out)) * 256 + math.floor(32 + x * out)) * 4 + 4) < 128 do
+				out = out - 0.25
+			end
+			far[#far + 1] = out
+		end
+		table.sort(far)
+		return 2 * far[#far / 2] / 64 * 32 * scale
 	end
 	-- What lights up, laid over an untracked quest's blue, is as bright and of the same colour as on any other quest.
 	for style, cell in pairs({ compass = 0, stones = 1, wispmoon = 2 }) do
@@ -361,6 +384,8 @@ do
 		drawn[style] = { reach = math.max(Reach(name, 1), Reach(name, 3)),
 			rest = math.max(Reach(name, 0), Reach(name, 2), Reach(name, 0, false, true), Reach(name, 2, false, true)) }
 		local reach, says = drawn[style].reach, T.PoiReach(64)
+		local across = Across(name)
+		check("S14r what is round its marks is as big as the game's own ring: " .. style, math.abs(across - 19.4) < 2, across .. " of 19.4")
 		check("S14 it goes as far as it says, but for its soft edge: " .. style, reach <= says + 1 and reach > says - 1, reach .. " of " .. says)
 	end
 	for _, style in ipairs({ "game", "button", "glyph" }) do
@@ -385,7 +410,7 @@ do
 			end
 			for size = 16, 40 do
 				Q.Set("poiSize", size)
-				local line = Q.Get("fontSize") + 1
+				local line = Q.Get("fontSize")
 				local gap, above, below = F.ThemeSpacing(), T.PoiPast(line / 2, line)
 				if above + 2 > gap.quest or above > gap.zone or below > gap.quest then -- 2: the outline of the mouse, under the quest above
 					touching[#touching + 1] = name .. " " .. style .. " " .. size
@@ -404,28 +429,20 @@ do
 	check("S14d at any size the light stays off the quests beside it, and off the outline of the mouse", #touching == 0, table.concat(touching, ", "))
 	check("S14j two quests of one line have room for both icons, one focused and one with the outline round it", #close == 0, table.concat(close, ", "))
 	check("S14e and has all of it inside, with some to spare", #tight == 0, table.concat(tight, ", "))
-	-- A title starts T.PoiGap past the button, which is 20 of the 32 units its size is for: clear of a focused icon at any size, and
-	-- where it always was at the usual sizes.
-	local over, shifted, before_ = {}, {}, { Q.ThemeKey(), Q.Get("poiStyle"), Q.Get("poiSize") }
+	-- A title starts T.POI_GAP past the button, which is 20 of the 32 units its size is for: clear of a focused icon at any size.
+	local over, before_ = {}, { Q.ThemeKey(), Q.Get("poiStyle"), Q.Get("poiSize") }
 	for style, on in pairs(OWN) do
 		Q.SetTheme(on)
 		Q.Set("poiStyle", style)
 		local wide = math.max(Reach(PICTURES[style], 1, true), Reach(PICTURES[style], 3, true))
 		for size = 16, 40 do
 			Q.Set("poiSize", size)
-			local gap = T.PoiGap()
-			if wide / 64 * size + 1 > size * 20 / 32 / 2 + gap then
+			if wide / 64 * size + 1 > size * 20 / 32 / 2 + T.POI_GAP then
 				over[#over + 1] = style .. " " .. size
-			end
-			if (size <= 24 and gap ~= 7) or T.PoiRoom() ~= size + gap - 3 then
-				shifted[#shifted + 1] = style .. " " .. size .. " " .. gap
 			end
 		end
 	end
 	check("S14n a focused icon stops short of its title at any size", #over == 0, table.concat(over, ", "))
-	check("S14o and the title only moves for one bigger than usual", #shifted == 0, table.concat(shifted, ", "))
-	Q.Set("poiStyle", "button")
-	check("S14p the other styles keep their gap", T.PoiGap() == 7 and T.PoiRoom() == Q.Get("poiSize") + 4, T.PoiGap() .. " " .. T.PoiRoom())
 	Q.SetTheme(before_[1])
 	Q.Set("poiStyle", before_[2])
 	Q.Set("poiSize", before_[3])
