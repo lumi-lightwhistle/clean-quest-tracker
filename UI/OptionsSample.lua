@@ -1285,7 +1285,7 @@ function Sample:Paint(look, more)
 	end
 end
 
--- A thin white line round every place the setting `pointed` shows, or round what the mouse is on; nil: none. A moving scene has none: it
+-- A thin white line round the part the mouse is on, and every other place of that setting (`pointed`); nil: none. A moving scene has none: it
 -- goes its own way. A heading's goes round its words only, though all of its band can be clicked.
 local ROUND = 4
 local function NewRing(spot)

@@ -216,7 +216,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **The window's own tracker.** It stands on a picture of a forest path, sharp and without a gap at its edges, always in the same place, and the game doesn't show
       through the window anywhere, also while pages turn. Dragging the picture moves the window. It opened beside the real tracker, not over it, and
       steps aside while you drag the real one (Unlock, Size & position page). Point at each part: a thin line goes round its places, the
-      line under the module's name says what it is, its page is lit in the list, and a click opens that: the title bar and its artwork, a zone's name, its number, quest names by hard and finished, goals,
+      line under the module's name says what it is, its page is lit in the list, and a click opens that, and the line goes at once: the title bar and its artwork, a zone's name, its number, quest names by hard and finished, goals,
       bars, icons, the party badge, a quest you don't track, the border's edge, the ground, what moves. Resting on a colour or a picture
       changes that tracker only, and goes back once the mouse has left; crossing them quickly changes nothing, and going from one to the next never shows the
       saved one in between. A click changes the real one at once, and doesn't hold the game up. The last square opens the
@@ -262,7 +262,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the coloured line round the panel goes over into the next
       one's without a gap at its corners, sharp at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
       click counts until the mouse has moved. Turn Show progress bars off: the lines that need it are dimmed, and each says
-      under its name which switch it requires. Pointing at a setting puts a thin line round its places in the window, and shades them on the real tracker. A quest with an item button on the tracker: Size & position says what waits
+      under its name which switch it requires. Pointing at a setting shades its places on the real tracker, and puts no line on the one in the window. A quest with an item button on the tracker: Size & position says what waits
       for the end of a fight. Reset all settings (Tracker settings, General): all of it is as new, and one Undo brings it back, the tracker's place too.
 - [ ] **A part's own page** (also covered by the offline settings suite). Title bar, Zone headings, Quest icons and Party badge end with a block "Tracker settings" on the colour of the
       button at the top. A long page fades at the end that has more, softly and in the right colour also where that block begins, and not at its very end. On Background roll through the pictures: Opacity

@@ -135,10 +135,10 @@ function O.Choose(spec, choice)
 	end
 end
 
--- What a setting shows on it while the mouse is on its line: a thin line round its places, the buttons of the title bar, letters that match.
+-- What a setting shows on it while the mouse is on its line: the buttons of the title bar, a quest under the mouse, letters that match. No line
+-- round its places: that is for picking a part, and would hide what is being tried.
 local lookingAt = M.Rest(function(spec)
 	showing.looked = spec
-	sample:Ring(spec and (spec.kind == "colour" and spec.id or spec.mark) or nil)
 	O.PaintSample()
 end, { 0, 0, BACK })
 
@@ -160,8 +160,7 @@ function O.PointAt(control, words)
 	else
 		Hint(words or type(more) == "function" and more() or more)
 	end
-	local marked = spec.mark and not control.marker -- the pictures show themselves there: a line round it would hide what is tried
-	lookingAt.Point((spec.show or marked or spec.kind == "colour") and spec or nil)
+	lookingAt.Point((spec.show or spec.id == "colorSearch") and spec or nil)
 end
 
 function O.PointAway(control)
@@ -824,6 +823,7 @@ local function CreateStage()
 	box = At(CreateFrame("Frame", nil, stage), stage, (COLUMN - SAMPLE) / 2, 0, SAMPLE, STAGE)
 	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, function(key)
 		local part = O.PARTS[key]
+		sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
 		O.CloseSearch()
 		Show(part.page, part.colour and key or nil)
 	end)
@@ -964,6 +964,7 @@ local function Create()
 		O.CloseSearch()
 		LetBe()
 		lookingAt.Now(nil)
+		sample:Ring(nil)
 		D.shading.Now()
 		faint:Go(1)
 		M.Drop(hint)

@@ -666,6 +666,40 @@ do
 	W.Off()
 	W.Settle(0.5)
 	check("S8b with the mouse on nothing it says that they can be clicked", W.Hint() == IDLE, W.Hint())
+	-- The line round a part is for picking it. Once it is clicked the preview is just as the tracker will be, whatever the mouse is on.
+	local function Lined()
+		for _, spot in ipairs(O.sample.spots) do
+			if spot.ring and spot.ring:IsVisible() then
+				return spot.key
+			end
+		end
+	end
+	local left = {}
+	for _, spot in ipairs(O.sample.spots) do
+		if spot:IsVisible() and spot.key ~= "effect" and not left[spot.key] then
+			left[spot.key] = true
+			W.On(spot)
+			W.Settle(0.5)
+			local picking = Lined()
+			W.Click(spot)
+			W.Settle(0.5)
+			local after = Lined()
+			for id, row in pairs((O.Showing()).rows) do
+				if row.frame and row.frame:IsVisible() then
+					W.On(row.frame)
+					W.Settle(0.5)
+					after = after or Lined() and id .. " " .. Lined()
+				end
+			end
+			W.Off()
+			W.Settle(0.5)
+			after = after or Lined()
+			if not picking or after then
+				left[#left + 1] = spot.key .. ": " .. tostring(picking) .. " / " .. tostring(after)
+			end
+		end
+	end
+	check("S8d a part's line shows until it is clicked, and no setting puts one there", #left == 0, table.concat(left, "; "))
 
 	-- What a line is for, and what its pieces say.
 	W.Page("bars")

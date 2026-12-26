@@ -21,7 +21,6 @@
 --   follow    of a slider: what it changes goes with the hand, between two steps too
 --   hl        what is shaded on the real tracker while the mouse is on it (TrackerHighlight.lua)
 --   show      what the tracker in the window shows meanwhile: `buttons` of its title bar, a quest under the mouse (`hover`)
---   mark      the parts of that tracker which get a line round them meanwhile, by the setting whose place they are; a colour has its own
 --   words     what else people may call it, for the search
 --
 -- O.PAGES are the pages, in the order of the list. `group`: "module", for what each module keeps for itself, or "tracker", for what is the same
@@ -188,7 +187,7 @@ O.SETTINGS = {
 
 	-- Border
 	borderFinish = { kind = "pictures", name = "Border style", keys = { "borderFinish", "border" },
-		line = "The frame around the tracker", options = Named(F.BORDERS, { "none", "None" }), picture = "border", mark = "borderFinish",
+		line = "The frame around the tracker", options = Named(F.BORDERS, { "none", "None" }), picture = "border",
 		get = function()
 			return Q.Get("border") and F.BorderFinish() or "none"
 		end,
@@ -236,13 +235,13 @@ O.SETTINGS = {
 	-- Title bar
 	titlePicture = { kind = "pictures", name = "Title bar background", theme = true, line = "What is behind the title",
 		options = Named(TITLES, { "none", "None" }),
-		picture = "title", columns = 3, tall = 44, bare = true, mark = "titlePicture", words = "top bar header artwork picture image off frosted" },
+		picture = "title", columns = 3, tall = 44, bare = true, words = "top bar header artwork picture image off frosted" },
 	titleIcons = { kind = "pictures", name = "Title bar icons", line = "Design of the buttons in the title bar", show = { buttons = true },
-		options = Listed(F.TITLE_ICONS), picture = "titleIcons", columns = 3, mark = "titlePicture",
+		options = Listed(F.TITLE_ICONS), picture = "titleIcons", columns = 3,
 		get = function()
 			return F.TitleIcons().key
 		end, words = "top header buttons iconography style pin cog magnifying glass padlock" },
-	alwaysShowIcons = { kind = "switch", mark = "titlePicture", name = "Always show buttons", long = "Always show title bar buttons",
+	alwaysShowIcons = { kind = "switch", name = "Always show buttons", long = "Always show title bar buttons",
 		line = "When off, they appear as you hover over the title bar", show = { buttons = true },
 		words = "top header icons cog magnifying glass padlock fade mouseover" },
 	superFocus = { kind = "switch", name = "Focus mode button", hl = "target", show = { buttons = true },
@@ -256,21 +255,21 @@ O.SETTINGS = {
 		line = "The tracker's search also finds quests by their zone", needs = "grouping", words = "find filter match" },
 
 	-- Zone headings
-	boldZones = { kind = "switch", mark = "colorZone", name = "Bold headings", long = "Bold zone headings", line = "Heavier letters for zone names",
+	boldZones = { kind = "switch", name = "Bold headings", long = "Bold zone headings", line = "Heavier letters for zone names",
 		needs = function()
 			if not Q.db.grouping then
 				return O.TurnOn("grouping")
 			end
 			return Q.TextEdge() == "OUTLINE" and "Not available with the Outline text shadow (Quest text page)" or nil
 		end, words = "zone names font text thick" },
-	grouping = { kind = "switch", mark = "colorZone", name = "Group quests by zone", hl = "group", line = "Lists quests under a heading for each zone",
+	grouping = { kind = "switch", name = "Group quests by zone", hl = "group", line = "Lists quests under a heading for each zone",
 		words = "category names" },
-	zoneSize = { kind = "slider", mark = "colorZone", name = "Heading size", long = "Zone heading size", hl = "zfs",
+	zoneSize = { kind = "slider", name = "Heading size", long = "Zone heading size", hl = "zfs",
 		line = "Font size of zone names, always larger than the quest text", max = ZONE_MOST,
 		min = function()
 			return Q.Get("fontSize") + 1
 		end, needs = "grouping", words = "zone names headings font text bigger smaller letters" },
-	zoneLanguage = { kind = "steps", mark = "colorZone", name = "Heading language", long = "Zone heading language", line = "Translates zone names only", needs = "grouping",
+	zoneLanguage = { kind = "steps", name = "Heading language", long = "Zone heading language", line = "Translates zone names only", needs = "grouping",
 		options = function()
 			local options = { { "auto", "Game language" } }
 			for _, locale in ipairs(Q.ZoneLocales) do
@@ -285,7 +284,7 @@ O.SETTINGS = {
 	fontSize = { kind = "slider", name = "Text size", hl = "fs", line = "Font size of quests, taking the zone headings along",
 		min = 10, max = 20,
 		values = TextSize, words = "font bigger smaller letters quests" },
-	levels = { kind = "steps", mark = "colorTitle", name = "Quest level", keys = { "levels", "questType" }, hl = "lvl",
+	levels = { kind = "steps", name = "Quest level", keys = { "levels", "questType" }, hl = "lvl",
 		line = "Shown before the title, with or without the quest type", options = { { "none", "Hidden" }, { "level", "Level [60]" },
 		{ "type", "Level & type [60D]" } },
 		more = "Quest types: D is dungeon, R is raid, + is group",
@@ -301,7 +300,7 @@ O.SETTINGS = {
 
 	-- Quest icons
 	poiStyle = { kind = "pictures", name = "Icon style", long = "Quest icon style", hl = "poi", needs = "showFocusIcons",
-		line = "Design of the icon beside each quest", options = Named(T.POI_STYLES), picture = "icon", mark = "poiStyle",
+		line = "Design of the icon beside each quest", options = Named(T.POI_STYLES), picture = "icon",
 		get = T.PoiStyle, words = "quest icons focus poi" },
 	focusEffect = { kind = "pictures", name = "Focus effect", theme = true,
 		line = "A short animation when you focus a quest",
@@ -310,18 +309,18 @@ O.SETTINGS = {
 		needs = function()
 			return O.WaitsFor("showFocusIcons") or O.WaitsFor("animSpeed")
 		end, words = "quest effects animated animation supertrack click icon" },
-	showFocusIcons = { kind = "switch", mark = "poiStyle", name = "Show quest icons", hl = "poi",
+	showFocusIcons = { kind = "switch", name = "Show quest icons", hl = "poi",
 		line = "Click an icon to focus that quest", words = "focus supertrack poi" },
-	poiSize = { kind = "slider", mark = "poiStyle", name = "Icon size", long = "Quest icon size", hl = "poi", line = "Size of the icon beside each quest", min = 16,
+	poiSize = { kind = "slider", name = "Icon size", long = "Quest icon size", hl = "poi", line = "Size of the icon beside each quest", min = 16,
 		max = 40,
 		needs = "showFocusIcons", words = "quest icons focus poi bigger smaller" },
 
 	-- Progress bars
-	bars = { kind = "switch", mark = "colorBar", name = "Show progress bars", hl = "bars", line = "Under objectives with a count, such as 9/15",
+	bars = { kind = "switch", name = "Show progress bars", hl = "bars", line = "Under objectives with a count, such as 9/15",
 		words = "goal objective" },
-	barHeight = { kind = "slider", mark = "colorBar", name = "Bar thickness", long = "Progress bar thickness", hl = "bars", line = "Height of each progress bar",
+	barHeight = { kind = "slider", name = "Bar thickness", long = "Progress bar thickness", hl = "bars", line = "Height of each progress bar",
 		min = 1, max = 6, needs = "bars", words = "progress bars thick thin height size" },
-	barStyle = { kind = "switch", mark = "colorBar", name = "Segmented bars", long = "Segmented progress bars", hl = "bars", line = "One segment for each item needed",
+	barStyle = { kind = "switch", name = "Segmented bars", long = "Segmented progress bars", hl = "bars", line = "One segment for each item needed",
 		more = "Objectives that need more than 30 keep a smooth bar",
 		needs = "bars",
 		get = function()
@@ -332,17 +331,17 @@ O.SETTINGS = {
 		end, words = "progress segments pieces smooth style" },
 
 	-- Party badge
-	party = { kind = "switch", mark = "colorBadge", name = "Show party badge", hl = "party",
+	party = { kind = "switch", name = "Show party badge", hl = "party",
 		line = "How many others in your party are on the quest",
 		more = "Far away, they only count if you both use Questie", words = "group friends members count share how many" },
-	partyShare = { kind = "switch", mark = "colorBadge", name = "Click to share", long = "Click the party badge to share", hl = "party",
+	partyShare = { kind = "switch", name = "Click to share", long = "Click the party badge to share", hl = "party",
 		line = "Clicking the badge shares the quest with your party",
 		needs = "party", words = "group send badge" },
-	partyStyle = { kind = "steps", mark = "colorBadge", name = "Badge label", long = "Party badge label", hl = "party",
+	partyStyle = { kind = "steps", name = "Badge label", long = "Party badge label", hl = "party",
 		line = "Shown beside the number: an icon, or the word Party",
 		options = { { "icon", "Icon" }, { "text", "Text" } }, needs = "party", words = "group person word shows" },
 	badgeStyle = { kind = "pictures", name = "Badge style", long = "Party badge style", hl = "party", line = "Shape and fill of the badge",
-		needs = "party", picture = "badge", tall = 50, mark = "colorBadge",
+		needs = "party", picture = "badge", tall = 50,
 		options = function()
 			return Listed(Q.Party.STYLES)
 		end,
@@ -391,7 +390,7 @@ O.SETTINGS = {
 		min = function()
 			return F.ThemeArt() and 4 or 0
 		end, needs = "grouping", words = "gap names" },
-	barGap = { kind = "slider", mark = "colorBar", name = "Progress bar spacing", hl = "bars", line = "Space between an objective and its bar",
+	barGap = { kind = "slider", name = "Progress bar spacing", hl = "bars", line = "Space between an objective and its bar",
 		min = 0, max = 10, needs = "bars", words = "gap above" },
 	indent = { kind = "slider", name = "Quest indent", hl = "ind", line = "Distance of quests from the left edge", min = 0, max = 40,
 		-- Kept apart with icons (from the list's left edge to the icon) and without (from the zone name).
@@ -405,16 +404,16 @@ O.SETTINGS = {
 	currentFirst = { kind = "switch", name = "Current zone first", hl = "first", line = "Moves the zone you're in to the top of the list",
 		needs = "grouping",
 		words = "order sort" },
-	completeOrder = { kind = "steps", mark = "colorDone", name = "Position in zone", long = "Completed quest position", hl = "done",
+	completeOrder = { kind = "steps", name = "Position in zone", long = "Completed quest position", hl = "done",
 		line = "Where quests go once they are ready to hand in",
 		options = { { "top", "Top" }, { "none", "With the rest" }, { "bottom", "Bottom" } },
 		words = "finished quests sort order done complete turn in" },
-	foldComplete = { kind = "switch", mark = "colorDone", name = "Collapse to title", long = "Collapse completed quests", hl = "done",
+	foldComplete = { kind = "switch", name = "Collapse to title", long = "Collapse completed quests", hl = "done",
 		line = "Hides the objectives of completed quests", words = "finished quests fold hide done ready only name" },
-	showUntracked = { kind = "switch", mark = "colorUntracked", name = "Show untracked quests", hl = "untracked",
+	showUntracked = { kind = "switch", name = "Show untracked quests", hl = "untracked",
 		line = "Adds the rest of your quest log to the list",
 		more = "They stay untracked: only this tracker lists them", words = "all hidden missing limit" },
-	untrackedMarker = { kind = "steps", mark = "colorUntracked", name = "Untracked marker", keys = { "untrackedMarker", "markerStyle" },
+	untrackedMarker = { kind = "steps", name = "Untracked marker", keys = { "untrackedMarker", "markerStyle" },
 		hl = "untrackedMarker", line = "Sets untracked quests apart from the rest", needs = "showUntracked",
 		options = function()
 			local options = Listed(T.MARKER_STYLES)

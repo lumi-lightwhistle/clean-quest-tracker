@@ -12,7 +12,8 @@ lines, Undo and "Requires ..." stand.
 - **Everything about how the tracker looks belongs to the module,** text size, spacing, icons, bars and badge too (schema 13). Everyone's sizes were copied into each,
   so nobody's tracker changed. A theme that is first put on is as it comes: it takes nothing over from Original any more.
 - **What the tracker does and where it stands is behind Tracker settings,** at the top right: the same in every module. A second click goes back.
-- **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a setting puts a thin white line round its places.
+- **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a part of that tracker puts a thin white line round it, for picking; it goes
+  with the click, and a setting puts none there (26 Dec 2026: "distracting me trying to choose something ... whenever the preview frame is not 100% reflective of what I'm looking at").
   A click on a part leads to its page.
 - **Pictures are always open, four in a row.** Only colours open under their line, with what each colours shown beside it.
 - **Gold is only for what is chosen.** The ground is nearly neutral, so that the module's own colours are the only others.
