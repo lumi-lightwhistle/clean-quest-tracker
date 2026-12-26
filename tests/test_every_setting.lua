@@ -25,7 +25,7 @@ local ALONG = { fontSize = { zoneSize = true }, superFocus = { focusQuest = true
 ------------------------------------------------------------------------------------------------------------------------
 -- The window's own tracker, as something to compare
 ------------------------------------------------------------------------------------------------------------------------
-local LISTS = { "color", "solid", "tint", "shades", "font", "shadow", "shift" }
+local LISTS = { "color", "solid", "tinted", "shades", "font", "shadow", "shift" }
 local function Places(piece)
 	local words = {}
 	for point, at in pairs(piece.points) do
@@ -53,7 +53,7 @@ local function Picture(W)
 		local alpha = piece.shown and seen[under] and seen[under] * piece:GetAlpha() or 0
 		if piece.isFrame then
 			seen[piece], places[piece] = alpha > 0.004 and alpha or nil, alpha > 0.004 and places[under] .. Places(piece) or nil
-		elseif alpha > 0.004 and (piece.solid or piece.tint or {})[4] ~= 0 and not (piece.file and tostring(piece.file):find("\\Fx")) then
+		elseif alpha > 0.004 and (piece.solid or piece.tinted or {})[4] ~= 0 and not (piece.file and tostring(piece.file):find("\\Fx")) then
 			local words = { piece.text, tostring(piece.file), piece.wide or 0, piece.tall or 0, ("%.2f"):format(alpha), places[under], Places(piece) }
 			for _, list in ipairs(LISTS) do
 				for _, value in ipairs(rawget(piece, list) or {}) do
@@ -86,7 +86,12 @@ local NOTHING = { settings = {}, themes = {} } -- as Q.ChangedSince has it
 
 local function Ready(theme)
 	local W = Window({ schema = TEST.Q.SCHEMA, theme = theme, bars = true, showUntracked = true, party = true, animSpeed = "snappy" })
-	W.client.SetAll({ backdrop = true, background = (theme == "original" or theme == "framed") and "embers" or theme, border = true, effect = "none" })
+	if theme == "original" then
+		W.client.SetAll({ titleStyle = "band", effect = "none", showHeadMap = true, showQuestMap = true }) -- a style that has a colour
+	else
+		W.client.SetAll({ backdrop = true, background = theme == "framed" and "embers" or theme, border = true, effect = "none",
+			framedTitle = "point", showHeadMap = true, showQuestMap = true }) -- with one on, what it is made of has a line too
+	end
 	W.Show()
 	W.rate = 15 -- pictures a second: enough for all of it to settle, and there is much of it
 	return W
@@ -99,7 +104,7 @@ local function EachLine(W, visit)
 	for _, page in ipairs(O.PAGES) do
 		local on = false
 		for _, entry in ipairs(page.rows) do
-			on = on or type(entry) == "string" and O.Applies(O.SETTINGS[entry])
+			on = on or type(entry) == "string" and O.Applies(O.SETTINGS[entry], page)
 		end
 		if on then
 			W.Page(page.id)
@@ -115,8 +120,19 @@ local function EachLine(W, visit)
 					end
 				end
 			end
+			if spec and spec.id == "questMap" and client.PictureBehind() then -- waits for a background without a picture
+				W.Page("background")
+				if O.Applies(O.SETTINGS.background) then
+					W.Click(W.Choice("background", "plain"))
+					W.Click(O.bar.save)
+				else
+					client.Set("backdrop", false)
+				end
+				W.Page(page.id)
+				row = W.Row(spec.id)
+			end
 			if row and (not row.Wanted or row:Wanted()) then
-				if row.body then
+				if row.body and not row.body.always then
 					W.Open(spec.id)
 				end
 				seen[spec.id] = true
@@ -139,6 +155,11 @@ local function Choices(W, spec)
 	return choices
 end
 
+-- The least a slider goes to; a module can need more than what is saved, and it stands there then.
+local function Least(W, spec)
+	return type(spec.min) == "function" and W.In(spec.min) or spec.min
+end
+
 -- Changes a line to the next thing there is to choose; `press` is W.Click, or W.Tap for a controller. Returns what that is.
 local function Next(W, spec, row, press)
 	local now = W.O.Get(spec)
@@ -146,6 +167,7 @@ local function Next(W, spec, row, press)
 		press(row.pill)
 		return not now
 	elseif spec.kind == "slider" then
+		now = math.max(now, Least(W, spec))
 		local up = now < spec.max
 		if press == W.Tap then
 			press(up and row.more or row.less)
@@ -162,7 +184,7 @@ local function Next(W, spec, row, press)
 		press(row.signs[up and 2 or 1])
 		return choices[at + (up and 1 or -1)]
 	end
-	for _, one in ipairs(row.tiles or row.body.squares) do
+	for _, one in ipairs(row.tiles or row.body.squares or row.body.tiles) do
 		local choice = one.choice == "own" and W.client.Own(spec.id) or one.choice
 		if one.choice ~= "any" and choice ~= now then
 			press(one)
@@ -342,8 +364,10 @@ check("E2 every setting was tried", #left == 0, table.concat(left, " "))
 -- theme only (test_theme.lua, test_effects.lua, test_styles.lua).
 do
 	local CHOICES = {
-		borderFinish = "none polished silver aged dark", titlePicture = "none adventurer thunder darnassus", textEdge = "game shadow outline",
+		borderFinish = "none polished silver aged dark", titleIcons = "polished soft run", framedFill = "stone slate faction", zoneStyle = "sunken flat", textEdge = "game shadow outline",
 		levels = "none level type", questHover = "words edge band card", poiStyle = "game button glyph",
+		titleStyle = "line short band scroll pressed",
+		titleColor = "natural dark light brown bronze charcoal slate night teal moss wine plum faction",
 		badgeStyle = "pill chip solid rim split plain", partyStyle = "icon text", preset = "comfortable compact custom", questSort = "none easy hard",
 		completeOrder = "top none bottom", untrackedMarker = "outline dot eye dim none", animSpeed = "off snappy smooth",
 	}
@@ -362,7 +386,7 @@ for _, info in ipairs(TEST.Q.THEMES) do
 	local W = Ready(info.key)
 	local O, client, wrong, count = W.O, W.client, {}, 0
 	EachLine(W, function(spec, row)
-		local before = client.Snapshot()
+		local before, was = client.Snapshot(), O.Get(spec)
 		local function Took(choice)
 			count = count + 1
 			if O.Get(spec) ~= choice then
@@ -373,7 +397,8 @@ for _, info in ipairs(TEST.Q.THEMES) do
 			for _, x in ipairs({ -500, 5000 }) do -- as far as the hand goes
 				W.hand.x = x
 				W.Click(row.slider)
-				Took(x > 0 and spec.max or type(spec.min) == "function" and spec.min() or spec.min)
+				local least = Least(W, spec)
+				Took(x > 0 and spec.max or was < least and was or least) -- it stands there already
 			end
 			W.Click(row.edit.parent)
 			row.edit:SetText(spec.format and "77 %" or tostring(spec.max - 1))
@@ -474,6 +499,7 @@ do -- the real one's size
 		== "320 520 1, 321 520 1, 321 521 1, 321 521 1.01, 321 234 1.01, 320 520 1", table.concat(seen, ", "))
 
 	-- The background in the window goes with the hand while a slider is held, between the steps too.
+	W.Module("framed")
 	client.SetAll({ backdrop = true, background = "plain", border = true })
 	O.Refresh()
 	W.Page("background")
@@ -577,7 +603,7 @@ end
 do -- a moving picture
 	local wrong = {}
 	for _, background in ipairs({ "embers", "stardust" }) do
-		local W = Ready("original")
+		local W = Ready("framed")
 		W.real.Set("background", background)
 		W.O.Refresh()
 		W.Settle(1)
@@ -681,7 +707,8 @@ do
 	local row, before = W.Row("questGap"), client.Snapshot()
 	local shown = row.value.text
 	W.Step("questGap", -1)
-	check("E7 at its end - does nothing, also where the theme needs more than Compact has", client.Get("questGap") == 2 and shown == "3"
+	check("E7 at its end - does nothing, also where the theme needs more than Compact has", client.Get("questGap") == 2
+		and shown == tostring(W.In(client.Frame.LeastGap)) and shown ~= "2"
 		and not client.ChangedSince(before) and O.InWords(O.SETTINGS.preset) == "Compact", shown .. " " .. client.Get("questGap"))
 	W.Page("spacing")
 	local slider = W.Row("questGap").slider
@@ -700,7 +727,7 @@ do
 	client.Set("poiSize", 40)
 	O.Refresh()
 	W.Page("spacing")
-	local least, at = W.In(client.Frame.LeastQuestGap), W.In(client.Frame.ThemeSpacing).quest
+	local least, at = W.In(client.Frame.LeastGap), W.In(client.Frame.ThemeSpacing).quest
 	W.Step("questGap", 1)
 	local moved = W.In(client.Frame.ThemeSpacing).quest
 	W.Step("questGap", 1)

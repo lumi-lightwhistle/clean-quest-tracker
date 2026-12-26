@@ -1,6 +1,6 @@
--- Clean Quest Tracker: what lights up behind a quest while the mouse is on its title or its goals (the Hovering a quest
--- setting). Zone headings, the Quests bar and party badges keep their own hover. The words always brighten too
--- (M:OnBlockHeaderEnter in Tracker.lua); "words" is that alone. Nothing here moves the list.
+-- Clean Quest Tracker: what lights up behind a quest while the mouse is on it (the Hover style setting), and where that is: all that
+-- lights up, its margins and its icon, badge and item too, though those keep their own clicks and tooltips. Zone headings and the Quests bar
+-- keep their own hover. The words always brighten too (M:OnBlockHeaderEnter in Tracker.lua); "words" is that alone. Nothing here moves the list.
 
 local _, Q = ...
 local T = Q.Tracker
@@ -19,7 +19,7 @@ T.HOVER_STYLES = {
 -- The plain tracker's colours; a theme has its own.
 local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
 local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
-local LEAST, MOST = 2, 6 -- units above and below the quest
+local LEAST, LEAST_OWN, MOST = 2, 1, 6 -- units above and below the quest; LEAST_OWN beside a theme's own icons
 local ZONE_CLEAR = 2 -- and clear of the zone's name above it, and of the next one's below
 local BAR = 8 -- the bright edge's width, and the height of each of its ends
 local CARD = { inset = 1, radius = 5 } -- its sides stand this far inside the space the others fill
@@ -63,16 +63,22 @@ local function Slices(frame, file, sublevel, cap, width)
 	return slices
 end
 
--- How far the light goes past a quest, above and below: as far as there is room, and LEAST where there is none. Halfway to the next quest,
+-- How far the light goes past a quest, above and below: as far as there is room, and LEAST (LEAST_OWN) where there is none. Halfway to the next quest,
 -- so that two of them don't cross as the mouse goes from one to the other, and not onto a theme's own icon beside it, which stands out over its quest while
--- focused. Only the light: the quests stand where they stood, and the mouse is on a quest where it was.
+-- focused. The quests stand where they stood.
 function T.HoverReach()
 	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
 	local quests = spacing and spacing.quest or Q.Get("questGap")
 	local zones = spacing and spacing.zone or Q.db.grouping and Q.Get("zoneGap") or math.huge -- the plain list has no zones when not by zone
 	local line = Q.Get("fontSize")
-	local room = math.min(quests / 2, quests - T.PoiPast(line / 2, line), zones - ZONE_CLEAR)
-	return math.max(LEAST, math.min(MOST, room))
+	local past = T.PoiPast(line / 2, line)
+	return math.max(past > 0 and LEAST_OWN or LEAST, math.min(MOST, quests / 2, quests - past, zones - ZONE_CLEAR))
+end
+
+-- That is for beside a focused quest. Below a quest with a theme's own icons it goes on to LEAST where the icon there leaves room for it: `gap`
+-- units on is the next quest, whose icon stands `past` over it. So the line is clear of the last words.
+function T.HoverBelow(gap, past)
+	return math.min(LEAST, gap - past)
 end
 
 local BLACK = { r = 0, g = 0, b = 0 }
@@ -94,12 +100,20 @@ function Art.Draw(art, style, open)
 	end
 end
 
--- Lays it behind `region`, reaching `left` and `right` units past its sides, and `above` and `below` it where its icon needs more than usual.
+-- How far it goes past the four sides of what it is behind, where the list has `left` and `right` units beside that, and its icon needs `above`
+-- and `below` if that is more than usual. `out` is T.HoverReach().
+local function Sides(style, out, left, right, above, below)
+	local inset = style == "card" and CARD.inset or 0
+	return left - inset, right - inset, math.max(out, above or 0), math.max(out, below or 0)
+end
+
+-- Lays it behind `region`.
 function Art.Cover(art, region, left, right, style, above, below)
-	local inset, out = style == "card" and CARD.inset or 0, T.HoverReach()
+	local out = T.HoverReach()
+	left, right, above, below = Sides(style, out, left, right, above, below)
 	art:ClearAllPoints()
-	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(out, above or 0))
-	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(out, below or 0))
+	art:SetPoint("TOPLEFT", region, "TOPLEFT", -left, above)
+	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right, -below)
 	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
 		local cap = math.min(BAR, region:GetHeight() / 2 + out)
 		art.edge[1]:SetHeight(cap)
@@ -124,7 +138,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- On the list (called by Tracker.lua). Each block makes its own the first time it is hovered, and keeps it.
 ------------------------------------------------------------------------------------------------------------------------
--- Blizzard's block only notices the mouse on its title. This makes the rest of it (goals and bars) light the quest and
+-- Blizzard's block only notices the mouse on its title. This makes the rest of it (goals, bars and margins: T.FitMouse) light the quest and
 -- take its clicks too; the title keeps its tooltip to itself (block.qcOnGoals). The controller's cursor skips the block
 -- (FrameGamepad.lua, SetUpRows), which would otherwise look like one more button. Called whenever a quest is drawn, first
 -- before the block has a quest item: with one it is protected, and this would be blocked in combat.
@@ -134,6 +148,36 @@ local late = {} -- blocks made in combat
 local OTHERS = { "MiddleButton" }
 for number = 4, 31 do -- as many as the game can bind
 	OTHERS[#OTHERS + 1] = "Button" .. number
+end
+
+local function Enter(block)
+	block.qcOnGoals = true
+	block:OnHeaderEnter()
+end
+
+local function Leave(block)
+	block:OnHeaderLeave()
+	block.qcOnGoals = nil
+end
+
+-- A button on a quest (its icon, item, party badge or Spoken's): the mouse on it is on the quest too, which stays lit. The button has its
+-- own clicks and tooltip as before.
+function T.WatchPart(button)
+	if button.qcWatchedPart then
+		return
+	end
+	button.qcWatchedPart = true
+	local on -- the quest it lit: the button can be another's by the time it is let go
+	button:HookScript("OnEnter", function(self)
+		on = self:GetParent()
+		Enter(on)
+	end)
+	button:HookScript("OnLeave", function()
+		if on then
+			Leave(on)
+			on = nil
+		end
+	end)
 end
 
 function T.WatchGoals(block)
@@ -153,14 +197,8 @@ function T.WatchGoals(block)
 		return
 	end
 	block.qcWatched = true
-	block:SetScript("OnEnter", function()
-		block.qcOnGoals = true
-		block:OnHeaderEnter()
-	end)
-	block:SetScript("OnLeave", function()
-		block:OnHeaderLeave()
-		block.qcOnGoals = nil
-	end)
+	block:SetScript("OnEnter", Enter)
+	block:SetScript("OnLeave", Leave)
 	block:SetScript("OnMouseUp", function(_, mouseButton, inside)
 		-- The title is a button that takes these two; the same here, and not a press that ends off the quest.
 		if inside and (mouseButton == "LeftButton" or mouseButton == "RightButton") then
@@ -194,18 +232,70 @@ local function Fade(art, to, seconds, done)
 	end, done)
 end
 
-local function Fit(block, art, style)
+-- The room a quest on the list has for it: `left`, `right`, `above` and `below` for Sides.
+local function Room(block)
 	local left, above, below = block.offsetX or 0, nil, nil -- from the list's left edge, where the icon is
 	if T.PoiReach() then -- icons that need room made for them
 		left = left + math.max(0, Q.Frame.ListReach() - 1)
-		if block.poiIsSuperTracked then -- just inside the theme's light
+		if block.poiIsSuperTracked then -- as far as the theme's light
 			above, below = T.PoiPastBlock(block)
-			above, below = above - 1, below - 1
 		else
 			above, below = T.PoiOutline(block)
 		end
+		local after, past = block.nextBlock, 0
+		if after and after.qcWatched then
+			past = (after.poiIsSuperTracked and T.PoiPastBlock or T.PoiOutline)(after)
+		end
+		below = math.max(below, T.HoverBelow(after and -(after.qcAnchorY or 0) or math.huge, past))
 	end
-	art:Cover(block, left, Q.Frame.LIST_GAP, style, above, below)
+	return left, Q.Frame.LIST_GAP, above, below
+end
+
+local function Fit(block, art, style)
+	local left, right, above, below = Room(block)
+	art:Cover(block, left, right, style, above, below)
+end
+
+-- How far past its four sides the mouse is on a quest.
+local function SetReach(block, left, right, above, below)
+	local at = block.qcReach
+	if not at then
+		at = {}
+		block.qcReach = at
+	end
+	if at[1] ~= left or at[2] ~= right or at[3] ~= above or at[4] ~= below then
+		at[1], at[2], at[3], at[4] = left, right, above, below
+		block:SetHitRectInsets(-left, -right, -above, -below)
+	end
+end
+
+-- After the list is laid out, from its first `row` on: the mouse is on a quest wherever that would light up. Two that are too close for it share
+-- the space between them, so that no place belongs to both, and none has any of a zone's heading. A row with a quest item's button on it is
+-- protected, so this is only for when the rows can be moved (T.Update).
+function T.FitMouse(row)
+	local style, out, first = T.HoverStyle(), T.HoverReach(), row
+	local over, left, right, above, below -- the quest above, and what it has so far
+	while row do
+		local gap = math.max(0, -(row.qcAnchorY or 0))
+		local ownLeft, ownRight, ownAbove, ownBelow
+		if row.qcWatched then
+			ownLeft, ownRight, ownAbove, ownBelow = Sides(style, out, Room(row))
+		end
+		if over then
+			local both = below + (ownAbove or 0)
+			if both > gap then
+				below, ownAbove = below * gap / both, ownAbove and ownAbove * gap / both
+			end
+			SetReach(over, left, right, above, below)
+		elseif ownAbove and row ~= first then -- below a heading
+			ownAbove = math.min(ownAbove, gap)
+		end
+		over, left, right, above, below = row.qcWatched and row or nil, ownLeft, ownRight, ownAbove, ownBelow
+		row = row.nextBlock
+	end
+	if over then
+		SetReach(over, left, right, above, below)
+	end
 end
 
 -- After the list is laid out again: a quest that was focused with the mouse on it needs more room than it did, and another look has a light of

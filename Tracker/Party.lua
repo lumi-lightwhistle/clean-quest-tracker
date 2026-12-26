@@ -805,6 +805,7 @@ local function Create(block)
 		GameTooltip:Hide()
 	end)
 	badge:SetScript("OnClick", OnClick)
+	Q.Tracker.WatchPart(badge)
 	block.qcBadge = badge
 	return badge
 end

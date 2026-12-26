@@ -128,7 +128,7 @@ Again, all of them are under 3 before and after. The effects had two goes, stage
 | The others there | | 15 to 44 | the same |
 
 The moving backgrounds are the game's own animations and cost next to nothing: 0.97 to 1.06 a second against 0.99 for Plain; Moonwell, Wisps
-and Snow 1.2 to 1.3.
+(gone since) and Snow 1.2 to 1.3.
 
 **Not explained:** in that last run a tracker with nothing moving took 0.93 to 1.2 a second, where it took 0.54 the run before. The difference is one
 more look at the quests each second. The code that changed in between is switched off then, so most likely an event of the game (or

@@ -462,6 +462,20 @@ function CONTROLS.colour(row)
 	end
 end
 
+-- A colour of the title's background: its name, and the stone in it. What there is to choose from is always open under it (BODIES.stone).
+function CONTROLS.stone(row)
+	local spec, y = row.spec, row.height / 2
+	local square = Square(row.control, R - 44, y - 12, 44, 24)
+	local stone = F.NewStone(square, 44, 24)
+	local word = Text(row.control, "GameFontHighlight", 14.5, 1, C.ink)
+	word:SetPoint("RIGHT", row.control, "TOPLEFT", R - 56, -y)
+	row.corners, row.word = { square.Ground }, word
+	return function()
+		stone:Paint(O.Get(spec))
+		word:SetText(O.InWords(spec))
+	end
+end
+
 -- The two that do something other than change a setting, at once: the tracker's place, and Reset everything.
 local BUTTONS = {
 	place = function(row)
@@ -969,6 +983,87 @@ function BODIES.colour(row, body)
 	end
 end
 
+-- The colours a title can have, each on its stone, with their names.
+local STONES = { columns = 7, tall = 26, gap = 10, down = 52, top = 4 }
+FULL.stone = 2 * STONES.down + 12
+function BODIES.stone(row, body)
+	local spec, tiles, marker = row.spec, nil, nil
+	local control = { spec = spec }
+	local wide = (WIDTH - (STONES.columns - 1) * STONES.gap) / STONES.columns
+	local function Picked()
+		local chosen = O.Get(spec)
+		for index, tile in ipairs(tiles) do
+			if tile.choice == chosen then
+				return index
+			end
+		end
+	end
+	local function Words()
+		return O.ChangeInWords(spec)
+	end
+	local function Make()
+		tiles, marker = {}, D.Marker(body.frame, 4)
+		body.tiles = tiles
+		for index, option in ipairs(O.Options(spec)) do
+			local x = X + (index - 1) % STONES.columns * (wide + STONES.gap)
+			local y = STONES.top + math.floor((index - 1) / STONES.columns) * STONES.down
+			local tile = Square(body.frame, x, y, wide, STONES.tall, "Button")
+			tile.choice, tile.x, tile.y = option[1], x, y
+			M.Reach(tile, STONES.gap / 2, STONES.gap / 2, 4, 20)
+			F.NewStone(tile, wide, STONES.tall):Paint(option[1])
+			local name = Text(tile, "GameFontHighlight", 12, 1, C.item)
+			name:SetPoint("CENTER", tile, "BOTTOM", 0, -11)
+			name:SetText(option[2])
+			local function Shade()
+				name:SetTextColor(D.Mix({ D.Mix(C.item, C.white, tile.hot.x) }, C.gold, tile.lit.x or 0))
+			end
+			tile.hot, tile.lit = M.Spring(Shade, 0.01, 0), M.Spring(Shade, 0.01)
+			tile:SetScript("OnEnter", function()
+				M.Later(tile, function()
+					tile.hot:Go(1)
+					O.PointAt(control)
+					O.Try(spec, tile.choice)
+				end)
+			end)
+			tile:SetScript("OnLeave", function()
+				M.Later(tile, function()
+					tile.hot:Go(0)
+					O.PointAway(control)
+					O.Untry()
+				end)
+			end)
+			tile:SetScript("OnHide", function()
+				tile.hot:Go(0, true)
+				O.PointAway(control)
+			end)
+			D.Pick(tile, function()
+				if O.Get(spec) ~= tile.choice then
+					O.Choose(spec, tile.choice)
+				end
+			end, D.Sinking(tile, marker), Words)
+			tiles[index] = tile
+		end
+		control.Nudge = D.Steps(tiles, STONES.columns, Picked, function(index)
+			O.Choose(spec, tiles[index].choice)
+		end, Words)
+	end
+	function body:Refresh()
+		if not tiles then
+			Make()
+		end
+		local at = Picked()
+		for index, tile in ipairs(tiles) do
+			tile.lit:Go(index == at and 1 or 0)
+		end
+		local tile = tiles[at or 0]
+		if tile then
+			marker:To(tile.x, tile.y, wide, STONES.tall)
+		else
+			marker:To()
+		end
+	end
+end
+
 -- Before everything is reset.
 FULL.reset = 52
 function BODIES.reset(_, body)
@@ -1316,15 +1411,16 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 				if pictures then
 					row.full = TallOf(spec)
 				end
-				return O.Applies(spec)
+				return O.Applies(spec, info)
 			end
 			local kind = id == "reset" and "reset" or spec.kind
 			if BODIES[kind] then
 				local body = { kind = kind, full = FULL[kind], share = 1, Make = function()
 					MakeBody(page, row)
 				end }
+				body.always = kind == "stone" -- with nothing to press: it is there while its setting counts
 				function body:Wanted()
-					return O.open == id
+					return O.open == id or body.always and O.Applies(spec, info) and not O.Why(spec)
 				end
 				function body:Dim(alpha)
 					body.dim = alpha
@@ -1365,7 +1461,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 			if item.on then
 				item.first, first = first, item.heading == true
 				tall = tall + item.full
-				opened = item.row and item or opened
+				opened = item.row and not item.always and item or opened
 				if item.there and page.moves.x then
 					item.stale = nil
 					item:Refresh()

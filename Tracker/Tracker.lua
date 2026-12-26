@@ -84,10 +84,10 @@ end
 local POI_OVERLAP = 8
 
 -- The shortest a quest's row may be so icons do not run into each other: the distance between two icons' centres is a
--- row's height plus the gap below it. A theme's own icons have the gap grow instead (T.PoiApart), so that the title stays in the middle of
--- what lights up round it.
+-- row's height plus the gap below it. In a theme the gap grows instead (T.PoiSpace), so that the title stays in the middle of
+-- what lights up round its icon.
 function T.PoiMinRow()
-	if T.PoiReach() then
+	if Q.Look() then
 		return 0
 	end
 	return T.PoiSize() - POI_OVERLAP - (Q.Get("questGap") or 0)
@@ -1969,6 +1969,7 @@ function T.Update(size)
 		T.FitHover(row)
 		row = row.nextBlock
 	end
+	T.FitMouse(module.firstBlock)
 	Q.Frame.SetSearchCount(count, total)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()

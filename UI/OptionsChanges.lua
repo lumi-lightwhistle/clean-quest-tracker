@@ -43,8 +43,10 @@ function O.Options(spec)
 end
 
 -- Whether there is such a setting now: some are only a theme's, and some only go with a choice of another.
-function O.Applies(spec)
-	return not (spec.theme and not Q.Look()) and (not spec.shown or spec.shown()) and true or false
+-- `page`: whether that one has it now.
+function O.Applies(spec, page)
+	local only = page and page.only and page.only[spec.id]
+	return not (spec.theme and not Q.Look()) and (not spec.shown or spec.shown()) and (not only or only()) and true or false
 end
 
 function O.Set(spec, choice)
@@ -118,8 +120,12 @@ end
 -- What a line waits for
 ------------------------------------------------------------------------------------------------------------------------
 local PAGE, HOME = {}, {} -- a page by its id; the page a setting belongs to, by the setting's id
--- Of the pages that have it: the tracker's own, for what is the same in every module, and else the one of its part, before an overview.
-local function Closer(page, than)
+-- Of the pages that have it: the tracker's own, for what is the same in every module, and else the one of its part, before an overview; and never one that only
+-- has it in some modules.
+local function Closer(page, than, id)
+	if page.only and page.only[id] then
+		return false
+	end
 	return not than or page.group ~= than.group and page.group == "tracker" or page.group == than.group and than.overview and not page.overview
 end
 for _, page in ipairs(O.PAGES) do
@@ -127,7 +133,7 @@ for _, page in ipairs(O.PAGES) do
 	for _, row in ipairs(page.rows) do
 		if type(row) == "string" then
 			page.has[row] = true
-			HOME[row] = Closer(page, HOME[row]) and page or HOME[row]
+			HOME[row] = Closer(page, HOME[row], row) and page or HOME[row]
 		end
 	end
 end
@@ -263,13 +269,16 @@ local function Values()
 end
 
 -- The settings that differ between `was` and `is`. What was changed by one setting is one change: those that only went along with a layout
--- preset or with the text size aren't in it.
+-- preset, with the text size or with Sunken (zonePad) aren't in it.
 local function Differ(was, is)
 	local before, after = Nearest(was), Nearest(is)
 	local text = is.fontSize - was.fontSize
 	local function Along(key)
 		if IN_PRESET[key] and before ~= after and was[key] == Q.PRESETS[before][key] and is[key] == Q.PRESETS[after][key] then
 			return true
+		end
+		if key == "zonePad" then
+			return was[key] == Q.UsualPad(was) and is[key] == Q.UsualPad(is)
 		end
 		return key == "zoneSize" and text ~= 0 and is.zoneSize - was.zoneSize == text
 	end

@@ -163,6 +163,12 @@ local function Metal(stops, x, y, width, height)
 	local last = stops[#stops][1]
 	return last[1], last[2], last[3]
 end
+F.MetalAt = Metal -- also for the line under Framed's titles (FramedTitle.lua)
+
+-- The gradient of the finish in use, also with no border on.
+function F.BorderMetal()
+	return METALS[F.BorderFinish()]
+end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- A backdrop's pieces: `panel` (middle, left, right, corners = { 4 }), and those of the rest once they first show. `look`
@@ -189,7 +195,7 @@ function F.NewBackdrop(owner)
 		panel[key] = Piece(owner, "BACKGROUND", -8)
 	end
 	return setmetatable({ owner = owner, panel = panel,
-		look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false } }, Backdrop)
+		look = { darkness = 0, sky = 0, pad = 0, drop = 0, radius = 0, border = false } }, Backdrop)
 end
 
 -- The metal line, one entry per layer (only the metal one is shaded along an edge, so the others have one piece for each): { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
@@ -351,7 +357,8 @@ local function Setting(key)
 end
 
 -- Reads into `look` which of them show (`shown`, the background, and `border`), and how far they go: `pad`, from the list to the
--- panel's edge, its corners' `radius`, and `inside` and `outside`, how far the border reaches either side of that edge.
+-- panel's edge, its corners' `radius`, and `inside` and `outside`, how far the border reaches either side of that edge. Of Framed's own
+-- title styles (FramedTitle.lua): `title`, the one in use, and `drop`, how much lower the panel starts for it.
 function F.ReadShape(look)
 	look.shown = Q.Get("backdrop") and true or false
 	look.border = Q.Get("border") and true or false
@@ -363,9 +370,11 @@ function F.ReadShape(look)
 		local weight = Setting("borderWeight")
 		LAYERS[weight] = LAYERS[weight] or Layers(weight)
 		look.layers = LAYERS[weight]
-		look.stops = METALS[F.BorderFinish()]
+		look.stops = F.BorderMetal()
 		look.inside, look.outside = look.layers.weight / 2 + 0.75, look.layers.weight / 2 + 1.5
 	end
+	local title = F.FramedTitle()
+	look.title, look.drop = title, F.TitleDrop(title, look)
 	return look
 end
 
@@ -461,7 +470,7 @@ local LayoutStrip = Q.InDrawnLook(function()
 		return
 	end
 	F.DimTheme(stripAlpha)
-	if stripAlpha <= 0 or Q.Look() then
+	if stripAlpha <= 0 or Q.Look() or own.look.title then -- those keep what they have, and only the box is dark
 		HideAll(strip.all)
 		return
 	end
@@ -473,7 +482,7 @@ local LayoutStrip = Q.InDrawnLook(function()
 	end
 	Paint.Flat(rule, STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
 	if not (look.darkness > 0 or look.border) then
-		local overhang = Q.HasAtlas("UI-QuestTracker-Secondary-Objective-Header") and 10 or 0
+		local overhang = 10 -- as far as the shade behind the title goes
 		Paint.Flat(middle, STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
 		Place(middle, -overhang, 0, width + 2 * overhang, height, header)
 		Place(rule, -overhang, height - 1, width + 2 * overhang, 1, header)
@@ -558,7 +567,8 @@ function F.LayoutBackdrop()
 	if width and width > 0 and height and height > 0 then
 		local pad = own.look.pad
 		F.LayoutTheme(own.look)
-		own:Layout(-pad, -pad, width + 2 * pad, height + 2 * pad)
+		local drop = own.look.drop
+		own:Layout(-pad, drop - pad, width + 2 * pad, height + 2 * pad - drop)
 	end
 	LayoutStrip()
 end

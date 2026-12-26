@@ -201,7 +201,7 @@ function Sky:PaintSlot(slot)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Single things that turn, wander or fall. They are made once for each background that has them; one mask in the shape of
+-- Single things that turn or fall. They are made once for each background that has them; one mask in the shape of
 -- the panel keeps them inside it.
 ------------------------------------------------------------------------------------------------------------------------
 local Make = {}
@@ -248,28 +248,6 @@ function Make.turn(sky, spec, sprite)
 			texture:ClearAllPoints()
 			texture:SetPoint(QUARTERS[index].point, sky.owner, "TOPLEFT", x, -y)
 		end
-	end
-end
-
--- Round a loop: across and back once while going up, down past the middle and up again.
-function Make.wander(sky, spec, sprite, index)
-	local texture = sprite.textures[1]
-	local across, up, seconds = spec.wander[1], spec.wander[2], spec.wander[3]
-	local group = Group(sky, sprite, seconds * ((index * 0.37) % 1)) -- each starts elsewhere on its loop
-	Step(group, "Translation", texture, 1, 0, seconds / 2, "IN_OUT"):SetOffset(across, 0)
-	Step(group, "Translation", texture, 1, seconds / 2, seconds / 2, "IN_OUT"):SetOffset(-across, 0)
-	Step(group, "Translation", texture, 1, 0, seconds / 4, "OUT"):SetOffset(0, up)
-	Step(group, "Translation", texture, 1, seconds / 4, seconds / 2, "IN_OUT"):SetOffset(0, -2 * up)
-	Step(group, "Translation", texture, 1, 3 * seconds / 4, seconds / 4, "IN"):SetOffset(0, up)
-end
-
--- Lights up, holds a little and goes out again. While it holds still it is lit.
-local BLINK = { { 0.06, 0.95, 0.30 }, { 0.95, 0.8, 0.18 }, { 0.8, 0.06, 0.24 }, { 0.06, 0.06, 0.28 } } -- from, to, share of the time
-local function Blink(sky, spec, sprite, index)
-	local group = Group(sky, sprite, spec.blink * ((index * 0.29) % 1))
-	sprite.blink, sprite.blinks = group, {}
-	for order, step in ipairs(BLINK) do
-		sprite.blinks[order] = Step(group, "Alpha", sprite.textures[1], order, 0, spec.blink * step[3], "IN_OUT")
 	end
 end
 
@@ -352,10 +330,7 @@ function Sky:Sprites(background)
 			end
 			texture:SetSize(spec.size, spec.size)
 			sprite.textures[1] = texture
-			Make[spec.fall and "fall" or "wander"](self, spec, sprite, index)
-			if spec.blink then
-				Blink(self, spec, sprite, index)
-			end
+			Make.fall(self, spec, sprite)
 		end
 		for _, texture in ipairs(sprite.textures) do
 			texture:AddMaskTexture(self.outline)
@@ -379,14 +354,6 @@ function Sky:PaintSprite(sprite)
 		Paint.Center(sprite.textures[1], x, y, self.owner)
 	end
 	local light = (spec.alpha or 1) * panel.strength
-	if sprite.light ~= light and sprite.blinks then
-		sprite.blink:Stop()
-		self.moving = nil
-		for index, fade in ipairs(sprite.blinks) do
-			fade:SetFromAlpha(light * BLINK[index][1])
-			fade:SetToAlpha(light * BLINK[index][2])
-		end
-	end
 	for _, texture in ipairs(sprite.textures) do
 		if sprite.light ~= light then
 			texture:SetAlpha(light)
@@ -464,20 +431,16 @@ function Sky:PaintStars(look)
 	local panel = self.panel
 	local width, height = panel.width, panel.height
 	local zoom = math.max(1, width / STARS_WIDTH, height / STARS_HEIGHT)
-	local light, fade = STAR_LIGHT * look.light * panel.strength, look.fade
+	local light = STAR_LIGHT * look.light * panel.strength
 	for name, list in pairs(STARS) do
 		local textures, group = self.stars[name], self.twinkles[name]
-		-- Where they show, and how bright each is. A background can fade them out between two distances from the top.
+		-- Where they show, and how bright each is.
 		local lit, changed = {}, self.starLook ~= look
 		for index, star in ipairs(list) do
 			local texture = textures[index]
 			local x, y, half = width - star[1] * zoom, star[2] * zoom, star[3] * STAR_ART / 2
 			local shows = Fits(x, y, half, width, height, panel.radius)
 			lit[index] = star[4] * light
-			if fade then
-				-- By its place in a panel of the usual size: resizing one that is larger must not restart the twinkling.
-				lit[index] = lit[index] * math.max(0, math.min(1, (fade[2] - star[2]) / (fade[2] - fade[1])))
-			end
 			changed = changed or texture.light ~= lit[index]
 			if shows then
 				Paint.Center(texture, panel.x + x, panel.y + y, self.owner)

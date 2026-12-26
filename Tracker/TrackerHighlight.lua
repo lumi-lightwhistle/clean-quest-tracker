@@ -66,6 +66,12 @@ end
 function SHADERS.zg(block, index)
 	return block.qcZone and Band(index, block, Q.Get("zoneGap"), 0, -ZONE_OFFSET_X) or 0
 end
+-- Over a zone's first quest, and under its last one: over the heading that follows it.
+function SHADERS.zp(block, index)
+	local before = block.qcAnchor
+	local between = before and before.id and block.qcAnchorY and (before.qcZone == nil) ~= (block.qcZone == nil)
+	return between and Band(index, block, -block.qcAnchorY, 0, block.qcZone and -ZONE_OFFSET_X or 0) or 0
+end
 function SHADERS.lg(block, index)
 	if block.qcZone or not next(block.usedLines or {}) then
 		return 0

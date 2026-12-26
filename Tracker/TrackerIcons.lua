@@ -64,21 +64,25 @@ local CELLS = { ring = 0, dots = 1, dotsFocused = 2, turnIn = 3 }
 -- untracked quest, to be coloured; then both rows once more, as it looks under the mouse: part of the way to focused), and light the
 -- soft one behind the icon under the mouse. `reach` is how far a focused one goes from its centre, up or down, and `rest` how far any
 -- other does, under the mouse too, in texels of its picture (64 across): a style that goes further than the game's own icon says so here,
--- and the list makes room for it, with `clear` units to spare round a focused one (T.PoiPast, T.PoiApart).
+-- and the list has to have the room for it (ROOM, below).
 local HOUSED = {
-	compass = { file = MEDIA .. "PoiCompass", light = { 1, 0.82, 0.56 }, reach = 29.6, rest = 24.8, clear = 0.6 },
-	stones = { file = MEDIA .. "PoiStones", light = { 0.80, 0.93, 0.87 }, reach = 29.2, rest = 25.2, clear = 1.05 },
-	wispmoon = { file = MEDIA .. "PoiWispMoon", light = { 0.64, 1, 0.95 }, reach = 28.8, rest = 24, clear = 1 },
+	compass = { file = MEDIA .. "PoiCompass", light = { 1, 0.82, 0.56 }, reach = 29.6, rest = 24.8 },
+	stones = { file = MEDIA .. "PoiStones", light = { 0.80, 0.93, 0.87 }, reach = 29.2, rest = 25.2 },
+	wispmoon = { file = MEDIA .. "PoiWispMoon", light = { 0.64, 1, 0.95 }, reach = 28.8, rest = 24 },
 }
 -- What lights up in each of them, on its own (focused, and in the row below under the mouse): over the blue of an untracked quest's, in
 -- the colours it has on any other.
 local LIGHTS, LIGHT_CELLS = MEDIA .. "PoiLights", { compass = 0, stones = 1, wispmoon = 2 }
-local OUTLINE_CLEAR, ICON_CLEAR = 1, 0.5 -- units between an icon and the outline of the mouse round it, and from that to the next icon
--- How wide their picture is beside the game's, in the same icon: what is round the marks is then as big as the game's own ring, to a unit or
--- so. The one number for their size: the room for them, their marks and the light behind them (which ends inside the outline of the mouse)
--- go by it.
-local HOUSED_SCALE = 15 / 16
-local HOUSED_TURN_IN = 1.12 -- the "?" is this much larger than the dots beside it would have it, or it is hard to read
+-- The room a theme's list has for its quest icons, in widths of the game's own: from the middle of a title to the next quest, and from one title
+-- to the next. The same for all icons there are, the game's too, so that nothing moves when you choose others: no HOUSED one goes further than
+-- the first, nor two of them, one focused and one not, further than the second.
+local ROOM = { quest = 12.5 / 24, title = 22.5 / 24 }
+local OUTLINE_CLEAR = 1 -- units between an icon and the outline of the mouse round it
+-- How wide their picture is beside the game's, in the same icon: they then look as big as the game's own. That one is a filled disc with its
+-- ring at the very edge; these are dark inside with a dim rim, so what shows of them is as wide, and the picture's edge a unit or two wider.
+-- The one number for their size: the room for them, their marks and the light behind them (which ends inside the outline of the mouse) go by it.
+local HOUSED_SCALE = 1.1
+local HOUSED_TURN_IN = 1.07 -- the "?" is this much larger than the dots beside it would have it: as tall as the game's
 local HOUSED_LIGHT = 0.42 -- how strong that light is
 local PRESSED_SCALE, PRESSED_SHADE = 0.94, 0.8 -- under the pressed mouse: a little smaller and darker
 local POI_RING = 20 -- the game's visible ring, in the button's units, if its width can't be read
@@ -88,23 +92,23 @@ local function Housed(size)
 	return (size or T.PoiSize()) * HOUSED_SCALE
 end
 
--- How far the focused quest's icon goes from its centre, in a style that needs room made for it; nil in the others. `size` is how wide
--- the icon is drawn, if not as the setting has it. And how much it wants to spare.
+-- How far the focused quest's icon goes from its centre, in a style that goes further than the game's own; nil in the others. `size` is how
+-- wide the icon is drawn, if not as the setting has it.
 function T.PoiReach(size)
 	local housed = T.PoiShown() and HOUSED[T.PoiStyle()]
 	if housed then
-		return housed.reach / 64 * Housed(size), housed.clear
+		return housed.reach / 64 * Housed(size)
 	end
 end
 
 -- How far the light behind a focused quest has to go past its top and its bottom to have such an icon inside it. The icon stands on the
 -- middle of the title's first line, `middle` below the top of the quest, which is `height` tall.
 function T.PoiPast(middle, height, size)
-	local reach, clear = T.PoiReach(size)
-	if not reach then
+	if not T.PoiReach(size) then
 		return 0, 0
 	end
-	return math.max(0, reach + clear - middle), math.max(0, reach + clear - (height - middle))
+	local reach = ROOM.quest * (size or T.PoiSize())
+	return math.max(0, reach - middle), math.max(0, reach - (height - middle))
 end
 
 -- The same for a quest on the list; and for the outline of the mouse round one that isn't focused (0 in the other styles).
@@ -120,12 +124,14 @@ function T.PoiOutline(block)
 	return math.max(0, reach - middle), math.max(0, reach - (block:GetHeight() - middle))
 end
 
--- How far apart the middles of two such icons are at least, one under the other: room for a focused one beside one that has the outline of
--- the mouse round it. Which of them is focused changes nothing, so no quest moves when you focus one. 0 in the other styles, whose rows are
--- stretched (T.PoiMinRow).
-function T.PoiApart(size)
-	local housed = T.PoiShown() and HOUSED[T.PoiStyle()]
-	return housed and (housed.reach + housed.rest) / 64 * Housed(size) + OUTLINE_CLEAR + ICON_CLEAR or 0
+-- The room a theme's list has for its icons, whichever they are: how far apart two quests are at least, whose titles are `line` tall, and the
+-- middles of two titles. Which quest is focused changes nothing, so none moves when you focus one. 0 without a theme or icons.
+function T.PoiSpace(line, size)
+	if not (Q.Look() and T.PoiShown()) then
+		return 0, 0
+	end
+	size = size or T.PoiSize()
+	return math.max(0, ROOM.quest * size - line / 2), ROOM.title * size
 end
 
 local function RGB(hex)

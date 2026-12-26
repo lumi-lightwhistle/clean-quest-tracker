@@ -353,10 +353,13 @@ do
 			frame.highlight = CreateFrame("Frame")
 		end
 	end
+	local screen = GetPhysicalScreenSize
+	GetPhysicalScreenSize = function() return 1920, 1080 end
 	Q.Frame.Apply()
 	check("R20h narrower than its buttons need", wide == 220 + Q.Frame.ExtraRight() and db.width == 220 and Q.Frame.ExtraRight() > 0, tostring(wide) .. " " .. db.width)
 	db.width, db.superFocus, Q.Frame.host.SetWidth = width, focus, nil
 	Q.Frame.Apply()
+	GetPhysicalScreenSize = screen
 end
 
 -- A fight that begins while the list rolls up under its header. With an item button on the list the game refuses to hide

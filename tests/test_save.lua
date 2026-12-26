@@ -21,6 +21,16 @@ local function Open(saved)
 	function W.Panel()
 		return W.named.CleanQuestTrackerOptions
 	end
+	function W.Offers() -- its buttons that can be clicked, from the left, and the gold one last
+		local says = {}
+		for _, name in ipairs({ "discard", "keep", "save" }) do
+			local button = W.O.bar[name]
+			if button:IsVisible() and button.offered then
+				says[#says + 1] = button.label.text
+			end
+		end
+		return table.concat(says, ", ")
+	end
 	function W.Tab(module)
 		return W.O.shelf.tabs[module].status.text
 	end
@@ -46,8 +56,8 @@ do
 		W.Tab("original") .. " " .. tostring(row.was.text))
 	W.Page("bars")
 	W.Click(W.Row("bars").pill)
-	W.Page("border")
-	W.Click(W.Choice("borderFinish", "silver"))
+	W.Page("title")
+	W.Click(W.Choice("titleStyle", "band"))
 	W.Page("colours")
 	W.Open("colorBadge")
 	W.Click(W.Choice("colorBadge", "1f9eff"))
@@ -58,7 +68,7 @@ do
 
 	W.Click(O.bar.save)
 	check("D2 Save to tracker: all of it, drawn once", W.applied == 1 and real.Get("fontSize") == 14 and real.Get("bars") == false
-		and real.Get("borderFinish") == "silver" and real.Get("colorBadge") == "1f9eff" and real.db.animSpeed == "off", W.applied)
+		and real.Get("titleStyle") == "band" and real.Get("colorBadge") == "1f9eff" and real.db.animSpeed == "off", W.applied)
 	check("D2b it says so for a moment, without a button", W.Bar() == "Saved. Original is on your tracker / Undo takes the save back too"
 		and not O.bar.save:IsVisible() and not O.bar.discard:IsVisible() and not O.bar.dot:IsVisible(), W.Bar())
 	check("D2c and nothing is marked any more", W.Tab("original") == "Your settings" and not O.items.text.dot:IsVisible() and not O.tracker.dot:IsVisible(), W.Tab("original"))
@@ -71,7 +81,7 @@ do
 	check("D3b and says so", O.undo.what.text == "The save is taken back", O.undo.what.text)
 	W.applied = 0
 	W.Click(O.bar.discard)
-	check("D4 Discard drops it, and the real tracker isn't drawn for it", client.Get("fontSize") == 13 and client.Get("borderFinish") ~= "silver"
+	check("D4 Discard drops it, and the real tracker isn't drawn for it", client.Get("fontSize") == 13 and client.Get("titleStyle") == "line"
 		and W.Bar() == "" and W.applied == 0 and W.Last() == "Changes discarded", W.Bar() .. " " .. W.applied)
 	W.Undo()
 	check("D4b which can be undone", client.Get("fontSize") == 14 and W.Bar():find("^5 changes") ~= nil, W.Bar())
@@ -103,16 +113,17 @@ do
 		and not O.bar.discard:IsVisible(), W.Bar())
 	W.Page("text")
 	W.Step("fontSize", 1)
-	check("D5b changed there it says both", W.Bar() == "This is a preview of Thunder Bluff, with 1 change / Your tracker still uses Darnassus"
+	check("D5b changed there it says both", W.Bar() == "This is a preview of Thunder Bluff, with 1 change / Your tracker still uses Darnassus. Saving won't change it"
 		and O.bar.discard:IsVisible(), W.Bar())
 	W.Module("darnassus")
-	check("D5c back on the one in use there is nothing to save of it", W.Bar() == "" and W.Tab("thunder") == "1 not saved" and client.Get("fontSize") == 13, W.Bar())
+	check("D5c back on the one in use the bar stays, for what is left there", W.Bar() == "1 change in Thunder Bluff is not saved yet / Your tracker still uses Darnassus. Saving won't change it"
+		and W.Offers() == "Save Thunder Bluff" and W.Tab("thunder") == "1 not saved" and client.Get("fontSize") == 13, W.Bar())
 	W.Step("fontSize", -1)
 	W.Module("thunder")
 	W.Click(O.bar.save)
 	check("D6 Use puts it on the tracker with its changes, and the other keeps its own unsaved", real.ThemeKey() == "thunder" and real.Get("fontSize") == 14
 		and Uses() == "thunder" and W.Tab("darnassus") == "1 not saved" and real.db.themes.darnassus == nil
-		and W.Bar() == "Saved. Thunder Bluff is on your tracker / Undo takes the save back too", W.Bar() .. " " .. W.Tab("darnassus"))
+		and W.Bar() == "Saved. Thunder Bluff is on your tracker / 1 change in Darnassus is still not saved", W.Bar() .. " " .. W.Tab("darnassus"))
 	W.Undo()
 	check("D6b and Undo takes that back", real.ThemeKey() == "darnassus" and client.ThemeKey() == "thunder" and Uses() == "darnassus" and W.Tab("thunder") == "1 not saved")
 	-- What all of them share goes with whichever is saved.
@@ -128,6 +139,201 @@ do
 		and W.Bar() == "1 change is not on your tracker yet / Text size", W.Bar())
 	W.Click(O.bar.save)
 	check("D7b saved, the module has nothing of its own", real.db.themes.darnassus == nil and real.Get("fontSize") == 13 and W.Tab("darnassus") == "Default settings", W.Tab("darnassus"))
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Saving without using: every state of the bar, and what each of its buttons does there
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W = Open({ theme = "darnassus" })
+	local O, client, real = W.O, W.client, W.real
+	local STAYS, UPDATES = ". Saving won't change it", ". Saving updates it too"
+	local STILL = "Your tracker still uses Darnassus"
+	local function Changed(module)
+		return (real.db.themes[module] or { changes = {} }).changes.fontSize
+	end
+	local function Says(name, title, line, offers)
+		check(name, W.Bar() == title .. " / " .. line and W.Offers() == offers, W.Bar() .. " / " .. W.Offers())
+	end
+	W.Page("text")
+	W.Module("thunder")
+	Says("D14 looked at", "This is a preview of Thunder Bluff", STILL, "Use Thunder Bluff")
+	W.Step("fontSize", 1)
+	Says("D14b changed", "This is a preview of Thunder Bluff, with 1 change", STILL .. STAYS, "Discard, Save Thunder Bluff, Use Thunder Bluff")
+	W.Module("framed")
+	Says("D14c another one, with nothing changed", "This is a preview of Framed. 1 change in Thunder Bluff is not saved yet", STILL .. STAYS, "Save Thunder Bluff, Use Framed")
+	W.Module("adventurer")
+	W.Step("fontSize", 1)
+	Says("D14d two changed", "This is a preview of Adventurer, with 1 change", STILL .. STAYS, "Discard, Save all changes, Use Adventurer")
+	W.Module("framed")
+	Says("D14e a third one", "This is a preview of Framed. 2 changes in other modules are not saved yet", STILL .. STAYS, "Save all changes, Use Framed")
+	W.Module("darnassus")
+	Says("D14f the one in use, with nothing changed", "2 changes in other modules are not saved yet", STILL .. STAYS, "Save all changes")
+	W.Step("fontSize", 1)
+	Says("D14g and changed", "1 change is not on your tracker yet", "Text size", "Discard, Save all changes, Save to tracker")
+	W.Page("bars")
+	W.Click(W.Row("bars").pill)
+	W.Page("general")
+	W.Click(W.Row("animSpeed").signs[1])
+	check("D14i beside three buttons it names two at most", W.Bar():find("^3 changes are not on your tracker yet / [^,]+, [^,]+ and 1 more$") ~= nil, W.Bar())
+	W.Undo()
+	W.Undo()
+	W.Page("text")
+	W.Module("framed")
+	Says("D14h with that, saving changes the tracker as well", "This is a preview of Framed. 3 changes in other modules are not saved yet", STILL .. UPDATES, "Save all changes, Use Framed")
+
+	-- All of it, and the tracker keeps the module it uses.
+	W.applied = 0
+	W.Click(O.bar.keep)
+	check("D15 Save all changes: each module has its own, drawn once, and the tracker uses what it did", real.ThemeKey() == "darnassus" and client.ThemeKey() == "framed"
+		and Changed("thunder") == 14 and Changed("adventurer") == 14 and real.Get("fontSize") == 14 and W.applied == 1 and not O.AnyUnsaved(), W.applied)
+	Says("D15b it says so, and Use stays", "Saved all changes", STILL .. " and is up to date", "Use Framed")
+	check("D15c Undo has it in words", O.undo.what.text == "Saved all changes" and O.undo.under.text == "Your last change", O.undo.what.text .. " / " .. O.undo.under.text)
+	W.Settle(6)
+	Says("D15d then it is a preview again", "This is a preview of Framed", STILL, "Use Framed")
+	W.Undo()
+	check("D15e Undo takes all of that save back at once, and it can be saved again", Changed("thunder") == nil and Changed("adventurer") == nil and Changed("darnassus") == nil
+		and real.Get("fontSize") == 13 and W.Tab("thunder") == "1 not saved" and W.Tab("adventurer") == "1 not saved" and W.Tab("darnassus") == "1 not saved"
+		and O.undo.what.text == "The save is taken back" and W.Offers() == "Save all changes, Use Framed", W.Offers())
+
+	-- The one in use alone.
+	W.Module("darnassus")
+	W.Down(O.bar.save)
+	W.Up()
+	local save = O.bar.save
+	check("D16 Save to tracker: as it goes the button says what it did, and offers nothing", save.label.text == "Save to tracker" and not save.offered)
+	W.Down(save)
+	W.Up()
+	check("D16b so the second of a double click saves nothing more", real.Get("fontSize") == 14 and Changed("thunder") == nil and Changed("adventurer") == nil
+		and O.undo.what.text == "Saved Darnassus", O.undo.what.text)
+	W.Settle(1)
+	Says("D16c it says what is left", "Saved. Darnassus is on your tracker", "2 changes in other modules are still not saved", "")
+	W.Settle(6)
+	Says("D16d and then offers that", "2 changes in other modules are not saved yet", STILL .. STAYS, "Save all changes")
+	W.Module("thunder")
+	W.Click(O.bar.discard)
+	Says("D17 Discard drops what is changed in the open module, and nothing else", "This is a preview of Thunder Bluff. 1 change in Adventurer is not saved yet", STILL .. STAYS,
+		"Save Adventurer, Use Thunder Bluff")
+	W.Module("adventurer")
+	W.applied = 0
+	W.Click(O.bar.keep)
+	Says("D18 one module saved, and the tracker is as it was", "Saved Adventurer", STILL .. ", as it was", "Use Adventurer")
+	check("D18b which it is", real.ThemeKey() == "darnassus" and real.Get("fontSize") == 14 and Changed("adventurer") == 14 and W.Tab("adventurer") == "Your settings")
+	W.Step("fontSize", 1)
+	Says("D18c a change ends that at once", "This is a preview of Adventurer, with 1 change", STILL .. STAYS, "Discard, Save Adventurer, Use Adventurer")
+	W.Click(O.bar.keep)
+	W.Module("thunder")
+	Says("D18d and so does another module", "This is a preview of Thunder Bluff", STILL, "Use Thunder Bluff")
+
+	-- From the one in use, what is in another.
+	W.Step("fontSize", 1)
+	W.Module("darnassus")
+	W.Click(O.bar.save)
+	check("D19 the only button saves the other module there", Changed("thunder") == 14 and real.ThemeKey() == "darnassus" and W.Offers() == ""
+		and W.Bar() == "Saved Thunder Bluff / " .. STILL .. ", as it was", W.Bar())
+	W.Settle(6)
+	check("D19b and the bar goes", W.Bar() == "" and not O.Motion.Busy(), W.Bar())
+
+	-- Tracker settings, which are the same in every module.
+	W.Module("thunder")
+	W.Page("list")
+	W.Click(W.Row("currentFirst").pill)
+	Says("D20 only a Tracker setting", "This is a preview of Thunder Bluff, with 1 change in Tracker settings", STILL .. UPDATES, "Discard, Save Tracker settings, Use Thunder Bluff")
+	W.Click(O.bar.keep)
+	check("D20b saved, the tracker has it with its own module", real.db.currentFirst == false and real.ThemeKey() == "darnassus"
+		and W.Bar() == "Saved Tracker settings / " .. STILL .. " and is up to date", W.Bar())
+	W.Page("place")
+	W.Step("scale", 1)
+	Says("D20c a size that is tried", "This is a preview of Thunder Bluff, with 1 change in Tracker settings", STILL .. UPDATES, "Discard, Save Tracker settings, Use Thunder Bluff")
+	W.Page("text")
+	W.Step("fontSize", 1)
+	W.Module("darnassus")
+	Says("D20d in the module in use, with another one changed", "1 change is not saved yet", "Tracker scale: your tracker shows it while you try", "Discard, Save all changes, Save to tracker")
+	W.Click(O.bar.keep)
+	W.Settle(6)
+	check("D20e saved, the size stays", real.db.scale == 1.01 and Changed("thunder") == 15 and W.Bar() == "" and not O.AnyUnsaved(), real.db.scale)
+	W.Undo()
+	check("D20f and is tried again once that is taken back", real.db.scale == 1.01 and Changed("thunder") == 14 and W.Offers() == "Discard, Save all changes, Save to tracker", W.Offers())
+	W.Click(O.bar.discard)
+	check("D20g Discard puts it back, and the other module's stays", real.db.scale == 1 and W.Offers() == "Save Thunder Bluff", W.Offers())
+
+	-- A click does what the button said when it was pressed, or nothing: the press also finishes what is typed, and closes the colour wheel.
+	W.Page("text")
+	local size = real.Get("fontSize")
+	local function Type(text) -- a click on the number of Text size, and that typed
+		local edit = W.Row("fontSize").edit
+		W.Click(edit.parent)
+		edit:SetText(text)
+		W.Settle(0.05)
+	end
+	Type("16")
+	check("D22 before the press", W.Offers() == "Save Thunder Bluff" and O.bar.save:IsVisible(), W.Offers())
+	W.Click(O.bar.save)
+	check("D22b a number that is typed is taken with the press, and what the button says now isn't done", client.Get("fontSize") == 16 and real.Get("fontSize") == size
+		and Changed("thunder") == 14 and W.Offers() == "Discard, Save all changes, Save to tracker", W.Offers())
+	W.Click(O.bar.discard)
+	Type("16")
+	W.On(O.bar.save)
+	W.Settle(0.2)
+	O.bar.save:GetScript("OnClick")(O.bar.save, "LeftButton")
+	W.Settle()
+	check("D22c nor with a controller, which presses no mouse button", client.Get("fontSize") == 16 and real.Get("fontSize") == size and Changed("thunder") == 14, W.Offers())
+	W.Click(O.bar.discard)
+	W.Undo()
+	W.Click(O.bar.save)
+	check("D22d the next click does what it says", real.Get("fontSize") == 16 and Changed("thunder") == 14, W.Bar())
+	W.Undo()
+	W.Click(O.bar.discard)
+
+	-- With nothing left while the bar goes, its buttons do nothing.
+	W.Module("thunder")
+	W.Click(O.bar.discard)
+	W.Module("darnassus")
+	W.Step("fontSize", 1)
+	W.Settle(1)
+	W.Down(O.undo)
+	W.Up()
+	W.Settle(0.03)
+	local going, before = O.bar.save:IsVisible(), O.Draw.LastChange()
+	W.Down(O.bar.save)
+	W.Up()
+	check("D23 a click on the bar as it goes saves nothing and says nothing", going and O.Draw.LastChange() == before and W.Bar():find("^Saved") == nil, W.Bar())
+	W.Settle()
+
+	-- What was saved is no longer said once something else is the last thing that was done.
+	W.Step("fontSize", 1)
+	W.Click(O.bar.save)
+	local said = W.Bar()
+	real.ready = true
+	W.env.SlashCmdList.CLEANQUESTTRACKER("compact")
+	W.Settle(0.1)
+	check("D24 a command ends it", said:find("^Saved") ~= nil and O.bar.seen.to == 0 and not O.bar.on, W.Bar())
+	W.Settle()
+	check("D24b and the bar goes", W.Bar() == "", W.Bar())
+
+	-- An error on the way is the game's to show, and the bar goes on.
+	W.Module("thunder")
+	W.Step("fontSize", 1)
+	local apply = real.Apply
+	real.Apply = function() error("drawing", 0) end
+	local fine = pcall(W.Click, O.bar.keep)
+	real.Apply = apply
+	W.Module("framed")
+	check("D25 after an error in a save the bar still says what is so", not fine and W.Bar() == "This is a preview of Framed / " .. STILL, W.Bar())
+
+	-- In a fight the tracker may have to wait, and it only says so when it has something to wait for.
+	W.Module("thunder")
+	W.Step("fontSize", 1)
+	local count, fights = real.Tracker.ItemCount, rawget(W.env, "InCombatLockdown")
+	real.Tracker.ItemCount = function() return 1 end
+	W.env.InCombatLockdown = function() return true end
+	W.Click(O.bar.keep)
+	local other = W.Bar()
+	W.Click(O.bar.save)
+	local own = W.Bar()
+	real.Tracker.ItemCount, W.env.InCombatLockdown = count, fights
+	check("D21 in a fight", other == "Saved Thunder Bluff / " .. STILL .. ", as it was" and own == "Saved. Thunder Bluff is on your tracker / Your tracker updates once the fight ends",
+		other .. " " .. own)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -266,10 +472,24 @@ do
 	W.Module("adventurer")
 	W.Step("fontSize", -1)
 	W.Click(O.close)
-	check("D12c the module that is open and was changed goes on the tracker, and it says so", card.title.text == "Save your changes to Adventurer?"
-		and card.line.text == "Saving also puts Adventurer on your tracker.", card.title.text .. " / " .. card.line.text)
+	check("D12c a module that isn't in use is saved and not put on the tracker, and it says so", card.title.text == "Save your changes to Adventurer?"
+		and card.line.text == "Your tracker still uses Original. Saving won't change it." and card.save.label.text == "Save Adventurer", card.title.text .. " / " .. card.line.text)
 	W.Click(card.save)
-	check("D12d which it does", real.ThemeKey() == "adventurer" and real.Get("fontSize") == 11)
+	check("D12d which it isn't", not panel:IsShown() and real.ThemeKey() == "original" and real.Get("fontSize") == 14 and real.db.themes.adventurer.changes.fontSize == 11)
+	W.Show()
+	W.Module("adventurer")
+	W.Page("list")
+	W.Click(W.Row("currentFirst").pill)
+	W.Click(O.close)
+	check("D12f with a Tracker setting it is what the tracker gets", card.title.text == "Save your changes?" and card.line.text == "1 change is not on your tracker yet."
+		and card.save.label.text == "Save to tracker", card.title.text .. " / " .. card.line.text .. " / " .. card.save.label.text)
+	W.Click(card.save)
+	check("D12g and the module it uses stays", real.ThemeKey() == "original" and real.db.currentFirst == false)
+	W.Show()
+	W.Module("adventurer")
+	W.Click(O.bar.save)
+	W.Page("text")
+	W.Close()
 
 	-- A command while it asks.
 	W.Show()
@@ -295,4 +515,78 @@ do
 	W.Run(panel, "OnShow")
 	W.Settle()
 	check("D13 hidden with all of the interface, it keeps what isn't saved", real.HasDraft() and client.Get("fontSize") == 12 and not card.on and W.Bar() ~= "", W.Bar())
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- A default that isn't what the player has: a quest's hover style, which was brighter text until every module came with a card
+------------------------------------------------------------------------------------------------------------------------
+do
+	local function Pick(W, style) -- with the arrow, as a player does
+		for _ = 1, 4 do
+			if W.client.Get("questHover") ~= style then
+				W.Click(W.Row("questHover").signs[W.client.Get("questHover") == "words" and 2 or style == "card" and 2 or 1])
+			end
+		end
+		assert(W.client.Get("questHover") == style, style)
+	end
+	local W = Window({ schema = 8, questHover = "words" }) -- from 1.1.1
+	W.Show()
+	local O, client, real = W.O, W.client, W.real
+	local spec = O.SETTINGS.questHover
+	W.Page("text")
+	local own = real.Get("questHover") .. " " .. tostring(W.In(function() return O.IsChanged(spec) end))
+	Pick(W, "card")
+	local tried = real.Get("questHover") .. " " .. client.Get("questHover") .. " " .. W.O.bar.title.text
+	Pick(W, "words")
+	check("D14 who has brighter text still can try the card, and going back leaves nothing to save", own == "words true"
+		and tried == "words card 1 change is not on your tracker yet" and not O.AnyUnsaved() and real.Get("questHover") == "words", own .. " / " .. tried)
+	W.Click(O.reset)
+	W.Click(O.bar.save)
+	local reset = real.Get("questHover") .. " " .. tostring(W.In(function() return O.IsChanged(spec) end))
+	W.Undo()
+	check("D14b resetting the module gives them the card, and Undo their brighter text back", reset == "card false" and real.Get("questHover") == "words",
+		reset .. " / " .. real.Get("questHover"))
+
+	W = Window({ schema = 18, questHover = "words", theme = "darnassus", themes = { darnassus = { changes = { questHover = "card" } } } })
+	W.Show()
+	O, client, real = W.O, W.client, W.real
+	W.Page("text")
+	Pick(W, "edge")
+	local unsaved = O.AnyUnsaved()
+	Pick(W, "card")
+	check("D14c a card from before it was the default: another and back is no change to save", unsaved and not O.AnyUnsaved())
+	Pick(W, "words")
+	W.Click(O.bar.save)
+	check("D14d brighter text that is picked is saved as picked", real.db.themes.darnassus.changes.questHover == "words" and real.Get("questHover") == "words")
+	W.Close()
+
+	-- The room round a zone's quests goes along with the zone style.
+	W = Window({ schema = 19, theme = "framed" })
+	W.Show()
+	W.Page("zones")
+	W.In(function() W.client.Set("zoneStyle", "sunken") W.O.ReadUnsaved() end)
+	local count, padding = #W.O.Unsaved("framed"), W.In(function() return W.client.Get("zonePad") end)
+	W.In(function() W.client.Set("zonePad", 12) W.O.ReadUnsaved() end)
+	check("D15 choosing Sunken is one change, its padding with it, and moving that too is another", count == 1 and padding == 10 and #W.O.Unsaved("framed") == 2,
+		count .. " " .. padding .. " " .. #W.O.Unsaved("framed"))
+	W.Close()
+	W = Window({ schema = 19, theme = "framed", themes = { framed = { changes = { zoneStyle = "sunken", zonePad = 10 } } } }) -- set while it was Flat
+	W.Show()
+	W.In(function() W.client.Set("zonePad", 12) end)
+	local moved = W.In(function() return W.client.IsDrafted("framed") end)
+	W.In(function() W.client.Set("zonePad", 10) end)
+	check("D15b moved and put back it is no change to save", moved and not W.In(function() return W.client.IsDrafted("framed") end))
+	W.Close()
+
+	local shows = {}
+	W = Window({}) -- a new player
+	W.Show()
+	for _, theme in ipairs(W.client.THEMES) do
+		W.Module(theme.key)
+		W.Page("text")
+		shows[#shows + 1] = W.Row("questHover").word.text .. (W.In(function() return W.O.IsChanged(W.O.SETTINGS.questHover) end) and " changed" or "")
+	end
+	check("D14e the page says Card for a new player in every module, and that nothing was changed", table.concat(shows, ", ") == "Card, Card, Card, Card, Card",
+		table.concat(shows, ", "))
+	W.Close("discard")
 end

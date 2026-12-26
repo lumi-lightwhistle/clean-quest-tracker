@@ -10,13 +10,17 @@ for a tracker 306 wide (315.2 units inside its border) and stretch with it.
   ThemeShade.blp   256x256: what lies over a title picture, 315.2x29 units, so its word reads: Adventurer's in the first 64 px,
                    then Thunder Bluff's and Darnassus's; the last are free.
   ThemeLines.blp   512x512: the lines, each 315.2x8 units in a strip of 32 px with the line across its middle: Adventurer's title,
-                   the end of a zone's quests and the foot of a heading, then Thunder Bluff's and Darnassus's; seven strips are free.
+                   the end of a zone's quests (not used any more) and the foot of a heading, then Thunder Bluff's and Darnassus's; seven strips are free.
   ThemeLightA.blp, ThemeLightT.blp, ThemeLightD.blp  64x256: the soft light under the title, 315.2x480 units.
   ThemeGlow.tga    256x32, white: the light on the quest your arrow points to. Upper half: edge to edge; lower half: soft at its
                    ends, for a tracker with nothing round it.
   ThemeSoft.tga    128x64, white: a soft-edged piece of ground, 48x24 units with corners of 13; nine-sliced.
   ThemeEnds.tga    256x32, white: a mask with soft ends, for a tracker with nothing round it.
+  ThemeSunkTop.tga 8x64, white: the shadow a heading throws on the quests that are sunk in under it, 36 units down.
+  ThemeSunkSide.tga 64x8, white: and what the left side throws, 22 units across; the right one is turned round.
   ThemeMapFoot.tga 8x64, white: a mask for the zone's map behind the quests, gone at its foot (UI/FrameMap.lua).
+  LineMapHead.tga  128x64, white: a mask for that map where a heading only has a line: soft to the right and upwards (UI/FrameLineMap.lua).
+  LineMapSide.tga  128x8, white: the same behind the quests, soft only to the right.
 """
 import os
 import sys
@@ -159,12 +163,30 @@ def map_foot():
     return white(1 - smooth((grid(8, 64, 1, 1)[1] - .62) / .38))
 
 
+def sunk_top():
+    y = grid(8, 64, 1, 36)[1]
+    return white(np.exp(-1.6 * (y / 14) ** 1.25) * (1 - smooth((y - 24) / 12)))
+
+
+def sunk_side():
+    x = grid(64, 8, 22, 1)[0]
+    return white(np.exp(-1.7 * x / 9) * (1 - smooth((x - 14) / 8)))
+
+
+def line_map(rows):
+    x, y = grid(128, rows, 1, 1)
+    side = smooth((1 - x) / .12)
+    return white(side * smooth(y / .58) if rows > 8 else side)
+
+
 def main():
     files = {
         "ThemeShade": np.vstack([adventurer_shade(), thunder_shade(), darnassus_shade(), np.zeros((64, 256, 4))]), "ThemeLines": lines(),
         "ThemeLightA": light("c98a44", "c98a44"), "ThemeLightT": light("3f9db8", "5aa86a"),
         "ThemeLightD": light("6a40a8", "178c98"),
         "ThemeGlow": glow(), "ThemeSoft": soft(), "ThemeEnds": ends(), "ThemeMapFoot": map_foot(),
+        "ThemeSunkTop": sunk_top(), "ThemeSunkSide": sunk_side(),
+        "LineMapHead": line_map(64), "LineMapSide": line_map(8),
     }
     for name, rgba in files.items():
         save(sys.argv[1], name, rgba)

@@ -26,7 +26,7 @@ end
 
 function PICTURES.background(tile, choice, width, height)
 	if choice == "none" then
-		O.Scene(tile.face, 0.33, 0.59, 0.6, 0.835) -- the game's world: ferns beside the path
+		O.Scene(tile.face, 0.33, 0.59, 0.62, 0.814) -- the game's world: ferns beside the path
 		return
 	end
 	tile.art = At(F.BackgroundSample(tile.face, width, height), tile.face, 0, 0)
@@ -109,7 +109,7 @@ function PICTURES.border(tile, choice, width, height)
 	end
 end
 
--- The title bar alone, as a minimised tracker has it.
+-- The title bar alone, as a minimised tracker has it, with no buttons on it.
 local FOLDED = { { "head", folded = true } }
 function PICTURES.title(tile, choice, width, height)
 	Small(tile, choice, 1, 3, function()
@@ -117,11 +117,100 @@ function PICTURES.title(tile, choice, width, height)
 	end, FOLDED, 0, 0, width, height)
 end
 
+-- What Original's title can stand on, with its word and the button at its right, on the ground of a dark place in the world.
+local PLACE = { from = { 0.19, 0.17, 0.11 }, to = { 0.115, 0.105, 0.07 }, side = 12, tall = 26 }
+function PICTURES.titleStyle(tile, choice, width, height)
+	local face = tile.face
+	local ground = Solid(face, "BACKGROUND", C.white, 1, -8)
+	ground:SetAllPoints()
+	local from, to = PLACE.from, PLACE.to
+	Q.Paint.Gradient(ground, "VERTICAL", to[1], to[2], to[3], 1, from[1], from[2], from[3], 1)
+	local bar = At(CreateFrame("Frame", nil, face), face, PLACE.side, (height - PLACE.tall) / 2, width - 2 * PLACE.side, PLACE.tall)
+	local style
+	for _, one in ipairs(F.TITLE_STYLES) do
+		style = one.key == choice and one or style
+	end
+	local plate = F.NewTitlePlate(face, bar)
+	local word = D.Text(face, "GameFontHighlight", 14, 1, C.gold)
+	word:SetPoint("CENTER", bar)
+	word:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
+	local minus = face:CreateTexture(nil, "ARTWORK")
+	minus:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
+	minus:SetPoint("CENTER", bar, "RIGHT", -10 - (style.inset or 0), 0)
+	function tile.paint()
+		plate:Paint(style, F.TitleColor(style))
+		F.DrawTitleIcon(minus, "minus")
+		local color = Q.Color("colorHead")
+		word:SetTextColor(color.r, color.g, color.b)
+	end
+end
+
+-- Framed's: the title with its line, open over an empty list (minimised it has none), and what the one in use can be made of.
+local OPEN = { { "head" } }
+function PICTURES.framedTitle(tile, choice, width, height)
+	local small
+	small = Small(tile, choice, 1, 3, function()
+		local look = O.UsualLook({ framedTitle = choice })
+		Q.WithLook(look, function() -- a frame that starts lower: here all of them fill their picture
+			local above = F.ReadShape({}).drop
+			At(small.window, tile.face, 0, -above, width, height + above)
+			small.room = height + above
+		end)
+		return look
+	end, OPEN, 0, 0, width, height)
+end
+function PICTURES.framedFill(tile, choice, width, height)
+	Small(tile, choice, 1, 3, function()
+		return O.UsualLook({ framedFill = choice })
+	end, FOLDED, 0, 0, width, height)
+end
+
+-- The middle of a tracker: a zone with two quests, and the closed one after it. Its title and its border are past the picture's edge.
+local ZONES = { { "zone", 28, here = true, count = 2 }, { "quest", 5537, 57, rate = 2 }, { "quest", 97986, 57, rate = 2, complete = true },
+	{ "zone", 139, closed = true, count = 2 } }
+local ZONES_UP, ZONES_DOWN = 30, 8
+function PICTURES.zoneStyle(tile, choice, width, height)
+	local small
+	small = Small(tile, choice, 1, -5, function()
+		At(small.window, tile.face, 0, -ZONES_UP, width, height + ZONES_UP + ZONES_DOWN)
+		small.room = height + ZONES_UP + ZONES_DOWN
+		return O.UsualLook({ zoneStyle = choice, border = false, showHeadMap = false, showQuestMap = false })
+	end, ZONES, 0, 0, width, height)
+end
+
+-- Icons stand on a plain dark ground, with nothing else to look at.
+local GROUND = { 0.03, 0.045, 0.085 }
+
+-- The title bar's icons, a little larger than there, in the module's colours.
+local SIGNS = { "pin", "expand", "search", "focus", "cog", "lock" }
+function PICTURES.titleIcons(tile, choice)
+	Solid(tile.face, "BACKGROUND", GROUND):SetAllPoints()
+	local icons, drawn = {}, nil
+	for spot, sign in ipairs(SIGNS) do
+		local icon = tile.face:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(28, 28)
+		icon:SetPoint("CENTER", (spot - (#SIGNS + 1) / 2) * 30, 0)
+		icons[sign] = icon
+	end
+	function tile.paint()
+		local theme = Q.ThemeKey()
+		if theme == drawn then
+			return
+		end
+		drawn = theme
+		Q.WithLook(Q.Resolve(theme, { titleIcons = choice }), function()
+			for sign, icon in pairs(icons) do
+				F.DrawTitleIcon(icon, sign)
+			end
+		end)
+	end
+end
+
 -- A quest icon: still to do, ready to hand in, and the quest you clicked.
 local STATES = { {}, { complete = true }, { focused = true } }
 function PICTURES.icon(tile, choice, width)
 	local step = math.min(46, width * 0.31)
-	Solid(tile.face, "BACKGROUND", { 0.03, 0.045, 0.085 }):SetAllPoints()
+	Solid(tile.face, "BACKGROUND", GROUND):SetAllPoints()
 	for spot, state in ipairs(STATES) do
 		local slot = CreateFrame("Frame", nil, tile.face)
 		slot:SetSize(26, 26)

@@ -125,10 +125,11 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local Map = {}
 Map.__index = Map
+F.HEAD_STOPS, F.QUEST_STOPS = HEAD, QUESTS -- for what goes under a map (FrameLineMap.lua)
 F.EVEN_MAP = EVEN -- for a copy's `stops`: the same all the way across
 
 -- behind: it goes behind the quests, else it is a heading's. An effect (FrameEffects.lua) lays another over that: `copy` can have
--- `stops`, how much of its strength it has across the list; `mask`, a mask of its own to show through; `bare`, without what you
+-- `stops`, how much of its strength it has across the list; `mask`, a mask of its own to show through, or `masks`, several; `bare`, without what you
 -- explored; `whole`, as strong at its foot as anywhere; and `above`, so many units of the map more over what is under the heading. For any
 -- of them `corners` are the list's (FrameTheme.lua).
 function F.NewZoneMap(frame, behind, copy)
@@ -158,6 +159,9 @@ function Map:Piece(sublevel, light)
 		end
 		if self.mask then
 			piece:AddMaskTexture(self.mask)
+		end
+		for _, mask in ipairs(self.masks or {}) do
+			piece:AddMaskTexture(mask)
 		end
 		self.pieces[self.used] = piece
 	end

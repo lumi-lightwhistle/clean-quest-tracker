@@ -28,7 +28,7 @@ local head -- what stands over the pages (O.NewHead)
 local pages = {} -- by id, and what was found, by whose settings those are
 local showing, shown -- the page on show, and which it is
 local group = "module" -- whose pages are listed: the module's, or "tracker"
-local last = { module = "background", tracker = "place" } -- the page of each that was open last
+local last = { tracker = "place" } -- the page of each that was open last; `module`: nil until one was
 local on = D.on -- on.control: what the mouse is on
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -135,10 +135,10 @@ function O.Choose(spec, choice)
 	end
 end
 
--- What a setting shows on it while the mouse is on its line: a thin line round its places, the buttons of the title bar, letters that match.
+-- What a setting shows on it while the mouse is on its line: the buttons of the title bar, a quest under the mouse, letters that match. No line
+-- round its places: that is for picking a part, and would hide what is being tried.
 local lookingAt = M.Rest(function(spec)
 	showing.looked = spec
-	sample:Ring(spec and (spec.kind == "colour" and spec.id or spec.mark) or nil)
 	O.PaintSample()
 end, { 0, 0, BACK })
 
@@ -160,8 +160,7 @@ function O.PointAt(control, words)
 	else
 		Hint(words or type(more) == "function" and more() or more)
 	end
-	local marked = spec.mark and not control.marker -- the pictures show themselves there: a line round it would hide what is tried
-	lookingAt.Point((spec.show or marked or spec.kind == "colour") and spec or nil)
+	lookingAt.Point((spec.show or spec.id == "colorSearch") and spec or nil)
 end
 
 function O.PointAway(control)
@@ -227,11 +226,16 @@ end
 -- Whether a page has anything on it now: Effects is only a theme's.
 local function Useful(info)
 	for _, id in ipairs(info.rows) do
-		if type(id) == "string" and O.Applies(O.SETTINGS[id]) then
+		if type(id) == "string" and O.Applies(O.SETTINGS[id], info) then
 			return true
 		end
 	end
 	return false
+end
+
+-- The page a module opens on: its first that has anything on it, or for Original the one with its title, which is what there is to choose.
+local function FirstPage()
+	return O.PAGE[Useful(O.PAGE.background) and "background" or "title"]
 end
 
 local mark, marked -- where the mark of the open page is in the list, and how much of it shows
@@ -293,7 +297,8 @@ local function Show(key, line, side, to)
 	if info then
 		group, last[info.group] = info.group, key
 		if not Useful(info) then -- the module in use has no such page
-			key, line, info = "background", nil, O.PAGE.background
+			info = FirstPage()
+			key, line = info.id, nil
 		end
 	end
 	local page = Ready(key)
@@ -428,7 +433,7 @@ function O.PaintUndo()
 	elseif last then
 		undo.what:SetText(Describe(last))
 		local whose = last.spec and last.spec ~= O.MODULE and O.HOME[last.spec.id].group == "tracker" and O.TRACKER
-		undo.under:SetText("Your last change" .. (last.command and "" or ", in " .. (whose or O.ModuleName(last.module))))
+		undo.under:SetText("Your last change" .. ((last.command or last.save) and "" or ", in " .. (whose or O.ModuleName(last.module))))
 	end
 end
 
@@ -743,7 +748,7 @@ end
 -- The top: whose window it is, and the buttons.
 local function CreateTop()
 	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
-	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Your tracker changes when you save", C.soft)
+	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Use puts it on your tracker", C.soft)
 	tracker = D.Button(panel, 873, 12, 143, 32, O.TRACKER, TurnTracker, function(button)
 		local sign = At(button:CreateTexture(nil, "OVERLAY"), button, 12, 8, 16, 16)
 		sign:SetTexture(D.MEDIA .. "Sliders")
@@ -824,6 +829,7 @@ local function CreateStage()
 	box = At(CreateFrame("Frame", nil, stage), stage, (COLUMN - SAMPLE) / 2, 0, SAMPLE, STAGE)
 	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, function(key)
 		local part = O.PARTS[key]
+		sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
 		O.CloseSearch()
 		Show(part.page, part.colour and key or nil)
 	end)
@@ -964,6 +970,7 @@ local function Create()
 		O.CloseSearch()
 		LetBe()
 		lookingAt.Now(nil)
+		sample:Ring(nil)
 		D.shading.Now()
 		faint:Go(1)
 		M.Drop(hint)
@@ -990,7 +997,7 @@ local function Create()
 		showing:Stay()
 	end
 	M.Awake(false) -- until it shows
-	Show("background")
+	Show(FirstPage().id)
 end
 
 function O.Toggle()

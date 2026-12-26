@@ -353,7 +353,7 @@ end
 
 function F.CreateSearch(parent)
 	header = parent
-	local find = F.HeaderButton(MEDIA .. "Search", function()
+	local find = F.HeaderButton("search", function()
 		return Q.Text("SEARCH", "Search quests")
 	end, F.OpenSearch)
 	-- The box takes the icon's place while it's open.

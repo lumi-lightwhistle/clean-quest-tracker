@@ -279,20 +279,13 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- A module's tab
 ------------------------------------------------------------------------------------------------------------------------
-local HEADER_ART = "UI-QuestTracker-Secondary-Objective-Header"
-
 -- Its picture, on `face`: the theme's own title picture, or how the title bar of the plain ones looks.
 local function DrawArt(clip, module, stops)
 	local face = CreateFrame("Frame", nil, clip) -- a frame cuts off what is on the ones on it, not what is its own
 	face:SetAllPoints()
 	if module == "original" then
 		Solid(face, "BACKGROUND", D.Hex("14110e"), 1, -8):SetAllPoints()
-		local art = face:CreateTexture(nil, "BACKGROUND", nil, -4)
-		if Q.HasAtlas(HEADER_ART) then
-			At(art, face, -12, -12, 489, 39):SetAtlas(HEADER_ART)
-		else
-			At(art, face, 0, 26, TAB, 1):SetColorTexture(0.75, 0.6, 0.25, 0.8)
-		end
+		F.NewTitlePlate(face, At(CreateFrame("Frame", nil, face), face, 2, ART - 28, TAB - 8, 26)):Paint(F.TITLE_STYLES[1])
 	else
 		Solid(face, "BACKGROUND", D.Hex("0b0c10"), 1, -8):SetAllPoints()
 		if module ~= "framed" then

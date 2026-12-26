@@ -280,6 +280,7 @@ function T.StartWatching()
 			return
 		end
 		if event ~= "BAG_UPDATE_DELAYED" then
+			Q.Frame.CountQuests() -- the number in the title bar
 			T.CheckQuests()
 		end
 		if FOLLOW_UP[event] then

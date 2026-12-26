@@ -8,19 +8,13 @@ turned or floated. A picture that scrolls repeats without a seam. Sizes in brack
 pixel at scale 1); "white" ones are coloured in game, so several backgrounds share them. Core/Backgrounds.lua
 draws some of them smaller.
 
-  SkyMilky, SkyGold   512x1024 [330x660]: a river of stars from the top right to the lower left, blue and gold
-  SkyStars            512x1024 [330x660], white: the few nearer stars along either river
   SkyMotesNear, Far   512x512 [330x330, 330x300], white: soft points that drift (motes, snow, dust in the light, far sparks)
   SkyEmbers           512x512 [330x360]: near sparks
   SkyTurn             512x512 [430x430]: a quarter of the turning sky, its still point at the lower left
   SkyElune, SkyChild  256x256 [156x156], 64x64 [20x20]: the two moons
-  SkyVeil             512x128 [520x150]: thin cloud; repeats sideways, as do the clouds, auroras, dusk and haze below
+  SkyVeil             512x128 [520x150]: thin cloud; repeats sideways, as do the clouds below
   SkyCloudA, B        512x256 [520x330, 440x260]
-  SkyAuroraA, B       512x256 [620x330, 500x330]
-  SkyDuskA, B         512x128 [520x170, 440x130]: cloud lit by a low sun
-  SkyHaze             256x128 [520x300]: warm smoke
   SkyRaysA, B         128x256 [330x520]: late sun from the top right
-  SkyWisp, SkyFirefly 128x128 [48x48], 64x64 [20x20]
   SkyLeaves           256x64, four cells of 16x16 units
   SkyGlow             128x128, white: a round light, full at its centre
   SkyShade            128x8: the darkening behind the words, strongest on the left
@@ -119,49 +113,6 @@ def scatter(seed, count, width, height, gap, r0, r1, b0, b1, side=0.):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Rivers of stars. Each repeats along itself, so it can flow for ever.
-# ---------------------------------------------------------------------------------------------------------------------
-@picture("SkyMilky", "SkyGold")
-def river(name):
-    low, body_colour, heart_colour, seed = {
-        "SkyMilky": ([58, 84, 182], [112, 132, 230], [206, 220, 255], 5),
-        "SkyGold": ([124, 58, 20], [206, 118, 42], [255, 200, 118], 12),
-    }[name]
-    w, h = 660, 1320
-    y, x = np.mgrid[0:h, 0:w]
-    n1, n2 = noise(h, w, seed, 2.0), noise(h, w, seed + 3, 1.65, 2)
-    n3, n4 = noise(h, w, seed + 6, 1.7, 2), noise(h, w, seed + 9, 1.25, 6)
-    c = (x / w + y / h - .80 + .040 * n1 + .012 * n2 + .5) % 1 - .5  # how far across the river
-    body = np.exp(-(c / .19) ** 2) * np.clip(.50 + .26 * n2 + .10 * n4, .03, 1.4)
-    heart = np.exp(-((c + .008) / .075) ** 2) * np.clip(.62 + .30 * n3 + .16 * n4, 0, 1.5)
-    rift = (np.exp(-((c - .015 + .018 * n3) / .020) ** 2) * step(-.7, .8, n2)  # the dark lanes in it
-            + .6 * np.exp(-((c + .06 + .02 * n2) / .014) ** 2) * step(.1, 1.2, n3))
-    v = np.clip(.44 * body + .72 * heart, 0, 1.3) * (1 - .78 * np.clip(rift, 0, 1))
-    t = np.clip(heart * 1.1, 0, 1)[..., None]
-    colour = blend(low, body_colour, np.clip(v * 1.5, 0, 1)) * (1 - t) + np.array(heart_colour) * t
-    r = np.random.default_rng(seed + 20)
-    grain = np.zeros((h, w))
-    at = r.random((h, w)) < .0125 * (v + .025)
-    grain[at] = r.uniform(.15, 1, at.sum()) ** 1.6
-    grain += .32 * (np.roll(grain, 1, 0) + np.roll(grain, 1, 1) + np.roll(grain, -1, 0) + np.roll(grain, -1, 1))
-    grain = np.clip(grain, 0, 1)
-    return finish(colour + 110 * grain[..., None], .50 * v + .62 * grain, 512, 1024)
-
-
-@picture("SkyStars")
-def river_stars(_):
-    r = np.random.default_rng(36)
-    points = []
-    while len(points) < 46:
-        x, y = r.uniform(0, 330), r.uniform(0, 660)
-        c = abs((x / 330 + y / 660 - .80 + .5) % 1 - .5)
-        if r.random() < np.exp(-(c / .16) ** 2) + .05 and all((x - a) ** 2 + (y - b) ** 2 > 120 for a, b, *_ in points):
-            m = r.random() ** 2.4
-            points.append((x, y, .5 + .55 * m, .42 + .55 * m))
-    return finish(WHITE, dots(1320, 660, 2, points), 512, 1024)
-
-
-# ---------------------------------------------------------------------------------------------------------------------
 # Small things that drift
 # ---------------------------------------------------------------------------------------------------------------------
 @picture("SkyMotesNear", "SkyMotesFar")
@@ -250,16 +201,13 @@ def child(_):
     return finish(blend([92, 132, 236], [178, 206, 255], np.clip(.5 + .6 * (x - y) / 9, 0, 1)), a, 64, 64)
 
 
-@picture("SkyVeil", "SkyCloudA", "SkyCloudB", "SkyDuskA", "SkyDuskB", "SkyHaze")
+@picture("SkyVeil", "SkyCloudA", "SkyCloudB")
 def cloud(name):
     """Soft banks lit from the top right, fading out at the picture's top and bottom."""
     width, height, density, seed, across, dark, lit, cut, soft, alpha, wisp, edge, pixels = {
         "SkyVeil": (520, 150, 1.5, 41, 3.2, [64, 78, 126], [206, 218, 255], -.1, 2.1, .66, .22, .3, (512, 128)),
         "SkyCloudA": (520, 330, 1.5, 52, 2.0, [34, 44, 84], [186, 200, 244], -.15, 2.0, .72, .10, .2, (512, 256)),
         "SkyCloudB": (440, 260, 1.5, 77, 2.4, [28, 36, 72], [138, 154, 208], -.05, 2.0, .62, .10, .25, (512, 256)),
-        "SkyDuskA": (520, 170, 1.5, 63, 4.6, [96, 44, 44], [255, 178, 104], .0, 1.9, .78, .26, .25, (512, 128)),
-        "SkyDuskB": (440, 130, 1.5, 88, 5.2, [72, 34, 54], [236, 124, 84], .05, 1.9, .68, .26, .3, (512, 128)),
-        "SkyHaze": (520, 300, 1.2, 95, 2.0, [92, 42, 14], [226, 136, 58], -.4, 2.6, .46, .08, .3, (256, 128)),
     }[name]
     w, h = int(width * density), int(height * density)
     v = noise(h, w, seed, 2.35, 1, across) + .28 * noise(h, w, seed + 5, 1.95, 4, across) + wisp * noise(h, w, seed + 8, 1.7, 5, across * 2)
@@ -267,43 +215,7 @@ def cloud(name):
     rim = np.clip((v - np.roll(np.roll(v, k, 0), -k, 1)) * .55 + .42, 0, 1)  # brighter where it faces the light
     down = np.linspace(0, 1, h)[:, None]
     a = step(cut, cut + soft, v) * step(0, edge, down) * step(1, 1 - edge, down) * alpha * (.55 + .45 * rim)
-    if name == "SkyHaze":
-        a = a * np.clip(down / .65, 0, 1)
     return finish(blend(dark, lit, rim), a, *pixels)
-
-
-@picture("SkyAuroraA", "SkyAuroraB")
-def aurora(name):
-    """Tall curtains with a bright hem."""
-    seed, width, hems, colours, alpha = {
-        "SkyAuroraA": (3, 620, [(196, 26, 105, .8), (292, 16, 80, .42)], ([150, 240, 226], [104, 156, 250], [142, 104, 226]), .62),
-        "SkyAuroraB": (40, 500, [(150, 22, 90, .6), (250, 20, 95, .5)], ([128, 220, 236], [116, 136, 246], [160, 112, 222]), .5),
-    }[name]
-    height, density = 330, 1.5
-    w, h = int(width * density), int(height * density)
-    y = (np.arange(h)[:, None] + .5) / density
-
-    def wave(beta, low, high, s):  # a wavy line that repeats sideways
-        f = np.abs(np.fft.fftfreq(w) * w)
-        amp = np.where((f >= low) & (f <= high), np.maximum(1, f) ** -beta, 0)
-        z = np.fft.ifft(np.fft.fft(np.random.default_rng(s).standard_normal(w)) * amp).real
-        return (z - z.mean()) / z.std()
-
-    out, colour = np.zeros((h, w)), np.zeros((h, w, 3))
-    for i, (base, amp, tall, k) in enumerate(hems):
-        s = seed + i * 7
-        edge = base + amp * wave(1.1, 1, 5, s + 1) + 1.6 * wave(.6, 6, 22, s + 2)
-        rays = np.clip(.62 + .30 * wave(.35, 14, 70, s + 3) + .22 * wave(.8, 3, 12, s + 4), .08, 1.5)
-        reach = tall * np.clip(.8 + .25 * wave(.7, 4, 26, s + 5), .35, 1.5)
-        up = edge[None] - y
-        v = np.where(up > 0, np.exp(-up / reach[None] * 1.55), np.exp(-(up / 4.2) ** 2)) * rays[None] * k
-        t = np.clip(up / (tall * 1.25), 0, 1)
-        out += v
-        colour += v[..., None] * np.where(t[..., None] < .4, blend(colours[0], colours[1], t / .4),
-                                          blend(colours[1], colours[2], (t - .4) / .6))
-    colour /= np.maximum(out, 1e-4)[..., None]
-    a = np.clip(out * step(0, 60, y) * step(height, height - 30, y), 0, 1) * alpha
-    return finish(colour, a, 512, 256)
 
 
 @picture("SkyRaysA", "SkyRaysB")
@@ -327,31 +239,8 @@ def glow(_):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Single things that wander or fall
+# Single things that fall
 # ---------------------------------------------------------------------------------------------------------------------
-@picture("SkyWisp")
-def wisp(_):
-    x, y = square(48, 4)
-    n = x.shape[0]
-    q = np.hypot(x, y)
-    cloudy = noise(n, n, 5, 2.2, 2)
-    body = np.exp(-(q / 2.0) ** 2)
-    tail = np.hypot(np.where(x > 0, x * .62, x * 1.15), y * (1.08 + .02 * np.clip(x, 0, 20)))  # it trails to the right
-    aura = np.exp(-(tail / 6.2) ** 1.5) * np.clip(.46 + .24 * cloudy, .06, 1) + .16 * np.exp(-(q / 11) ** 2)
-    ring = .24 * np.exp(-((q - 3.6 - .5 * cloudy) / .9) ** 2)
-    return finish(blend([108, 160, 255], [240, 249, 255], np.clip(body * 1.25 + ring, 0, 1)),
-                  np.clip(body + aura + ring, 0, 1) * step(23, 13, q), 128, 128)
-
-
-@picture("SkyFirefly")
-def firefly(_):
-    x, y = square(20, 6.4)
-    q = np.hypot(x, y)
-    core = np.exp(-(q / 1.05) ** 2)
-    a = np.clip(core + .40 * np.exp(-(q / 3.1) ** 2) + .12 * np.exp(-(q / 6) ** 2), 0, 1) * step(10, 7, q)
-    return finish(blend([198, 220, 70], [255, 252, 190], np.clip(core * 1.2, 0, 1)), a, 64, 64)
-
-
 @picture("SkyLeaves")
 def leaves(_):
     def leaf(seed, turn, top, under):

@@ -76,26 +76,23 @@ local TOP = 23 -- how far down its place in the window its own list starts: alwa
 -- The Quests title, from the top of the list: its middle, and where the first line starts; on its own, and with a line from edge to edge.
 local HEAD = { 13, 32 }
 local THEME_HEAD = { 10.2, 26 }
-local HEADER_ART = "UI-QuestTracker-Secondary-Objective-Header"
-local GOLD = { r = 1, g = 0.82, b = 0 } -- the minimise button without a theme
-local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- the other buttons, as on the Quests bar (Frame.lua)
 local MATCHED = 4 -- the letters marked while the colour for them is open, as if they were being searched for
 local ICON = 0.625 -- how wide the ring of a quest icon is, for the setting's number
 local LIGHTER = 0.35 -- how much whiter the words of a quest under the mouse are
 
 -- What the background and the border are drawn from (Sample:DrawPanel), and what else is only a theme's art (Sample:DrawDress). Everything
 -- else in a look is for the lines on them.
-local PANEL, ART = {}, { titlePicture = true, headMap = true, showHeadMap = true, questMap = true, showQuestMap = true, effect = true, effectStrength = true, effectPlace = true,
+local PANEL, ART = {}, { titlePicture = true, framedTitle = true, framedFill = true, headMap = true, showHeadMap = true, questMap = true, showQuestMap = true, effect = true, effectStrength = true, effectPlace = true,
 	focusEffect = true }
 for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border",
-	"borderFinish", "borderWeight", "cornerSize", "padding" }) do
+	"borderFinish", "borderWeight", "cornerSize", "padding", "framedTitle" }) do
 	PANEL[key] = true
 end
--- Of those, what the lines stand by: they go to the border, and the last heading ends at it.
-local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true }
+-- Of those, what the lines stand by: they go to the border, and the last heading ends at it; and a heading with a map has more room over it.
+local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true, framedTitle = true, showHeadMap = true }
 -- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
 local LINE_KEYS = { "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "untrackedMarker", "markerStyle",
-	"party", "zoneLanguage", "searchStyle", "alwaysShowIcons", "superFocus" }
+	"party", "zoneLanguage", "searchStyle", "questCount", "alwaysShowIcons", "superFocus" }
 -- The small pictures are of the usual tracker: they show a look, and not the sizes and gaps the player gave theirs.
 local USUAL = {}
 for _, key in ipairs(LINE_KEYS) do
@@ -291,7 +288,7 @@ local Make = {}
 
 -- The Quests bar's buttons, on both sides of its word: they show while the setting has them always there, or while the mouse is on a
 -- setting for them.
-local LEFT_BUTTONS, RIGHT_BUTTONS = { "FocusZone", "ExpandAll", "Search" }, { "Locked", "Settings", "FocusTarget" }
+local LEFT_BUTTONS, RIGHT_BUTTONS = { "pin", "expand", "search" }, { "lock", "cog", "focus" }
 local BUTTON, BUTTON_GAP, MINUS = 18, 5, 18 -- the last: from the right to the first of them, past the minimise button
 local function HeadButtons(self, list)
 	local holder, buttons = CreateFrame("Frame", nil, list), {}
@@ -299,8 +296,7 @@ local function HeadButtons(self, list)
 	for side, names in ipairs({ LEFT_BUTTONS, RIGHT_BUTTONS }) do
 		for index, name in ipairs(names) do
 			local button = holder:CreateTexture(nil, "ARTWORK")
-			button:SetTexture(MEDIA .. name)
-			button:SetSize(BUTTON, BUTTON)
+			button:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
 			local far = (index - 1) * (BUTTON + BUTTON_GAP) + BUTTON / 2
 			button:SetPoint("CENTER", list, "TOPLEFT", side == 1 and self.left + 6 + far or self.right - MINUS - BUTTON_GAP - far, 0)
 			buttons[name] = button
@@ -311,19 +307,21 @@ local function HeadButtons(self, list)
 		holder:SetShown(alpha > 0)
 	end, 0.01)
 	return function()
-		local tint = Q.HasThemeColor("icon") and Q.Color("icon") or EDGE
-		for _, button in pairs(buttons) do
-			button:SetVertexColor(tint.r, tint.g, tint.b)
+		for name, button in pairs(buttons) do
+			F.DrawTitleIcon(button, name)
 		end
-		buttons.FocusTarget:SetShown(Q.db.superFocus)
-		buttons.FocusZone:SetShown(Q.db.grouping)
-		buttons.ExpandAll:SetShown(Q.db.grouping)
-		buttons.Search:SetPoint("CENTER", list, "TOPLEFT", self.left + 6 + (Q.db.grouping and 2 or 0) * (BUTTON + BUTTON_GAP) + BUTTON / 2, 0)
-		shown:Go((Q.db.alwaysShowIcons or self.buttons or self.folded) and 1 or 0, not self.look)
+		for index, name in ipairs(RIGHT_BUTTONS) do
+			buttons[name]:SetPoint("CENTER", list, "TOPLEFT", self.right - MINUS - F.TitleInset() - index * (BUTTON_GAP + BUTTON) + BUTTON / 2, 0)
+		end
+		buttons.focus:SetShown(Q.db.superFocus)
+		buttons.pin:SetShown(Q.db.grouping)
+		buttons.expand:SetShown(Q.db.grouping)
+		buttons.search:SetPoint("CENTER", list, "TOPLEFT", self.left + 6 + (Q.db.grouping and 2 or 0) * (BUTTON + BUTTON_GAP) + BUTTON / 2, 0)
+		shown:Go((Q.db.alwaysShowIcons or self.buttons) and 1 or 0, not self.look)
 	end
 end
 
--- `folded`: that of a minimised tracker, with nothing under it.
+-- `folded`: that of a minimised tracker, with nothing under it and no buttons.
 function Make.head(self, line)
 	self.folded = line.folded
 	local list, left, width = self.list, self.left, self.right - self.left
@@ -334,37 +332,50 @@ function Make.head(self, line)
 	local picture = self:Spot("titlePicture", left, -14, width, 26, nil, 3)
 	local word = self:Spot("colorHead", 0, -9, 1, 18)
 	local over = self.over
-	local minus = Solid(list, "ARTWORK", C.white)
-	minus:SetSize(8, 1.6)
-	minus:SetPoint("CENTER", list, "TOPLEFT", self.right - 9, 0)
-	local art = list:CreateTexture(nil, "BACKGROUND")
-	if Q.HasAtlas(HEADER_ART) then
-		At(art, list, left - 4, -HEAD[1], width + 8, 26):SetAtlas(HEADER_ART)
-	else
-		At(art, list, left, 21 - HEAD[1], width, 1.2):SetColorTexture(0.75, 0.6, 0.25, 0.8)
+	local minimize = not line.folded and list:CreateTexture(nil, "ARTWORK") or nil
+	if minimize then
+		minimize:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
+		minimize:SetPoint("CENTER", list, "TOPLEFT", self.right - 10, 0)
 	end
-	local plus = line.folded and Solid(list, "ARTWORK", C.white) or nil
-	if plus then
-		plus:SetSize(1.6, 8)
-		plus:SetPoint("CENTER", minus)
+	local bar = At(CreateFrame("Frame", nil, list), list, left, -HEAD[1], width, 26)
+	local plate = F.NewTitlePlate(list, bar)
+	-- How many quests are in the log, which gives way to the buttons as they come; a short line runs out with them.
+	local count, counted, run
+	if self.open then
+		count = F.NewLogCount(list)
+		counted = M.Spring(function(alpha)
+			count:SetAlpha(alpha)
+		end, 0.01)
+		run = M.Spring(function(share)
+			plate:To("grown", share)
+		end, 0.01)
 	end
-	local PaintButtons = (self.open or line.folded) and HeadButtons(self, list) or nil
+	local PaintButtons = self.open and HeadButtons(self, list) or nil
 	table.insert(self.paints, function(look)
 		Tint(title, Q.Color("colorHead"))
 		if word then
 			local wide = math.ceil(title:GetStringWidth()) + 12
 			At(word, over, (left + self.right - wide) / 2, -9, wide, 18)
-			picture:SetShown(look.own ~= nil)
+			picture:SetShown(look.own ~= nil or look.theme == "original")
 		end
 		if PaintButtons then
 			PaintButtons()
 		end
-		local fold = look.own and Q.Color("fold") or GOLD
-		minus:SetColorTexture(fold.r, fold.g, fold.b, 1)
-		if plus then
-			plus:SetColorTexture(fold.r, fold.g, fold.b, 1)
+		if minimize then
+			F.DrawTitleIcon(minimize, "minus")
+			minimize:SetPoint("CENTER", list, "TOPLEFT", self.right - 10 - F.TitleInset(), 0)
 		end
-		art:SetShown(not F.ThemeArt()) -- else its line is drawn with the bands (Sample:Dress)
+		if count then
+			local number, most = F.LogCount()
+			F.PaintLogCount(count, number or 23, most or 40)
+			local always = Q.db.alwaysShowIcons
+			local beside = always and (Q.db.superFocus and 3 or 2) or 0
+			count:SetPoint("RIGHT", list, "TOPLEFT", self.right - F.COUNT_RIGHT - F.TitleInset() - beside * F.BUTTON_STEP, 0)
+			counted:Go(Q.db.questCount and (always or not self.buttons) and 1 or 0)
+			run:Go(self.buttons and 1 or 0)
+		end
+		local style = F.TitleStyle()
+		plate:Paint(style, style and F.TitleColor(style)) -- a border and a background have their line drawn with the bands (Sample:Dress)
 	end)
 	return title
 end
@@ -386,6 +397,7 @@ function Make.zone(self, line, part)
 	local zone = { qcHere = line.here, HeaderText = name, qcChevron = arrow } -- as T.PaintZone knows a heading
 	local rule = list:CreateTexture(nil, "ARTWORK")
 	rule:SetSize(right - left - 2, 1)
+	part.rule = rule
 	rule:SetPoint("TOPLEFT", name, "BOTTOMLEFT", -16, -4)
 	local spot = self:Spot("colorZone", left, -2, right - left - 18, 23)
 	if spot then
@@ -697,7 +709,7 @@ function Sample:Arrange()
 			local zone = group.zone
 			zone.count = zone.line.count or #quests
 			Add(zone)
-			self.zones[#self.zones + 1] = { row = zone.row, open = zone.open, name = "zone:" .. zone.line[2], here = zone.line.here }
+			self.zones[#self.zones + 1] = { row = zone.row, rule = zone.rule, open = zone.open, name = "zone:" .. zone.line[2], here = zone.line.here }
 		end
 		for _, quest in ipairs(quests) do
 			Add(quest)
@@ -727,10 +739,11 @@ function Sample:Rows()
 			start, before = nil, start
 		end
 	end
+	self.shape = F.ReadShape(self.shape or {})
 	for _, part in ipairs(self.shown) do
 		local index, height = part.order, part.text:GetStringHeight()
 		if part.kind == "head" then
-			ys[index] = self.folded and self.room / 2 - self:Start() or head[1] -- alone, it is in the middle
+			ys[index] = (self.folded and self.room / 2 - self:Start() or head[1]) + self.shape.drop / 2 -- alone, it is in the middle
 		elseif part.kind == "zone" then
 			EndQuest()
 			zones = zones + 1
@@ -761,7 +774,6 @@ function Sample:Rows()
 		end
 	end
 	EndQuest()
-	self.shape = F.ReadShape(self.shape or {})
 	ys[#self.lines + 1] = y + F.ListFoot(self.shape, self.shown[#self.shown].kind == "zone")
 	return ys
 end
@@ -847,9 +859,19 @@ function Sample:PlaceHover()
 			At(row, self.list, self.left + offset, part.y, self.right - self.left - offset, part.ends - part.y)
 			if T.PoiReach() then
 				left = left + math.max(0, F.ThemeReach(self.shape) - 1)
-				above, below = T.PoiOutline({ HeaderText = part.text, GetHeight = function()
-					return part.ends - part.y
-				end })
+				local function Icon(one, focused) -- how far its icon stands over and under it
+					return (focused and T.PoiPastBlock or T.PoiOutline)({ HeaderText = one.text, GetHeight = function()
+						return one.ends - one.y
+					end })
+				end
+				above, below = Icon(part)
+				local after
+				for _, one in ipairs(self.shown) do
+					if one.ends and one.y > part.y and (not after or one.y < after.y) then
+						after = one
+					end
+				end
+				below = math.max(below, T.HoverBelow(after and after.y - part.ends or math.huge, after and Icon(after, after == self.quest) or 0))
 			end
 			light:SetFrameLevel(self.list:GetFrameLevel()) -- under the lines, over a theme's bands
 			light:Cover(row, left, F.LIST_GAP, style, above, below)
@@ -867,7 +889,7 @@ end
 
 -- What makes another set of it, not only the same one drawn another way.
 local function DressKey(look)
-	return table.concat({ look.theme, tostring(look.titlePicture), tostring(look.effect), F.ThemeArt() and "art" or "none" }, " ")
+	return table.concat({ look.theme, tostring(look.titlePicture), tostring(look.framedTitle), tostring(look.framedFill), tostring(look.zoneStyle), tostring(look.effect), F.ThemeArt() and "art" or "none" }, " ")
 end
 
 function Sample:DrawDress(one)
@@ -879,7 +901,8 @@ function Sample:DrawDress(one)
 		field:SetClipsChildren(true)
 		head:SetAllPoints(self.list)
 		head:SetFrameLevel(level + TITLE)
-		one.field, one.title, one.bands, one.frames = field, F.NewThemeTitle(head), F.NewThemeList(field), { field, head }
+		one.field, one.title, one.bands = field, F.NewThemeTitle(head), F.NewThemeList(field)
+		one.frames[#one.frames + 1], one.frames[#one.frames + 2] = field, head
 		self.dress:Show(one, one.alpha)
 	end
 	if art then
@@ -888,7 +911,7 @@ function Sample:DrawDress(one)
 		if self.folded then
 			one.title:Fold(art, self.shape, self.left, self.start, self.right - self.left, self.tall)
 		else
-			one.title:Place(art, self.shape, self.left, self.start, self.right - self.left)
+			one.title:Place(art, self.shape, self.left, self.start, self.right - self.left, self.tall)
 		end
 		F.PlaceThemeField(one.field, self.box, self.shape)
 		one.bands:Layout(art, self.zones, { self.box, "BOTTOM", under, flush = under > 0 }, loose, bare)
@@ -898,10 +921,31 @@ function Sample:DrawDress(one)
 		one.title:Hide()
 		one.bands:Hide()
 	end
+	self:DrawLineMaps(one)
 	self:DrawEffects(one)
 	if self.open then
 		self:PlaceEffectSpot()
 	end
+end
+
+-- The zones' maps where the headings only have their line (FrameLineMap.lua).
+function Sample:DrawLineMaps(one)
+	if not F.HasLineMaps() or self.folded then
+		if one.maps then
+			one.maps:Hide()
+		end
+		return
+	end
+	if not one.maps then
+		local field = CreateFrame("Frame", nil, self.frame)
+		field:SetFrameLevel(self.frame:GetFrameLevel() + DRESS + (one == self.dress[2] and DRESSES or 0))
+		field:SetClipsChildren(true)
+		one.maps, one.mapped = F.NewLineMaps(field), field
+		one.frames[#one.frames + 1] = field
+		self.dress:Show(one, one.alpha)
+	end
+	F.PlaceLineField(one.mapped, self.frame, self.left + 2, self.start + 2 * HEAD[1], self.right, self.start + self.tall)
+	one.maps:Layout(self.zones, self.box, 0)
 end
 
 function Sample:RestDress(one)
@@ -1165,7 +1209,8 @@ function Sample:PlacePanel(one)
 	local pad = one.backdrop.look.pad
 	local x, y = math.max(2, self.left - pad), math.max(2, self.start - pad)
 	local width, height = self.width - 2 * x, self.tall + 2 * (self.start - y)
-	one.backdrop:Layout(x, y, width, height)
+	local drop = one.backdrop.look.drop
+	one.backdrop:Layout(x, y + drop, width, height - drop)
 	if self.open and one == self.panel.top then
 		local reach = math.min(PAD, x - 1, y - 1)
 		At(self.borderSpot, self.over, x - reach, y - reach, width + 2 * reach, height + 2 * reach)
@@ -1295,7 +1340,7 @@ function Sample:Paint(look, more)
 	end
 end
 
--- A thin white line round every place the setting `pointed` shows, or round what the mouse is on; nil: none. A moving scene has none: it
+-- A thin white line round the part the mouse is on, and every other place of that setting (`pointed`); nil: none. A moving scene has none: it
 -- goes its own way. A heading's goes round its words only, though all of its band can be clicked.
 local ROUND = 4
 local function NewRing(spot)

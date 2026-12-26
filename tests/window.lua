@@ -128,10 +128,10 @@ local methods = {
 	SetTexture = function(self, file) self.file = file end,
 	SetAtlas = function(self, file) self.file = file end,
 	SetColorTexture = function(self, ...) self.solid = { ... } end,
-	SetVertexColor = function(self, ...) self.tint, self.shades = { ... }, nil end,
+	SetVertexColor = function(self, ...) self.tinted, self.shades = { ... }, nil end,
 	SetTextColor = function(self, r, g, b, a) self.color = { r, g, b, a or 1 } end,
 	GetTextColor = function(self) return unpack(self.color) end,
-	SetGradient = function(self, way, from, to) self.shades = { way, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a } self.tint = nil end,
+	SetGradient = function(self, way, from, to) self.shades = { way, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a } self.tinted = nil end,
 	SetPoint = function(self, point, ...)
 		self.at = { point, ... }
 		self.points[point] = self.at
@@ -430,7 +430,7 @@ return function(saved)
 	-- The square or picture for a choice.
 	function W.Choice(id, choice)
 		local row = W.Row(id)
-		for _, one in ipairs(row.tiles or row.body.squares) do
+		for _, one in ipairs(row.tiles or row.body.squares or row.body.tiles) do
 			if one.choice == choice then
 				return one
 			end

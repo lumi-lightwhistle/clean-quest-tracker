@@ -158,9 +158,17 @@ function T.EndsFolded()
 	return last ~= nil and last.template == ZONE_TEMPLATE
 end
 
--- The bands and lines behind the list (UI/FrameTheme.lua), for the rows as they were just laid out.
+-- What is behind the list, for the rows as they were just laid out: bands and lines (UI/FrameTheme.lua), or where the headings only have
+-- their own rule the zones' maps on that (UI/FrameLineMap.lua).
 function T.LayoutTheme()
-	if not Q.Frame.ThemeArt() or not T.module then -- the settings can ask for it while the tracker is off
+	if not T.module then -- the settings can ask for it while the tracker is off
+		return
+	end
+	local banded, mapped = Q.Frame.ThemeArt() ~= nil, Q.Frame.HasLineMaps()
+	if not mapped then
+		Q.Frame.LayoutLineMaps()
+	end
+	if not (banded or mapped) then
 		return
 	end
 	local zones, last, focused = {}, nil, nil
@@ -168,7 +176,7 @@ function T.LayoutTheme()
 	local row = T.module.firstBlock
 	while row do
 		if row.template == ZONE_TEMPLATE then
-			zones[#zones + 1] = { row = row, name = row.qcZone, here = row.qcHere }
+			zones[#zones + 1] = { row = row, rule = row.qcRule, name = row.qcZone, here = row.qcHere }
 		else
 			if not zones[1] then -- a list that isn't grouped by zone
 				zones[1] = { top = row, gap = Q.Frame.ThemeSpacing().zone }
@@ -179,6 +187,10 @@ function T.LayoutTheme()
 			end
 		end
 		last, row = row, row.nextBlock
+	end
+	if not banded then
+		Q.Frame.LayoutLineMaps(zones, last)
+		return
 	end
 	-- Which quest that is: 0 for none, nil when the client won't say.
 	Q.Frame.LayoutThemeList(zones, last, focused, Q.Readable(target) and target or type(target) == "nil" and 0 or nil)

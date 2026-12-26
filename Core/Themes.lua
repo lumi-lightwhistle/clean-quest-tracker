@@ -19,7 +19,7 @@ local _, Q = ...
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge", "colorSearch" }
-local OTHERS = { "titlePicture", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
+local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
@@ -36,7 +36,8 @@ Q.SIZE_KEYS = SIZES
 -- Every setting that no quest's own row is drawn from: with one of these changed the list is only laid out again, a quarter of the work
 -- (Q.RowsChanged; tests/test_rows.lua has them all looked for). Any other counts as one the rows are drawn from.
 Q.NOT_ON_ROWS = {}
-for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titlePicture", "headMap",
+for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titleStyle", "bandColor", "scrollColor", "pressedColor",
+	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap",
 	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
 	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "animSpeed", "point", "x", "y" }) do
@@ -57,14 +58,17 @@ local TOGETHER = { colorTitle = { "difficulty", true }, background = { "backdrop
 local LOOKS = {
 	framed = {
 		plain = true,
-		starts = { backdrop = true, background = "plain", opacity = 0.93, border = true },
+		starts = { backdrop = true, background = "plain", opacity = 0.93, border = true, headMap = 0.6, questMap = 0.25 },
 	},
 	-- An old map of the world: gold on near-black brown.
 	adventurer = {
 		starts = {
 			titlePicture = "adventurer",
-			headMap = 0.6,
-			questMap = 0.3,
+			zoneStyle = "sunken",
+			headMap = 0.6, -- both maps are off until switched on, and this strong then
+			showHeadMap = false,
+			questMap = 0.25,
+			showQuestMap = false,
 			colorHead = "ffd100",
 			colorZone = "ffd100", -- the zone you're in
 			colorCount = "ede6d6",
@@ -93,13 +97,12 @@ local LOOKS = {
 		},
 		colors = {
 			zoneShade = "d9b04a", -- every other zone, and the arrows
-			zoneLine = "ffffff", -- the lines where a zone's quests end and under its heading, over a picture in its own colours
+			zoneLine = "ffffff", -- the line under a heading, over a picture in its own colours, and the edge its quests are sunk in
 			goalCount = "cccccc", -- the 3/9 in a goal
 			goalDone = "1aff1a", -- a finished goal's words, beside the game's tick
 			badgeNumber = "ffffff",
-			fold = "ffd100", -- the minimise button, and the words over the list while the tracker is unlocked
-			icon = "f0dcae", -- the Quests bar's icons and the unlock controls
-			iconLit = "fff0b8",
+			fold = "ffd100", -- the words over the list while the tracker is unlocked
+			icon = "f0dcae", -- the unlock controls
 			rule = "d9b04a", -- thin lines: the search box and the scrollbar
 			barStart = "1f9eff", -- a progress bar goes from this, through colorBar, to barTip
 			barTip = "1f9eff",
@@ -126,8 +129,11 @@ local LOOKS = {
 	thunder = {
 		starts = {
 			titlePicture = "thunder",
+			zoneStyle = "sunken",
 			headMap = 0.6,
-			questMap = 0.3,
+			showHeadMap = false,
+			questMap = 0.25,
+			showQuestMap = false,
 			colorHead = "fffbe6",
 			colorZone = "fff7d9",
 			colorCount = "b2e4cc",
@@ -162,7 +168,6 @@ local LOOKS = {
 			badgeNumber = "ffffff",
 			fold = "fffbe6",
 			icon = "d5f2e4",
-			iconLit = "ffffff",
 			rule = "b4e07c",
 			barStart = "1c7fd0",
 			barTip = "dcf98c",
@@ -181,8 +186,11 @@ local LOOKS = {
 	darnassus = {
 		starts = {
 			titlePicture = "darnassus",
+			zoneStyle = "sunken",
 			headMap = 0.6,
-			questMap = 0.3,
+			showHeadMap = false,
+			questMap = 0.25,
+			showQuestMap = false,
 			colorHead = "f6f0fe",
 			colorZone = "e2d2fa",
 			colorCount = "bfaae2",
@@ -217,7 +225,6 @@ local LOOKS = {
 			badgeNumber = "ffffff",
 			fold = "f6f0fe",
 			icon = "bfaae2",
-			iconLit = "ffffff",
 			rule = "7cd8d8",
 			barStart = "5428a4",
 			barTip = "a4fff2",
@@ -287,9 +294,32 @@ local function Plain(key)
 	return value
 end
 
+-- The room over and under a zone's quests (zonePad) in a look, until the player sets it. Sunken quests have a shadow over them and an edge under
+-- them, and stand clear of both. Without a background nothing is sunk in (F.Sunken).
+local SUNKEN_PAD = 10
+function Q.UsualPad(look)
+	return look.zoneStyle == "sunken" and look.backdrop and SUNKEN_PAD or Q.defaults.zonePad
+end
+
 -- A setting as the module `theme` has it before the player changes it there.
-local function Start(theme, key)
+local Start
+local PAD_BY = { "zoneStyle", "backdrop" } -- what Q.UsualPad goes by
+local function StartPad(theme, changes)
+	local by = {}
+	for _, key in ipairs(PAD_BY) do
+		by[key] = changes[key]
+		if by[key] == nil then
+			by[key] = Start(theme, key)
+		end
+	end
+	return Q.UsualPad(by)
+end
+
+function Start(theme, key)
 	local own = LOOKS[theme]
+	if own and key == "zonePad" then
+		return StartPad(theme, Changes(theme))
+	end
 	local value = own and own.starts[key]
 	if value == nil then
 		value = Q.defaults[key]
@@ -331,11 +361,12 @@ function Q.Resolve(theme, trial)
 				value = Plain(key)
 			end
 		end
-		if value == nil then
+		if value == nil and key ~= "zonePad" then
 			value = Start(theme, key)
 		end
 		look[key] = value
 	end
+	look.zonePad = look.zonePad or Q.UsualPad(look) -- by the rest of this one, `trial` too
 	local edge = EDGES[look.textEdge] or EDGES[Start(theme, "textEdge")] or EDGES.game
 	look.textEdge, look.flags = edge.key, edge.flags
 	for _, key in ipairs(COLORS) do
@@ -385,7 +416,13 @@ end
 -- How strongly the zone's map shows, 0 to 1: `key` is headMap, on its heading, or questMap, behind its quests. 0 while it is off.
 local SHOWN = { headMap = "showHeadMap", questMap = "showQuestMap" }
 function Q.MapStrength(key)
-	return Q.Get(SHOWN[key]) and Q.Get(key) or 0
+	return Q.Get(SHOWN[key]) and not (key == "questMap" and Q.PictureBehind()) and Q.Get(key) or 0
+end
+
+-- Whether Framed has a picture behind the quests. There is only ever one of those: with it on, their zone's map waits. (A theme's own
+-- background is drawn to have the map on it.)
+function Q.PictureBehind()
+	return now.own == nil and Q.Get("backdrop") and Q.Background().layers ~= nil
 end
 
 -- The colour for a colour setting (colorZone, colorBar...) or one of a theme's own: r, g, b and a `reverse`, the lighter
@@ -521,7 +558,8 @@ function Q.SoundModules(themes)
 		if type(entry) == "table" and type(entry.changes) == "table" then
 			local changes = {}
 			for key, value in pairs(entry.changes) do
-				if Q.defaults[key] == nil or type(value) == type(Q.defaults[key]) then
+				local another = key == "titlePicture" and LOOKS[value] and value ~= theme -- until 26 Dec 2026 a theme could have another's
+				if not another and (Q.defaults[key] == nil or type(value) == type(Q.defaults[key])) then
 					changes[key] = value
 				end
 			end
@@ -557,6 +595,8 @@ end
 
 -- For settings from before every module had all of its own (Core.lua, Migrate). Text, icons, bars, badge and spacing were the same in all of
 -- them, so each has what the player had; and a theme had `base`, what it took over from Original the first time it was put on.
+-- "words" for a hovered quest is no choice of theirs for the others: it was everybody's until schema 19, and saved whether they had picked it or
+-- not. It stays where they had it, on Original (and Framed, if theirs is that: Q.MoveToFramed).
 function Q.MoveToModules(saved)
 	saved.themes = type(saved.themes) == "table" and saved.themes or {}
 	for theme in pairs(LOOKS) do
@@ -564,7 +604,8 @@ function Q.MoveToModules(saved)
 		local changes = type(entry.changes) == "table" and entry.changes or {}
 		local function Take(keys, from)
 			for _, key in ipairs(keys) do
-				if changes[key] == nil and from[key] ~= nil and from[key] ~= Start(theme, key) then
+				local usual = key == "questHover" and from[key] == "words"
+				if changes[key] == nil and from[key] ~= nil and from[key] ~= Start(theme, key) and not usual then
 					changes[key] = from[key]
 				end
 			end
@@ -583,6 +624,79 @@ function Q.MoveMapSwitches(saved)
 			if type(changes[key]) == "number" and changes[key] < 0.05 then -- the least the slider goes down to now
 				changes[key], changes[shown] = nil, false
 			end
+		end
+	end
+end
+
+-- Until schema 15 Original could have a border and a background too. Framed is what has those: one that had is that now, unless the player
+-- already has a Framed of their own, and Original is without them.
+function Q.PlainOriginal(saved)
+	if type(saved.themes) == "table" and saved.themes.framed then
+		saved.border, saved.backdrop = false, false
+	else
+		Q.MoveToFramed(saved)
+	end
+end
+
+-- Until schema 16 the themes came with both maps on. One whose strength the player had set stays on, as strong as it was. Original and
+-- Framed had none, saved as one that is on at no strength.
+function Q.MoveMapStarts(saved)
+	local framed = type(saved.themes) == "table" and saved.themes.framed
+	for key, shown in pairs(SHOWN) do
+		for _, values in ipairs({ saved, type(framed) == "table" and type(framed.changes) == "table" and framed.changes or nil }) do
+			values[key], values[shown] = nil, nil
+		end
+	end
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and entry.changes
+		for key, shown in pairs(type(changes) == "table" and LOOKS[theme] and SHOWN or NOTHING) do
+			if changes[key] ~= nil and changes[shown] == nil then
+				changes[shown] = true
+			end
+			for _, one in ipairs({ key, shown }) do
+				if changes[one] == Start(theme, one) then
+					changes[one] = nil -- how it comes now
+				end
+			end
+		end
+	end
+end
+
+-- Until schema 17 Framed's title could have the list sunk into it. That has the usual title now; what it was made of stays for the others.
+function Q.DropSunkenList(saved)
+	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and entry.changes
+		if type(changes) == "table" and changes.framedTitle == "sunk" then
+			changes.framedTitle = nil
+		end
+	end
+end
+
+-- Until schema 18 there were seven more backgrounds. Who has one of them has the plain dark one, as dark as they had made it, and a theme
+-- its own.
+local GONE = { firelight = true, golddust = true, fireflies = true, sunset = true, milkyway = true, northern = true, wisps = true }
+function Q.DropBackgrounds(saved)
+	local function Drop(values, theme)
+		if type(values) == "table" and GONE[values.background] then
+			values.background = nil
+			if not theme or Start(theme, "background") == "plain" then
+				values.opacity = values.pictureOpacity or values.opacity
+			end
+		end
+	end
+	Drop(saved)
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		Drop(type(entry) == "table" and entry.changes, theme)
+	end
+end
+
+-- Until schema 19 only the words of a hovered quest brightened unless the player chose otherwise. Every module comes with a card now, so one
+-- where they had picked that has no change there. Original has what is saved for it, which was written there for everybody.
+function Q.DropCardHover(saved)
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and entry.changes
+		if type(changes) == "table" and changes.questHover == Start(theme, "questHover") then
+			changes.questHover = nil
 		end
 	end
 end
@@ -610,7 +724,12 @@ end
 -- The same for several at once.
 function Q.SetAll(values)
 	for key, value in pairs(values) do
-		Put(key, value)
+		if key ~= "zonePad" then
+			Put(key, value)
+		end
+	end
+	if values.zonePad ~= nil then
+		Put("zonePad", values.zonePad) -- after what it goes by (Q.UsualPad)
 	end
 	Q.ReadLook()
 end
@@ -682,6 +801,16 @@ end
 local function SameTheme(one, other)
 	one, other = one and one.changes, other and other.changes -- no entry is one without a change
 	return Same(one, other) and Same(other, one)
+end
+
+-- Whether a module is the same to the player with both: a zonePad that is as it would be anyway is no difference.
+function Q.IsSameModule(theme, one, other)
+	local function AsSeen(entry)
+		local changes = Copy(entry and entry.changes)
+		changes.zonePad = changes.zonePad or StartPad(theme, changes)
+		return { changes = changes }
+	end
+	return SameTheme(one, other) or LOOKS[theme] ~= nil and SameTheme(AsSeen(one), AsSeen(other))
 end
 
 -- The same for what is saved under one name.

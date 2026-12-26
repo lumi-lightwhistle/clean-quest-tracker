@@ -12,7 +12,8 @@ lines, Undo and "Requires ..." stand.
 - **Everything about how the tracker looks belongs to the module,** text size, spacing, icons, bars and badge too (schema 13). Everyone's sizes were copied into each,
   so nobody's tracker changed. A theme that is first put on is as it comes: it takes nothing over from Original any more.
 - **What the tracker does and where it stands is behind Tracker settings,** at the top right: the same in every module. A second click goes back.
-- **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a setting puts a thin white line round its places.
+- **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a part of that tracker puts a thin white line round it, for picking; it goes
+  with the click, and a setting puts none there (26 Dec 2026: "distracting me trying to choose something ... whenever the preview frame is not 100% reflective of what I'm looking at").
   A click on a part leads to its page.
 - **Pictures are always open, four in a row.** Only colours open under their line, with what each colours shown beside it.
 - **Gold is only for what is chosen.** The ground is nearly neutral, so that the module's own colours are the only others.
@@ -45,11 +46,12 @@ Asked for: "I want each section to be easy for the user to change ... if they're
 - **What every module shares looks like Tracker settings wherever it stands:** the button at the top, those pages and the block on a part's page have one
   cool, slightly lighter ground, and the block the button's sign and name. Asked for as "a different background colour or something like that"; also drawn: a stronger blue, which
   pulls the eye from the settings, and a warm one, which is hardly told from the module's.
+- **Zone style is the first setting of Zone headings** (26 Dec 2026, `themes.md`): how the quests are told from the heading, in two pictures, the module's own start first.
 - **Opacity is pinned under the pictures of Background,** since it was out of sight below them. With a moving background it is Opacity, Intensity and Speed side by side there.
 - **Zone heading map and Quest map have a switch before their slider** (schema 14): off is a choice of its own, and the strength is kept for when it goes on
   again. The slider starts at 5% now; one that stood lower became a switch that is off.
 - **A page fades at an end that has more past it,** in the ground's own colour, and not where it ends.
-- **Title bar artwork shows the minimized bar alone,** two in a row, with the look's own rim and buttons. A choice's picture shows only what is chosen.
+- **Title bar background** (Title bar artwork until 26 Dec 2026) **shows the minimized bar alone,** three in a row, with the look's own rim and only the word on it. A choice's picture shows only what is chosen: the buttons have a choice of their own.
 Shown and not picked: A, one section "Title & headings".
 
 ### Changes are saved first (26 Dec 2026)
@@ -61,12 +63,28 @@ external tracker." Three ways as pictures; picked: **A, a bar that comes out at 
   can't show it, and goes back if it isn't saved.
 - **Blue means "not saved" and nothing else:** on the module's tab, beside the page's name, and on the line an arrow with "was 15.7", which goes back to that. It took the
   place of the grey arrow that reset a setting. Tabs say "Default settings" or "Your settings" otherwise.
-- **Another module is only shown.** "In use" stays on the tracker's own; the bar's button says "Use Thunder Bluff". Each module keeps its unsaved changes while the window is open.
+- **Another module is only shown.** "In use" stays on the tracker's own; the bar's button says "Use Thunder Bluff". Each module keeps its unsaved changes while the window is open,
+  and can be saved without being used: the next section.
 - **Reset to default** beside the module's name, a change like any other. Reset all settings and the chat commands are saved at once; the first asks.
 - **Undo stays at the top right,** with what it takes back in words beside it, and goes to the page of what it took back. It takes a save back too. After the window was
   closed, what was saved together is taken back together.
-- **Closing with something unsaved asks:** Keep editing, Discard, Save to tracker. A module that was only looked at isn't asked about.
+- **Closing with something unsaved asks:** Keep editing, Discard, Save. A module that was only looked at isn't asked about.
 Shown and not picked: B, the button at the top beside Undo; C, the bar inside the module's panel.
+
+### Saving a module that isn't in use (26 Dec 2026)
+Asked for: "you'll have unsaved changes that you can only change by clicking Use. Is it possible to have maybe like an extra button that would appear to the left ... save current, like, module settings ...
+or all module settings". Four ways and three wordings as pictures; picked: **1, a Save beside Use** ("Build 1").
+
+- **Saving and using are two things.** Only Use changes which module is on the tracker. It saves the open module's changes too, as before.
+- **A quiet button left of the gold one saves all there is to save, in every module,** and the tracker keeps its own. It is named by the one thing there is ("Save Thunder Bluff", "Save Tracker settings"),
+  or "Save all changes". It is there only with something to save that the gold button wouldn't, or wouldn't without switching.
+- **Discard and the gold button are about the open module** and Tracker settings. Discard isn't there with nothing changed in those. Never more than three buttons.
+- **The line says what a save does to the tracker:** "Your tracker still uses Darnassus. Saving won't change it", or "Saving updates it too" when its own module or Tracker settings are among the changes.
+- **In the module in use the bar stays out while another one isn't saved.** With nothing changed in it, the only button is a gold "Save Thunder Bluff".
+- **After a save it says for four seconds what is saved, and what is left.** What is left is offered in the same place as the button that was clicked, so only after that; and the second click of a double click
+  does nothing.
+- **Closing the window and saving no longer puts the open module on the tracker.** Undo takes one save back, whole.
+Shown and not picked: 2, Save at the foot and Use on the tab; 3, a small Save on each tab; 4, one Save and a switch for Use. Wordings: "Save changes"; "Save without using" with "Save and use".
 
 A sixth module needs a second row of tabs, with the panel starting under it (`PLACE` in `UI/OptionsShelf.lua`).
 Shown and not picked: A, the window becomes the module's place; C, a stage as when making a character. Turned down before that: a gallery, the tracker as the menu,

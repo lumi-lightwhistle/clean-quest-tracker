@@ -375,10 +375,10 @@ local function PutBack(was)
 	Changed()
 end
 
--- Saves what is changed in `modules` and in what they share, and has the real tracker use `use`.
-local function Save(modules, use)
+-- Saves what is changed in `modules` and in what they share, and has the real tracker use `use`. `words` say so, for Undo.
+local function Save(modules, use, words)
 	Settle()
-	Note({ save = Q.SaveDraft(modules, use), words = "Settings saved" })
+	Note({ save = Q.SaveDraft(modules, use), words = words })
 	Q.Apply(true)
 	O.Refresh()
 end

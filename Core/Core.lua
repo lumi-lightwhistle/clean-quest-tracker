@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 14
+Q.SCHEMA = 19
 
 Q.defaults = {
 	enabled = true,
@@ -33,7 +33,7 @@ Q.defaults = {
 	untrackedMarker = true, -- while showUntracked is on: also mark untracked quests by their title
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
-	questHover = "words", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
+	questHover = "card", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
 	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" or a theme's own (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
@@ -49,6 +49,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
+	zonePad = 7, -- where headings are bands: above a zone's first quest and under its last (F.ThemeSpacing); more where those are sunken (Q.UsualPad)
 	poiSize = 24, -- width of the quest icon left of each title
 	-- bars
 	bars = true,
@@ -64,7 +65,17 @@ Q.defaults = {
 	scale = 1,
 	width = 320,
 	maxHeight = 520,
+	titleIcons = "polished", -- the title bar's icons: "polished", "soft" or "run" (F.TITLE_ICONS)
+	questCount = true, -- how many quests are in the log, at the right of the title bar
+	framedTitle = "usual", -- Framed's title: "usual", or one of F.FRAMED_TITLES (UI/FramedTitle.lua)
+	framedFill = "stone", -- and what is behind it then: "stone", "slate" or "faction"
+	zoneStyle = "flat", -- how an open zone's quests are told from its heading: "flat" (a line under that) or "sunken" (they lie lower; F.Sunken)
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
+	-- Original's title (UI/FrameTitle.lua): what it stands on, and the colour of each style that has one (F.TITLE_COLORS)
+	titleStyle = "line", -- "line", "short", "band", "scroll" or "pressed"
+	bandColor = "dark",
+	scrollColor = "dark",
+	pressedColor = "dark",
 	-- background: a panel behind the list (UI/FrameBorder.lua), and what it shows (Core/Backgrounds.lua)
 	backdrop = false,
 	background = "plain", -- its key in Q.BACKGROUNDS; "plain" is the dark panel by itself
@@ -72,12 +83,13 @@ Q.defaults = {
 	pictureOpacity = 0.84, -- and the panel under a picture
 	backgroundStrength = 1, -- how strongly a picture shows
 	backgroundSpeed = 1, -- how fast it moves: 0 stands still, 2 is twice as fast
+	-- the zone's map (UI/FrameMap.lua), in every module: on its heading and behind its quests
+	headMap = 0.8, -- how strongly it shows on a heading, 0 to 1
+	showHeadMap = false, -- and whether it does (Q.MapStrength)
+	questMap = 0.65, -- the same behind the quests
+	showQuestMap = false,
 	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
-	titlePicture = "none", -- behind the Quests title: a theme's key, for that one's, or "none"
-	headMap = 0, -- how strongly the zone's map shows on its heading, 0 to 1
-	showHeadMap = true, -- and whether it does (Q.MapStrength)
-	questMap = 0, -- the same behind its quests
-	showQuestMap = true,
+	titlePicture = "none", -- behind the Quests title: "none", or in a theme its key, for its own picture, or one of F.TITLE_BARS
 	effect = "none", -- what moves behind the quests or in front of them: a key in Q.EFFECTS (Core/Effects.lua), or "none"
 	effectStrength = 1, -- how strongly it shows
 	effectPlace = "behind", -- "behind" the words, or in "front" of them, for one that can be
@@ -114,7 +126,7 @@ Q.defaults = {
 
 -- Layout presets. Each sets every spacing, text-size and quest icon size value of the module in use together; with one of them changed by
 -- hand it is "custom" (Q.PresetName). Width, height, scale and background are never part of a preset, so picking one doesn't move or
--- resize the frame.
+-- resize the frame. What a module has its own of (zonePad) goes back to that: Q.PresetValues.
 Q.PRESETS = {
 	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
 	compact = { fontSize = 12, zoneSize = 14, spacing = 1, questGap = 2, zoneGap = 6, indent = 2, poiIndent = 0, barGap = 2, poiSize = 20 },
@@ -536,6 +548,10 @@ local function Migrate(saved)
 				end
 			end
 			saved.bgTheme = nil
+			-- Before 1.0.0 only the words of a hovered quest brightened. Card is what new players get; this tracker stays as it was.
+			if saved.questHover == nil then
+				saved.questHover = "words"
+			end
 		end
 		if schema < 9 then
 			MigrateFrom100(saved)
@@ -557,6 +573,21 @@ local function Migrate(saved)
 		end
 		if modules < 14 then
 			Q.MoveMapSwitches(saved)
+		end
+		if modules < 15 then
+			Q.PlainOriginal(saved)
+		end
+		if modules < 16 then
+			Q.MoveMapStarts(saved)
+		end
+		if modules < 17 then
+			Q.DropSunkenList(saved)
+		end
+		if modules < 18 then
+			Q.DropBackgrounds(saved)
+		end
+		if modules < 19 then
+			Q.DropCardHover(saved)
 		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end
@@ -608,13 +639,21 @@ local function LoadSettings()
 	Q.SetTheme(db.theme)
 end
 
+-- What choosing a layout preset sets.
+function Q.PresetValues(name)
+	local values = { zonePad = Q.Own("zonePad") }
+	for key, value in pairs(Q.PRESETS[name]) do
+		values[key] = value
+	end
+	return values
+end
+
 -- Applies a layout preset's values and redraws.
 function Q.ApplyPreset(name)
-	local preset = Q.PRESETS[name]
-	if not preset then
+	if not Q.PRESETS[name] then
 		return
 	end
-	Q.SetAll(preset)
+	Q.SetAll(Q.PresetValues(name))
 	Q.Apply(true)
 end
 

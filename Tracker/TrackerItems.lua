@@ -173,6 +173,7 @@ local function CreateItem()
 	button:SetScript("OnHide", Item.OnHide)
 	button:SetScript("OnEnter", Item.OnEnter)
 	button:SetScript("OnLeave", Item.OnLeave)
+	T.WatchPart(button)
 	button:Hide()
 	items[#items + 1] = button
 	return button

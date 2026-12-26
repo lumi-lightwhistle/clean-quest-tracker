@@ -14,8 +14,7 @@ Usage: python tools/sync_game.py                     show what differs; copies n
   version of your own edit is never refused.
 - Line endings and the .toc's version line don't count as a difference.
 - The game's folder is the `...\\AddOns\\CleanQuestTracker` path in CLAUDE.local.md, here or in the main checkout.
-- It ends with what the game needs: /reload, or a restart for a changed .toc, new or changed textures and files new to
-  the game.
+- It ends with what the game needs: /reload, which loads new files and textures too (docs/agents/quirks.md).
 """
 import argparse
 import os
@@ -133,8 +132,7 @@ def sync(root, game, apply=None, everything=False, force=False):
     warnings = left_out(game)
     print("\n".join(warnings) + "\n" if warnings else "", end="")
     if todo:
-        restart = any(n in new or n.endswith((".tga", ".blp", ".toc")) for n in todo)
-        print("Now: " + ("restart the game (a new file, a texture or the .toc)" if restart else "/reload"))
+        print("Now: /reload (restart the game only if something new is missing or a bright green box)")
     return 0
 
 

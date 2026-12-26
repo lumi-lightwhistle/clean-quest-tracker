@@ -93,6 +93,7 @@ local function BlockGetPOIButton(self, style)
 			button.GetQuestClassification = PoiQuestClassification
 		end
 		button:SetParent(self)
+		T.WatchPart(button)
 		button:SetQuestID(self.poiQuestID)
 		self.poiButton = button
 		self:SetExtraAddAnimation(button.AddAnim)

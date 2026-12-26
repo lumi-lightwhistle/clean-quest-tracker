@@ -1,15 +1,38 @@
 # Decisions: themes, backgrounds and hover
 
+## Zone style: Flat and Sunken, and one spacing in every module (26 Dec 2026)
+Asked for: "hard to discern what's the header and what's the content", and then "something like a sunken quest list ... but specifically for quests", "very similar to what we do in the clean
+quest log". Eight rounds of pictures.
+
+- **Sunken:** each open zone's quests lie lower than the headings: a dark floor, a shadow from the heading over them and from the sides, and at the foot the lit edge of
+  the next heading. The headings are a little lighter, and an open one has no line. The zone's map stays on top of the floor, as clear as it is set.
+- **Flat:** a line under the heading and nothing else. In Framed it is Original's own gold line, from edge to edge; in the themes the faint one they had. The line over a heading, where a zone's
+  quests end (25 Dec 2026, below), is gone in all of them: "should our flat actually not include the divider above?"
+- **A setting, Zone style, at the top of Zone headings** in every module but Original. Adventurer, Thunder Bluff and Darnassus start with Sunken. **Framed starts with Flat:** whoever had a
+  background before keeps what they had, "and allow them to switch to anything new that's added".
+- **Sunken needs a background and Group quests by zone.** Without them it is Flat.
+- **The same settings give the same spacing in every module:** "there is little difference whenever the user goes between each of the themes from what they already have". At the usual Zone spacing it is
+  nearly 1.1.1's: a list of 479 units there is 490 in Framed and 523 to 525 in the themes; it was about 580 in all of them. The rest of the difference is the room for a theme's
+  icons, and for a heading whose edge can be seen (Sunken, a zone map, a theme).
+- **The Zone spacing slider goes from snug to roomy.** Under its usual 10 it takes room off the headings; over it, it opens up all round them.
+- **Quest area padding** (the same day, asked for as "the overall padding for that container for top and bottom only"): the room above a zone's first quest and below its last, 0 to 20, on Spacing
+  and Zone headings in every module but Original. The last zone has it down to the border. In a theme the slider goes no lower than 6: a focused icon needs that.
+- **10 with Sunken, 7 with Flat** (the same day: "whenever it's sunken, make it 10"): sunken quests have a shadow over them and an edge under them. It goes with Zone style, so the three themes start at 10
+  and Framed at 7, until the player sets it: then it is theirs in both styles. Choosing a Layout preset puts it back to what the style has. It isn't one of the preset's own sizes, as it was for some hours.
+- **The outline of the mouse goes 1 unit past a quest beside a theme's own icons,** 2 elsewhere, so that it doesn't cut into the next one's.
+- Shown and not picked: raised headings, a deep hollow with round corners round each zone's quests, other mixes of the two, and a third style named Simple (Flat took its line).
+
 ## Sizes: icons and titles as in Original (26 Dec 2026)
 Asked for: "for all of our themes, can you bring the size of the icons ... so as they match the size of Blizzard's default? ... in our themes, it looks like
 the text size is actually bigger than what it is in original and framed."
 
 - **A setting means the same in every module.** Text size 13 writes a quest's name at 13. A theme's were written at 14 since 24 Dec, to stand
-  out, and no setting said so. Icon size 24 gives a round part of about 14.5 units in every style; a theme's were 19 to 21 (`icons.md`).
+  out, and no setting said so. Icon size 24 gives icons that look as big as Blizzard's in every style; a theme's were a third larger (`icons.md`).
 - **Picked: 3 + 4** (Blizzard's size with a larger "?", and titles as in Original). Not picked: icons halfway, and all of the icon shrunk alike, where the "?" is as small as it was when it
   was called "really small and hard to see".
 - The deeper Text shadow the themes start with stays: it is a setting.
-- Lists get shorter by it: about 4 in 100 for a usual one, 12 for ten quests of one line. The 6 units more between two quests stay.
+- **The icons were made a sixth larger again the same day:** matched by their edge, they looked smaller than Blizzard's (`icons.md`).
+- Lists got shorter by it: about 4 in 100 for a usual one, 12 for ten quests of one line. The 6 units more between two quests stayed, until later the same day (above).
 
 ## Adventurer and Thunder Bluff (24 Dec 2026)
 Asked for: themes with an idea of their own instead of recolours of one design, made from the game's art, where "content is king".
@@ -35,12 +58,20 @@ of it is in.
   It is the game's map with what you have explored on it, cut where a well-known place of the zone stands between its name and its count.
   Dungeons and raids have their painting from the Adventure Guide there. Every zone is made as light as the next.
 - **How strong the maps are is the player's:** "The user should have full control over everything. Instead of off, faint, and clear, offer
-  the user a slider." On headings starts at 60%, which is the look that was picked, and goes on from there to the map in all its colours,
-  on closed zones too. Behind quests starts at 30%. The shade under a heading's count stays at any strength. A closed zone's map is
+  the user a slider." On headings it is 60% once switched on, which is the look that was picked, and goes on from there to the map in all its
+  colours, on closed zones too. Behind quests it is 25%. The shade under a heading's count stays at any strength. A closed zone's map is
   fainter, and comes up while the mouse is on its heading.
-- **The title's picture and colour are the player's too:** any theme's picture, or none, in any theme.
+- **Every theme starts with both maps off** (26 Dec 2026: "The defaults for each of the themes here will be with the zone heading map off and the
+  quest map off. Whenever they are on though, for any theme, the default settings for them will be 60% for the zone heading map and 25% for the
+  quest map"). They were on, with 30% behind the quests. Whoever had set a map's strength keeps that map on (schema 16).
+- **The title's picture and colour are the player's too:** the theme's own picture, or none. Since 26 Dec 2026 a theme no longer offers the others' pictures: "Those should still be only for
+  each module."
+- **Three more backgrounds for the title bar, in every theme's own colours** (26 Dec 2026), for players who want "more of a vibe" than "a real image". A theme still starts with its picture.
+  **Frosted glass:** that picture melted into soft colours, with a thin light round its edge. **Silk:** slow folds of the theme's two colours. **Two colours:** one from each side,
+  dark between. Original and Framed don't have them; their titles have rounds of their own. Not picked: clear glass, glass capsules, soft light from above, sheen, a plain tint.
+  The game can't blur what is behind the tracker, so the frost is made beforehand from the theme's picture.
 - **A closed zone's heading is as tall as an open one's.** It was a little lower at first: "I don't think that's intended."
-- **The theme's line lies where a zone's quests end** (25 Dec 2026), from edge to edge on top of the heading that follows, with two units
+- **The theme's line lay where a zone's quests end** (25 Dec 2026, until 26 Dec: Zone style, above), from edge to edge on top of the heading that follows, with two units
   more room over it. Every heading, open or closed, has only a faint line at its foot. Both lie over a dark
   hairline one screen pixel high. Before, the line lay under an open heading, between a zone and its own quests, and nothing marked where they stop: "there's no real easy
   discernment". Five reviewers who couldn't see each other's answers compared ten ways in every case in all three themes, and all chose
@@ -66,7 +97,7 @@ The third theme, on the same layout. Locked from pictures, part by part; its ico
 Asked for with a screenshot of the plain tracker with both on: "if we go on to Adventurer, you can see that Winterspring is flush with the
 bottom. It's all one coherent piece whenever it's got its border and background."
 
-- **It is one piece with them.** Lines run from edge to edge, a folded zone at the end of the list sits flush on the bottom, a zone's
+- **It is one piece with them.** Lines run from edge to edge (since 26 Dec 2026 only the one under a heading: Zone style, at the top), a folded zone at the end of the list sits flush on the bottom, a zone's
   heading has the room of a theme's, and the shade behind "Quests" is gone. It is drawn by the code that draws a theme's bands
   (`UI/FrameTheme.lua`, `FRAMED`), so the two can't drift apart.
 - **By itself, no setting:** with a border, a background or both. With neither the tracker is exactly as it was, and a background at 0%
@@ -79,6 +110,35 @@ bottom. It's all one coherent piece whenever it's got its border and background.
 - **Turned down before it:** eighteen invented headers, dividers and scroll bars for the plain tracker ("trash"), then the themes' parts on
   the bare tracker. Wanted next, on top of this one: the zones' maps on the headings and behind the quests, each with its own strength, and an effect.
 
+### The zones' maps in Original and Framed (26 Dec 2026)
+Picked from nine pictures ("go for one and 6"), and to be tried in the game from there. Both maps are off until switched on, as in the themes.
+
+- **Original, "On the line":** headings have only their line there, so the map stands on it, thinner upwards and towards the name, and behind the quests it hangs
+  from it and is gone at their foot. No edge but the line. A little darkness under it keeps the text clear on snow and sand (`UI/FrameLineMap.lua`).
+- **How strong:** 80% on headings and 65% behind quests, "and then let me test that in game". Stronger than elsewhere, since nothing else is behind this list.
+- **Framed, "As in the themes":** the same map in the same place as there, 60% and 25%.
+- **One picture behind the quests, never two:** the quest map waits while Framed has a moving background. The heading map lies on a dark band then.
+- **Both on the Zone headings page in every module.** The themes and Framed have them on Background too, which Original has no page for ("consistency",
+  26 Dec 2026: it is the only thing that Framed had and didn't show there).
+- **Not picked:** heading and quests as one piece of map, soft on all four sides, only the zone you are in, only under the mouse, from edge to edge.
+
+### Framed's own titles (26 Dec 2026)
+Asked for as "real fresh ... creative changes", not Original's titles over again: ways that only work because there is a frame. Beside the line it has always had, which
+stays what everyone starts with, Framed has two (`UI/FramedTitle.lua`, Title style and Title material on the Title bar page):
+
+- **Point:** the line under the title is the border's own metal, joined to it at both sides, with one small point down in the middle. The point
+  hangs over the quests that scroll under it.
+- **Slim:** that line without the point, and a bar 21.6 units high at any padding. The quests stay where they are: the frame starts lower, also when minimised.
+- **Each in one of three materials** ("Yes, all of them"): the stone of the game's Collections window, the slate of its group finder, or your
+  faction's deep colour, dark blue or dark red. The stone is laid a pixel to a unit, never stretched.
+- **The line's metal follows the border's finish.** Without a border it has the same finish, and with neither border nor background the title is the usual one.
+- **The search box keeps the material:** only the box itself is dark, and its blue line rests on the title's own.
+- **Sunken list, built and taken out the same day** ("I'm going off on a tangent here. Remove sunken"): the title's stone round the quests as a rim, the list lower in it.
+  It changed the whole tracker, not the title, so it didn't belong among these; a Tracker style of its own was drawn in four places, and none was built.
+- **Their pictures show only the title,** as the other modules' do: open, with its line, for minimised Line and Point have neither line nor point.
+- **Turned down:** the title itself sunk in, drawn twice, light round the word, and a border that fades below the title. The first fifteen were too close to
+  Original's. The rest of the 32 weren't picked.
+
 ## Five looks to choose from (25 Dec 2026)
 "Original, or default ... then one which would be background with border ... then Adventurer, Thunder Bluff, Darnassus ... I can tweak each one, and each one becomes its own
 module of sorts ... modules that we work with and can design for."
@@ -89,7 +149,7 @@ module of sorts ... modules that we work with and can design for."
 - **Each is a module with settings of its own,** all of how the tracker looks, sizes and spacing too (schema 13; `settings.md`, "Modules, always in view").
 - **It is still the plain tracker that is drawn** (`Q.Look()` is nil): its icons, colours and backgrounds are Original's to choose from, and nothing is drawn twice.
 - **Nobody's tracker changes.** Whoever had a border or a background on Original is on Framed after the update, with all of their settings, and Original is without
-  either. A border can still be put on Original by hand.
+  either. (Since 26 Dec Original has no settings for them at all: `title.md`.)
 
 ## The themes' effects (24 Dec 2026)
 Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or
@@ -186,6 +246,8 @@ Original too. Picked: **all of them, as settings, for both looks.**
   leaves) and nine night ones made for Moonglow (Star dust, Milky Way, Elune's moon, Northern lights, Moonlit clouds,
   Turning sky, Moonwell, Wisps, Soft snow). Either look can use any, and each remembers its own, so trying a theme never
   changes Original's.
+- **Seven are gone since 26 Dec 2026,** the user's pick: Fireflies, Gold dust, Sunset, Firelight, Milky Way, Wisps and Northern lights. Left: Plain dark, Embers, Golden light,
+  Autumn leaves, Star dust, Elune's moon, Turning sky, Moonlit clouds, Moonwell and Soft snow. Who had one of the seven has Plain dark, as dark as they had made it.
 - **Defaults are what each had:** Plain dark in Original, Star dust in Moonglow.
 - They sit under the themes as cards; the one under the mouse moves. Choosing one turns Background on, since nothing
   would show otherwise. Choosing a theme still never does.
@@ -205,7 +267,7 @@ Solid party badge, which is dark on light, and the "untracked" chip's, which has
 
 ## Hovering a quest (22 Dec 2026)
 Asked for: to see which quest the mouse is on. Four styles to choose from, on the Quest style page since it isn't part of a
-theme: **Brighter words** (as before, and the default), **Lit edge**, **Soft band** and **Card**. Gold in Original,
+theme: **Brighter words** (as before, and the default until 26 Dec 2026), **Lit edge**, **Soft band** and **Card**. Gold in Original,
 moonlight in Moonglow. **Quests only:** zone names were tried with it and are "okay as they are".
 
 The mouse can be anywhere on the quest, its goals and bars included (title only was tried in the game, and felt broken).
@@ -217,6 +279,26 @@ did (turning the camera has to start beside the list). The mouse's other buttons
 without the mouse's own area growing. The light goes as far as there is room (`T.HoverReach`): halfway to the next quest, 6 units at most and
 the old 2 at least, clear of the zones' names and of a theme's own icon beside a focused quest. A fixed 6 was drawn too: in tight lists it ran
 through the neighbours' words. Original on its Comfortable and Compact spacing has no more room than before, so there it looks the same.
+
+**Card is what every module starts with (26 Dec 2026).** Asked for: "make all themes and modules use the hover style of card as its default", and
+whether players with a setting of their own would have trouble. Versions 1.0.0 to 1.1.1 wrote "brighter text" into everybody's saved settings,
+so the file doesn't tell who picked it from who never looked. Nobody's own tracker changes, and what they never used comes as it does for all:
+- a new player has Card in all five;
+- who comes from 1.1.1 with brighter text keeps it on the tracker they have (Original, or Framed when theirs had a border or a background), and has
+  Card in the other modules. So does who comes from before 1.0.0, where there was no choice;
+- Lit edge, Soft band or Card can only have been picked: it is so in every module;
+- Reset this module gives the card, and Undo what was there before.
+
+Turned down: moving everybody to the card (it would change it for those who did pick brighter text), and brighter text in every module of everybody
+from 1.1.1 (they would never see the card, and each module would say they had changed it).
+
+**The whole card is the quest (26 Dec 2026).** Asked for: "everywhere that's encapsulated by the hover area, could that also be the clickable area of
+a quest". It lights up, and takes the clicks, wherever its light goes: the margins, round the icon and to the right edge (`T.FitMouse`), in every
+style. Two quests too close for that share the space between them, and a zone's name keeps all of its own. On the icon, the item, the party badge and
+Spoken's button the quest stays lit; they keep their own clicks and tooltips. The tooltip of the quest is still the title's.
+
+In a theme the light went one unit past the last words, and its lower line ran through the tails of their letters. It goes two now unless the quest
+below is focused, whose larger icon needs the room (`T.HoverBelow`).
 
 Shown and not picked: an underline, a glow behind the title, a ring or glow on the quest's icon, a flash on clicking,
 fading the other quests.

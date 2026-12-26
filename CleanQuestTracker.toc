@@ -34,8 +34,11 @@ Tracker\TrackerSearch.lua
 Tracker\TrackerWatch.lua
 UI\Frame.lua
 UI\FrameBorder.lua
+UI\FramedTitle.lua
 UI\FrameMap.lua
 UI\FrameTheme.lua
+UI\FrameLineMap.lua
+UI\FrameTitle.lua
 UI\FrameEffects.lua
 UI\FrameFocus.lua
 UI\FrameSky.xml

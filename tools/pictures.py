@@ -1,12 +1,12 @@
 """Saves an add-on picture the way the game reads it cheapest. Every maker of large art ends here (backgrounds.py, border.py,
-effects_art.py, scene.py, stars.py, theme_art.py). Needs numpy.
+effects_art.py, scene.py, stars.py, theme_art.py, title_icons.py). Needs numpy.
 
 - From LARGE pixels on: a BLP that the graphics card reads as it is (DXT5, or DXT1 with nothing see-through): 1 byte a
   pixel, or half of one, on disk and in the card's memory. A TGA takes 4.
 - Smaller ones, and the quest icons (poi_icons.py), stay exact as TGA: they weigh nothing and are looked at up close.
 
 The makers and their sources are lossless, so a picture can always be made again. What compressing it costs is in the numbers
-that `save` prints, of 255 (so far: usual 6 or less, worst 26).
+that `save` prints, of 255 (so far: usual 7 or less, worst 26, and 49 in the title bar's icons).
 
     python tools/pictures.py FILE.blp OUT.png      to look at one
 """

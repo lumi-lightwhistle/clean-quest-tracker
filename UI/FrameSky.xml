@@ -11,9 +11,6 @@
 	<AnimationGroup name="CleanQuestTrackerScrollR1U0" looping="REPEAT" virtual="true">
 		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="-1" offsetV="0"/>
 	</AnimationGroup>
-	<AnimationGroup name="CleanQuestTrackerScrollL1D1" looping="REPEAT" virtual="true">
-		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="-1"/>
-	</AnimationGroup>
 	<AnimationGroup name="CleanQuestTrackerScrollL1U4" looping="REPEAT" virtual="true">
 		<TextureCoordTranslation childKey="skyPiece" duration="1" offsetU="1" offsetV="4"/>
 	</AnimationGroup>

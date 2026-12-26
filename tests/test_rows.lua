@@ -28,6 +28,9 @@ function Block:SetHeader()
 	self.height = 13
 	drawn = drawn .. self.id
 end
+function Block:GetHeight()
+	return self.height
+end
 function Block:GetExistingLine(key)
 	return self.usedLines[key]
 end
@@ -345,6 +348,34 @@ Expect("K14b when it is over, nothing is drawn again", "", T.OnCombatEnded)
 check("K14c but its row lets the other mouse buttons through", passed == 1, passed)
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Where the mouse is on a quest: all that lights up (T.FitMouse; how far that is: test_styles.lua)
+------------------------------------------------------------------------------------------------------------------------
+do
+	local row, sets, reach = module:GetExistingBlock(1), 0, ""
+	row.qcReach = nil
+	row.SetHitRectInsets = function(_, left, right, above, below)
+		sets, reach = sets + 1, ("%g %g %g %g"):format(left, right, above, below)
+	end
+	T.Update()
+	T.Update()
+	check("K17 the mouse is on a quest at its icon and margins too, told once", sets == 1
+		and reach == ("%g %g -2 -2"):format(1 - row.offsetX, 1 - Q.Frame.LIST_GAP), sets .. ": " .. reach)
+	local count = T.ItemCount
+	T.ItemCount = function() return 1 end
+	WOW.combat = true
+	Q.Set("questHover", "band")
+	T.Update()
+	local fight = sets
+	WOW.combat, T.ItemCount = nil, count
+	T.OnCombatEnded()
+	WOW.Advance(0.01)
+	WOW.RunTimers()
+	check("K17b not in a fight with a quest item on the list, whose row is protected then, but after it", fight == 1 and sets == 2, fight .. " " .. sets)
+	Q.Set("questHover", "card")
+	row.SetHitRectInsets = nil
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- Cut short
 ------------------------------------------------------------------------------------------------------------------------
 local title = T.Title
@@ -471,7 +502,7 @@ check("K18c when all is to be drawn anyway while such a slider is dragged, all o
 Q.Set("zoneSize", Q.Own("zoneSize"))
 Q.Set("spacing", Q.Own("spacing"))
 
--- Under a quest that is only its title, the next one stands far enough down for both icons of a theme (T.PoiApart); under a longer one,
+-- Under a quest that is only its title, the next one stands far enough down for both icons of a theme (T.PoiSpace); under a longer one,
 -- the usual gap is enough. No row is stretched for it.
 local goals = WOW.objectives[1]
 WOW.objectives[1] = {}
@@ -516,7 +547,7 @@ Q.Font = write
 check("K19d a quest's name is as large as Text size says in every module", #wrong == 0, table.concat(wrong, ", "))
 Q.SetTheme("original")
 T.Update()
--- In a theme a heading that follows quests stands a little further down than a quest under its heading, for the line between them.
+-- In a theme a heading's band has as much room over it as under it; where nothing shows where it starts there is less.
 local log = WOW.log
 WOW.log = { { title = "Westfall", isHeader = true }, { questID = 1 }, { title = "Duskwood", isHeader = true }, { questID = 2 }, { questID = 3 } }
 local gaps, before = {}, nil
@@ -533,7 +564,7 @@ for _, theme in ipairs({ "adventurer", "original" }) do
 		before, block = heading, block.nextBlock
 	end
 	before = nil
-	gaps[#gaps + 1] = own.after == own.zone + 2 and "yes" or "room"
+	gaps[#gaps + 1] = own.zone == (theme == "adventurer" and 10 or 7) and own.after == (theme == "adventurer" and 10 or 3) and "yes" or "room"
 end
 check("K20 the gaps round a zone's quests, with a theme and without", table.concat(gaps, " ") == "yes yes yes yes yes yes yes yes", table.concat(gaps, " "))
 WOW.log = log
