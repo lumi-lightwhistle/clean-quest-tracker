@@ -118,7 +118,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 
 ## The game's colour wheel (`ColorPickerFrame`)
 - Read in Blizzard's code (Dec 2026): it calls `swatchFunc` as it opens, with the colour it was given a hair off for rounding,
-  so a first call is no pick (`OpenWheel` in `UI/OptionsRows.lua`). Esc and a click anywhere beside it count as Cancel. It is
+  so a first call is no pick (`O.OpenWheel` in `UI/Options.lua`). Esc and a click anywhere beside it count as Cancel. It is
   one of the game's own dialogs, so not while `Q.GamepadUI()` is true.
 
 ## Secrets and party data
@@ -234,20 +234,36 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - `tools/img.py` is a pure-Python TGA/PNG writer (no PIL), for the small pictures; `tools/pictures.py` writes the large ones.
 
 ## Look and settings window
-Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit
-line under the search box while typing). Style reference: EllesmereUI's Forever theme (`STYLE` table in
+Modern WoW Forever: warm charcoal and bronze. The settings window is nearly neutral, with gold (#F2C14E) only for what is chosen and
+the colours of the module in use round it (`UI/OptionsShelf.lua`). Style reference: EllesmereUI's Forever theme (`STYLE` table in
 `AddOns\EllesmereUI\EllesmereUI.lua`).
 - **A plain left click takes the keyboard from every edit box** but the one clicked, as the button goes down (Blizzard's
   `ClearCurrentKeyboardFocus`), before the `OnClick` of what was clicked. So a list that hides in `OnEditFocusLost`
   swallows the click on its rows: hide it there only when the mouse isn't on it (`UI/OptionsSearch.lua`).
 - **A scroll frame's own range can be a frame late** after its child's height changes. To open a page and scroll it at once,
-  work the range out from the two heights (`ScrollRange` in `UI/Options.lua`).
+  work the range out from the two heights (`ScrollRange` in `UI/Frame.lua`; the settings pages roll themselves, `O.NewPage`).
 - **`SetPropagateKeyboardInput` is barred in combat** (found for Clean Quest Log, Dec 2026). So a frame that listens to keys and
   passes on the ones it doesn't want must stop listening (`EnableKeyboard(false)`) as combat starts, on `PLAYER_REGEN_DISABLED`,
   while `InCombatLockdown()` is still false (`Listen` in `UI/Options.lua`).
 - **`IsMouseOver` doesn't know of `SetHitRectInsets`:** a button whose place for the mouse is larger than it looks has to give it the
   same offsets (`M.Reach` and `M.Over` in `UI/OptionsMotion.lua`).
+- **`OnTextChanged` comes with the next picture** after `SetText`, and for a hidden box only once it shows again. So whatever goes by an emptied search is told
+  at once (`Put` in `UI/OptionsSearch.lua`), and the game's own telling of the same text, a picture later, is let go by (`told`): else it counts as new
+  typing. The offline window's boxes are as late as the game's.
+- **The game has a few menu frames and uses them again:** one kept from `F.OpenMenu` can be another button's by now. Ask it (`menu:GetOwnerRegion()`).
 - **`SetClipsChildren` clips only what is in child frames,** not the frame's own textures and words.
+- **How the settings window moves (`UI/OptionsMotion.lua`): one clock, and one mover for each thing.** What comes, goes or changes places among lines
+  goes through `M.Rows`: a line that would pass through another goes first and comes back in its place. Two of something that take each other's place
+  (`M.Turn`, the two of `Pair` in `UI/OptionsSample.lua`): the old one stays solid until the new one covers it, never both half seen. What stands on
+  screen while something is held (`M.taken`) stops where it is. Closed, all of it arrives and nothing sets off (`M.Awake`). Don't add a timer, an
+  `AnimationGroup` or an `OnUpdate` of your own for a move: two of them at once is what flickered.
+- **A line of a page is made when it comes into view** (`item.there`), the rest one thing a picture while nothing goes on (`Ahead` in `O.NewPage`). So `row.frame`
+  and `row.tiles` may not be there yet: `page:Bring(id)` has it in view first. A line out of view isn't kept up to date; it is brought up to date as it comes back.
+- **What the settings window changes is a draft (`Core/Draft.lua`):** `Q.db` and the look are exchanged while something of the window's runs (`Q.InDraft`), and back
+  after it. A handler set with the game's own `CreateFrame`, a timer or a callback of the game's that isn't wrapped in `O.Own` runs outside it, and would change
+  the saved settings. What does something to the real tracker from the window goes through `Q.InSaved` (`Q.Apply` does by itself).
+- **A change that can't be drawn yet** (a fight with an item button, a slider being dragged) leaves the tracker in the look it was drawn in. Whatever paints
+  a part of it meanwhile goes through `Q.InDrawnLook` (`Core/Themes.lua`), or that part alone is in the new one.
 
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.

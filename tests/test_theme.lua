@@ -13,7 +13,7 @@ for key in pairs(Q.Resolve("original")) do
 	end
 end
 table.sort(LOOK)
-local saved, savedThemes = { theme = db.theme, questHover = db.questHover, fontSize = db.fontSize }, db.themes
+local saved, savedThemes = { theme = db.theme, questHover = Q.Get("questHover"), fontSize = Q.Get("fontSize") }, db.themes
 for _, key in ipairs(LOOK) do
 	saved[key] = db[key]
 end
@@ -34,28 +34,31 @@ local function Same(color, hex)
 	return Hex(color) == hex
 end
 
--- How much of a theme the player changed, as the settings window counts it, and how much of that is colours. `add` is the add-on.
+-- How many settings of a theme the player changed, as the settings window sees it, and how many of them are colours. `add` is the add-on.
 local function Changes(add, theme)
-	local colors, on = 0, add.ThemeKey()
-	add.SetTheme(theme)
-	local list = add.Options.Changes()
-	for _, spec in ipairs(list) do
-		colors = colors + (spec.kind == "colour" and 1 or 0)
-	end
-	add.SetTheme(on)
-	return #list, colors
+	local O, all, colors = add.Options, 0, 0
+	add.WithLook(add.Resolve(theme), function()
+		for id, spec in pairs(O.SETTINGS) do
+			local one = O.HOME[id].group == "module" and O.IsChanged(spec) and 1 or 0
+			all, colors = all + one, colors + (spec.kind == "colour" and one or 0)
+		end
+	end)
+	assert(O.IsModuleChanged(theme) == (all > 0), "IsModuleChanged")
+	return all, colors
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The plain tracker
 ------------------------------------------------------------------------------------------------------------------------
-check("M1 a new player has no theme on", Q.defaults.theme == "original" and Q.THEMES[1].key == "original" and Q.Look() == nil)
+check("M1 a new player has no theme on", Q.defaults.theme == "original" and Q.THEMES[1].key == "original" and Q.THEMES[2].key == "framed" and Q.Look() == nil)
 Q.Set("colorZone", "abcdef")
 check("M2 the plain tracker draws the player's own settings", Q.Look() == nil and Same(Q.Color("colorZone"), "abcdef")
 	and db.colorZone == "abcdef" and Q.TextEdge() == nil and Q.OpacityKey() == "opacity" and not Q.HasThemeColor("zoneShade"))
-check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background backgroundSpeed backgroundStrength "
-	.. "boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorSearch colorTitle "
-	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect headMap opacity padding pictureOpacity poiStyle questMap textEdge titlePicture", table.concat(LOOK, " "))
+check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background backgroundSpeed backgroundStrength badgeStyle "
+	.. "barGap barHeight barStyle bars boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorSearch colorTitle "
+	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect fontSize headMap "
+	.. "indent levels opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle questGap questHover questMap questType showFocusIcons showHeadMap showQuestMap spacing "
+	.. "textEdge titlePicture zoneGap zoneSize", table.concat(LOOK, " "))
 local wrong = {}
 for _, key in ipairs(LOOK) do
 	wrong[#wrong + 1] = Q.defaults[key] == nil and key or nil
@@ -73,18 +76,18 @@ check("M5 a theme starts from its own look, and the plain tracker's stays saved"
 	and Q.Get("border") == true and Q.Get("borderWeight") == 2.5 and Q.Get("cornerSize") == 10 and Q.Get("difficulty") == true
 	and db.colorZone == "abcdef" and db.colorObjective == "654321" and db.poiStyle == "game" and db.border == false
 	and db.borderWeight == 3.5 and db.cornerSize == 4 and db.difficulty == false)
-check("M6 what it has no say in, it takes over from the plain tracker", Same(Q.Color("colorDone"), "123456"))
+check("M6 what it has no say in is as it comes, whatever Original has", Same(Q.Color("colorDone"), Q.defaults.colorDone))
 Q.SetAll({ colorDone = "00ff00", border = false })
 local kept = db.colorDone .. " " .. tostring(db.border)
 Q.SetTheme("original")
 Q.SetAll({ colorDone = "0000ff", colorUntracked = "0000ff" })
 Q.SetTheme("adventurer")
-check("M6b only the first time: from then on neither changes the other", kept == "123456 false" and Same(Q.Color("colorDone"), "00ff00")
+check("M6b neither changes the other", kept == "123456 false" and Same(Q.Color("colorDone"), "00ff00")
 	and Same(Q.Color("colorUntracked"), Q.defaults.colorUntracked) and Q.Get("border") == false, kept)
 check("M7 its background uses the darkness of the pictures", Q.OpacityKey() == "pictureOpacity" and Q.Get("pictureOpacity") == 0.86)
 Q.SetTheme("thunder")
 check("M7b the other one has its own", Same(Q.Color("colorZone"), "fff7d9") and Q.Get("borderFinish") == "bluff" and Q.Get("border") == true
-	and Q.Background().key == "plains" and Same(Q.Color("colorDone"), "0000ff"))
+	and Q.Background().key == "plains" and Same(Q.Color("colorDone"), Q.defaults.colorDone))
 
 Fresh()
 Q.Set("colorZone", "abcdef")
@@ -97,9 +100,25 @@ Q.SetTheme("adventurer")
 seen[4] = Hex(Q.Color("colorZone"))
 check("M8 every colour can be changed, and each theme remembers its own", table.concat(seen, " ") == "ff8800 abcdef abcdef ff8800",
 	table.concat(seen, " "))
-Q.Set("fontSize", 15)
-check("M8b other settings are the same in every theme", db.fontSize == 15 and Q.Get("fontSize") == 15)
-Q.Set("fontSize", saved.fontSize)
+Q.SetAll({ fontSize = 15, bars = false, questGap = 9, badgeStyle = "chip" })
+Q.Set("grouping", false)
+seen = Q.Get("fontSize") .. " " .. tostring(Q.Get("bars")) .. " " .. Q.Get("questGap") .. " " .. Q.Get("badgeStyle") .. " " .. db.fontSize
+Q.SetTheme("thunder")
+seen = seen .. ", " .. Q.Get("fontSize") .. " " .. tostring(Q.Get("bars")) .. " " .. Q.Get("questGap") .. " " .. Q.Get("badgeStyle")
+check("M8b sizes, bars, spacing and the badge are a module's own too; what the tracker does is the same in all of them",
+	seen == "15 false 9 chip 13, 13 true 4 pill" and Q.Get("grouping") == false, seen)
+Q.Set("grouping", true)
+Q.SetTheme("adventurer")
+check("M8d a preset is only the module's in use", Q.PresetName() == "custom" and Q.Resolve("thunder").questGap == 4)
+Q.ApplyPreset("compact")
+seen = Q.PresetName()
+Q.SetTheme("original")
+seen = seen .. " " .. Q.PresetName()
+check("M8e and so is its name", seen == "compact comfortable", seen)
+Q.SetTheme("adventurer")
+for _, key in ipairs({ "bars", "badgeStyle", "fontSize", "zoneSize", "spacing", "questGap", "zoneGap", "indent", "poiIndent", "barGap", "poiSize" }) do
+	Q.Set(key, Q.Own(key))
+end
 Q.Set("colorZone", "ffd100")
 check("M8c choosing the theme's own is no change", next(db.themes.adventurer.changes) == nil and Changes(Q, "adventurer") == 0
 	and Q.Own("colorZone") == "ffd100")
@@ -190,9 +209,9 @@ Q.SetAll({ poiStyle = "button", backdrop = true })
 Q.Set("fontSize", 15)
 before = Q.Snapshot()
 PutBack()
-reset = Count("original") .. " " .. db.colorZone .. " " .. db.poiStyle .. " " .. tostring(db.backdrop) .. " " .. db.fontSize
+reset = Count("original") .. " " .. db.colorZone .. " " .. db.poiStyle .. " " .. tostring(db.backdrop) .. " " .. Q.Get("fontSize")
 Q.PutBack(Q.ChangedSince(before))
-check("M10r the same on the plain tracker, whose other settings stay", reset == "0 of them colours: 0 d9b04a game false 15"
+check("M10r the same on the plain tracker, sizes too", reset == "0 of them colours: 0 d9b04a game false 13"
 	and db.colorZone == "abcdef" and db.poiStyle == "button" and db.backdrop == true and Count("adventurer") == "5 of them colours: 3", reset)
 Fresh()
 Q.Set("fontSize", saved.fontSize)
@@ -337,17 +356,73 @@ local function Loaded(settings, schema)
 	end)
 	return client.db, client
 end
-local shown = Loaded({ bgTheme = "moonglow", backdrop = true, opacity = 0.6, colorZone = "ffd100" })
-check("M13 the first Moonglow background, where it showed, is the night sky now", shown.theme == "original" and shown.bgTheme == nil
-	and shown.background == "stardust" and shown.schema == Q.SCHEMA and shown.opacity == 0.6 and shown.colorZone == "ffd100"
-	and shown.pictureOpacity == Q.defaults.pictureOpacity and shown.backdrop == true and shown.moonglowNote == nil)
-local chosen = Loaded({ bgTheme = "moonglow", backdrop = true, border = true, opacity = 0.3 }, 6)
-check("M13b also from older versions, with a darkness and border the player chose", chosen.background == "stardust"
-	and chosen.pictureOpacity == 0.3 and chosen.opacity == 0.3 and chosen.border == true)
+local shown, in_use = Loaded({ bgTheme = "moonglow", backdrop = true, opacity = 0.6, colorZone = "ffd100" })
+check("M13 the first Moonglow background, where it showed, is the night sky now", shown.theme == "framed" and shown.bgTheme == nil
+	and in_use.Get("background") == "stardust" and shown.schema == Q.SCHEMA and in_use.Get("opacity") == 0.6 and in_use.Get("colorZone") == "ffd100"
+	and in_use.Get("pictureOpacity") == Q.defaults.pictureOpacity and in_use.Get("backdrop") == true and shown.moonglowNote == nil)
+local _, chosen = Loaded({ bgTheme = "moonglow", backdrop = true, border = true, opacity = 0.3 }, 6)
+check("M13b also from older versions, with a darkness and border the player chose", chosen.Get("background") == "stardust"
+	and chosen.Get("pictureOpacity") == 0.3 and chosen.Get("opacity") == 0.3 and chosen.Get("border") == true)
 local hidden = Loaded({ bgTheme = "moonglow", backdrop = false })
 check("M14 one that never showed changes nothing", hidden.background == Q.defaults.background and hidden.bgTheme == nil)
-check("M15 nobody gets a theme they didn't turn on", Loaded({ bgTheme = "current", backdrop = true }).theme == "original"
+check("M15 nobody gets a theme they didn't turn on", Loaded({ bgTheme = "current" }).theme == "original"
 	and Loaded({}).theme == "original")
+
+-- Until schema 14 a map was off at a strength of nothing; now it has a switch.
+do
+	local saved = { theme = "darnassus", themes = { darnassus = { changes = { headMap = 0, questMap = 0.5 } }, thunder = { changes = { questMap = 0 } } } }
+	local _, client = Loaded(saved, 13)
+	check("M15b a map that was slid to nothing is switched off, and one that wasn't stays", client.Get("showHeadMap") == false
+		and client.MapStrength("headMap") == 0 and client.Get("headMap") > 0.05 and client.Get("showQuestMap") == true and client.MapStrength("questMap") == 0.5)
+	client.SetTheme("thunder")
+	check("M15c in every module", client.MapStrength("questMap") == 0 and client.Get("showQuestMap") == false and client.MapStrength("headMap") > 0)
+	client.Set("showQuestMap", true)
+	check("M15d switched on, it is as strong as it comes there", client.MapStrength("questMap") > 0.05)
+	local _, again = Loaded({ theme = "darnassus", themes = { darnassus = { changes = { headMap = 0.05 } } } }, 13)
+	check("M15e the least the slider gives now is no nothing", again.MapStrength("headMap") == 0.05)
+end
+
+-- What the modules hold is kept through a visit to a version from before them, and a damaged file costs only what is damaged.
+do
+	local MODULES = { "original", "framed", "adventurer", "thunder", "darnassus" }
+	local _, client = Loaded({}, Q.SCHEMA)
+	for _, theme in ipairs(MODULES) do
+		client.SetTheme(theme)
+		client.SetAll({ fontSize = 15, colorZone = "8fc4ea", border = true })
+	end
+	client.db.schema, client.db.moonglowNote = 8, nil -- 1.1.1 writes its own number, and nothing of the modules
+	local _, back = Loaded(client.db, 8)
+	local lost = {}
+	for _, theme in ipairs(MODULES) do
+		back.SetTheme(theme)
+		if back.Get("fontSize") ~= 15 or back.Get("colorZone") ~= "8fc4ea" or back.Get("border") ~= true then
+			lost[#lost + 1] = theme
+		end
+	end
+	check("M17 going back to 1.1.1 for a while leaves every module as it was", #lost == 0, table.concat(lost, ", "))
+
+	local broken = {}
+	for name, themes in pairs({ word = "x", list = { 1, 2 }, entry = { thunder = "x" }, changes = { thunder = { changes = 5 } },
+		value = { thunder = { changes = { fontSize = "big", colorZone = 7, borderWeight = 3 } } } }) do
+		local fine, _, damaged = pcall(Loaded, { theme = "thunder", themes = themes }, Q.SCHEMA)
+		if not fine or damaged.Get("fontSize") ~= Q.Resolve("thunder").fontSize
+			or name == "value" and damaged.Get("borderWeight") ~= 3 then
+			broken[#broken + 1] = name
+		end
+	end
+	check("M17b a damaged file costs only what is damaged", #broken == 0, table.concat(broken, ", "))
+	local odd = {}
+	for _, theme in ipairs(MODULES) do
+		Q.WithLook(Q.Resolve(theme), function()
+			for key, value in pairs(Q.defaults) do
+				if type(Q.Own(key)) ~= type(value) then
+					odd[#odd + 1] = theme .. "." .. key
+				end
+			end
+		end)
+	end
+	check("M17c a module starts with values of the kind the settings have", #odd == 0, table.concat(odd, ", "))
+end
 
 -- From 1.0.0 (schema 8), where a theme lay over the settings, with a background and a text edge that all themes shared.
 local function From100(settings)
@@ -375,21 +450,38 @@ end
 local AS_LEFT = "embers shadow true true aged 2.5 12 0.45 abcdef 123456 glyph true false"
 local moon, client = From100(Player("moonglow"))
 local shows = Shows(client, LEFT)
-check("M13c a Moonglow player from 1.0.0 has their plain tracker as they left it", client.ThemeKey() == "original" and client.Look() == nil
-	and shows == AS_LEFT and moon.schema == Q.SCHEMA and next(moon.themes) == nil, shows)
+check("M13c a Moonglow player from 1.0.0 has their plain tracker as they left it", client.ThemeKey() == "framed" and client.Look() == nil
+	and shows == AS_LEFT and moon.schema == Q.SCHEMA and moon.themes.moonglow == nil, shows)
 check("M13d and there is a line for them", moon.moonglowNote == true)
 local plain
 plain, client = From100(Player("original"))
 shows = Shows(client, LEFT)
-check("M13e everyone else from 1.0.0 sees no change and gets no line", client.ThemeKey() == "original" and shows == AS_LEFT
-	and plain.moonglowNote == nil and next(plain.themes) == nil, shows)
+check("M13e everyone else from 1.0.0 sees no change and gets no line", client.ThemeKey() == "framed" and shows == AS_LEFT
+	and plain.moonglowNote == nil, shows)
+-- What was a plain tracker with a border or a background is Framed; Original has its colours still, and neither of the two.
+client.SetTheme("original")
+shows = Shows(client, LEFT)
+check("M13n and Original is without a border and a background again", shows == "embers shadow false false aged 2.5 12 0.45 abcdef 123456 glyph true false"
+	and client.Frame.ThemeArt() == nil, shows)
+plain, client = Loaded(Player("thunder", { borderWeight = 2.5, themes = { thunder = { changes = { padding = 9 }, base = {} } } }), 11)
+shows = client.ThemeKey() .. " " .. client.Get("padding") .. " " .. tostring(plain.border)
+client.SetTheme("framed")
+shows = shows .. " " .. Shows(client, LEFT)
+check("M13o the same behind a theme, which stays on as it was", shows == "thunder 9 false " .. AS_LEFT, shows)
+plain, client = Loaded({ border = true }, 11)
+check("M13p a border alone is one without a background, and the rest is no change", client.ThemeKey() == "framed" and not client.Get("backdrop")
+	and plain.themes.framed.changes.border == nil and plain.themes.framed.changes.colorZone == nil and plain.themes.framed.changes.opacity == 0.6)
+client.SetTheme("original")
+client.Set("border", true)
+plain, client = Loaded(client.db, Q.SCHEMA)
+check("M13q once: what is put on Original later stays there", client.ThemeKey() == "original" and client.Get("border") == true)
 plain, client = From100({ theme = "original", themeBackground = "stardust", themeTextEdge = "outline", background = "plain", textEdge = "game" })
 check("M13f someone who changed nothing has changed nothing", next(plain.themes) == nil and Changes(client, "original") == 0
 	and Changes(client, "adventurer") == 0 and Changes(client, "thunder") == 0)
 plain, client = Loaded(Player("moonglow", { themeBackground = false, themes = { moonglow = { changes = { colorZone = "ff8800" }, base = {} } } }), 9)
 shows = Shows(client, LEFT)
-check("M13g the same from a test copy of the changeable themes", client.ThemeKey() == "original" and shows == AS_LEFT
-	and plain.moonglowNote == true and next(plain.themes) == nil, shows)
+check("M13g the same from a test copy of the changeable themes", client.ThemeKey() == "framed" and shows == AS_LEFT
+	and plain.moonglowNote == true and plain.themes.moonglow == nil, shows)
 plain, client = From100({ theme = "original", poiStyle = "moon", borderFinish = "silver", border = true })
 check("M13k Moonglow's icon went with it; its silver is a border like the others", client.Tracker.PoiStyle() == "game"
 	and plain.poiStyle == Q.defaults.poiStyle and client.Frame.BorderFinish() == "silver" and client.Get("border") == true)
@@ -398,7 +490,7 @@ client.SetAll({ colorZone = "ff8800", border = false })
 local again
 again, client = Loaded(client.db, Q.SCHEMA)
 check("M13l a theme and its changes are there the next time", client.ThemeKey() == "thunder" and client.Get("colorZone") == "ff8800"
-	and client.Get("border") == false and again.border == true and again.moonglowNote == nil)
+	and client.Get("border") == false and again.themes.framed.changes.borderFinish == "silver" and again.moonglowNote == nil)
 local square = From100({ rounded = false, cornerSize = 14 })
 local round = From100({ rounded = true, cornerSize = 14 })
 check("M13h corners that weren't rounded are square, by their one setting", square.cornerSize == 0 and round.cornerSize == 14)
@@ -423,6 +515,49 @@ for _, words in ipairs({ { "fine", "still" }, { "standard", "slow" }, { "heavy",
 end
 check("M13m thickness and speed are numbers, for the plain tracker and in each theme; a word that isn't known is as it comes",
 	table.concat(numbers, ", ") == "1.5 0 1.5 nil, 2.5 0.5 2.5 nil, 3.5 1 3.5 nil, " .. Q.defaults.borderWeight .. " 2 2.5 nil", table.concat(numbers, ", "))
+-- Until 1.1.1 with Framed (schema 12) text, icons, bars, badge and spacing were the same in every look, and a theme kept what it took over
+-- from Original the first time it was put on. Now each module has all of its own: nobody's tracker may look different for it.
+local SIZES = { fontSize = 16, zoneSize = 19, levels = false, questHover = "card", showFocusIcons = false, poiSize = 30, bars = false,
+	barHeight = 5, barStyle = "segmented", partyStyle = "text", badgeStyle = "solid", spacing = 5, questGap = 9, zoneGap = 14, barGap = 6,
+	indent = 4, poiIndent = 7 }
+local before = { theme = "thunder", colorZone = "abcdef", colorBar = "111111", preset = "custom", questSort = "easy",
+	themes = { thunder = { changes = { colorHead = "ff8800" }, base = { colorDone = "123456", borderWeight = 4, boldZones = false } },
+		framed = { changes = { borderFinish = "silver" } } } }
+for key, value in pairs(SIZES) do
+	before[key] = value
+end
+plain, client = Loaded(before, 12)
+wrong = {}
+for _, theme in ipairs(Q.THEMES) do
+	client.SetTheme(theme.key)
+	for key, value in pairs(SIZES) do
+		wrong[#wrong + 1] = client.Get(key) ~= value and theme.key .. " " .. key .. " " .. tostring(client.Get(key)) or nil
+	end
+end
+check("M20 every module has the sizes, icons, bars and badge the player had", #wrong == 0, table.concat(wrong, ", "))
+client.SetTheme("thunder")
+shows = Shows(client, { "colorHead", "colorDone", "borderWeight", "questSort" })
+client.SetTheme("framed")
+shows = shows .. " / " .. Shows(client, { "borderFinish", "colorDone" })
+client.SetTheme("adventurer")
+shows = shows .. " / " .. Shows(client, { "colorZone", "colorBar" })
+check("M20b a theme that was worn keeps what it had, and one that wasn't is as it comes", shows == "ff8800 123456 4 easy / silver "
+	.. Q.defaults.colorDone .. " / ffd100 1f9eff" and plain.preset == nil and plain.themes.thunder.base == nil, shows)
+client.Set("fontSize", 11)
+client.SetTheme("thunder")
+local other = client.Get("fontSize")
+again, client = Loaded(client.db, Q.SCHEMA)
+client.SetTheme("adventurer")
+check("M20c from then on each has its own, also the next time", other == 16 and client.Get("fontSize") == 11 and again.fontSize == 16)
+plain, client = Loaded({ theme = "darnassus", grouping = true }, 12)
+check("M20d who changed nothing has nothing changed in any of them", (function()
+	for _, theme in ipairs(Q.THEMES) do
+		if client.Options.IsModuleChanged(theme.key) then
+			return false
+		end
+	end
+	return true
+end)())
 check("M13j the settings that went leave nothing behind", #wrong == 0, table.concat(wrong, " "))
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -454,7 +589,8 @@ Q.SetTheme("thunder")
 own = own .. " " .. Q.Background().key .. " " .. #Q.BackgroundsOf(Q.ThemeKey())
 Q.SetTheme("original")
 check("M19c a theme's own background shows in that theme only, and is all it offers beside Plain dark", own
-	== "plain lamplight 2 plain plains 2" and #Q.BackgroundsOf("original") == #Q.BACKGROUNDS - #Q.THEMES + 1, own)
+	== "plain lamplight 2 plain plains 2" and #Q.BackgroundsOf("original") == #Q.BACKGROUNDS - #Q.THEMES + 2
+	and #Q.BackgroundsOf("framed") == #Q.BackgroundsOf("original"), own)
 Q.Set("borderFinish", "bluff")
 own = F.BorderFinish()
 Q.SetTheme("thunder")
@@ -658,6 +794,19 @@ end
 local want = "2+1 2+1 2 2, 2 2 2 2, 2+1 2"
 check("M21g a line where each zone's quests end, and a faint one under every heading", table.concat(kinds, ", ") == table.concat({ want, want, want }, ", "),
 	table.concat(kinds, ", "))
+-- A closed zone at the end has none where it ends at the border: that is its line.
+local ends = {}
+for _, flush in ipairs({ true, false }) do
+	foot.flush = flush
+	for _, last in ipairs({ "zone:40", "ZONE:40" }) do
+		local bands = Zones("zone:33", last)
+		ends[#ends + 1] = tostring(bands[1].line:IsShown()) .. " " .. tostring(bands[2].line:IsShown()) .. " " .. tostring(bands[2].hair:IsShown())
+	end
+end
+foot.flush = nil
+Zones("ZONE:33", "zone:40")
+check("M21o the last heading has no line of its own at the border", table.concat(ends, ", ") == "true false false, true true true, true true true, true true true",
+	table.concat(ends, ", "))
 -- At every size of the screen a heading's dark hairline fills one row of pixels, with its faint line in the next.
 local feet, once = {}, T.PixelsPerUnit
 for _, scale in ipairs({ 0.64, 1, 1.875, 2.5 }) do
@@ -699,14 +848,88 @@ list:Hide()
 -- The plain tracker makes none of it.
 local made = #WOW.frames
 Q.SetTheme("original")
-F.CreateTheme(CreateFrame("Frame"), CreateFrame("Frame"), CreateFrame("Frame"))
+db.backdrop, db.border = false, false
+Q.ReadLook()
+F.CreateTheme(CreateFrame("Frame"), CreateFrame("Frame"), CreateFrame("Frame"), 26)
 local own = #WOW.frames - made
 F.LayoutTheme({ shown = true, border = true, inside = 1, pad = 6, radius = 10 })
 F.LayoutThemeList({ { row = rows[1] } }, rows[4], nil)
 F.DimTheme(1)
 F.FollowList()
-check("M21e the plain tracker makes nothing of a theme's", F.ThemeArt() == nil and #WOW.frames - made == own and rows[1].qcBand == nil
+check("M21e the plain tracker with no border and no background makes nothing of it", F.ThemeArt() == nil and #WOW.frames - made == own and rows[1].qcBand == nil
 	and F.ThemeLineDrop() == 0)
+-- Minimised, the bar ends where its line was over the list, border and all, so that it is as tall as before.
+do
+	local bare = F.BarHeight({ shown = false, border = false, inside = 0, pad = 6, radius = 10 })
+	Q.SetTheme("adventurer")
+	local thin = F.BarHeight({ shown = true, border = true, inside = 2, pad = 6, radius = 10 })
+	local wide = F.BarHeight({ shown = true, border = true, inside = 2, pad = 16, radius = 10 })
+	local loose = F.BarHeight({ shown = false, border = false, inside = 0, pad = 6, radius = 10 })
+	Q.SetTheme("original")
+	check("M21s a minimised bar is no taller than it is over the list", bare == 26 and math.abs(thin - 20.4) < 0.001 and math.abs(wide - 10.4) < 0.001 and loose == 26,
+		bare .. " " .. thin .. " " .. wide .. " " .. loose)
+end
+do
+	local look = { shown = true, border = true, inside = 2, pad = 6, radius = 10 }
+	Q.SetTheme("darnassus")
+	local themed = F.ThemeReach(look)
+	Q.SetTheme("original")
+	db.backdrop, db.border = false, false
+	Q.ReadLook()
+	check("M21t how far left the light on a quest begins goes by the look it is asked for", math.abs(themed - 3.8) < 0.001 and F.ThemeReach(look) == 0, themed)
+end
+-- With a border or a background its headings are bands too, from edge to edge, and the last one ends at the border; it has no picture, no
+-- map and no light of a theme's, and nothing is darkened between its lines.
+local function Framed(backdrop, border)
+	db.backdrop, db.border = backdrop, border
+	Q.ReadLook()
+	local look = { shown = backdrop, border = border, inside = border and 2 or 0, pad = 6, radius = 10 }
+	list:Hide()
+	local art = F.ThemeArt()
+	local _, loose, bare = F.ThemeStand(look)
+	list:Layout(art, { { row = rows[1], name = "zone:139", open = true }, { row = rows[2], name = "zone:12" } }, foot, loose, bare)
+	list:Follow(art, rows[1], loose)
+	local band, bed = rows[1].qcBand, list.beds[1]
+	return ("%s %s %s %s %s"):format(tostring(band.ink:IsShown()), tostring(bed.sides[1]:IsShown()), Lines(),
+		F.ListFoot(look, true) < 0 and "flush" or "short", tostring(bed.light ~= nil and bed.light:IsShown() or list.glow ~= nil and list.glow:IsShown()))
+end
+-- Framed keeps its own settings, but it is the plain tracker that is drawn.
+Q.SetTheme("original")
+Q.Set("colorZone", "ff8800")
+Q.SetTheme("framed")
+local framed = tostring(Q.Look()) .. " " .. Q.Get("colorZone") .. " " .. tostring(Q.Get("border")) .. " " .. tostring(Q.Get("backdrop")) .. " " .. Count("framed")
+Q.SetAll({ colorZone = "00ff88", border = false })
+framed = framed .. ", " .. Q.Get("colorZone") .. " " .. Count("framed")
+Q.SetTheme("original")
+framed = framed .. ", " .. Q.Get("colorZone") .. " " .. tostring(Q.Get("border"))
+Q.SetTheme("framed")
+framed = framed .. ", " .. Q.Get("colorZone") .. " " .. tostring(T.PoiStyle() == Q.defaults.poiStyle and Q.Effect() == nil)
+check("M30 Framed is the plain tracker with settings of its own", framed:find("^nil d9b04a true true 0") ~= nil and framed:find(", 00ff88 2", 1, true) ~= nil
+	and framed:find(", ff8800 false, 00ff88 true", 1, true) ~= nil, framed)
+Q.SetTheme("original")
+Q.Set("colorZone", Q.defaults.colorZone)
+db.themes.framed = nil
+Q.SetTheme("original")
+local both, ground, line = Framed(true, true), Framed(true, false), Framed(false, true)
+check("M21j the plain tracker with a border or a background is one piece with it", both == "false false 2+1 2 flush false" and ground == both
+	and line == both, both .. "; " .. ground .. "; " .. line)
+local clear, opacity = nil, db.opacity
+db.backdrop, db.border, db.background, db.opacity = true, false, "plain", 0
+Q.ReadLook()
+clear = F.ThemeArt()
+db.border = true
+Q.ReadLook()
+check("M21m a background of 0% is none, unless there is a border", clear == nil and F.ThemeArt() ~= nil)
+db.opacity = opacity
+db.border = true
+Q.ReadLook()
+local maps = Q.Get("titlePicture") == "none" and Q.Get("headMap") == 0 and Q.Get("questMap") == 0
+check("M21k and only that: no picture, no map, no effect, its own colours", maps and Q.Look() == nil and Q.Effect() == nil and Q.FocusEffect() == nil)
+local rowsApart = F.ThemeSpacing()
+check("M21l its spacing follows the settings", rowsApart.band >= Q.Get("zoneSize") + Q.Get("zoneGap") and rowsApart.quest >= Q.Get("questGap"))
+db.backdrop, db.border = false, false
+Q.ReadLook()
+list:Hide()
 -- A closed zone's map comes up under the mouse, one that is open is there already.
 Q.SetTheme("adventurer")
 list:Layout(F.ThemeArt(), { { row = rows[1], name = "zone:139" }, { row = rows[2], name = "zone:139", open = true } }, foot, false, false)
@@ -996,9 +1219,9 @@ check("M21 Picture speed at 0% and Animations Off hold it still", table.concat(s
 -- Hovering a quest (Tracker/TrackerHover.lua)
 ------------------------------------------------------------------------------------------------------------------------
 check("M22 hovering is as it was until the player chooses", Q.defaults.questHover == "words" and T.HoverStyle() == "words")
-db.questHover = "sparkly"
+Q.Set("questHover", "sparkly")
 check("M23 a style this version doesn't know is the default", T.HoverStyle() == "words")
-db.questHover = "words"
+Q.Set("questHover", "words")
 local block = CreateFrame("Frame")
 block.offsetX = 18
 function block:GetFrameLevel() return 5 end
@@ -1006,13 +1229,13 @@ T.ShowHover(block)
 T.HideHover(block)
 T.DropHover(block)
 check("M24 the default makes nothing", block.qcHover == nil)
-db.questHover = "card"
+Q.Set("questHover", "card")
 T.ShowHover(block)
 local art = block.qcHover
 local lit = art and art:IsShown()
 T.DropHover(block)
 check("M25 the others light the quest, and nothing is left when it goes", lit and not art:IsShown())
-db.questHover = Q.defaults.questHover
+Q.Set("questHover", Q.defaults.questHover)
 
 local seen = {}
 function block:OnHeaderEnter() seen[#seen + 1] = self.qcOnGoals and "goals lit" or "title lit" end
@@ -1173,7 +1396,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 105 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 106 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

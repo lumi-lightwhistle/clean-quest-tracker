@@ -2,10 +2,10 @@
 -- level prefix can carry the quest's type letter.
 local Q, T, db, check = TEST.Q, TEST.T, TEST.Q.db, TEST.check
 local savedPlayerInfo, savedPalette, savedGeneric = C_PlayerInfo, GetDifficultyColor, GetQuestDifficultyColor
-local savedLevels, savedThemes = db.levels, db.themes
+local savedLevels, savedThemes = Q.Get("levels"), db.themes
 db.themes = {}
 local saved = { difficulty = db.difficulty, colorTitle = db.colorTitle, colorDone = db.colorDone }
-db.levels = false
+Q.Set("levels", false)
 Q.SetAll({ difficulty = true, colorTitle = "123456", colorDone = "abcdef" })
 
 local rating = 0
@@ -25,17 +25,18 @@ check("T1 quest ID determines the colour when the level is missing", normal == "
 check("T2 hovering uses the client's highlight for the same rating", hover == "|cffff8080Quest 42|r", hover)
 
 local info = { level = 30, difficultyLevel = 26 }
-db.levels = true
+Q.Set("levels", true)
 normal = T.Title(42, info, false)
 check("T3 prefix uses the quest's difficulty level", normal == "|cffff0000[26] Quest 42|r", normal)
-db.levels = false
+Q.Set("levels", false)
 normal = T.Title(42, info, true)
 check("T4 completed quests keep the chosen finished colour", normal == "|cffabcdefQuest 42 (Complete)|r", normal)
 Q.SetTheme("adventurer")
+Q.SetAll({ levels = false, colorDone = "abcdef" })
 normal, hover = T.Title(42, info, false)
 check("T4b a theme softens the difficulty colours", normal == T.Hex(Q.Color("difficulty0")) .. "Quest 42|r"
 	and normal ~= "|cffff0000Quest 42|r" and hover ~= normal, normal)
-check("T4c and takes over the colour of finished quests", T.Title(42, info, true) == "|cffabcdefQuest 42 (Complete)|r")
+check("T4c and has its own colour of finished quests", T.Title(42, info, true) == "|cffabcdefQuest 42 (Complete)|r")
 Q.SetAll({ difficulty = false, colorTitle = "654321" })
 normal = T.Title(42, info, false)
 Q.SetTheme("original")
@@ -70,7 +71,7 @@ CheckFallback("T10 missing quest difficulty API uses the title colour")
 C_PlayerInfo, GetDifficultyColor, GetQuestDifficultyColor = savedPlayerInfo, savedPalette, savedGeneric
 
 -- Show quest type: the letter Questie puts after the level, read from the game's quest tag.
-local savedTagInfo, savedQuestType = C_QuestLog.GetQuestTagInfo, db.questType
+local savedTagInfo, savedQuestType = C_QuestLog.GetQuestTagInfo, Q.Get("questType")
 local tags = {
 	[1] = { tagID = 81, tagName = "Dungeon", isElite = true },
 	[2] = { tagID = 62, tagName = "Raid" },
@@ -85,7 +86,8 @@ local tags = {
 local letters = TEST.I.typeLetters
 local function Fresh() for id in pairs(letters) do letters[id] = nil end end
 C_QuestLog.GetQuestTagInfo = function(id) return tags[id] end
-db.levels, db.questType = true, true
+Q.Set("levels", true)
+Q.Set("questType", true)
 Q.Set("difficulty", false)
 local function Prefix(id)
 	Fresh()
@@ -113,12 +115,15 @@ T.Title(1, { level = 60 }, false)
 tags[1] = nil
 check("T18 a quest's letter is read once and kept", T.TypeLetter(1) == "D", T.TypeLetter(1))
 tags[1] = { tagID = 81, tagName = "Dungeon", isElite = true }
-db.questType = false
+Q.Set("questType", false)
 check("T19 Show quest type off keeps the plain level", Prefix(1) == "[60]", Prefix(1))
-db.questType, db.levels = true, false
+Q.Set("questType", true)
+Q.Set("levels", false)
 check("T20 no type letter without the level", T.Title(1, { level = 60 }, false) == "|cff123456Quest 1|r", T.Title(1, { level = 60 }, false))
 Fresh()
-C_QuestLog.GetQuestTagInfo, db.questType = savedTagInfo, savedQuestType
+C_QuestLog.GetQuestTagInfo = savedTagInfo
+Q.Set("questType", savedQuestType)
 
-db.levels, db.themes = savedLevels, savedThemes
+Q.Set("levels", savedLevels)
+db.themes = savedThemes
 Q.SetAll(saved)

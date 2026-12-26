@@ -1,71 +1,68 @@
--- Clean Quest Tracker: the settings window. The pages are listed at the left; the middle is a tracker with the settings in use, where every
--- part can be clicked to come to its settings; the open page is at the right, and Undo and Done are along the bottom.
+-- Clean Quest Tracker: the settings window. Along the top are the modules (OptionsShelf.lua): a click on one shows it and its settings. In the
+-- panel under them the left side has a tracker with the settings in use, where every part can be clicked to come to its settings, and the
+-- list of pages; the open page is at the right, with the search box over it. What every module keeps for itself is on its own pages. What is the same in all of them is
+-- behind Tracker settings, at the top right.
 --
 -- What is on the pages is in OptionsPages.lua, how they are drawn in OptionsRows.lua, the tracker in OptionsSample.lua, making and undoing
 -- a change in OptionsDraw.lua. Here is what holds them together: which page and line are open, what the mouse is on, and what is tried.
+--
+-- What is changed here is on the window's own tracker only, until it is saved: Core/Draft.lua, and the bar that saves it in OptionsSave.lua.
 
 local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
+local CreateFrame = O.CreateFrame
 local D, M = O.Draw, O.Motion
-local C, At, Solid, Outline, Recolor, Text, Say = D.C, D.At, D.Solid, D.Outline, D.Recolor, D.Text, D.Say
+local C, At, Solid, Recolor, Say = D.C, D.At, D.Solid, D.Recolor, D.Say
 
-local WIDTH, HEIGHT = 980, 720
-local LIST, STAGE, FOOT = 184, 366, 56 -- how wide the list and the middle are, and how tall the bottom
-local PAGE_X = LIST + STAGE + 16
-local SAMPLE = 346 -- the tracker in the middle, with room for its border
-local SCROLL = M.SCROLL
+local WIDTH, HEIGHT = 1080, 720
+local LEFT, TOP, RIGHT, FOOT = 10, O.SHELF.PANEL.top + 1, 1070, 710 -- the inside of the panel
+local COLUMN = 380 -- its left side
+local HEAD = O.PAGE_HEAD -- how tall the names over both sides are
+local ITEM, LIST = 30, 204 -- a page in the list, and how tall the list is
+local STAGE = FOOT - LIST - TOP - HEAD -- how tall the place of the tracker is
+local SAMPLE = 348 -- the tracker on it, with room for its border
+local PAGE_X = LEFT + COLUMN
 
-local panel, sample, box
-local pages = {} -- by id, and `changes` and `found`
+local panel, sample, box, shelf, bar, card
+local head -- what stands over the pages (O.NewHead)
+local pages = {} -- by id, and what was found, by whose settings those are
 local showing, shown -- the page on show, and which it is
+local group = "module" -- whose pages are listed: the module's, or "tracker"
+local last = { module = "background", tracker = "place" } -- the page of each that was open last
 local on = D.on -- on.control: what the mouse is on
 
 ------------------------------------------------------------------------------------------------------------------------
--- The line under the tracker
+-- The two names at the left: whose settings these are, and what to know
 ------------------------------------------------------------------------------------------------------------------------
-local HINT, STEP = 60, 20 -- how tall its place is, and a line of it
 local BACK = 0.14 -- seconds before it goes back to what it says by itself: between two things there can be a gap
-local hint, hintLines = nil, {}
-local pointed -- what is said of what the mouse is on: { words, lit, live }
+local name, hint
+local pointed -- what is said of what the mouse is on: { words, live }
 
 local function Idle()
 	if not Q.db.locked then
-		return "This is a preview. Drag your tracker by its title bar, or resize it by a corner"
+		return "Drag your tracker by its title bar or a corner"
 	elseif not Q.db.enabled then
-		return "The tracker is disabled. Enable it on the General page"
+		return "The tracker is disabled: enable it in " .. O.TRACKER
+	elseif group == "tracker" then
+		return "A preview, shown with " .. O.ModuleName()
 	end
-	return "Click a part of the preview to open its settings"
+	return "A preview. Click a part to change it"
 end
 
-local function WriteHint()
-	local said = pointed and (pointed.live and pointed.live() or pointed.words)
-	local words, color, alpha = said or Idle(), C.white, said and 1 or 0.85
-	if InCombatLockdown() and T.ItemCount() > 0 then -- a fight holds the list back only for its item buttons
-		words, alpha = "In combat: your tracker updates once it ends", 1
-	elseif pointed and pointed.lit then
-		color = C.accent
+-- `fighting`: a fight is about to start, which the game doesn't say yet when asked.
+local function WriteHint(fighting)
+	local words = pointed and (pointed.live and pointed.live() or pointed.words)
+	if (fighting or InCombatLockdown()) and T.ItemCount() > 0 then -- a fight holds the list back only for its item buttons
+		words = "In combat: your tracker updates once it ends"
 	end
-	local lines = D.Lines(hint.probe, STAGE - 40, words)
-	for index = 1, math.max(#lines, #hintLines) do
-		local line = hintLines[index]
-		if not line then
-			line = Text(hint, "GameFontHighlight", 13.5)
-			line:SetWordWrap(false)
-			line:SetJustifyH("CENTER")
-			hintLines[index] = line
-		end
-		line:SetPoint("CENTER", hint, "CENTER", 0, ((#lines + 1) / 2 - index) * STEP)
-		line:SetText(lines[index] or "")
-		line:SetTextColor(color[1], color[2], color[3], alpha)
-	end
+	hint:SetText(words or Idle())
 end
 
--- Says something of what the mouse is on, or with nothing goes back. `lit`: it is a part of the tracker. `live`: a function, for words that
--- go by the setting.
-local function Hint(words, lit, live)
+-- Says something of what the mouse is on, or with nothing goes back. `live`: a function, for words that go by the setting.
+local function Hint(words, live)
 	if words or live then
 		M.Drop(hint)
-		pointed = { words = words, lit = lit, live = live }
+		pointed = { words = words, live = live }
 		WriteHint()
 	else
 		M.After(hint, BACK, function()
@@ -76,7 +73,7 @@ local function Hint(words, lit, live)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The tracker in the middle: what is chosen, or what the mouse is on
+-- The tracker at the left: what is chosen, or what the mouse is on
 ------------------------------------------------------------------------------------------------------------------------
 local trial -- a choice under the mouse: { spec, choice }
 
@@ -85,7 +82,7 @@ function O.PaintSample()
 		return
 	end
 	local values, other = {}, nil
-	if trial and trial.spec.id ~= "theme" then
+	if trial then
 		for key, value in pairs(O.Values(trial.spec, trial.choice)) do
 			if Q.IsLook(key) then
 				values[key] = value
@@ -97,7 +94,7 @@ function O.PaintSample()
 	end
 	local spec = showing.looked
 	local show = spec and spec.show
-	sample:Paint(Q.Resolve(trial and trial.spec.id == "theme" and trial.choice or Q.ThemeKey(), values), { other = other,
+	sample:Paint(Q.Resolve(Q.ThemeKey(), values), { other = other,
 		searched = O.open == "colorSearch" or spec and spec.id == "colorSearch" or nil, hover = show and show.hover and T.HoverStyle() or nil,
 		buttons = show and show.buttons })
 end
@@ -106,7 +103,7 @@ end
 local function ScaleSample()
 	local scale = Q.db.scale
 	if sample.scale ~= scale then
-		At(box, box:GetParent(), (STAGE - SAMPLE * math.min(1, scale)) / 2, 0, SAMPLE * scale, HEIGHT - FOOT - 40)
+		At(box, box:GetParent(), (COLUMN - SAMPLE * math.min(1, scale)) / 2, 0, SAMPLE * scale, STAGE)
 		O.ScaleSample(sample, scale)
 	end
 end
@@ -138,10 +135,10 @@ function O.Choose(spec, choice)
 	end
 end
 
--- What a setting shows on it while the mouse is on its line: where its colour is, the buttons of the title bar, letters that match.
+-- What a setting shows on it while the mouse is on its line: a thin line round its places, the buttons of the title bar, letters that match.
 local lookingAt = M.Rest(function(spec)
 	showing.looked = spec
-	sample:Ring(spec and spec.kind == "colour" and spec.id or nil)
+	sample:Ring(spec and (spec.kind == "colour" and spec.id or spec.mark) or nil)
 	O.PaintSample()
 end, { 0, 0, BACK })
 
@@ -154,12 +151,17 @@ function O.PointAt(control, words)
 	local spec = control.spec
 	D.Point(control, spec.hl)
 	local more = not words and not control.waits and spec.more or nil
-	if spec.live then
-		Hint(words, false, more)
+	if control.cell and not words then -- beside others there is no room under its name
+		Hint(nil, function()
+			return control.waits or O.Line(spec)
+		end)
+	elseif spec.live then
+		Hint(words, more)
 	else
 		Hint(words or type(more) == "function" and more() or more)
 	end
-	lookingAt.Point((spec.show or spec.kind == "colour") and spec or nil)
+	local marked = spec.mark and not control.marker -- the pictures show themselves there: a line round it would hide what is tried
+	lookingAt.Point((spec.show or marked or spec.kind == "colour") and spec or nil)
 end
 
 function O.PointAway(control)
@@ -170,23 +172,32 @@ function O.PointAway(control)
 	end
 end
 
--- A part of the tracker in the middle, by the setting it is the place of; nil when the mouse leaves it.
+-- A part of the tracker in the window, by the setting it is the place of; nil when the mouse leaves it. The page it leads to is lit in the
+-- list.
+local items = {} -- the pages in the list, by id: { button, label, x, y }
 local function PointPart(key)
 	M.Later("part", function()
 		local part = key and O.PARTS[key]
 		D.Point(nil, key and O.SETTINGS[key].hl)
 		lookingAt.Now(nil)
 		sample:Ring(key)
-		Hint(part and (part.colour and "%s: click to change the colour" or "%s: click to open settings"):format(part.name), true)
+		Hint(part and part.name .. ": click to change")
+		for id, item in pairs(items) do
+			item.lit:Go(part and part.page == id and 1 or 0)
+		end
 	end)
 end
 
 -- Nothing says that the mouse left something that goes from under it.
 local function LetBe()
+	D.Settle()
 	trial = nil
 	looking.Forget()
 	if on.control then
 		O.PointAway(on.control)
+	end
+	if showing and showing.looked then
+		lookingAt.Now(nil) -- at once: in a moment it would be another page's
 	end
 end
 
@@ -195,67 +206,158 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- One page takes another's place.
 local turn = M.Turn(function(frame, alpha, drop)
-	frame:SetPoint("TOPLEFT", PAGE_X, -drop)
+	frame:SetPoint("TOPLEFT", PAGE_X, -TOP - HEAD - drop)
 	frame:SetAlpha(alpha)
 end)
 
-local before = { "theme" } -- what was open before something was searched for: the page and its line
-
 -- Built the first time it is wanted: all of them at once would hold the game up as the window first opens.
 local function Ready(key)
-	if not pages[key] then
-		local width, height = WIDTH - PAGE_X - 1, HEIGHT - FOOT
-		if key == "changes" then
-			pages[key] = O.NewChangesPage(panel, PAGE_X, width, height)
-		elseif key == "found" then
-			pages[key] = O.NewFoundPage(panel, PAGE_X, width, height, function()
-				return O.Typed(), O.FindSettings(O.Typed())
-			end)
+	local id = key == "found" and group or key
+	if not pages[id] then
+		local room = FOOT - TOP - HEAD
+		if key == "found" then
+			pages[id] = O.NewFoundPage(panel, PAGE_X, TOP + HEAD, room, head, group)
 		else
-			pages[key] = O.NewSettingsPage(panel, O.PAGE[key], PAGE_X, width, height)
+			pages[id] = O.NewSettingsPage(panel, O.PAGE[key], PAGE_X, TOP + HEAD, room, head)
 		end
 	end
-	return pages[key]
+	return pages[id]
 end
 
-local items = {} -- the pages in the list: { button, label, y } by id
-local mark, marked, listed -- where the mark of the open one is, how much of it shows, and its two pieces
+-- Whether a page has anything on it now: Effects is only a theme's.
+local function Useful(info)
+	for _, id in ipairs(info.rows) do
+		if type(id) == "string" and O.Applies(O.SETTINGS[id]) then
+			return true
+		end
+	end
+	return false
+end
 
--- Opens a page with that line open, or none. `line` can be on the page that is open.
-local function Show(key, line)
+local mark, marked -- where the mark of the open page is in the list, and how much of it shows
+local lines -- the names in the list (M.Rows)
+
+-- The list has the pages of the module or those of the tracker, in two columns, and the mark is on the open one.
+local function Arrange()
+	local down, places = {}, {}
+	for _, info in ipairs(O.PAGES) do
+		if info.group == group and Useful(info) then
+			local column = info.column
+			places[info] = 12 + (down[column] or 0) * ITEM
+			down[column] = (down[column] or 0) + 1
+		end
+	end
+	lines:Go(places)
+	local info = O.PAGE[shown]
+	if info then
+		mark:Go({ (info.column - 1) * COLUMN / 2, places[info] }, marked.x == 0)
+	end
+	marked:Go(info and 1 or 0)
+end
+
+-- Whose settings these are: over the tracker, in the search box, on the shelf, and on the button of Tracker settings.
+local tracker, reset -- the buttons
+local function MarkPages() -- the pages with something on them that isn't saved
+	local marks = {}
+	for _, whose in ipairs({ Q.ThemeKey(), "tracker" }) do
+		for _, spec in ipairs(O.Unsaved(whose)) do
+			marks[O.HOME[spec.id].id] = true
+		end
+	end
+	for id, item in pairs(items) do
+		item.dot:SetShown(marks[id] or false)
+	end
+	tracker.dot:SetShown(#O.Unsaved("tracker") > 0)
+end
+
+local function Refer()
+	local module = group == "module"
+	local whose = module and O.ModuleName() or O.TRACKER
+	name:SetText(whose)
+	O.box:Name(whose)
+	tracker:Choose(not module)
+	shelf:Refresh(module and Q.ThemeKey() or nil, showing.none and O.CountFound() or nil)
+	local changed = shelf.changed
+	MarkPages()
+	reset:SetEnabled(module and changed)
+	reset.seen:Go(module and (changed and 1 or D.DIM) or 0)
+end
+
+local PaintRest
+-- Opens a page with that line open, or none. `line` can be on the page that is open. `side`: whose settings, for what was found. `to`: how far
+-- it is rolled, and then the line isn't brought into view; without it the page starts at its top.
+local function Show(key, line, side, to)
+	O.ReadUnsaved()
+	local info = O.PAGE[key]
+	group = side or group
+	if info then
+		group, last[info.group] = info.group, key
+		if not Useful(info) then -- the module in use has no such page
+			key, line, info = "background", nil, O.PAGE.background
+		end
+	end
 	local page = Ready(key)
-	if page == showing then
-		if line then
+	if page ~= showing then
+		LetBe()
+		showing, shown, O.open = page, key, line
+		O.page = info and key or nil
+		page.opened, page.to, head.page = line ~= nil and not to, to or 0, page
+		M.Still(page.Refresh, page) -- it isn't kept up to date while it is hidden
+		turn:To(page.frame)
+	else
+		if to then
+			O.open, page.to = line, to
+		elseif line then
 			O.open, page.opened = line, true
-			O.Refresh()
 		else
-			page:Roll(1, page.offset) -- back to its top
+			page.to = 0 -- back to its top
 		end
-		return
+		page:Refresh()
 	end
-	LetBe()
-	showing, shown, O.open = page, key, line
-	O.page = O.PAGE[key] and key or nil
-	page.opened = line ~= nil
-	page:ToTop()
-	M.Still(page.Refresh, page, true) -- it isn't kept up to date while it is hidden
-	turn:To(page.frame)
-	local item = items[key]
-	if item then
-		mark:Go(item.y, marked.x == 0)
-	end
-	marked:Go(item and 1 or 0)
-	O.PaintSample()
+	PaintRest()
 end
 
--- As the list at the left opens it.
+-- As the list opens it.
 local function Open(key)
 	O.CloseSearch()
-	local first = O.PAGE[key].first
-	local spec = first and O.SETTINGS[first]
-	Show(key, showing ~= pages[key] and spec and not (spec.theme and not Q.Look()) and not O.Why(spec) and first or nil)
+	Show(key)
 end
 O.Open = Open
+
+-- A click on a module: shows it, with its settings, on the page that was open; the real tracker goes on with the one it has. What is searched for is searched for in it, with no line
+-- open; on the one that is open already the search ends. Returns what shows again what was open before: a press that slides off is taken back,
+-- all of it.
+local function UseModule(module)
+	local was, line, side, to, Type = shown, O.open, group, showing.to, nil
+	if O.Typed() == "" or side == "module" and module == Q.ThemeKey() then
+		Type = O.CloseSearch()
+	end
+	if module ~= Q.ThemeKey() then
+		LetBe()
+		Q.SetTheme(module)
+	end
+	if Type then
+		Show(last.module)
+	else
+		Show("found", nil, "module", side == "module" and to or 0)
+	end
+	return function()
+		if Type then
+			Type()
+		end
+		Show(was, line, side, to)
+	end
+end
+
+-- To the settings that are the same in every module, and with a second click back. The search goes along.
+local function TurnTracker()
+	local side = group == "tracker" and "module" or "tracker"
+	if O.Typed() ~= "" then
+		Show("found", nil, side, 0)
+	else
+		Show(last[side])
+	end
+end
 
 -- Opens the line of a setting, or closes the one that is open. `row` is what was clicked for it.
 function O.OpenLine(id, row)
@@ -264,138 +366,135 @@ function O.OpenLine(id, row)
 	O.Refresh()
 end
 
--- Takes the player to a setting: opens its page and its line, or lights that a moment. `page`: another of its pages.
-local LIGHT = 1.2 -- seconds
-function O.GoTo(id, page)
-	local spec = O.SETTINGS[id]
-	local opens = spec.kind == "pictures" or spec.kind == "colour"
-	O.CloseSearch()
-	local line = opens and id or spec.with
-	if line and O.Why(O.SETTINGS[line]) then
-		line = nil
-	end
-	Show(page or O.HOME[id].id, line)
-	local row = showing.rows[id]
-	if row and row.hot and line ~= id then
-		row.hot:Go(1)
-		M.After(row.hot, LIGHT, function()
-			if on.control ~= row then
-				row.hot:Go(0)
-			end
-		end)
-	end
-end
-
-function O.ShowChanges()
-	O.CloseSearch()
-	Show("changes")
-end
-
 -- The page on show, for the offline tests.
 function O.Showing()
 	return showing, shown
 end
 
 -- There is something else in the search box.
+local before -- what was open before something was searched for: the page and its line. The page is still the last one of its side
 local function Searched()
 	if O.Typed() ~= "" then
 		if shown ~= "found" then
 			before = { shown, O.open }
-			if pages.found then
-				pages.found:Forget()
-			end
 			Show("found")
 		else
 			O.open = nil
 			O.Refresh()
 		end
 	elseif shown == "found" then
-		Show(before[1], before[2])
+		local page = last[group]
+		Show(page, page == before[1] and before[2] or nil)
 	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- The bottom: Undo and the last change, Changed settings, and Done
+-- Bringing it up to date
 ------------------------------------------------------------------------------------------------------------------------
-local foot
+local undo
+local undone -- the change that was just taken back: for a moment that is said, and what the next one is
 
-local function PaintFoot()
-	if not foot then
+local function Describe(one)
+	if not one.spec then
+		return one.words
+	elseif one.from == one.to then -- one colour for another
+		return one.spec.long .. ", another colour"
+	end
+	return ("%s, %s to %s"):format(one.spec.long, one.from, one.to)
+end
+
+local function Again(one)
+	if one.save then
+		return "The save is taken back"
+	elseif not one.spec then
+		return one.words .. ": taken back"
+	elseif one.from == one.to then
+		return one.spec.long .. " is as it was"
+	end
+	return ("%s is %s again"):format(one.spec.long, one.from)
+end
+
+function O.PaintUndo()
+	if not undo then -- a command, before the window was ever open
 		return
 	end
-	local last, any, older, undone = D.LastChange()
-	local wide = older and 138 or 100
-	foot.word:SetText(older and "Undo older" or "Undo")
-	foot.undo:SetWidth(wide)
-	foot.undo:SetEnabled(any)
-	foot.lit:Go(any and 1 or 0)
-	foot.last:SetPoint("TOPLEFT", 30 + wide, -21)
-	foot.last:SetText(last and "Last change: " .. last or undone and "Back to how it was when you opened this window" or "")
-	local mine, all = O.Changes()
-	local count = #mine + #all
-	if count > 0 then
-		foot.count:SetText(("Changed settings (%d)"):format(count))
-		foot.all:SetWidth(foot.count:GetStringWidth() + 20)
+	local last = D.LastChange()
+	undo:SetEnabled(last ~= nil)
+	undo.seen:Go(last and 1 or 0)
+	undo.words:Go((last or undone) and 1 or 0)
+	if undone then
+		undo.what:SetText(Again(undone))
+		undo.under:SetText(last and "Next: " .. Describe(last) or "Nothing more to undo")
+	elseif last then
+		undo.what:SetText(Describe(last))
+		local whose = last.spec and last.spec ~= O.MODULE and O.HOME[last.spec.id].group == "tracker" and O.TRACKER
+		undo.under:SetText("Your last change" .. (last.command and "" or ", in " .. (whose or O.ModuleName(last.module))))
 	end
-	foot.some:Go(count > 0 and 1 or 0)
 end
-D.WhenChanged(PaintFoot)
 
-local function CreateFoot()
-	foot = At(CreateFrame("Frame", nil, panel), panel, 0, HEIGHT - FOOT, WIDTH, FOOT)
-	Solid(foot, "BACKGROUND", C.side, 1, 1):SetAllPoints()
-	At(Solid(foot, "BORDER", C.accent, 0.22), foot, 0, 0, WIDTH, 1)
-	local undo = D.Button(foot, 16, 13, 100, 30, "", nil, D.Undo)
-	D.Back(undo, 18, 8, 14, C.white, 0.85)
-	foot.undo, foot.word = undo, Say(undo, 13.5, 41, 8, 0.9)
-	foot.lit = M.Spring(function(share)
-		undo:SetAlpha(0.45 + 0.55 * share)
-	end, 0.01)
-	foot.last = Say(foot, 13.5, 130, 21, 0.75)
-	foot.last:SetWidth(LIST + STAGE - 150)
+-- A change was made: that is what there is to say.
+function O.Changing()
+	undone = nil
+	M.Drop("undone")
+end
 
-	local all = At(CreateFrame("Button", nil, foot), foot, PAGE_X + 4, 13, 160, 30)
-	foot.all, foot.count = all, Say(all, 13.5, 10, 8, 0.9, "", C.teal)
-	local hot = M.Spring(function(share)
-		local r, g, b = D.Mix(C.teal, C.tealLit, share)
-		foot.count:SetTextColor(r, g, b, 0.9 + 0.1 * share)
-	end, 0.01, 0)
-	all:SetScript("OnEnter", function()
-		hot:Go(1)
+-- Takes the last change back, says so, and shows where it is: the page it is on, with its line lit for a moment.
+local SAID, FLASH = 5, 1.2 -- seconds
+local function Undo()
+	undone = D.Undo()
+	if not undone then
+		return
+	end
+	M.After("undone", SAID, function()
+		undone = nil
+		O.PaintUndo()
 	end)
-	for _, script in ipairs({ "OnLeave", "OnHide" }) do
-		all:SetScript(script, function()
-			hot:Go(0)
+	local spec = undone.spec ~= O.MODULE and undone.spec
+	if spec then
+		local page = shown and O.PAGE[shown]
+		local there = page and page.has[spec.id] or not page and showing.rows[spec.id] and showing.rows[spec.id].on
+		if not there then
+			O.CloseSearch()
+			Show(O.HOME[spec.id].id)
+		end
+		showing:Bring(spec.id)
+		M.After("flash", 0.15, function() -- by then it is made
+			local row = showing.foot and showing.foot.rows[spec.id] or showing.rows[spec.id]
+			if row and row.there ~= false and row.hot then
+				row.hot:Go(1)
+				M.After("flash", FLASH, function()
+					row.hot:Go(on.control == row and 1 or 0)
+				end)
+			end
 		end)
 	end
-	M.Press(all, O.ShowChanges)
-	foot.some = M.Spring(function(alpha)
-		all:SetAlpha(alpha)
-		all:SetShown(alpha > 0)
-	end, 0.01)
+	O.PaintUndo()
+end
 
-	local done = D.Button(foot, WIDTH - 134, 13, 104, 30, "Done", C.accent, function()
-		panel:Hide()
-	end)
-	done:HookScript("OnEnter", function()
-		Hint("Changes are saved as you make them")
-	end)
-	done:HookScript("OnLeave", function()
-		Hint(nil)
-	end)
-	foot.done = done
+-- All that isn't the page.
+function PaintRest()
+	ScaleSample()
+	O.PaintSample()
+	O.PaintUndo()
+	Arrange()
+	Refer()
+	WriteHint()
+	bar:Refresh()
+	card:Refresh()
 end
 
 -- Brings the window up to date with the settings; the pages that don't show are when they are opened.
-function O.Refresh()
+O.Refresh = O.Own(function()
 	if panel and panel:IsShown() and showing then
-		showing:Refresh()
-		ScaleSample()
-		O.PaintSample()
-		PaintFoot()
-		WriteHint()
+		O.ReadUnsaved()
+		if O.PAGE[shown] and not Useful(O.PAGE[shown]) then -- Undo put on a module without this page
+			Show(shown)
+		else
+			showing:Refresh()
+			PaintRest()
+		end
 	end
-end
+end)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The wheel, and the arrow keys
@@ -477,9 +576,10 @@ local function CreateKeys()
 	keys:RegisterEvent("PLAYER_REGEN_DISABLED")
 	keys:RegisterEvent("PLAYER_REGEN_ENABLED")
 	keys:SetScript("OnEvent", function(_, event)
-		O.Listen(event == "PLAYER_REGEN_DISABLED")
+		local fighting = event == "PLAYER_REGEN_DISABLED"
+		O.Listen(fighting)
 		if panel:IsShown() then
-			WriteHint()
+			WriteHint(fighting)
 		end
 	end)
 end
@@ -492,11 +592,13 @@ function O.HasWheel()
 	return ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow and not Q.GamepadUI() and true or false
 end
 
--- The tracker in the window follows it as it moves, the real one a moment later. Its Cancel, Esc and a click beside it put back what was
+-- The tracker in the window follows it as it moves. Its Cancel, Esc and a click beside it put back what was
 -- there.
 local lent -- the strata the wheel had
+local picking -- the setting it is open for
 function O.OpenWheel(spec)
 	local wheel, start, moved = ColorPickerFrame, Q.Color(spec.id), false
+	picking = spec
 	local was, run = {}, {} -- all it changes, until it closes, is one change for Undo
 	for key in pairs(O.Values(spec, "")) do
 		was[key] = Q.Get(key)
@@ -507,9 +609,21 @@ function O.OpenWheel(spec)
 	local function Byte(value)
 		return math.floor(math.max(0, math.min(1, value)) * 255 + 0.5)
 	end
+	local function Cancel()
+		if moved then
+			moved = false
+			D.Change(function()
+				Q.SetAll(was)
+				D.Changed()
+			end, Words, run)
+		end
+	end
 	wheel:SetupColorPickerAndShow({
 		r = start.r, g = start.g, b = start.b,
-		swatchFunc = function()
+		swatchFunc = O.Own(function()
+			if picking ~= spec then -- it was closed
+				return
+			end
 			local r, g, b = wheel:GetColorRGB()
 			-- It also tells of the colour it starts with, a hair off for its rounding: nothing was picked yet.
 			moved = moved or math.max(math.abs(r - start.r), math.abs(g - start.g), math.abs(b - start.b)) > 0.006
@@ -517,30 +631,29 @@ function O.OpenWheel(spec)
 				D.Change(function()
 					Q.SetAll(O.Values(spec, ("%02x%02x%02x"):format(Byte(r), Byte(g), Byte(b))))
 				end, Words, run)
-				Q.ApplySoon()
 				O.Refresh()
 			end
-		end,
-		cancelFunc = function()
-			if moved then
-				D.Change(function()
-					Q.SetAll(was)
-					D.Changed()
-				end, Words, run)
-			end
-		end,
+		end),
+		cancelFunc = O.Own(Cancel),
 	})
 	-- Low on the page, so the tracker stays in view, and over all of the window. It goes back to its own place when it closes.
 	if not lent then
 		lent = wheel:GetFrameStrata()
 	end
 	wheel:ClearAllPoints()
-	wheel:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, FOOT + 14)
+	wheel:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", -30, 24 - HEIGHT) -- from the top: the foot moves as the bar comes out
 	wheel:SetFrameStrata("FULLSCREEN_DIALOG")
 	wheel:Raise()
+	D.Begin(function()
+		if lent then
+			Cancel()
+			wheel:Hide()
+		end
+	end, run)
 	if not O.watching then
 		O.watching = true
 		wheel:HookScript("OnHide", function()
+			picking = nil
 			if lent then
 				wheel:SetFrameStrata(lent)
 				lent = nil
@@ -556,15 +669,21 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local BESIDE = 14 -- between it and the tracker
 local FAINT = 0.15 -- how much of it shows while the tracker is dragged
+local CLEAR = 12 -- and between it and the edges of the screen, at least
+
+-- Smaller than it is, where the screen has no room for all of it, with the bar at its foot.
+local function Fit()
+	return math.min(1, (UIParent:GetWidth() - 2 * CLEAR) / WIDTH, (UIParent:GetHeight() - 2 * CLEAR) / (HEIGHT + O.BAR))
+end
 
 -- How far right of the middle of the screen it leaves the tracker in view, if there is room for both: the real one follows what is chosen.
 -- And whether it does.
 local function Aside()
-	local tracker, screen = _G.CleanQuestTrackerFrame, UIParent:GetWidth()
-	local middle = (screen - WIDTH) / 2 -- clear at each side of the window
+	local tracker, screen, width = _G.CleanQuestTrackerFrame, UIParent:GetWidth(), WIDTH * Fit()
+	local middle = (screen - width) / 2 -- clear at each side of the window
 	if tracker and tracker:IsShown() and tracker:GetLeft() then
 		local scale = tracker:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		local left, right = tracker:GetLeft() * scale - BESIDE - WIDTH, screen - tracker:GetRight() * scale - BESIDE - WIDTH
+		local left, right = tracker:GetLeft() * scale - BESIDE - width, screen - tracker:GetRight() * scale - BESIDE - width
 		if left >= 0 then -- room for the window left of the tracker
 			return math.min(0, left - middle), true
 		elseif right >= 0 then
@@ -587,11 +706,21 @@ end
 local faint = M.Spring(function(alpha)
 	panel:SetAlpha(alpha)
 end, 0.01, 1)
-local glide, height = nil, 0
+-- It hangs from its top, so that the bar comes out under it. Both from the middle of the screen, in its units.
+local glide, top = nil, 0
 glide = M.Spring(function(x)
 	panel:ClearAllPoints()
-	panel:SetPoint("CENTER", UIParent, "CENTER", x, height)
+	local scale = panel:GetScale()
+	panel:SetPoint("TOP", UIParent, "CENTER", x / scale, top / scale)
 end, 0.15, 0)
+
+-- It was put somewhere by hand: the game holds it by whichever corner is the nearest then.
+local function Stay()
+	local scale = panel:GetScale()
+	top = panel:GetTop() * scale - UIParent:GetHeight() / 2
+	glide:Go(panel:GetCenter() * scale - UIParent:GetWidth() / 2, true)
+	glide.apply(glide.x)
+end
 
 -- The real tracker is being dragged or resized (Frame.lua), or was let go: the window makes way, and doesn't come back over it.
 function O.Dragging(dragging)
@@ -602,10 +731,7 @@ function O.Dragging(dragging)
 	if not dragging and Covers() then
 		local aside, clear = Aside()
 		if clear then
-			local x, y = panel:GetCenter()
-			local wide, tall = UIParent:GetWidth(), UIParent:GetHeight()
-			height = y - tall / 2
-			glide:Go(x - wide / 2, true)
+			Stay()
 			glide:Go(aside)
 		end
 	end
@@ -614,93 +740,49 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Building it
 ------------------------------------------------------------------------------------------------------------------------
-local ITEM = 32
-
--- The list at the left: the search box, and the pages under the names of their groups. The mark of the open one glides from one to the
--- next, and a name is as bronze as the mark is near.
-local function CreateList()
-	local side = At(CreateFrame("Frame", nil, panel), panel, 0, 0, LIST, HEIGHT - FOOT)
-	Solid(side, "BACKGROUND", C.side, 1, 1):SetAllPoints()
-	At(Solid(side, "BORDER", C.accent, 0.18), side, LIST - 1, 0, 1, HEIGHT - FOOT)
-	O.box = At(O.CreateSearch(side, Searched), side, 16, 20, LIST - 33, 32)
-	listed = { At(Solid(side, "BACKGROUND", C.accent, 0.13, 2), side, 0, 0, LIST - 1, ITEM), At(Solid(side, "ARTWORK", C.accent), side, 0, 0, 3, ITEM) }
-	local function Paint()
-		if not mark or not marked or not mark.x then
-			return
+-- The top: whose window it is, and the buttons.
+local function CreateTop()
+	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
+	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Your tracker changes when you save", C.soft)
+	tracker = D.Button(panel, 873, 12, 143, 32, O.TRACKER, TurnTracker, function(button)
+		local sign = At(button:CreateTexture(nil, "OVERLAY"), button, 12, 8, 16, 16)
+		sign:SetTexture(D.MEDIA .. "Sliders")
+		return function(ink)
+			sign:SetVertexColor(ink[1], ink[2], ink[3])
 		end
-		for _, piece in ipairs(listed) do
-			piece:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -mark.x)
-			piece:SetAlpha(marked.x or 0)
+	end, 36, C.tracker)
+	tracker.dot = D.Dot(tracker, 137, -2)
+	undo = D.Button(panel, 786, 12, 79, 32, "Undo", function()
+		if not undo.done then
+			Undo()
 		end
-		for _, item in pairs(items) do
-			local near = math.max(0, 1 - math.abs(mark.x - item.y) / ITEM) * (marked.x or 0)
-			local r, g, b = D.Mix(C.white, C.accent, near)
-			item.label:SetTextColor(r, g, b, 0.82 + 0.18 * math.max(near, item.hot.x))
-			item.lit:SetAlpha(item.hot.x * (1 - near))
+		undo.done = nil
+	end, function(button)
+		local sign = D.Back(button, 11, 7, 18, C.ink, 1)
+		return function(ink)
+			sign:SetVertexColor(ink[1], ink[2], ink[3])
 		end
-	end
-	local y = 58
-	for _, info in ipairs(O.PAGES) do
-		if info.group then
-			Say(side, 12, 20, y + 18, 0.5, info.group)
-			y = y + 38
-		else
-			local button = At(CreateFrame("Button", nil, side), side, 0, y, LIST - 1, ITEM)
-			local item = { button = button, y = y, label = Say(button, 14.5, 20, 8.5, 0.82, info.name) }
-			item.lit = Solid(button, "BACKGROUND", C.white, 0.045, 3)
-			item.lit:SetAllPoints()
-			item.hot = M.Spring(Paint, 0.01, 0)
-			items[info.id] = item
-			button:SetScript("OnEnter", function()
-				item.hot:Go(1)
-			end)
-			for _, script in ipairs({ "OnLeave", "OnHide" }) do
-				button:SetScript(script, function()
-					item.hot:Go(0)
-				end)
-			end
-			M.Press(button, function()
-				Open(info.id)
-			end)
-			y = y + ITEM
-		end
-	end
-	mark, marked = M.Spring(Paint, 0.15), M.Spring(Paint, 0.01, 0)
-	O.items = items
-end
-
--- The middle: the tracker on the game's world, and the line that says what the mouse is on.
-local function CreateStage()
-	local stage = At(CreateFrame("Frame", nil, panel), panel, LIST, 1, STAGE, HEIGHT - FOOT - 1)
-	stage:SetClipsChildren(true)
-	O.Scene(stage, 0.27, 0.67)
-	Solid(stage, "BACKGROUND", C.black, 0.12):SetAllPoints()
-	box = At(CreateFrame("Frame", nil, stage), stage, (STAGE - SAMPLE) / 2, 0, SAMPLE, HEIGHT - FOOT - 40)
-	box:SetFrameLevel(panel:GetFrameLevel() + 5)
-	sample = O.NewSample(box, O.LINES, 1, 14, PointPart, function(key)
-		local part = O.PARTS[key]
-		O.CloseSearch()
-		Show(part.page, key)
+	end, 32)
+	undo.seen = M.Spring(function(share)
+		undo:SetAlpha(D.DIM + (1 - D.DIM) * share)
+	end, 0.01)
+	undo:HookScript("OnMouseDown", function()
+		undo.done = D.TookBack()
 	end)
-	O.sample = sample
-	hint = At(CreateFrame("Frame", nil, stage), stage, 0, HEIGHT - FOOT - 1 - HINT, STAGE, HINT)
-	hint:SetFrameLevel(panel:GetFrameLevel() + 60)
-	Solid(hint, "BACKGROUND", C.side, 0.6):SetAllPoints()
-	hint:EnableMouse(true) -- what is under it can't be clicked
-	hint.probe = Text(hint, "GameFontHighlight", 13.5, 0)
-	hint.probe:SetWordWrap(false)
-	hint.lines = hintLines
-	O.hint = hint
-	At(Solid(panel, "ARTWORK", C.accent, 0.18), panel, LIST + STAGE, 0, 1, HEIGHT - FOOT)
-end
+	undo.what, undo.under = D.SayRight(panel, 14.5, 772, 12.7, 1, nil, C.ink), D.SayRight(panel, 13, 772, 31.5, 1, nil, C.soft)
+	undo.words = M.Spring(function(share)
+		undo.what:SetAlpha(share)
+		undo.under:SetAlpha(share)
+	end, 0.01)
+	O.tracker, O.undo = tracker, undo
 
-local function CreateClose()
-	local close = At(CreateFrame("Button", nil, panel), panel, WIDTH - 56, 24, 26, 26)
-	close:SetFrameLevel(panel:GetFrameLevel() + 80) -- over the pages
-	local strokes = D.Cross(close, 13, 0.75)
+	local close = At(CreateFrame("Button", nil, panel), panel, 1024, 12, 32, 32)
+	local strokes = D.Cross(close, 14, 1)
 	local hot = M.Spring(function(share)
-		Recolor(strokes, C.white, 0.75 + 0.25 * share)
+		Recolor(strokes, { D.Mix(C.item, C.white, share) }, 1)
 	end, 0.01, 0)
+	hot:Go(0, true)
+	Recolor(strokes, C.item, 1)
 	close:SetScript("OnEnter", function()
 		hot:Go(1)
 	end)
@@ -709,16 +791,126 @@ local function CreateClose()
 			hot:Go(0)
 		end)
 	end
-	D.Pressable(close, hot, function()
-		panel:Hide()
-	end)
+	D.Pressable(close, hot, O.Close)
 	O.close = close
+end
+
+-- The tracker on the game's world, under whose settings these are.
+local function CreateStage()
+	local level = panel:GetFrameLevel() + 3
+	local inside = CreateFrame("Frame", nil, panel) -- of the panel: what is drawn on its ground
+	inside:SetAllPoints()
+	inside:SetFrameLevel(level)
+	name = Say(inside, 24, 32, TOP + 14, 1, nil, C.title)
+	hint = Say(inside, 13, 32, TOP + 41.5, 1, nil, C.soft)
+	O.name, O.hint = name, hint
+	reset = D.Button(inside, LEFT + COLUMN - 22 - 118, TOP + 8, 118, 28, "Reset to default", O.ResetModule)
+	reset.seen = M.Spring(function(alpha)
+		reset:SetAlpha(alpha)
+		reset:SetShown(alpha > 0)
+	end, 0.01)
+	O.reset = reset
+	head = O.NewHead(inside, PAGE_X, TOP, FOOT - TOP - HEAD)
+	O.head = head
+	O.box = At(O.CreateSearch(inside, Searched), inside, RIGHT - 24 - O.SEARCH, TOP + 16, O.SEARCH, 32)
+	O.box:SetFrameLevel(level + 80) -- over the pages
+	At(Solid(inside, "BORDER", C.line), inside, PAGE_X, TOP, 1, FOOT - TOP)
+	local stage = At(CreateFrame("Frame", nil, inside), inside, LEFT, TOP + HEAD, COLUMN, STAGE)
+	stage:SetClipsChildren(true)
+	O.Scene(stage, 0.367, 0.755, 0.41, 0.983)
+	for _, y in ipairs({ 0, STAGE - 1 }) do
+		At(Solid(stage, "BORDER", C.black), stage, 0, y, COLUMN, 1)
+	end
+	box = At(CreateFrame("Frame", nil, stage), stage, (COLUMN - SAMPLE) / 2, 0, SAMPLE, STAGE)
+	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, function(key)
+		local part = O.PARTS[key]
+		O.CloseSearch()
+		Show(part.page, part.colour and key or nil)
+	end)
+	O.sample = sample
+end
+
+-- The list of pages, in two columns. The mark of the open one glides from one to the next, and a name is as gold as the mark is near.
+local ROUND = 8 -- its corner, in the panel's
+local function CreateList()
+	local list = At(CreateFrame("Frame", nil, panel), panel, LEFT, FOOT - LIST, COLUMN, LIST)
+	list:SetFrameLevel(panel:GetFrameLevel() + 60) -- over the places on the tracker: with large text those reach further down than it shows
+	At(Solid(list, "BACKGROUND", C.list), list, 0, 0, COLUMN, LIST - ROUND)
+	At(Solid(list, "BACKGROUND", C.list), list, ROUND, LIST - ROUND, COLUMN - ROUND, ROUND)
+	local corner = At(list:CreateTexture(nil, "BACKGROUND"), list, 0, LIST - ROUND, ROUND, ROUND)
+	F.SetRingTexture(corner, 3, 0)
+	corner:SetVertexColor(C.list[1], C.list[2], C.list[3], 1)
+	local wide = COLUMN / 2
+	local ground = At(Solid(list, "BORDER", C.white, 0.07), list, 0, 0, wide, ITEM)
+	local function PaintList()
+		if not (mark and mark.x) then
+			return
+		end
+		local x, y = unpack(mark.x)
+		At(ground, list, x, y)
+		ground:SetAlpha(marked.x)
+		for _, item in pairs(items) do
+			local near = math.max(0, 1 - math.abs(x - item.x) / wide - math.abs(y - item.y) / ITEM) * marked.x
+			item.label:SetTextColor(D.Mix({ D.Mix(C.item, C.white, math.max(item.hot.x, item.lit.x)) }, C.gold, near))
+		end
+	end
+	for _, info in ipairs(O.PAGES) do
+		local button = At(CreateFrame("Button", nil, list), list, 0, 0, wide, ITEM)
+		local item = { button = button, x = (info.column - 1) * wide, y = 0, label = Say(button, 14.5, 22, ITEM / 2 - 7.2, 1, info.name, C.item) }
+		item.dot = D.Dot(button, 31 + math.ceil(item.label:GetStringWidth()), ITEM / 2 - 3)
+		item.hot, item.lit = M.Spring(PaintList, 0.01, 0), M.Spring(PaintList, 0.01, 0)
+		items[info.id] = item
+		button:SetScript("OnEnter", function()
+			item.hot:Go(1)
+		end)
+		for _, script in ipairs({ "OnLeave", "OnHide" }) do
+			button:SetScript(script, function()
+				item.hot:Go(0)
+			end)
+		end
+		M.Press(button, function()
+			Open(info.id)
+		end)
+	end
+	mark, marked = M.Springs(PaintList, 0.15), M.Spring(PaintList, 0.01, 0)
+	lines = M.Rows(O.PAGES, function(info, y, alpha)
+		local item = items[info.id]
+		item.y = y
+		At(item.button, list, item.x, y)
+		item.button:SetAlpha(alpha)
+		item.button:SetShown(alpha > 0)
+	end, PaintList)
+	O.items = items
+end
+
+-- Closes the window, unless there is something to save: then it asks.
+local leaving = false -- that was asked
+local function Leave()
+	leaving = true
+	panel:Hide()
+	leaving = false
+end
+
+function O.Close()
+	D.Settle()
+	if card.on then
+		card:Keep()
+	elseif O.AnyUnsaved() then
+		LetBe()
+		card:Ask()
+	else
+		Leave()
+	end
 end
 
 local function Create()
 	panel = CreateFrame("Frame", "CleanQuestTrackerOptions", UIParent)
+	panel:Hide() -- so that it comes as any other time it is opened
 	panel:SetSize(WIDTH, HEIGHT)
-	panel:SetPoint("CENTER", (Aside()), 0)
+	panel:SetScale(Fit())
+	top = (HEIGHT + O.BAR) / 2 * Fit()
+	glide:Go((Aside()), true)
+	glide.apply(glide.x)
 	panel:SetFrameStrata("DIALOG")
 	panel:SetToplevel(true)
 	panel:SetClampedToScreen(true)
@@ -731,43 +923,61 @@ local function Create()
 	end)
 	panel:SetScript("OnDragStop", function()
 		panel:StopMovingOrSizing()
+		Stay()
 	end)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
-		if GetCursorPosition() / panel:GetEffectiveScale() - panel:GetLeft() > LIST + STAGE then
+		if GetCursorPosition() / panel:GetEffectiveScale() - panel:GetLeft() > PAGE_X then
 			O.Wheel(delta)
 		end
 	end)
-	Solid(panel, "BACKGROUND", C.window, 1):SetAllPoints()
-	local rim = CreateFrame("Frame", nil, panel)
-	rim:SetAllPoints()
-	rim:SetFrameLevel(panel:GetFrameLevel() + 90)
-	Outline(rim, C.accent, 0.32, "OVERLAY")
+	D.Box(panel, 10, C.window, C.rim)
 	tinsert(UISpecialFrames, "CleanQuestTrackerOptions")
+	shelf = O.NewShelf(panel, UseModule)
+	O.shelf = shelf
+	CreateTop()
 	CreateStage()
 	CreateList()
-	CreateClose()
-	CreateFoot()
 	CreateKeys()
+	bar = O.NewBar(panel, WIDTH, HEIGHT, function(share)
+		panel:SetHeight(HEIGHT + T.SnapToPixels(panel, O.BAR * share))
+	end)
+	card = O.NewCard(panel, WIDTH, Leave)
 
 	panel:SetScript("OnShow", function()
-		D.Opened() -- what was changed while it was open before is older
-		M.Still(O.Refresh)
+		panel:SetScale(Fit()) -- the screen or its scale can be another by now
+		glide.apply(glide.x)
+		O.Refresh()
+		M.Awake(true)
 	end)
 	panel:SetScript("OnHide", function()
 		M.LetGo()
-		Q.Motion.Stop(SCROLL)
+		if not leaving and not panel:IsShown() then -- Esc: the game hides it, and here it is again before the next picture
+			D.Settle()
+			if O.AnyUnsaved() then
+				panel:Show()
+				O.Close()
+				return
+			end
+		end
+		M.Awake(false)
 		O.CloseSearch()
-		Searched() -- the game may say so only a frame after it is opened again
-		M.Still(function()
-			LetBe()
-			lookingAt.Now(nil)
-			D.shading.Now()
-			faint:Go(1)
-			M.Drop(hint)
-			pointed = nil
-		end)
+		LetBe()
+		lookingAt.Now(nil)
+		D.shading.Now()
+		faint:Go(1)
+		M.Drop(hint)
+		pointed = nil
 		sample:Rest()
+		if not panel:IsShown() then -- and not only all of the game's own interface with it
+			card:Keep()
+			bar:Forget()
+			O.Changing()
+			D.Forget()
+			if Q.EndDraft() then
+				Q.Apply(true)
+			end
+		end
 	end)
 	-- Names the samples show: asked for now, so the game has loaded them soon.
 	for id in pairs(D.SAMPLE_QUESTS) do
@@ -776,21 +986,28 @@ local function Create()
 	for id in pairs(D.SAMPLE_ITEMS) do
 		D.PreviewItem(id)
 	end
-	D.Opened()
-	Show("theme")
-	O.Refresh()
+	M.taken = function()
+		showing:Stay()
+	end
+	M.Awake(false) -- until it shows
+	Show("background")
 end
 
 function O.Toggle()
 	if not Q.db then
 		return
 	end
-	if not panel then
-		Create()
-		panel:Show()
+	if panel and panel:IsShown() then
+		Q.InDraft(O.Close)
 		return
 	end
-	panel:SetShown(not panel:IsShown())
+	Q.BeginDraft()
+	Q.InDraft(function()
+		if not panel then
+			Create()
+		end
+		panel:Show()
+	end)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -858,16 +1075,12 @@ SlashCmdList.CLEANQUESTTRACKER = function(message)
 		Q.Tracker.MarkDirty()
 		Q.Print(Q.Party.fake and ("Pretending %d party member(s) have every quest."):format(Q.Party.fake) or "Fake party off.")
 	elseif command == "compact" or command == "comfortable" then
-		D.Change(function()
+		D.Command(function()
 			Q.ApplyPreset(command)
-			O.Refresh()
 		end, "Layout preset, " .. (command == "compact" and "Compact" or "Comfortable"))
 		Q.Print("Layout preset: " .. (command == "compact" and "Compact." or "Comfortable."))
 	elseif command == "reset" then
-		D.Change(function()
-			Q.ResetSettings()
-			O.Refresh()
-		end, "All settings, reset")
+		D.Command(Q.ResetSettings, "All settings, reset", true)
 		Q.Print("All settings reset.")
 	elseif command == "help" then
 		Q.Print("/cqt opens settings (/sqt and /qc work too). /cqt lock, unlock, compact, comfortable, reset, preview, party, fakeparty 1-4.")

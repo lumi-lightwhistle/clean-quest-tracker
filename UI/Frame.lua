@@ -60,6 +60,15 @@ local function MinWidth()
 	return MIN_WIDTH + F.ExtraRight()
 end
 
+-- How wide it is, and how tall at most: as set, within what fits. What is saved stays as the player set it.
+local function Width()
+	return Clamp(Q.db.width, MinWidth(), MAX_WIDTH)
+end
+
+local function MaxHeight()
+	return Clamp(Q.db.maxHeight, MIN_HEIGHT, MAX_HEIGHT)
+end
+
 function F.TooltipAnchor()
 	local point = Q.db and Q.db.point or "TOPRIGHT"
 	return point:find("RIGHT") and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
@@ -129,7 +138,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local HEIGHT_TWEEN = "qc-host-height"
 local endsFolded = false -- the last row is a zone's heading
-local under = 0 -- how far the list goes on below the frame's foot, to a theme's border
+local under = 0 -- how far the list goes on below the frame's foot, to the border
 
 -- How far the frame goes past the last row.
 local function Foot()
@@ -276,7 +285,13 @@ local function FinishRoll()
 	Q.Tracker.MarkChanged()
 end
 
--- Eases the frame to its new height when it was already on screen and locked; otherwise sets it at once.
+-- The list's view ends at the frame's foot, or `under` below it. A minimised frame is less tall than its bar (F.BarHeight), and a view
+-- can't be less than nothing.
+local function PlaceFoot(height)
+	scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -math.max(under, HEADER_HEIGHT + 1 - height))
+end
+
+-- Brings the frame to its new height: at once, or on its way there over a moment (`animate`).
 local function SetHostHeight(height, animate)
 	if Q.Motion.Target(HEIGHT_TWEEN) == height then
 		return
@@ -289,6 +304,7 @@ local function SetHostHeight(height, animate)
 			return
 		end
 		host:SetHeight(value)
+		PlaceFoot(value)
 	end, function()
 		-- A fight that began meanwhile keeps the frame, and the list in it, as it is: all of this waits for its end.
 		if Locked() then
@@ -302,7 +318,8 @@ local function SetHostHeight(height, animate)
 	end)
 end
 
-function F.Layout()
+-- `instant`: its rows are at once in their new places (Tracker.lua, T.Update), so its height is too.
+function F.Layout(instant)
 	if not host or sizing then
 		return
 	end
@@ -323,29 +340,29 @@ function F.Layout()
 	host:Show()
 	local height
 	if not db.locked then
-		height = db.maxHeight
+		height = MaxHeight()
 	elseif db.minimized then
-		height = HEADER_HEIGHT
+		height = F.BarHeight(F.BackdropLook())
 	elseif db.autoHeight then
-		height = math.min(HEADER_HEIGHT + contentHeight + Foot(), db.maxHeight)
+		height = math.min(HEADER_HEIGHT + contentHeight + Foot(), MaxHeight())
 	else
-		height = db.maxHeight
+		height = MaxHeight()
 	end
 	local top = host:GetTop()
 	if top and top - 4 > HEADER_HEIGHT then
 		height = math.min(height, top - 4)
 	end
-	SetHostHeight(math.max(HEADER_HEIGHT, height), wasShown and db.locked)
+	SetHostHeight(db.minimized and db.locked and height or math.max(HEADER_HEIGHT, height), wasShown and db.locked and not instant)
 	ShowList(not db.minimized or rolling)
 	UpdateScroll()
 	F.UpdateReadout()
 	F.PaintTitle()
 end
 
--- folded: the list ends with a zone's heading.
-function F.SetContent(height, count, folded)
+-- folded: the list ends with a zone's heading. instant: as for F.Layout.
+function F.SetContent(height, count, folded, instant)
 	contentHeight, questCount, endsFolded = height or 0, count or 0, folded or false
-	F.Layout()
+	F.Layout(instant)
 end
 
 -- With motion, minimising fades the list while the frame rolls up under the header, and the tracker is told only
@@ -622,7 +639,7 @@ local function ShowPopup(owner, titles, rows)
 end
 
 -- Opens a right-click menu that generator(owner, root) fills with MenuUtil's calls (the ones Recorder lists). Drawn as
--- the add-on's popup, it returns the rows and titles it recorded (the offline tests read them).
+-- the add-on's popup, it returns the rows and titles it recorded (the offline tests read them), else the game's menu.
 function F.OpenMenu(owner, generator)
 	if Q.GamepadUI() then
 		local root, rows, titles = Recorder()
@@ -631,7 +648,7 @@ function F.OpenMenu(owner, generator)
 		return rows, titles
 	end
 	if MenuUtil and MenuUtil.CreateContextMenu then
-		MenuUtil.CreateContextMenu(owner, generator)
+		return MenuUtil.CreateContextMenu(owner, generator)
 	end
 end
 
@@ -998,7 +1015,7 @@ local function PaintLook()
 		button.icon:SetVertexColor(edge.r, edge.g, edge.b)
 	end
 	F.PaintTitle()
-	header.art:SetShown(not look) -- a theme has a picture there (FrameTheme.lua)
+	header.art:SetShown(not F.ThemeArt()) -- else there is a line from edge to edge, and in a theme a picture (FrameTheme.lua)
 	-- The game's minimise button is yellow art; a theme greys and tints it.
 	for _, texture in ipairs({ header.minimize.normal, header.minimize.pushed, header.minimize:GetHighlightTexture() }) do
 		texture:SetDesaturated(look ~= nil)
@@ -1020,7 +1037,7 @@ local function PaintLook()
 	F.PaintSearch()
 end
 
-function F.UpdateHeader()
+F.UpdateHeader = Q.InDrawnLook(function()
 	local db = Q.db
 	local title = header.title
 	-- Always centred, clear of the icons on both sides.
@@ -1049,7 +1066,7 @@ function F.UpdateHeader()
 	local color = db.locked and edge or bright
 	lockIcon:SetVertexColor(color.r, color.g, color.b)
 	ShowControls(header:IsMouseOver())
-end
+end)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Unlocked mode: move strip, resize grip, outline. With Background or Border on, the strip floats just above the panel,
@@ -1156,7 +1173,7 @@ local function CreateUnlockControls()
 		if mouseButton == "LeftButton" and not InCombatLockdown() then
 			GameTooltip:Hide()
 			sizing = true
-			host:SetHeight(Q.db.maxHeight)
+			host:SetHeight(MaxHeight())
 			host:StartSizing(self.corner)
 			Q.Options.Dragging(true)
 		end
@@ -1297,7 +1314,7 @@ function F.Create()
 	if host.SetDontSavePosition then
 		host:SetDontSavePosition(true)
 	end
-	host:SetSize(Q.db.width, HEADER_HEIGHT)
+	host:SetSize(Width(), HEADER_HEIGHT)
 	F.host = host
 
 	-- The dark panel, its corners and padding, and the border (FrameBorder.lua).
@@ -1316,7 +1333,7 @@ function F.Create()
 	sheet = CreateFrame("Frame", nil, scroll)
 	content = CreateFrame("Frame", nil, sheet)
 	content:SetPoint("TOPLEFT")
-	content:SetSize(Q.db.width - SCROLLBAR_WIDTH - F.LIST_GAP, 1)
+	content:SetSize(Width() - SCROLLBAR_WIDTH - F.LIST_GAP, 1)
 	sheet:SetSize(content:GetSize())
 	scroll:SetScrollChild(sheet)
 	-- Quests only flow again at a new width. The height changes on every frame while the list grows or shrinks, and then
@@ -1366,7 +1383,7 @@ function F.Create()
 	slider:Hide()
 
 	CreateUnlockControls()
-	F.CreateTheme(host, header, scroll)
+	F.CreateTheme(host, header, scroll, HEADER_HEIGHT)
 	-- For the controller set-up (FrameGamepad.lua), which says which of these the gamepad cursor can reach.
 	F.parts = { header = header, strip = strip, grip = grip }
 	host:SetScript("OnSizeChanged", function()
@@ -1395,11 +1412,11 @@ end
 local function PaintPanel(unlocked)
 	local darkness = F.Darkness()
 	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
-	-- In a theme the list is cut off at the border, as the bands behind it are.
+	-- With a border or a background the list is cut off at that, as the bands behind it are.
 	local reach = F.ThemeUnder(F.BackdropLook())
 	if reach ~= under then
 		under = reach
-		scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -under)
+		PlaceFoot(host:GetHeight())
 	end
 end
 
@@ -1428,19 +1445,21 @@ function F.Apply()
 		F.pending = true
 		return
 	end
+	local before = Q.TakeLook()
+	if before and before.theme ~= Q.ThemeKey() then
+		F.ForgetFocus() -- what is still playing on a quest is the last module's
+	end
 	local db = Q.db
-	db.width = Clamp(db.width, MinWidth(), MAX_WIDTH)
 	host:SetResizeBounds(MinWidth(), MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
-	db.maxHeight = Clamp(db.maxHeight, MIN_HEIGHT, MAX_HEIGHT)
 	host:SetScale(db.scale)
-	host:SetWidth(db.width)
+	host:SetWidth(Width())
 	ApplyPosition()
 	local unlocked = not db.locked
 	PaintPanel(unlocked)
 	PaintLook()
 	PlaceUnlocked(unlocked)
 	F.UpdateHeader()
-	F.Layout()
+	F.Layout(true)
 end
 
 function F.OnCombatEnded()

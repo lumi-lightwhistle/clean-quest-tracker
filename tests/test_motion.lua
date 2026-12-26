@@ -141,6 +141,75 @@ check("V10c two are never read through each other", worst < 0.3, worst)
 check("V10d one comes up in whole screen pixels", between < 1e-6, between)
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Lines that come, go and change places
+------------------------------------------------------------------------------------------------------------------------
+do
+	local a, b, c = { name = "a" }, { name = "b" }, { name = "c" }
+	local lines, at, blink = { a, b, c }, {}, {}
+	local rows = M.Rows(lines, function(line, y, share)
+		local last = at[line]
+		if last and last.share > 0 and share > 0 and math.abs(y - last.y) > 20 then
+			blink[#blink + 1] = line.name .. " jumped"
+		end
+		at[line] = { y = y, share = share }
+	end, function()
+		for _, one in ipairs(lines) do
+			for _, other in ipairs(lines) do
+				if one ~= other and at[one].share > 0 and at[other].share > 0 and math.abs(at[one].y - at[other].y) < 9.9 then
+					blink[#blink + 1] = one.name .. " over " .. other.name
+				end
+			end
+		end
+	end)
+	local function Told()
+		local out = {}
+		for index, line in ipairs(lines) do
+			out[index] = at[line].share == 0 and "-" or at[line].share == 1 and tostring(at[line].y) or "?"
+		end
+		return table.concat(out, " ")
+	end
+	rows:Go({ [a] = 0, [b] = 40, [c] = 80 })
+	check("V18 the first lines are there at once", Told() == "0 40 80" and not M.Busy(), Told())
+	rows:Go({ [a] = 0, [c] = 40 })
+	Wait(0.05)
+	local on_its_way = M.Busy()
+	Wait(0.6)
+	check("V18b one that leaves goes, and those under it come up", on_its_way and Told() == "0 - 40" and not M.Busy(), Told())
+	rows:Go({ [a] = 0, [b] = 40, [c] = 80 })
+	Wait(0.6)
+	check("V18c back again, in its place", Told() == "0 40 80" and not M.Busy(), Told())
+	rows:Go({ [c] = 0, [a] = 40, [b] = 80 })
+	Wait(0.8)
+	check("V19 one that passes others goes and comes, and is never read through them", Told() == "40 80 0" and #blink == 0 and not M.Busy(),
+		Told() .. "; " .. table.concat(blink, ", "))
+	rows:Go({ [a] = 0, [b] = 40, [c] = 80 })
+	Wait(0.05)
+	rows:Go({ [c] = 0, [a] = 40, [b] = 80 })
+	Wait(0.03)
+	rows:Go({ [b] = 0, [c] = 40 })
+	Wait(0.8)
+	check("V19b also when it changes again on the way", Told() == "- 0 40" and not M.Busy(), Told())
+	rows:Go({ [a] = 0 }, true)
+	check("V19c or at once, when asked", Told() == "0 - -" and not M.Busy(), Told())
+
+	local x
+	local spring = M.Spring(function(value) x = value end)
+	spring:Go(0, true)
+	spring:Go(10)
+	Wait(0.03)
+	M.Awake(false)
+	Wait(0.02)
+	check("V20 as the window closes all that moves arrives", x == 10 and not M.Busy(), x)
+	spring:Go(20)
+	Wait(0.02)
+	check("V20b and while it is closed nothing sets off", x == 20 and not M.Busy(), x)
+	M.Awake(true)
+	spring:Go(30)
+	check("V20c until it is open again", x == 20 and M.Busy(), x)
+	spring:Go(30, true)
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- Resting on something
 ------------------------------------------------------------------------------------------------------------------------
 local taken = ""

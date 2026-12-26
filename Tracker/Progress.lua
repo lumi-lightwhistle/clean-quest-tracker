@@ -47,7 +47,7 @@ end
 -- How many segments the bar is cut into, or nil to draw it smooth.
 local function SegmentCount(bar, width)
 	local total = bar.total
-	if Q.db.barStyle ~= "segmented" or not total or total < 2 or total > SEGMENTS_MAX then
+	if Q.Get("barStyle") ~= "segmented" or not total or total < 2 or total > SEGMENTS_MAX then
 		return nil
 	end
 	if width / total < SEGMENT_MIN then -- leaves each segment at least 3 pixels after its gap

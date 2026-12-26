@@ -5,7 +5,7 @@ and party objective counts. The in-game checks cover real data, layout and inter
 
 | Layer | What it covers | Where it runs | How long |
 |---|---|---|---|
-| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists, the focused icon's colours and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.NewPoiArt`, `T.DimTitle`), themes: what each starts from, changing one, telling, putting back and undoing the changes, what it takes over from the plain tracker, what carries over from 1.0.0, and what draws one (`F.NewThemeTitle`, `F.NewThemeList`) (`Q.Resolve`, `Q.Set`, `Q.SetTheme`, `Q.IsChanged`, `Q.OwnValues`, `Q.WithLook`), backgrounds: one for each theme, their speeds and their pictures (`Q.Background`, `Q.OpacityKey`, `Q.BackgroundSpeed`), the themes' effects: which is on, that each draws at any moment and leaves nothing behind, and when one plays on a focused quest (`Q.Effect`, `Q.FocusEffect`, `F.NewStage`, `F.NoteFocus`), the hover's default (`T.HoverStyle`), quest timers (`T.AddTimer`), what draws the list again and how much of it (`T.CheckQuests`, `T.MarkChanged`, `T.Update`), which rows a redraw draws or keeps (`M:LayoutContents`, `M:QCQuest`, on a small copy of the rules of Blizzard's tracker module), which quest log a click opens (`T.ShowOnMap`), **every setting** changed by hand in the settings window, without a theme and in each: what is saved, that nothing else is, how Undo says it and takes it back, the blue arrow, that the window's own tracker shows it, every choice and both ends of every slider, all of it again without a mouse, the real tracker's size, and that what moves does, and stands still when it should (`tests/test_every_setting.lua`), the window itself: pages, search, lines that open, close and wait, a click on each part of its tracker, trying, All your changes, the colour wheel (`tests/test_settings.lua`), how it moves and stops, and what a press, a drag, the wheel, the arrow keys and Undo do (`O.Motion`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR, and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | About ten seconds |
+| 1. Offline tests (`tests/`) | Tracked order (`Rank`), finished quests' place and sorting by difficulty (`SortFinished`), zone grouping and order (`Group`), the watch list to zone groups (`Collect`, with and without Show untracked quests), tracking and untracking a whole zone (`T.OpenZoneMenu`, `T.ZoneQuests`), where you are (`T.ReadWhere`, `T.CurrentZone`, `T.OnZoneChanged`), quest titles: colour, hover colour and type letter (`T.Title`, `T.TypeLetter`), saved icon and marker styles checked against their lists, the focused icon's colours and dimmed titles (`T.PoiStyle`, `T.MarkerStyle`, `T.NewPoiArt`, `T.DimTitle`), themes: what each starts from, changing one, telling, putting back and undoing the changes, what each module keeps for itself, what carries over from older versions, and what draws one (`F.NewThemeTitle`, `F.NewThemeList`) (`Q.Resolve`, `Q.Set`, `Q.SetTheme`, `Q.IsChanged`, `Q.OwnValues`, `Q.WithLook`), backgrounds: one for each theme, their speeds and their pictures (`Q.Background`, `Q.OpacityKey`, `Q.BackgroundSpeed`), the themes' effects: which is on, that each draws at any moment and leaves nothing behind, and when one plays on a focused quest (`Q.Effect`, `Q.FocusEffect`, `F.NewStage`, `F.NoteFocus`), the hover's default (`T.HoverStyle`), quest timers (`T.AddTimer`), what draws the list again and how much of it (`T.CheckQuests`, `T.MarkChanged`, `T.Update`), which rows a redraw draws or keeps (`M:LayoutContents`, `M:QCQuest`, on a small copy of the rules of Blizzard's tracker module), which quest log a click opens (`T.ShowOnMap`), **every setting** changed by hand in the settings window, without a theme and in each: what is saved, that nothing else is, how Undo says it and takes it back, the arrow that goes back to what is saved, that the window's own tracker shows it and the real one only once it is saved, every choice and both ends of every slider, all of it again without a mouse, the real tracker's size, and that what moves does, and stands still when it should (`tests/test_every_setting.lua`), the window itself: pages, search, lines that open, close and wait, a click on each part of its tracker, trying, the modules along its top and what is changed in each, resetting one, the colour wheel (`tests/test_settings.lua`), what isn't saved yet: the bar, the blue marks, showing another module, what is tried on the real tracker, commands meanwhile, and the question on closing (`tests/test_save.lua`), how it moves and stops, and what a press, a drag, the wheel, the arrow keys and Undo do (`O.Motion`), menus, the abandon question, Show on map and shift-click with the gamepad UI on and off (`F.OpenMenu`, `F.Confirm`, `T.AbandonQuest`, `T.ShowOnMap`, `T.LinkQuest`), reaching the tracker with a controller (`F.FocusTracker`, the D-pad jumps, A, Y, X and B, combat) | CI on every PR, and `python tools/prereview.py` when this machine has Lua 5.1 or `lupa` | About ten seconds |
 | 2. In-game self-test (`/cqttest`) | Drawn zones, re-tracking, focus mode, difficulty sorting and zone actions | In the game, by hand | About 30 seconds |
 | 3. Manual checklist (below) | What neither can fake: the server, real travel, combat, a party, how it looks | In the game, by hand | A few minutes |
 
@@ -172,18 +172,18 @@ Walk the lines that match the change. Note in the PR which ones you did.
       in, focus mode. Change the icon size slider. In combat with a quest item button showing, nothing errors.
       Hovering Untracked marker (Quest list page) shades only the mark (or the title, for Dimmed title), not the
       whole quest. The label is a pill with the same thin outline round its ends as along its sides.
-- [ ] **Updating from 1.0.0 or 1.1:** a plain tracker looks exactly as it did, with the background, text edge, border, corners
+- [ ] **Updating from 1.0.0 or 1.1:** with a border or a background you are on Framed and it looks as it did but for its lines, and Original has neither. A plain tracker looks exactly as it did, with the background, text edge, border, corners
       and colours it had, and no theme is on. Only corner flourishes and the crest are gone, a silver border is a line now, and
       an untracked marker and icon that had two colours share one. With Moonglow on before: the plain tracker as it was left, and
       one line in the chat, once, that says so.
-- [ ] **Themes** (Theme page). With your own colours, border and icon style set, choose each theme and then No theme:
+- [ ] **Modules** (the tabs along the top of the settings window). With your own colours, border and icon style set, choose each theme and then Original:
       it is exactly as before, with nothing of the theme left (title picture, bands on the zones, Quests title, zone counts, arrow, minimise
       button, header icons, scrollbar, search box, unlock strip). In each theme, look at a background and a border on and
       off in every pairing, minimised, unlocked, searching, scrolled, with segmented bars, a folded zone, sections off, and the
       smallest and largest width: the title picture follows the border's corners, its line and the ones under the zones are thin and
       even at any UI scale, the bands move with their zones as one folds, and the title's words are in the middle. Change colours,
-      the border, the icons and the background in each: the other keeps its own, also after /reload, and Changed settings lists
-      what was changed. Reset one thing with its blue arrow, then all of them, and Undo each. Every border in every theme, but
+      the border, the icons and the background in each: the others keep their own, also after /reload, and the text's size, spacing, icons, bars and badge
+      too. Each tab says how many settings were changed in it. Reset one thing with the arrow after its name, then all of it with Reset this module, and Undo each. Every border in every theme, but
       Blue-green only in Thunder Bluff, each at its thinnest and thickest and with Corner radius at 0 and at its most.
       Hover a quest with a finished goal and leave: its words fade back. Reset all settings (General page) in a theme,
       with a width you chose, goes back to the plain tracker without an error. After a theme and back, Edit Mode's text size
@@ -212,9 +212,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **The window's own tracker.** It stands on a picture of a forest path, sharp and without a gap at its edges, always in the same place, and the game doesn't show
       through the window anywhere, also while pages turn. Dragging the picture moves the window. It opened beside the real tracker, not over it, and
       steps aside while you drag the real one (Unlock, Size & position page). Point at each part: a thin line goes round its places, the
-      line underneath names it, and a click opens that part's settings: the title bar and its artwork, a zone's name, its number, quest names by hard and finished, goals,
-      bars, icons, the party badge, a quest you don't track, the border's edge, the ground, what moves. Resting on a colour, a picture or a
-      theme changes that tracker only, and goes back once the mouse has left; crossing them quickly changes nothing, and going from one to the next never shows the
+      line under the module's name says what it is, its page is lit in the list, and a click opens that: the title bar and its artwork, a zone's name, its number, quest names by hard and finished, goals,
+      bars, icons, the party badge, a quest you don't track, the border's edge, the ground, what moves. Resting on a colour or a picture
+      changes that tracker only, and goes back once the mouse has left; crossing them quickly changes nothing, and going from one to the next never shows the
       saved one in between. A click changes the real one at once, and doesn't hold the game up. The last square opens the
       game's colour wheel over the window, under the tracker: both trackers follow as you drag; Okay keeps the colour; Cancel, Esc and a click
       beside it put back the one before; closing the settings closes it. It stands in the middle of the screen again when
@@ -225,7 +225,10 @@ Walk the lines that match the change. Note in the PR which ones you did.
       without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Bold
       headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
       script (Heading language, Zone headings page) shows letters, not boxes, in all three.
-- [ ] **Backgrounds** (Background page, no theme). Open Background picture, and go to the other pictures and back with the button under them; it opens at those yours is with.
+- [ ] **Border and background, on Original and Framed.** Turn a border on, then a background, then each off again, also by only pointing at one: with either on, the lines go
+      from edge to edge, a folded zone at the end sits on the bottom, and nothing is behind "Quests"; with both off it is the plain tracker again. Both trackers
+      agree. Then with both on: search, minimise, scroll a long list, fold zones, unlock and resize: nothing goes past the border.
+- [ ] **Backgrounds** (Background page, on Original or Framed). Open Background picture, and go to the other pictures and back with the button under them; it opens at those yours is with.
       Choose each picture in turn: it shows on the tracker at once, moves, and stays
       inside the rounded corners. Look for seams where the corners meet the sides (Milky Way and Northern lights show
       them best; also after minimising for ten seconds, and with Corner radius at 0 and back), a
@@ -252,27 +255,36 @@ Walk the lines that match the change. Note in the PR which ones you did.
       whether their tooltip still shows.
 - [ ] **Settings window:** after a `/reload`, opening it doesn't hold the game up, nor does the first look at each page and each line that opens. Open every page,
       also out of order: nothing is cut off (the frame round a picked picture too), no line sits on another, and the last one can be scrolled
-      into view. Opening a line closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
-      click counts until the mouse has moved. Turn Show progress bars off with Colour open there: the lines that need it are dimmed, the colours too, and each says
-      under its name which switch it requires. Pointing at a setting shades what it is about on both trackers. A quest with an item button on the tracker: Size & position says what waits
-      for the end of a fight. Changed settings: every line has its arrow, a click on its name goes to the setting, Undo brings back what an arrow or a button there
-      reset. Reset all settings (General page): all of it is as new, and one Undo brings it back, the tracker's place too.
+      into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the coloured line round the panel goes over into the next
+      one's without a gap at its corners, sharp at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
+      click counts until the mouse has moved. Turn Show progress bars off: the lines that need it are dimmed, and each says
+      under its name which switch it requires. Pointing at a setting puts a thin line round its places in the window, and shades them on the real tracker. A quest with an item button on the tracker: Size & position says what waits
+      for the end of a fight. Reset all settings (Tracker settings, General): all of it is as new, and one Undo brings it back, the tracker's place too.
+- [ ] **A part's own page** (also covered by the offline settings suite). Title bar, Zone headings, Quest icons and Party badge end with a block "Tracker settings" on the colour of the
+      button at the top. A long page fades at the end that has more, softly and in the right colour also where that block begins, and not at its very end. On Background roll through the pictures: Opacity
+      stays under them. In Framed pick a moving one and Plain dark in turns: Intensity and Speed come and go beside it without a blink. In a theme switch Zone heading
+      map off and on: the tracker in the window follows, and the slider keeps its place.
+- [ ] **Rounded corners:** at several scales and with the frame anywhere on the screen, no faint line outside a corner of the border.
+- [ ] **Saving** (also covered by the offline suites). Change something: the bar comes out under the window smoothly, the real tracker stays as it is. Save: it changes in one
+      go, with no gap, blink or part of the old one left. The same for another module (Use ...), and in a fight with a quest item button on the tracker: nothing
+      changes until the fight ends, then all of it. Change Tracker scale: the real one follows, and Discard puts it back. With something unsaved press Esc, the cross and /cqt:
+      each asks, without the window blinking. /reload with something unsaved: it is gone, and the scale is back.
+- [ ] **Changing modules** with the window beside the real tracker: click through all five, slowly and quickly. Only the window's tracker changes, in one go.
+- [ ] **Minimised:** with each module fold the list and open it again: the bar at the top stays exactly as tall.
 - [ ] **How the settings feel** (also covered by the offline motion and settings suites). A switch, an arrow and a picture change as the
-      mouse goes down; slide off before letting go and it goes back. Hold and slide along a line of colours. Hold - or +: it goes on, and one Undo takes all of it back. Drag a slider: the
-      knob stays under the mouse, catches lightly over its small mark, and a double click goes back there; drag Scale and Width too, and let go outside the window. The wheel turns a slider right on its track or number, and scrolls the page everywhere
+      mouse goes down; slide off before letting go and it goes back. Hold and slide along a line of colours. With the gamepad interface on, hold - or +: it goes on, and one Undo takes all of it back. Drag a slider: the
+      knob stays under the mouse, catches lightly at its usual value, and a double click goes back there; drag Scale and Width too, and let go outside the window. The wheel turns a slider right on its track or number, and scrolls the page everywhere
       else. With the mouse on a setting the arrow keys turn it, and your character still walks with every other key; type in
-      chat meanwhile. Undo says what it takes back (a whole drag at once), and after the window was closed and opened again it is called Undo older.
+      chat meanwhile. Undo says what it takes back (a whole drag at once), also after the window was closed and opened again.
       Click a number to type one: Enter and a click elsewhere keep it, Esc doesn't.
       Click pages faster than they can come: the last one shows, alone, with nothing of the others left. Start a fight with
       a page half way in, a slider held and an arrow key down: no error, no "blocked" message, and all keys are the game's. With Animations
       Off everything is there at once. Close the window with a slider held: it keeps the value it had.
-- [ ] **Searching the settings:** type "badge", "milky" and "opactiy" in the box. The list lies over the page, each page's
-      name once with what was found under it. **Click a result with the mouse:** its page opens there, lit and with its line open, also from
-      another page. Type "a": the wheel glides, the rows fade out at the bottom and, once
-      scrolled, at the top. Up and Down move the pick and keep it in view, Enter opens it; a mouse left lying on the
-      list changes nothing. Esc clears the box, then leaves it, and only the third closes the window. A click
-      elsewhere closes the list and keeps the words. While typing, movement keys don't move your character; after
-      choosing a result they do. The same with the gamepad interface on: a result can be chosen without an error.
+- [ ] **Searching the settings** (also covered by the offline settings suite): the box in the panel says "Search" and the open module's name, or Tracker settings.
+      Type "size": the module's settings come first, then those that are the same in every module, and each can be changed there. Click another module and
+      Tracker settings: the same is searched for there. Click the open module: the search ends. In Original type "effect": the themes' tabs say how many
+      they have. Press a tab and slide off, with a line open and the page rolled: nothing has changed. Esc clears the box, then leaves it, and only the third
+      closes the window. While typing, movement keys don't move your character; after a click elsewhere they do. The same with the gamepad interface on.
 - [ ] **Quests bar menu:** right-click the bar. The ticks for Show quests you don't track and Lock position and size are
       right, Settings opens the window, and left-click still folds the list.
 - [ ] **Settings with a controller** (also covered by the offline suite). With the gamepad interface on, walk the list, a page and the tracker in the window: the line under the tracker follows, A on a switch,

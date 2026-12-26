@@ -10,13 +10,13 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 11
+Q.SCHEMA = 14
 
 Q.defaults = {
 	enabled = true,
-	-- "original" is no theme, the plain tracker; or "adventurer", "thunder" or "darnassus". Themes.lua lists the settings that make up a
-	-- look: here they are the plain tracker's, and each theme keeps its own of them. Read those with Q.Get and Q.Color, and
-	-- save them with Q.Set.
+	-- The module in use: "original" is the plain tracker, and "framed" that in a border; "adventurer", "thunder" and "darnassus" are themes.
+	-- Themes.lua lists the settings that make up a look: here they are Original's, and each module keeps its own of them. Read those with
+	-- Q.Get and Q.Color, and save them with Q.Set.
 	theme = "original",
 	zoneLanguage = "auto", -- follow WoW's text locale, or use one of Q.ZoneLocales for zone names
 	-- quests
@@ -41,8 +41,7 @@ Q.defaults = {
 	partyStyle = "icon", -- "icon" or "text"
 	partyShare = true,
 	badgeStyle = "pill", -- "pill", "chip", "solid", "rim", "split" or "plain" (see Party.STYLES)
-	-- layout preset and spacing ("comfortable", "compact" or "custom"; see Q.PRESETS)
-	preset = "comfortable",
+	-- text sizes and spacing (Q.PRESETS sets them together)
 	fontSize = 13,
 	zoneSize = 15,
 	indent = 8, -- from the zone name to the quest title; 0 lines them up
@@ -76,7 +75,9 @@ Q.defaults = {
 	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
 	titlePicture = "none", -- behind the Quests title: a theme's key, for that one's, or "none"
 	headMap = 0, -- how strongly the zone's map shows on its heading, 0 to 1
-	questMap = 0, -- and behind its quests
+	showHeadMap = true, -- and whether it does (Q.MapStrength)
+	questMap = 0, -- the same behind its quests
+	showQuestMap = true,
 	effect = "none", -- what moves behind the quests or in front of them: a key in Q.EFFECTS (Core/Effects.lua), or "none"
 	effectStrength = 1, -- how strongly it shows
 	effectPlace = "behind", -- "behind" the words, or in "front" of them, for one that can be
@@ -111,8 +112,8 @@ Q.defaults = {
 	y = -220,
 }
 
--- Layout presets. Each sets every spacing, text-size and quest icon size value together; changing one of them by hand makes the
--- preset "custom". Width, height, scale and background are never part of a preset, so picking one doesn't move or
+-- Layout presets. Each sets every spacing, text-size and quest icon size value of the module in use together; with one of them changed by
+-- hand it is "custom" (Q.PresetName). Width, height, scale and background are never part of a preset, so picking one doesn't move or
 -- resize the frame.
 Q.PRESETS = {
 	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
@@ -451,8 +452,11 @@ end
 local function MigrateFromMoonglow(saved)
 	if saved.theme == "moonglow" then
 		saved.moonglowNote = true
+		saved.theme = nil
 	end
-	saved.theme, saved.themes = nil, nil
+	if type(saved.themes) == "table" then
+		saved.themes.moonglow = nil
+	end
 	if saved.poiStyle == "moon" then -- its quest icon, which any look could have
 		saved.poiStyle = nil
 	end
@@ -472,7 +476,7 @@ local function MigrateFromWords(saved)
 	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or {}) do
 		if type(entry) == "table" then
 			Read(entry.changes)
-			Read(entry.base)
+			Read(entry.base) -- until schema 13
 		end
 	end
 	saved.showSections, saved.lastTheme = nil, nil -- for the switches of the settings window as it was then
@@ -542,10 +546,23 @@ local function Migrate(saved)
 		if schema < 11 then
 			MigrateFromWords(saved)
 		end
+		-- What the modules hold has a number of its own: a version from before them writes its own `schema` when a player goes back to it for a
+		-- while, but leaves this one and the modules alone, and these steps would then write over what was changed in them.
+		local modules = saved.modulesSchema or schema
+		if modules < 12 then
+			Q.MoveToFramed(saved)
+		end
+		if modules < 13 then
+			Q.MoveToModules(saved)
+		end
+		if modules < 14 then
+			Q.MoveMapSwitches(saved)
+		end
+		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
 	Q.MigrateZones(saved)
-	saved.schema = Q.SCHEMA
+	saved.schema, saved.modulesSchema = Q.SCHEMA, Q.SCHEMA
 end
 
 local function LoadSettings()
@@ -579,18 +596,14 @@ local function LoadSettings()
 	if db.animSpeed == "relaxed" or not Q.Motion.SPEEDS[db.animSpeed] then
 		db.animSpeed = "smooth"
 	end
-	-- Settings from before presets existed: name the preset they match, or Custom if they were changed by hand.
-	if db.preset ~= "compact" then
-		Q.UpdatePresetName()
-	end
 	db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
 	db.zoneOf = type(db.zoneOf) == "table" and db.zoneOf or {}
 	db.zoneLanguage = Q.ZoneLanguage(db.zoneLanguage)
 	-- Each character's quest order (Tracker.lua, Rank): name-realm -> { [questID] = place }.
 	db.questOrder = type(db.questOrder) == "table" and db.questOrder or {}
 	db.schema = Q.SCHEMA
-	-- What the player changed in each theme, and what it took over from the plain tracker (Themes.lua).
-	db.themes = type(db.themes) == "table" and db.themes or {}
+	-- What the player changed in each module but Original (Themes.lua).
+	db.themes = Q.SoundModules(db.themes)
 	Q.db = db
 	Q.SetTheme(db.theme)
 end
@@ -601,32 +614,25 @@ function Q.ApplyPreset(name)
 	if not preset then
 		return
 	end
-	for key, value in pairs(preset) do
-		db[key] = value
-	end
-	db.preset = name
+	Q.SetAll(preset)
 	Q.Apply(true)
 end
 
--- After a spacing or text-size value changes by hand: the preset it still matches, or "custom".
-function Q.UpdatePresetName()
+-- The preset that the sizes and gaps in use are those of, or "custom".
+function Q.PresetName()
 	for name, preset in pairs(Q.PRESETS) do
 		local same = true
 		for _, key in ipairs(Q.PRESET_KEYS) do
-			if db[key] ~= preset[key] then
-				same = false
-				break
-			end
+			same = same and Q.Get(key) == preset[key]
 		end
 		if same then
-			db.preset = name
-			return
+			return name
 		end
 	end
-	db.preset = "custom"
+	return "custom"
 end
 
--- Restores every setting, including frame size and position, every theme's look, and unfolds every zone.
+-- Restores every setting, including frame size and position, every module's look, and unfolds every zone.
 function Q.ResetSettings()
 	for key, value in pairs(Q.defaults) do
 		db[key] = value
@@ -637,49 +643,56 @@ function Q.ResetSettings()
 	Q.Apply(true)
 end
 
--- Applies every setting: frame geometry and look, native tracker visibility and a fresh quest layout. The settings
--- panel passes `fromPanel` so a control being dragged is not reset under the cursor, and `light` for a setting that
--- leaves the quests' own rows as they are (OptionsPages.lua): the list is only laid out again, a quarter of the work.
--- The panel's change is drawn at once, frame and list together: the game may show a picture before a timer runs, and in it
--- the one would be new and the other old.
-local soon -- a change that is still to be drawn: { light }
-function Q.Apply(fromPanel, light)
-	soon = nil
-	if not Q.ready then
-		return
-	end
-	Q.ReadLook()
-	Q.Tracker.ApplyNativeVisibility()
-	Q.Frame.Apply()
-	-- Settings changes re-flow the list at once; gliding every row on each slider step would only get in the way.
-	Q.Tracker[light and "MarkChanged" or "MarkDirty"](true)
-	if fromPanel then
+-- Applies every setting: frame geometry and look, native tracker visibility, and the quests: each of them drawn again when a setting changed
+-- that they are drawn from, else only laid out. All of it at once, frame and list together: the game may show a picture before a timer
+-- runs, and in it the one would be new and the other old. The settings window passes `fromPanel`, as it brings itself up to date.
+-- It is always the saved ones that are applied (Draft.lua).
+local soon = false -- a change is still to be drawn
+local function Apply(fromPanel)
+	soon = false
+	if Q.ready then
+		Q.ReadLook()
+		Q.Tracker.ApplyNativeVisibility()
+		Q.Frame.Apply()
+		-- Settings changes re-flow the list at once; gliding every row on each slider step would only get in the way.
+		Q.Tracker[Q.RowsChanged() and "MarkDirty" or "MarkChanged"](true)
 		Q.Tracker.RunQueued()
-	elseif Q.Options and Q.Options.Refresh then
+	end
+	if not fromPanel and Q.Options and Q.Options.Refresh then
 		Q.Options.Refresh()
 	end
+end
+function Q.Apply(fromPanel)
+	Q.InSaved(Apply, fromPanel)
 end
 
 -- The same for what is dragged. A long list takes longer to draw than the game has for one picture, and the hand's own part would
 -- stutter: so the tracker rests between two of them, for REST times as long as the last one took.
 local REST = 3
 local ready = 0 -- when it has rested enough, by the game's clock for measuring (ms)
-function Q.ApplySoon(light)
+function Q.ApplySoon()
+	Q.ReadLook() -- what the window draws meanwhile goes by it too
 	if soon then
-		soon.light = soon.light and light
 		return
 	end
-	local mine = { light = light }
-	soon = mine
-	Q.ReadLook() -- what the window draws meanwhile goes by it too
+	soon = true
 	C_Timer.After(math.max(0, ready - debugprofilestop()) / 1000, function()
-		if soon == mine then
+		if soon then
 			local start = debugprofilestop()
-			Q.Apply(true, mine.light)
+			Q.Apply(true)
 			local now = debugprofilestop()
 			ready = now + REST * (now - start)
 		end
 	end)
+end
+
+-- When the list has something else to draw meanwhile, it all comes at once: half a list in the new look would stand out. Returns whether it did.
+function Q.ApplyOwed()
+	if soon then
+		Q.Apply(true)
+		return true
+	end
+	return false
 end
 
 function Q.Refresh()
@@ -690,10 +703,7 @@ end
 
 function Q.SetLocked(locked)
 	db.locked = locked and true or false
-	Q.Apply(true, true)
-	if Q.Options and Q.Options.Refresh then
-		Q.Options.Refresh()
-	end
+	Q.Apply()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -719,7 +729,7 @@ local function Start()
 	end
 	if db.moonglowNote then
 		db.moonglowNote = nil
-		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are on the Theme page of the settings.")
+		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are along the top of the settings.")
 	end
 end
 
@@ -751,8 +761,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		return
 	end
 	if event == "PLAYER_REGEN_ENABLED" then
+		-- Frame and list in one go, as in Q.Apply.
 		Q.Tracker.OnCombatEnded()
 		Q.Frame.OnCombatEnded()
+		Q.Tracker.RunQueued()
 	elseif event == "UNIT_QUEST_LOG_CHANGED" then
 		-- Your own log changes already arrive as QUEST_LOG_UPDATE; only party members matter here.
 		-- A party member's quest log can arrive in pieces, so check again a little later too.

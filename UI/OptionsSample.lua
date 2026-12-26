@@ -1,4 +1,4 @@
--- Clean Quest Tracker: the tracker in the settings window. It stands in the middle at its real size, drawn by the tracker's own code, and
+-- Clean Quest Tracker: the tracker in the settings window. It stands at the left at its real size, drawn by the tracker's own code, and
 -- shows what every setting does: which lines there are and in what order, how large they are, what they look like, and what moves behind
 -- them. What can't show on a picture (where the real one stands, how wide and how tall it is) only shows there.
 --
@@ -9,9 +9,10 @@
 
 local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
+local CreateFrame = O.CreateFrame
 local D, M = O.Draw, O.Motion
 local C, At = D.C, D.At
-local Solid, Outline, Recolor, Text = D.Solid, D.Outline, D.Recolor, D.Text
+local Solid, Text = D.Solid, D.Text
 local MEDIA = D.MEDIA
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -49,12 +50,12 @@ local function DifficultyColor(rate)
 	end
 	return DIFFICULTIES[rate]
 end
-O.Scene, O.World, D.DifficultyColor = Scene, World, DifficultyColor
+O.Scene, D.DifficultyColor = Scene, DifficultyColor
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The lines
 ------------------------------------------------------------------------------------------------------------------------
--- The tracker in the window. Every part there is a setting for shows at least once. Zones are area ids, quests and items go by the names
+-- The tracker in the window, short enough to stand over the list of pages. Every part there is a setting for shows at least once. Zones are area ids, quests and items go by the names
 -- D.PreviewQuest and D.PreviewItem have for them. `rate` is a quest's difficulty, and `letter` what stands behind its level;
 -- a zone's `count` is only for one whose quests aren't here.
 O.LINES = {
@@ -66,49 +67,131 @@ O.LINES = {
 	{ "goal", 17114, 0, 1, pointed = true },
 	{ "quest", 97986, 57, rate = 2, complete = true },
 	{ "goal", "Skeletal Flayer", 8, 8, complete = true }, -- there while finished quests aren't only their name
-	{ "zone", 139 },
-	{ "quest", 6026, 57, rate = 2 },
-	{ "goal", 8170, 8, 8 },
-	{ "goal", 14047, 14, 20 },
 	{ "quest", 5846, 58, rate = 2, untracked = true, letter = "D" },
-	{ "goal", "Artist Renfray", 0, 1 },
+	{ "zone", 139, closed = true, count = 2 },
 	{ "zone", 618, closed = true, count = 1 },
 }
-O.SHORT = { { "head" }, { "zone", 618, here = true }, { "quest", 969, 57, rate = 2, focused = true } } -- in the pictures
 local PAD = 6 -- between the list and the edge of the panel, at the usual padding
-local TOP = 100 -- how far down the window its own list starts: always there, whatever is changed
--- The Quests title, from the top of the list: its middle, and where the first line starts; without a theme and with one.
+local TOP = 23 -- how far down its place in the window its own list starts: always there, whatever is changed
+-- The Quests title, from the top of the list: its middle, and where the first line starts; on its own, and with a line from edge to edge.
 local HEAD = { 13, 32 }
 local THEME_HEAD = { 10.2, 26 }
 local HEADER_ART = "UI-QuestTracker-Secondary-Objective-Header"
 local GOLD = { r = 1, g = 0.82, b = 0 } -- the minimise button without a theme
 local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- the other buttons, as on the Quests bar (Frame.lua)
 local MATCHED = 4 -- the letters marked while the colour for them is open, as if they were being searched for
-local FAINT = 0.45 -- the line round a part under the mouse
 local ICON = 0.625 -- how wide the ring of a quest icon is, for the setting's number
 local LIGHTER = 0.35 -- how much whiter the words of a quest under the mouse are
 
--- What the background and the border are drawn from, and what else is only a theme's art (Sample:Dress). Everything else in a look is for
--- the lines on them.
-local PANEL, ART = {}, { titlePicture = true, headMap = true, questMap = true, effect = true, effectStrength = true, effectPlace = true,
+-- What the background and the border are drawn from (Sample:DrawPanel), and what else is only a theme's art (Sample:DrawDress). Everything
+-- else in a look is for the lines on them.
+local PANEL, ART = {}, { titlePicture = true, headMap = true, showHeadMap = true, questMap = true, showQuestMap = true, effect = true, effectStrength = true, effectPlace = true,
 	focusEffect = true }
 for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border",
 	"borderFinish", "borderWeight", "cornerSize", "padding" }) do
 	PANEL[key] = true
 end
+-- Of those, what the lines stand by: they go to the border, and the last heading ends at it.
+local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true }
 -- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
-local LINE_KEYS = { "fontSize", "zoneSize", "spacing", "questGap", "zoneGap", "indent", "poiIndent", "poiSize", "barGap", "barHeight", "bars",
-	"barStyle", "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "untrackedMarker", "markerStyle",
-	"showFocusIcons", "party", "partyStyle", "badgeStyle", "levels", "questType", "zoneLanguage", "searchStyle", "alwaysShowIcons",
-	"superFocus" }
+local LINE_KEYS = { "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "untrackedMarker", "markerStyle",
+	"party", "zoneLanguage", "searchStyle", "alwaysShowIcons", "superFocus" }
 -- The small pictures are of the usual tracker: they show a look, and not the sizes and gaps the player gave theirs.
 local USUAL = {}
 for _, key in ipairs(LINE_KEYS) do
 	USUAL[key] = Q.defaults[key]
 end
+function O.UsualLook(values)
+	for _, key in ipairs(Q.SIZE_KEYS) do
+		values[key] = Q.defaults[key]
+	end
+	return Q.Resolve(Q.ThemeKey(), values)
+end
 
 local Sample = {}
 Sample.__index = Sample
+
+-- How far each part of it is over its frame, in levels: two panels one over the other, two sets of a theme's art, each with the effects on it
+-- between its bands and its title picture; the effect on a quest, the lines, what goes over their words, and the places to click.
+local PANELS, DRESS, DRESSES, TITLE, FOCUS = 1, 3, 5, 4, 13
+local LIST, OVER_WORDS, OVER_EFFECT, SPOTS = 20, 28, 31, 36
+
+------------------------------------------------------------------------------------------------------------------------
+-- What dissolves
+------------------------------------------------------------------------------------------------------------------------
+-- The page's own sample has two of what is under its lines, one over the other. As its look becomes another one, the other of the two is
+-- drawn in that and comes over what there was, all of it together. pair.top is the one with the look in use; each has its `frames`, and
+-- `solid`, how little shows through it. `what` says which it is of: Sample:New<what>(index) makes one, Sample:Draw<what>(one) draws one in the
+-- look that is on, and Sample:Rest<what>(one) stops one that no longer shows.
+local Pair = {}
+Pair.__index = Pair
+local function NewPair(sample, what, fades)
+	return setmetatable({ sample = sample, what = what, fades = fades, at = 1 }, Pair)
+end
+
+function Pair:Show(one, alpha)
+	one.alpha = alpha
+	for _, frame in ipairs(one.frames) do
+		frame:SetAlpha(alpha)
+		frame:SetShown(alpha > 0)
+	end
+end
+
+function Pair:Mix()
+	-- How much of the second shows. The first, under it, goes as the second comes, but by less: what is under the second shows through it
+	-- only as far as that isn't solid, and together they must never be fainter than either.
+	local mix
+	mix = M.Spring(function(share)
+		if self.wanted and share ~= mix.to and math.abs(share - mix.to) < 0.08 then
+			mix:Go(mix.to, true) -- as good as there, and another one waits
+			return
+		end
+		self:Show(self[1], share < 1 and (1 - share) / (1 - self[2].solid * share) or 0)
+		self:Show(self[2], share)
+	end, 0.004, 0)
+	function mix.done()
+		self.sample["Rest" .. self.what](self.sample, self[3 - self.at])
+		local wanted = self.wanted
+		self.wanted = nil
+		if wanted then
+			self:Go(unpack(wanted))
+		end
+	end
+	return mix
+end
+
+-- Draws `look`. `key` is what makes another of it: with the same key what is there is only drawn again. One asked for while two others
+-- are at that waits its turn, a tenth of a second at most.
+function Pair:Go(look, key)
+	local now, other = self[self.at], self[3 - self.at]
+	self.wanted = nil
+	if not now then
+		now = self.sample["New" .. self.what](self.sample, 1)
+		self[1], self.top, now.alpha = now, now, 1
+	elseif self.fades and now.key ~= key then
+		if self.mix and self.mix:Moving() and other.key ~= key then
+			self.wanted = { look, key }
+			return
+		end
+		self.at = 3 - self.at
+		now = other or self.sample["New" .. self.what](self.sample, self.at)
+		self[self.at], self.top = now, now
+		self.mix = self.mix or self:Mix()
+		self:Show(now, now.alpha or 0)
+	end
+	now.key, now.look = key, look
+	self:Again()
+	if self.mix then
+		self.mix:Go(self.at - 1)
+	end
+end
+
+-- Draws the one in use again, as the lines are now.
+function Pair:Again()
+	if self.top then
+		self.sample:In(self.top.look, self.sample["Draw" .. self.what], self.sample, self.top)
+	end
+end
 
 -- Runs draw(...) in `look`, and as if the settings in sample.other were the saved ones.
 function Sample:In(look, draw, ...)
@@ -145,6 +228,8 @@ local function Split(name, count)
 	end
 	return name:sub(1, stop), name:sub(stop + 1)
 end
+
+D.Split = Split
 
 local function Lighter(color)
 	return { r = color.r + (1 - color.r) * LIGHTER, g = color.g + (1 - color.g) * LIGHTER, b = color.b + (1 - color.b) * LIGHTER }
@@ -234,11 +319,13 @@ local function HeadButtons(self, list)
 		buttons.FocusZone:SetShown(Q.db.grouping)
 		buttons.ExpandAll:SetShown(Q.db.grouping)
 		buttons.Search:SetPoint("CENTER", list, "TOPLEFT", self.left + 6 + (Q.db.grouping and 2 or 0) * (BUTTON + BUTTON_GAP) + BUTTON / 2, 0)
-		shown:Go((Q.db.alwaysShowIcons or self.buttons) and 1 or 0, not self.look)
+		shown:Go((Q.db.alwaysShowIcons or self.buttons or self.folded) and 1 or 0, not self.look)
 	end
 end
 
-function Make.head(self)
+-- `folded`: that of a minimised tracker, with nothing under it.
+function Make.head(self, line)
+	self.folded = line.folded
 	local list, left, width = self.list, self.left, self.right - self.left
 	local title = self:Words(14, left, 0, self.right, "CENTER") -- its line is as high as the letters, round the title's middle
 	title:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
@@ -256,18 +343,28 @@ function Make.head(self)
 	else
 		At(art, list, left, 21 - HEAD[1], width, 1.2):SetColorTexture(0.75, 0.6, 0.25, 0.8)
 	end
-	local PaintButtons = self.open and HeadButtons(self, list)
+	local plus = line.folded and Solid(list, "ARTWORK", C.white) or nil
+	if plus then
+		plus:SetSize(1.6, 8)
+		plus:SetPoint("CENTER", minus)
+	end
+	local PaintButtons = (self.open or line.folded) and HeadButtons(self, list) or nil
 	table.insert(self.paints, function(look)
 		Tint(title, Q.Color("colorHead"))
 		if word then
 			local wide = math.ceil(title:GetStringWidth()) + 12
 			At(word, over, (left + self.right - wide) / 2, -9, wide, 18)
 			picture:SetShown(look.own ~= nil)
+		end
+		if PaintButtons then
 			PaintButtons()
 		end
 		local fold = look.own and Q.Color("fold") or GOLD
 		minus:SetColorTexture(fold.r, fold.g, fold.b, 1)
-		art:SetShown(look.own == nil) -- a theme has its picture there (Sample:Dress)
+		if plus then
+			plus:SetColorTexture(fold.r, fold.g, fold.b, 1)
+		end
+		art:SetShown(not F.ThemeArt()) -- else its line is drawn with the bands (Sample:Dress)
 	end)
 	return title
 end
@@ -290,7 +387,10 @@ function Make.zone(self, line, part)
 	local rule = list:CreateTexture(nil, "ARTWORK")
 	rule:SetSize(right - left - 2, 1)
 	rule:SetPoint("TOPLEFT", name, "BOTTOMLEFT", -16, -4)
-	self:Spot("colorZone", left, -2, right - left - 18, 23)
+	local spot = self:Spot("colorZone", left, -2, right - left - 18, 23)
+	if spot then
+		spot.words = name
+	end
 	self:Spot("colorCount", right - 16, -2, 18, 20)
 	table.insert(self.paints, function(look)
 		local color = T.ZoneColor(zone)
@@ -300,7 +400,7 @@ function Make.zone(self, line, part)
 		T.PaintZone(zone, color)
 		count:SetText(part.count)
 		Tint(count, Q.Color("colorCount"))
-		rule:SetShown(look.own == nil) -- a theme's heading is a band (Sample:Dress)
+		rule:SetShown(not F.ThemeArt()) -- else a heading is a band (Sample:Dress)
 		rule:SetColorTexture(color.r, color.g, color.b, T.RULE_ALPHA)
 	end)
 	return name
@@ -340,7 +440,7 @@ function Make.quest(self, line, part)
 		title.stop = right
 		if badge then
 			badge:SetShown(db.party)
-			badge:ShowStyle(db.badgeStyle or Q.defaults.badgeStyle)
+			badge:ShowStyle(Q.Get("badgeStyle") or Q.defaults.badgeStyle)
 			local width = db.party and badge:GetWidth() + 5 or 0
 			title.stop = right - width
 			if badgeSpot then
@@ -366,7 +466,7 @@ function Make.quest(self, line, part)
 		if line.complete then
 			name = ("%s (%s)"):format(name, Q.ReadText(COMPLETE) or "Complete")
 		end
-		local level = db.levels and ("[%d%s] "):format(line[3], db.questType and line.letter or "") or ""
+		local level = Q.Get("levels") and ("[%d%s] "):format(line[3], Q.Get("questType") and line.letter or "") or ""
 		local width = self:Write(title, line.pointed and self.hover and Lighter(color) or color, level, name)
 		if spot then
 			At(spot, over, title.x - 3, -2.5, width + 5, title.size + 4.5)
@@ -418,7 +518,7 @@ function Make.goal(self, line, part)
 			At(check, list, x - 7, -1)
 		end
 		if bar then
-			local shown = Q.db.bars and true or false
+			local shown = Q.Get("bars") and true or false
 			bar:SetShown(shown)
 			bar:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -self.sizes.barGap)
 			bar:SetSize(math.max(1, right - text.x - 8), self.sizes.bar)
@@ -455,13 +555,13 @@ function Make.goal(self, line, part)
 end
 
 -- Builds one on `stage`, `scale` times the tracker's size: `lines` on a panel at least `margin` in from the stage's edges. `point` and
--- `open` are for its buttons, each called with a setting; without them it is only to look at, on ground of its own.
+-- `open` are for its buttons, each called with a setting; without them it is only to look at, on ground of its own; a title bar alone is on the page's.
 function O.NewSample(stage, lines, scale, margin, point, open)
-	if not open then
+	if not open and not lines[1].folded then
 		World(stage)
 	end
 	stage:SetClipsChildren(true)
-	local self = setmetatable({ paints = {}, spots = {}, texts = {}, layers = {}, zones = {}, lines = {}, groups = {}, margin = margin,
+	local self = setmetatable({ paints = {}, spots = {}, texts = {}, zones = {}, lines = {}, groups = {}, margin = margin,
 		point = point, open = open, scale = scale, other = not open and USUAL or nil }, Sample)
 	local frame = CreateFrame("Frame", nil, stage)
 	frame:SetScale(scale)
@@ -469,12 +569,13 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 	self.width, self.room = stage:GetWidth() / scale, stage:GetHeight() / scale
 	self.left, self.right = margin + PAD, self.width - margin - PAD
 	self.window, self.frame = stage, frame
-	self:Layer(1)
+	self.panel = NewPair(self, "Panel", open)
+	self.dress = NewPair(self, "Dress", open)
 	local list, over = CreateFrame("Frame", nil, frame), CreateFrame("Frame", nil, frame)
 	list:SetAllPoints()
-	list:SetFrameLevel(frame:GetFrameLevel() + 4) -- over the panel's two layers, and a theme's bands
+	list:SetFrameLevel(frame:GetFrameLevel() + LIST)
 	over:SetAllPoints()
-	over:SetFrameLevel(frame:GetFrameLevel() + 20)
+	over:SetFrameLevel(frame:GetFrameLevel() + SPOTS)
 	self.list, self.over = list, over
 	-- Under every other button: the border just outside and inside the panel's edge, the background within, and on that what moves.
 	self.borderSpot = self:Spot("borderFinish", 0, 0, 1, 1, nil, 1)
@@ -510,17 +611,18 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 		if part.kind == "zone" then
 			part.row = CreateFrame("Frame", nil, list)
 		end
-		part.seen = M.Spring(function(alpha)
-			part.list:SetAlpha(alpha)
-			part.list:SetShown(alpha > 0)
-			part.over:SetShown(alpha > 0.5)
-		end, 0.01, 1)
 		self.lines[index] = part
 	end
 	self.list, self.over = list, over
-	self.settle = M.Springs(function(...)
-		self:Stand(...)
-	end, 0.05)
+	-- Its lines, and where the list ends, on their way (M.Rows). What is round them follows, but for while it is drawn anyway (Sample:Paint).
+	self.foot = {}
+	local all = { unpack(self.lines) }
+	all[#all + 1] = self.foot
+	self.places = M.Rows(all, function(part, y, alpha)
+		self:Stand(part, y, alpha)
+	end, function()
+		self:In(self.look, self.Around, self)
+	end)
 	return self
 end
 
@@ -529,10 +631,7 @@ function O.ScaleSample(self, scale)
 	self.scale = scale
 	self.frame:SetScale(scale)
 	self.room = self.window:GetHeight() / scale
-	self.stale = true
-	if self.settle.x then -- its top stays where it is on the window
-		self:Stand(unpack(self.settle.x))
-	end
+	self.stale = true -- it is painted next
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -561,7 +660,7 @@ local function Sorted(quests)
 	return list
 end
 
--- Which lines show, one under the other, into sample.shown; the zones among them into sample.zones, for a theme's bands.
+-- Which lines show, one under the other, into sample.shown; the zones among them into sample.zones, for their bands.
 function Sample:Arrange()
 	local db, shown, groups = Q.db, {}, {}
 	local function Add(part)
@@ -612,15 +711,12 @@ function Sample:Arrange()
 end
 
 -- How far down each line's words start, by its number, in the look in use, the way the tracker spaces its rows (Tracker.lua, LayoutContents;
--- TrackerZones.lua, StyleZone); last, how far down the list ends. Lines that don't show stay where they were.
+-- TrackerZones.lua, StyleZone); last, how far down the list ends. Only those that show have one.
 function Sample:Rows()
-	local sizes, theme = self.sizes, Q.Look() ~= nil
+	local sizes, theme = self.sizes, F.ThemeArt() ~= nil
 	local gaps = sizes.gaps
 	local head = theme and THEME_HEAD or HEAD
 	local ys, y = {}, head[2]
-	for index in ipairs(self.lines) do
-		ys[index] = self.settle.to and self.settle.to[index] or 0
-	end
 	local open, first = nil, true -- the zone above shows its quests; this quest is the first under it
 	local zones = 0
 	local start, before -- where the quest being laid out starts, and the one before it
@@ -633,7 +729,7 @@ function Sample:Rows()
 	for _, part in ipairs(self.shown) do
 		local index, height = part.order, part.text:GetStringHeight()
 		if part.kind == "head" then
-			ys[index] = head[1]
+			ys[index] = self.folded and self.room / 2 - self:Start() or head[1] -- alone, it is in the middle
 		elseif part.kind == "zone" then
 			EndQuest()
 			zones = zones + 1
@@ -660,21 +756,21 @@ function Sample:Rows()
 		else
 			y = y + sizes.spacing
 			ys[index] = y
-			y = y + height + (part.bar and Q.db.bars and sizes.barGap + sizes.bar or 0)
+			y = y + height + (part.bar and Q.Get("bars") and sizes.barGap + sizes.bar or 0)
 		end
 	end
 	EndQuest()
 	self.shape = F.ReadShape(self.shape or {})
-	ys[#ys + 1] = y + F.ListFoot(self.shape, self.shown[#self.shown].kind == "zone")
+	ys[#self.lines + 1] = y + F.ListFoot(self.shape, self.shown[#self.shown].kind == "zone")
 	return ys
 end
 
 -- The sizes and gaps the lines have in the look in use: the tracker's own.
 function Sample:Measure()
 	local db, theme = Q.db, Q.Look() ~= nil
-	local gaps = theme and F.ThemeSpacing() or { zone = db.zoneGap, quest = db.questGap }
-	self.sizes = { gaps = gaps, zone = math.max(db.zoneSize, db.fontSize + 1), quest = db.fontSize + (theme and 1 or 0), goal = db.fontSize,
-		spacing = db.spacing, barGap = db.barGap, bar = db.barHeight, least = T.PoiShown() and T.PoiMinRow() or 0,
+	local gaps = F.ThemeArt() and F.ThemeSpacing() or { zone = Q.Get("zoneGap"), quest = Q.Get("questGap") }
+	self.sizes = { gaps = gaps, zone = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1), quest = Q.Get("fontSize") + (theme and 1 or 0), goal = Q.Get("fontSize"),
+		spacing = Q.Get("spacing"), barGap = Q.Get("barGap"), bar = Q.Get("barHeight"), least = T.PoiShown() and T.PoiMinRow() or 0,
 		offset = T.QuestOffset(db.grouping), icon = T.PoiSize() }
 end
 
@@ -683,38 +779,49 @@ function Sample:Round(frame, parent, part, room)
 	At(frame, parent, self.left, part.y - room, self.right - self.left, part.ends - part.y + 2 * room)
 end
 
--- Puts every line `...` down the list, which ends at the last of them. The window's own always starts at the same place; a picture's starts
--- at its top, and its panel fills it.
-function Sample:Stand(...)
-	local tall = select(#self.lines + 1, ...)
-	local top = self.open and TOP / self.scale or self.margin + PAD
-	self.start, self.tall = top, self.open and tall or self.room - 2 * top
-	for index, part in ipairs(self.lines) do
-		local y = top + select(index, ...)
-		part.y = y
-		At(part.list, self.list, 0, y)
-		At(part.over, self.over, 0, y)
-		if part.row then
-			At(part.row, self.list, self.left, y + (part.top or 0), self.right - self.left, part.tall or 1)
-		end
+-- Where its list starts. The window's own always starts at the same place on the screen; a picture's starts at its top, and its panel fills it.
+function Sample:Start()
+	return self.open and TOP / self.scale or self.margin + PAD
+end
+
+-- Puts one of its lines at `y`, or its foot.
+function Sample:Stand(part, y, alpha)
+	if part == self.foot then
+		self.start = self:Start()
+		self.tall = self.open and y - self.start or self.room - 2 * self.start
+		return
 	end
+	part.y = y
+	At(part.list, self.list, 0, part.y)
+	At(part.over, self.over, 0, part.y)
+	part.list:SetAlpha(alpha)
+	part.list:SetShown(alpha > 0 and not part.line.bare) -- of a bare heading there is only the band
+	part.over:SetShown(alpha > 0.5)
+	if part.row then
+		At(part.row, self.list, self.left, part.y + (part.top or 0), self.right - self.left, part.tall or 1)
+	end
+end
+
+-- What goes round several of them, and then the panel, the theme's art and the light of the mouse.
+function Sample:Around()
 	for _, part in ipairs(self.shown) do
 		if part.quest then
-			part.quest.ends = part.y + part.text:GetStringHeight() + (part.bar and Q.db.bars and self.sizes.barGap + self.sizes.bar or 0)
+			part.quest.ends = part.y + part.text:GetStringHeight() + (part.bar and Q.Get("bars") and self.sizes.barGap + self.sizes.bar or 0)
 		end
 	end
 	if self.quest then
 		self.focused = self.focused or CreateFrame("Frame", nil, self.list) -- round the quest your arrow points to
 		self:Round(self.focused, self.list, self.quest, 0)
 	end
-	for _, layer in ipairs(self.layers) do
-		if layer.look then
-			self:PlaceLayer(layer)
-		end
+	self.box = self.box or CreateFrame("Frame", nil, self.list) -- where the tracker's frame would be
+	At(self.box, self.list, self.left, self.start, self.right - self.left, self.tall)
+	if self.painting then
+		return
 	end
-	if self.look then
-		self:In(self.look, self.Dress, self)
+	for _, panel in ipairs(self.panel) do
+		self:PlacePanel(panel)
 	end
+	self.dress:Again()
 	self:PlaceHover()
 end
 
@@ -738,7 +845,7 @@ function Sample:PlaceHover()
 			local left, above, below = offset, nil, nil
 			At(row, self.list, self.left + offset, part.y, self.right - self.left - offset, part.ends - part.y)
 			if T.PoiReach() then
-				left = left + math.max(0, F.ListReach() - 1)
+				left = left + math.max(0, F.ThemeReach(self.shape) - 1)
 				above, below = T.PoiOutline({ HeaderText = part.text, GetHeight = function()
 					return part.ends - part.y
 				end })
@@ -751,35 +858,55 @@ function Sample:PlaceHover()
 	self.lit:Go(style and style ~= "words" and 1 or 0)
 end
 
--- What a theme draws on the tracker besides its colours: title picture, bands and the light on a quest (FrameTheme.lua), at this
--- list's own spacing.
-function Sample:Dress()
+-- What is drawn round the lines besides the panel: a theme's title picture, bands and light on a quest, or the plain tracker's bands in
+-- its border or on its background (FrameTheme.lua), at this list's own spacing. And the effect on the list, which lies on them.
+function Sample:NewDress()
+	return { frames = {}, solid = 0.6 }
+end
+
+-- What makes another set of it, not only the same one drawn another way.
+local function DressKey(look)
+	return table.concat({ look.theme, tostring(look.titlePicture), tostring(look.effect), F.ThemeArt() and "art" or "none" }, " ")
+end
+
+function Sample:DrawDress(one)
 	local art = F.ThemeArt()
-	if not art then
-		if self.title then
-			self.title:Hide()
-			self.bands:Hide()
-			self:DrawEffects()
+	if art and not one.title then
+		local level = self.frame:GetFrameLevel() + DRESS + (one == self.dress[2] and DRESSES or 0)
+		local field, head = CreateFrame("Frame", nil, self.frame), CreateFrame("Frame", nil, self.frame)
+		field:SetFrameLevel(level)
+		field:SetClipsChildren(true)
+		head:SetAllPoints(self.list)
+		head:SetFrameLevel(level + TITLE)
+		one.field, one.title, one.bands, one.frames = field, F.NewThemeTitle(head), F.NewThemeList(field), { field, head }
+		self.dress:Show(one, one.alpha)
+	end
+	if art then
+		local under = F.ThemeUnder(self.shape)
+		local _, loose, bare, radius = F.ThemeStand(self.shape)
+		if self.folded then
+			one.title:Fold(art, self.shape, self.left, self.start, self.right - self.left, self.tall)
+		else
+			one.title:Place(art, self.shape, self.left, self.start, self.right - self.left)
 		end
-		return
+		F.PlaceThemeField(one.field, self.box, self.shape)
+		one.bands:Layout(art, self.zones, { self.box, "BOTTOM", under, flush = under > 0 }, loose, bare)
+		one.bands:Follow(art, self.focused, loose, self:Past())
+		self.loose, self.radius = loose, radius
+	elseif one.title then
+		one.title:Hide()
+		one.bands:Hide()
 	end
-	if not self.title then
-		self.box = CreateFrame("Frame", nil, self.list) -- where the tracker's frame would be
-		self.field = CreateFrame("Frame", nil, self.frame)
-		self.field:SetFrameLevel(self.frame:GetFrameLevel() + 3)
-		self.field:SetClipsChildren(true)
-		self.title, self.bands = F.NewThemeTitle(self.list), F.NewThemeList(self.field)
-	end
-	At(self.box, self.list, self.left, self.start, self.right - self.left, self.tall)
-	local _, loose, bare, radius = F.ThemeStand(self.shape)
-	self.title:Place(art, self.shape, self.left, self.start, self.right - self.left)
-	F.PlaceThemeField(self.field, self.box, self.shape)
-	self.bands:Layout(art, self.zones, { self.box, "BOTTOM", F.ThemeUnder(self.shape) }, loose, bare)
-	self.bands:Follow(art, self.focused, loose, self:Past())
-	self.loose, self.radius = loose, radius
-	self:DrawEffects()
+	self:DrawEffects(one)
 	if self.open then
 		self:PlaceEffectSpot()
+	end
+end
+
+function Sample:RestDress(one)
+	if one.stage then
+		one.stage:Set()
+		one.clock:Hide()
 	end
 end
 
@@ -803,12 +930,11 @@ end
 -- it shows. One in a picture is still, and the one on the list moves while the mouse is on it. sample.shows says what a picture is of:
 -- "effect" or "focusEffect"; the pictures on the other tabs have neither.
 ------------------------------------------------------------------------------------------------------------------------
-local OVER_WORDS, OVER_EFFECT = 12, 15 -- levels over the sample's frame, as on the tracker
 local COMES = 0.2 -- seconds an effect takes to come
 
--- Calls step(seconds) every frame while it is shown, in the look the sample is in.
-function Sample:Clock(step)
-	local clock = CreateFrame("Frame", nil, self.field)
+-- Calls step(seconds) every frame while it and `on` are shown, in the look the sample is in.
+function Sample:Clock(on, step)
+	local clock = CreateFrame("Frame", nil, on)
 	clock:Hide()
 	clock:SetScript("OnUpdate", function(_, elapsed)
 		Q.WithLook(self.look, step, math.min(elapsed, 0.1))
@@ -816,9 +942,12 @@ function Sample:Clock(step)
 	return clock
 end
 
-function Sample:DrawEffects()
+function Sample:DrawEffects(one)
 	if self.open or self.shows == "effect" then
-		self:DrawEffect()
+		self:DrawEffect(one)
+	end
+	if self.play then
+		F.PlaceThemeField(self.play, self.box, self.shape)
 	end
 	if self.shows == "focusEffect" then
 		self:PlayNow()
@@ -827,16 +956,18 @@ function Sample:DrawEffects()
 	end
 end
 
--- The effect on the list.
-function Sample:DrawEffect()
+-- The effect on the list. one.share is how much of it shows.
+function Sample:DrawEffect(one)
 	local effect, strength, front = Q.Effect()
-	local stage = self.stage
+	local stage = one.stage
 	if not stage then
-		if not effect then
+		if not (effect and one.field) then
 			return
 		end
-		stage = F.NewStage(self.field, self.frame, self.frame:GetFrameLevel() + OVER_WORDS)
-		self.stage, self.share = stage, 0
+		stage = F.NewStage(one.field, self.frame, self.frame:GetFrameLevel() + OVER_WORDS)
+		one.stage, one.share = stage, 0
+		one.frames[#one.frames + 1] = stage.over
+		self.dress:Show(one, one.alpha)
 		function stage.Words(add)
 			for _, part in ipairs(self.lines) do
 				if part.text then
@@ -844,39 +975,42 @@ function Sample:DrawEffect()
 				end
 			end
 		end
-		self.effectClock = self:Clock(function(elapsed)
-			self:StepEffect(elapsed)
+		one.clock = self:Clock(one.field, function(elapsed)
+			self:StepEffect(one, elapsed)
 		end)
-		self.field:HookScript("OnSizeChanged", function()
-			if self.look then
-				Q.WithLook(self.look, self.HoldEffect, self)
+		one.field:HookScript("OnSizeChanged", function()
+			if self.look and one == self.dress.top then
+				Q.WithLook(self.look, self.HoldEffect, self, one)
 			end
 		end)
 	end
 	local other, moved = stage:Set(effect, strength, front, self.loose, self.radius)
-	if other then
-		self.share = 0
+	local before = other and self.dress[one == self.dress[1] and 2 or 1]
+	if before and before.stage and before.stage.kind == stage.kind then -- it only got another ground: it goes on there
+		one.share, stage.time = before.share, before.stage.time
+	elseif other then
+		one.share = 0
 		if effect and not self.open then
 			stage.time = stage.kind.still
 		end
 	elseif moved then
-		stage:Step(0, self.share)
+		stage:Step(0, one.share)
 	end
 	if stage:NeedsBed() then
-		stage:TieTo((stage:Ground(self.bands)))
+		stage:TieTo((stage:Ground(one.bands)))
 	else
-		self.bands:HideMap()
+		one.bands:HideMap()
 	end
-	self:HoldEffect()
+	self:HoldEffect(one)
 end
 
 -- Runs it, or draws its one picture.
-function Sample:HoldEffect()
-	local stage = self.stage
+function Sample:HoldEffect(one)
+	local stage = one.stage
 	local moves = stage.kind and Q.db.animSpeed ~= "off" and (self.open or self.hot or self.back) or false
-	self.effectClock:SetShown(moves)
+	one.clock:SetShown(moves)
 	if stage.kind and not moves then
-		self.share = 1
+		one.share = 1
 		if self.open then
 			stage:Rest()
 		else
@@ -885,34 +1019,35 @@ function Sample:HoldEffect()
 	end
 end
 
-function Sample:StepEffect(elapsed)
-	local stage, step = self.stage, elapsed / COMES
+function Sample:StepEffect(one, elapsed)
+	local stage, step = one.stage, elapsed / COMES
 	if self.back then -- the mouse left it: that picture goes, and the one it had comes
 		if stage.time ~= stage.kind.still then
-			self.share = self.share - step
-			if self.share <= 0 then
-				self.share, stage.time = 0, stage.kind.still
+			one.share = one.share - step
+			if one.share <= 0 then
+				one.share, stage.time = 0, stage.kind.still
 			end
 		else
-			self.share = math.min(1, self.share + step)
-			if self.share == 1 then
+			one.share = math.min(1, one.share + step)
+			if one.share == 1 then
 				self.back = nil
-				self:HoldEffect()
+				self:HoldEffect(one)
 				return
 			end
 		end
 		elapsed = 0
 	else
-		self.share = math.min(1, self.share + step)
+		one.share = math.min(1, one.share + step)
 	end
-	stage:Step(elapsed, self.share)
+	stage:Step(elapsed, one.share)
 end
 
 -- The mouse is on the picture this is in, or left it.
 function Sample:Hover(on)
 	self.hot, self.back = on, not on and self.hot or nil
-	if self.stage and self.look then
-		Q.WithLook(self.look, self.HoldEffect, self)
+	local one = self.dress.top
+	if one and one.stage and self.look then
+		Q.WithLook(self.look, self.HoldEffect, self, one)
 	end
 end
 
@@ -943,7 +1078,7 @@ function Sample:Target()
 		quest.slot:SetAlpha(hidden and 0 or 1)
 	end
 	function target.Ground()
-		return F.GroundUnder(self.bands, self.focused)
+		return F.GroundUnder(self.dress.top.bands, self.focused)
 	end
 	function target.Beside()
 		if quest.badge then
@@ -972,10 +1107,15 @@ function Sample:PlayNow()
 		return
 	end
 	if not focus then
-		focus = F.NewFocus(self.field, self.frame, self.frame:GetFrameLevel() + OVER_EFFECT)
-		self.focus = focus
+		local play = CreateFrame("Frame", nil, self.frame) -- as large as what the bands are on
+		play:SetFrameLevel(self.frame:GetFrameLevel() + FOCUS)
+		play:SetClipsChildren(true)
+		play.corners = {}
+		F.PlaceThemeField(play, self.box, self.shape)
+		focus = F.NewFocus(play, self.frame, self.frame:GetFrameLevel() + OVER_EFFECT)
+		self.play, self.focus = play, focus
 		if self.open then
-			self.focusClock = self:Clock(function(elapsed)
+			self.focusClock = self:Clock(play, function(elapsed)
 				focus:Step(elapsed)
 				self.focusClock:SetShown(focus:Playing())
 			end)
@@ -983,12 +1123,11 @@ function Sample:PlayNow()
 				focus:Stop()
 			end)
 		else -- where its quest is can't be read before it shows
-			self.field:SetScript("OnShow", function()
-				self:Play()
-			end)
-			self.field:HookScript("OnSizeChanged", function()
-				self:Play()
-			end)
+			for _, script in ipairs({ "OnShow", "OnSizeChanged" }) do
+				play:SetScript(script, function()
+					self:Play()
+				end)
+			end
 		end
 	end
 	focus:Play(effect, self:Target(), self.loose, self.radius)
@@ -999,105 +1138,56 @@ function Sample:PlayNow()
 	end
 end
 
--- What a background and its border are drawn on. The page's own sample has two, one over the other, once a background has
--- been changed: `top` is the one with the look it is in.
-function Sample:Layer(index)
+-- What a background and its border are drawn on.
+function Sample:NewPanel(index)
 	local owner = CreateFrame("Frame", nil, self.frame)
 	owner:SetAllPoints()
-	owner:SetFrameLevel(self.frame:GetFrameLevel() + index)
-	self.layers[index] = { owner = owner, backdrop = F.NewBackdrop(owner) }
-	self.top = self.top or index
-	return self.layers[index]
+	owner:SetFrameLevel(self.frame:GetFrameLevel() + PANELS + index - 1)
+	return { frames = { owner }, backdrop = F.NewBackdrop(owner), solid = 0 }
 end
 
-function Sample:DrawLayer(layer)
-	layer.backdrop:Read(F.Darkness())
-	layer.look = true
-	self:PlaceLayer(layer)
+function Sample:DrawPanel(one)
+	one.backdrop:Read(F.Darkness())
+	one.solid = one.backdrop.look.darkness
+	self:PlacePanel(one)
 	if self.open then
-		layer.backdrop:Move()
+		one.backdrop:Move()
 	end
 end
 
+function Sample:RestPanel(one)
+	one.backdrop:Rest()
+end
+
 -- The list stays where it is and the panel reaches out from it by the padding, as on the tracker.
-function Sample:PlaceLayer(layer)
-	local pad = layer.backdrop.look.pad
+function Sample:PlacePanel(one)
+	local pad = one.backdrop.look.pad
 	local x, y = math.max(2, self.left - pad), math.max(2, self.start - pad)
 	local width, height = self.width - 2 * x, self.tall + 2 * (self.start - y)
-	layer.backdrop:Layout(x, y, width, height)
-	if self.open and layer == self.layers[self.top] then
+	one.backdrop:Layout(x, y, width, height)
+	if self.open and one == self.panel.top then
 		local reach = math.min(PAD, x - 1, y - 1)
 		At(self.borderSpot, self.over, x - reach, y - reach, width + 2 * reach, height + 2 * reach)
 		At(self.panelSpot, self.over, x + 4, y + 4, width - 8, height - 8)
 	end
 end
 
--- How much of the second layer shows. The first, under it, goes as the second comes, but by less: what is under the second
--- shows through it only as far as that isn't solid, and together they must never be fainter than either.
-local function Dissolve(self)
-	local under, over = self.layers[1], self.layers[2]
-	local mix
-	mix = M.Spring(function(share)
-		if self.wanted and share ~= mix.to and math.abs(share - mix.to) < 0.08 then
-			mix:Go(mix.to, true) -- as good as there, and another one waits
-			return
-		end
-		local rest = share < 1 and (1 - share) / (1 - over.backdrop.look.darkness * share) or 0
-		under.owner:SetAlpha(rest)
-		under.owner:SetShown(rest > 0)
-		over.owner:SetAlpha(share)
-		over.owner:SetShown(share > 0)
-	end, 0.004, 0)
-	function mix.done()
-		self.layers[3 - self.top].backdrop:Rest()
-		local wanted = self.wanted
-		self.wanted = nil
-		if wanted then
-			self:Panel(wanted)
-		end
-	end
-	return mix
-end
-
--- Draws the background and the border of `look`: over what is there, or when it is another background, dissolving into it.
--- One asked for while two others are at that waits its turn, a tenth of a second at most.
-function Sample:Panel(look)
-	local background = look.backdrop and look.background or "none"
-	local now, other = self.layers[self.top], self.layers[3 - self.top]
-	self.wanted = nil
-	if self.open and now.background and now.background ~= background then
-		local busy = self.mix and self.mix:Moving()
-		if busy and other.background ~= background then
-			self.wanted = look
-			return
-		end
-		now = other or self:Layer(3 - self.top)
-		self.mix = self.mix or Dissolve(self)
-		self.top = 3 - self.top
-	end
-	now.background = background
-	Q.WithLook(look, self.DrawLayer, self, now)
-	if self.mix then
-		self.mix:Go(self.top - 1)
-	end
-end
-
--- Moves its background as fast as the settings have it, or holds it still. The other layer only dissolves, and rests once it has.
+-- Moves its background as fast as the settings have it, or holds it still. The other one only dissolves, and rests once it has.
 function Sample:MoveBackground()
-	for _, layer in ipairs(self.layers) do
-		if layer == self.layers[self.top] then
-			layer.backdrop:Move()
+	for _, one in ipairs(self.panel) do
+		if one == self.panel.top then
+			one.backdrop:Move()
 		elseif Q.BackgroundSpeed() <= 0 then
-			layer.backdrop:Rest()
+			one.backdrop:Rest()
 		end
 	end
 end
 
 -- Stops what moves on it, while it is out of sight. The next Paint sets it going again.
 function Sample:Rest()
-	self.wanted, self.resting = nil, true
-	for _, layer in ipairs(self.layers) do
-		layer.backdrop:Rest()
+	self.resting = true
+	for _, one in ipairs(self.panel) do
+		one.backdrop:Rest()
 	end
 	if self.focus then
 		self.focus:Stop()
@@ -1140,18 +1230,21 @@ local NONE = {}
 function Sample:Paint(look, more)
 	more = more or NONE
 	local last = not self.stale and self.look or nil
-	local panel, moves = not last or last.theme ~= look.theme, self.resting
+	local other = not last or last.theme ~= look.theme
+	local panel, moves = other, self.resting
 	local art, lines = false, panel or self.searched ~= more.searched or self.hover ~= more.hover or self.buttons ~= more.buttons
 	for key, value in pairs(look) do
 		if last and last[key] ~= value and key ~= "colors" then -- the colours are made from the settings beside them
-			panel, art, lines = panel or PANEL[key], art or ART[key], lines or not PANEL[key] and not ART[key]
+			panel, art, lines = panel or PANEL[key], art or ART[key], lines or SHAPE[key] or not PANEL[key] and not ART[key]
 		end
 	end
+	-- A background of 0% is none to the plain tracker (F.ThemeArt).
+	lines = lines or (last.opacity == 0) ~= (look.opacity == 0) or (last.pictureOpacity == 0) ~= (look.pictureOpacity == 0)
 	if self.open then
-		local drawn, other = self.drawn or {}, more.other or NONE
+		local drawn, tried = self.drawn or {}, more.other or NONE
 		self.drawn, self.other = drawn, more.other
 		for _, key in ipairs(LINE_KEYS) do
-			local value = other[key]
+			local value = tried[key]
 			if value == nil then
 				value = Q.db[key]
 			end
@@ -1163,26 +1256,35 @@ function Sample:Paint(look, more)
 	end
 	local from = lines and self.open and self.look and self:Colors()
 	self.look, self.searched, self.hover, self.buttons, self.stale, self.resting = look, more.searched, more.hover, more.buttons, nil, nil
+	-- A line that comes or goes, or takes another place among the others, is seen on its way. All else is there at once, as on the tracker.
 	if lines then
+		local before = self.shown
+		self.painting = true
 		self:In(look, self.DrawLines, self, look)
-		local shows = {}
-		for _, part in ipairs(self.shown) do
-			shows[part] = true
+		local start = self:Start()
+		local places, same = { [self.foot] = start + self.rows[#self.lines + 1] }, before and #before == #self.shown
+		for index, part in ipairs(self.shown) do
+			places[part] = start + self.rows[part.order]
+			same = same and before[index] == part
 		end
-		for index, part in ipairs(self.lines) do
-			if shows[part] and part.seen.to == 0 and self.settle.x then
-				self.settle:Put(index, self.rows[index]) -- it comes where it belongs, not from where it last was
-			end
-			part.seen:Go(shows[part] and 1 or 0, not last or not self.open)
-		end
-		self.settle:Go(self.rows, not last or not self.open)
-		self:PlaceHover()
+		self:In(look, self.places.Go, self.places, places, same or other or not self.open)
+		self.painting = nil
 	end
 	if panel then
-		self:Panel(look)
+		self.panel:Go(look, look.backdrop and look.background or "none")
+	end
+	if lines then
+		for _, one in ipairs(self.panel) do
+			if not (panel and one == self.panel.top) then
+				self:PlacePanel(one)
+			end
+		end
+		self:PlaceHover()
 	end
 	if lines or panel or art then
-		self:In(look, self.Dress, self)
+		self:In(look, function()
+			self.dress:Go(look, DressKey(look))
+		end)
 	end
 	if self.open and moves then
 		Q.WithLook(look, self.MoveBackground, self)
@@ -1192,13 +1294,44 @@ function Sample:Paint(look, more)
 	end
 end
 
--- A thin line round every place the setting `pointed` shows: what the mouse is on, or nil. A moving scene has none: it goes its own way.
+-- A thin white line round every place the setting `pointed` shows, or round what the mouse is on; nil: none. A moving scene has none: it
+-- goes its own way. A heading's goes round its words only, though all of its band can be clicked.
+local ROUND = 4
+local function NewRing(spot)
+	local ring = CreateFrame("Frame", nil, spot.around or spot)
+	local words = spot.words
+	if words then
+		ring:SetPoint("LEFT", words, "LEFT", -4, 0)
+		ring:SetHeight(22)
+	else
+		ring:SetAllPoints()
+	end
+	D.Box(ring, ROUND, C.white, C.white, spot.around and 0 or 0.1, 1)
+	local shade = CreateFrame("Frame", nil, ring)
+	shade:SetPoint("TOPLEFT", -1, 1)
+	shade:SetPoint("BOTTOMRIGHT", 1, -1)
+	D.Ring(shade, ROUND + 1, 1, "BACKGROUND"):Color(C.black, 0.7)
+	return ring
+end
+
+-- They come and go softly, as all that is lit does.
 function Sample:Ring(pointed)
 	for _, spot in ipairs(self.spots) do
 		local on = pointed ~= nil and pointed ~= "effect" and (spot.key == pointed or spot.also == pointed)
-		if on or spot.edges then
-			spot.edges = spot.edges or Outline(spot.around or spot, C.accent, FAINT, "OVERLAY")
-			Recolor(spot.edges, C.accent, on and FAINT or 0)
+		if on and not spot.ring then
+			local ring = NewRing(spot)
+			ring.seen = M.Spring(function(alpha)
+				ring:SetAlpha(alpha)
+				ring:SetShown(alpha > 0)
+			end, 0.01)
+			ring.seen:Go(0)
+			spot.ring = ring
+		end
+		if spot.ring then
+			spot.ring.seen:Go(on and 1 or 0)
+			if on and spot.words then
+				spot.ring:SetWidth(spot.words:GetStringWidth() + 8)
+			end
 		end
 	end
 end

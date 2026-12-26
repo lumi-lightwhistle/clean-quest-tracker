@@ -6,13 +6,34 @@
 -- while something moves, waits or is held down.
 --
 -- With Animations off and in combat nothing moves: a spring is at once where it is sent, like the rest of the
--- add-on's transitions (Q.Motion in Core.lua). Waits and the hand work all the same.
+-- add-on's transitions (Q.Motion in Core.lua). So it is while the window is closed (M.Awake). Waits and the hand work all the same.
 
 local _, Q = ...
 local O = {}
 Q.Options = O
 local M = {}
 O.Motion = M
+
+------------------------------------------------------------------------------------------------------------------------
+-- Everything the window runs is run in the draft, never in what is saved (Core/Draft.lua). So its files make their frames with this, and what
+-- else the game calls by itself (a menu's lines, the colour wheel) goes through O.Own.
+------------------------------------------------------------------------------------------------------------------------
+function O.Own(act)
+	return act and function(...)
+		return Q.InDraft(act, ...)
+	end
+end
+
+function O.CreateFrame(...)
+	local frame = CreateFrame(...)
+	for _, name in ipairs({ "SetScript", "HookScript" }) do
+		local Set = frame[name]
+		frame[name] = function(self, script, act)
+			return Set(self, script, O.Own(act))
+		end
+	end
+	return frame
+end
 
 local SPEED = 45 -- of a spring; higher is quicker
 local KICK = 0.4 -- how fast something that takes another's place sets off, as a share of SPEED
@@ -23,11 +44,16 @@ local waits = {} -- what happens in a moment, by key: { left, act }
 local held -- what the mouse button is down on: { watch, up, seen }
 local late = {} -- what the mouse came to or left meanwhile, in that order (M.Later): { key, act } each
 local still = false -- M.Still: everything is at once where it is sent
+local awake = true -- M.Awake: whether the window is open
+
+local function Moves()
+	return awake and not still and Q.Motion.On()
+end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The clock
 ------------------------------------------------------------------------------------------------------------------------
-local clock = CreateFrame("Frame")
+local clock = O.CreateFrame("Frame")
 clock:Hide()
 clock:SetScript("OnUpdate", function(self, elapsed)
 	local step = math.min(elapsed, LONGEST)
@@ -55,7 +81,7 @@ clock:SetScript("OnUpdate", function(self, elapsed)
 	for spring in pairs(moving) do
 		now[#now + 1] = spring
 	end
-	local on = Q.Motion.On()
+	local on = Moves()
 	for _, spring in ipairs(now) do
 		if not moving[spring] then -- another one just stopped it
 		elseif on then
@@ -102,7 +128,7 @@ end
 
 -- Sends it to `to`, or with `now` puts it there.
 function Spring:Go(to, now)
-	if now or still or not self.x or not Q.Motion.On() then
+	if now or not self.x or not Moves() then
 		local arrives = self.x ~= to or moving[self]
 		self.x, self.to, self.v, moving[self] = to, to, 0, nil
 		if arrives then
@@ -148,7 +174,7 @@ function M.Springs(apply, near)
 end
 
 function Set:Go(to, now)
-	local instant = now or still or not self.x or not Q.Motion.On()
+	local instant = now or not self.x or not Moves()
 	local same = self.x ~= nil and not moving[self]
 	for index, value in ipairs(to) do
 		same = same and self.x[index] == value
@@ -209,6 +235,16 @@ function M.Still(draw, ...)
 	end
 end
 
+-- Whether the window is open. As it closes, all that is on its way arrives, and until it is open again nothing sets off: so it opens as it
+-- is, and never with the end of something that began before.
+function M.Awake(on)
+	awake = on
+	while not on and next(moving) do
+		local spring = next(moving)
+		spring:Go(spring.to, true)
+	end
+end
+
 -- How much shows of something at `x` of its way in (0 to 1): nothing for the first part, so that where two change places
 -- the old one has gone before the new one comes, and their words are never read through each other.
 local function Seen(x)
@@ -243,7 +279,7 @@ function M.Turn(show)
 	end
 	function turn:To(frame, now)
 		if frame ~= coming then
-			if not coming or now or still or not Q.Motion.On() then
+			if not coming or now or not Moves() then
 				Gone(coming)
 				if going ~= frame then
 					Gone(going)
@@ -268,6 +304,86 @@ function M.Turn(show)
 		at:Go(1, now)
 	end
 	return turn
+end
+
+-- Lines one under the other that come, go and change places: `lines` is all there can be. rows:Go(places, now) sends them, with
+-- places[line] = how far down each belongs; one without a place goes. One that comes does so where it belongs, not from where it last was.
+-- One that would have to pass another goes, and comes at its new place, so no two are ever read through each other. (Those in another
+-- line.column are no concern of it.) draw(line, y, alpha) puts one there, and after() comes when all of them are.
+local WHOLE = 60 -- all of what comes, in units: so it can go by the same movement as places do
+M.WHOLE = WHOLE
+
+-- Those of `lines` that can't stay as the order changes from `from` to `to`: as few as there can be.
+local function Crossing(lines, from, to)
+	local crossing, columns = {}, {}
+	for _, line in ipairs(lines) do
+		if from[line] and to[line] then
+			local column = line.column or 1
+			columns[column] = columns[column] or {}
+			table.insert(columns[column], line)
+		end
+	end
+	for _, column in pairs(columns) do
+		table.sort(column, function(a, b)
+			return from[a] < from[b]
+		end)
+		local long, before, best = {}, {}, nil -- the longest run that goes down in both, ending at each
+		for index, line in ipairs(column) do
+			long[index] = 1
+			for other = 1, index - 1 do
+				if to[column[other]] < to[line] and long[other] >= long[index] then
+					long[index], before[index] = long[other] + 1, other
+				end
+			end
+			best = (not best or long[index] > long[best]) and index or best
+			crossing[line] = true
+		end
+		while best do
+			crossing[column[best]] = nil
+			best = before[best]
+		end
+	end
+	return crossing
+end
+
+function M.Rows(lines, draw, after)
+	local rows, later, set = {}, {}, nil -- later: where one comes, once it has gone
+	set = M.Springs(function(...)
+		local comes = false
+		for index, line in ipairs(lines) do
+			local y, share = select(2 * index - 1, ...), Seen(select(2 * index, ...) / WHOLE)
+			if share == 0 and later[line] then
+				y, later[line], comes = later[line], nil, true
+				set.x[2 * index - 1], set.v[2 * index - 1], set.to[2 * index - 1] = y, 0, y
+				set.v[2 * index], set.to[2 * index] = 0, WHOLE
+			end
+			draw(line, y, share)
+		end
+		after()
+		if comes then
+			set:Go(set.to)
+		end
+	end, 0.05)
+	function rows:Go(places, now)
+		now = now or not set.x or not Moves()
+		local from, to = {}, {}
+		for index, line in ipairs(lines) do
+			from[line] = not now and Seen(set.x[2 * index] / WHOLE) > 0 and set.x[2 * index - 1] or nil
+		end
+		local crossing = now and {} or Crossing(lines, from, places)
+		for index, line in ipairs(lines) do
+			local place = places[line]
+			later[line] = crossing[line] and place or nil
+			if place and not now and not from[line] then
+				set.x[2 * index - 1], set.v[2 * index - 1] = place, 0
+			end
+			to[2 * index - 1] = later[line] and from[line] or place or set.x and set.x[2 * index - 1] or 0
+			to[2 * index] = place and not later[line] and WHOLE or 0
+		end
+		set:Go(to, now)
+	end
+	rows.set = set
+	return rows
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -327,14 +443,15 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The hand
 ------------------------------------------------------------------------------------------------------------------------
--- While the mouse button is down: watch(seconds) each frame, then up() once when it is let go. A page still gliding (its
--- tween is M.SCROLL) stops, or it would take what is held from under the hand. `seen` is whether the game says that the
+-- What stops as something is taken hold of: a page still gliding would take it from under the hand (Options.lua).
+M.taken = function() end
+
+-- While the mouse button is down: watch(seconds) each frame, then up() once when it is let go. `seen` is whether the game says that the
 -- button is down: should it never do so for a controller's cursor, only OnMouseUp ends it.
-M.SCROLL = "qc-options-scroll"
 function M.Hold(watch, up)
 	M.LetGo()
-	Q.Motion.Stop(M.SCROLL)
 	held = { watch = watch, up = up, seen = IsMouseButtonDown("LeftButton") }
+	M.taken()
 	clock:Show()
 end
 
@@ -413,12 +530,18 @@ function M.Dead(button)
 	return dead
 end
 
+-- What every press does before anything else: it finishes what is begun (OptionsDraw.lua, Settle).
+M.pressed = function() end
+
 -- Whether a press is the left mouse button's, on something that can be used.
 function M.Counts(button, which)
 	if (which or "LeftButton") ~= "LeftButton" or button.IsEnabled and button:IsEnabled() == false then
 		return false
 	end
 	button.dead = M.Waiting(button) or nil
+	if not button.dead then
+		M.pressed()
+	end
 	return not button.dead
 end
 
@@ -474,6 +597,7 @@ function M.Press(button, down, off, up, area, among)
 	M.Watch(button, down, off, up, area, among)
 	button:SetScript("OnClick", function()
 		if not M.Dead(button) and not button.pressed then
+			M.pressed()
 			down(button)
 			if up then
 				up()

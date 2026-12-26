@@ -173,11 +173,22 @@ do
 		local pixels = line * scale * 1440 / 768
 		check("heading line is " .. case[2] .. " whole pixels at scale " .. scale, math.abs(pixels - case[2]) < 1e-6, pixels)
 	end
-	local size = math.max(db.zoneSize, db.fontSize + 1)
+	local size = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1)
 	for _, name in ipairs({ "海加尔山", "Mount Hyjal" }) do
 		T.StyleZone(block, { name = "Hyjal", label = name, quests = {} })
 		check("size and measure the new heading " .. name, font.label == name and font.height == size and block.height == size + 7)
 	end
+	-- In a border it stands on a band, which has the lines: as tall as that, and without its own.
+	local rule, was = nil, db.border
+	function block.qcRule:SetShown(shown) rule = shown end
+	db.border = true
+	Q.ReadLook()
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("a heading in a border is a band", block.height == Q.Frame.ThemeSpacing().band and block.height > size + 7 and rule == false, block.height)
+	db.border = was
+	Q.ReadLook()
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("and without one it has its own line again", block.height == size + 7 and rule == true, block.height)
 	local rowDrawn, measured = T.RowDrawn, nil
 	T.RowDrawn = function(_, has) measured = has end
 	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })

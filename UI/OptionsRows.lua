@@ -1,23 +1,28 @@
 -- Clean Quest Tracker: the pages of the settings window. A page is a column of parts one under the other: headings, lines with a control at
--- the right, and what opens under a line, its pictures or colours. O.NewPage makes one; which settings are on it is in OptionsPages.lua.
+-- the right, blocks of pictures, and the colours that open under a line. O.NewPage makes one; which settings are on it is in OptionsPages.lua.
 --
--- What opens, comes and goes: each part has a height on its way to what it should be, all of them in one movement (page.heights), and a part
--- stands where the ones above it end. So nothing ever overlaps or jumps, however quickly one thing follows another.
+-- What opens, comes and goes: each part has a height and how much of it shows, on their way to what they should be, and a part stands where
+-- the ones above it end. How far the page is rolled goes in the same movement (page.moves), so nothing ever overlaps, jumps or wobbles,
+-- however quickly one thing follows another.
+--
+-- A part is made as it first comes into view, and is brought up to date only while it is there: until then it is only a table that knows how
+-- tall it is (part.full), whether it belongs on the page now (part:Wanted()) and how to make itself (part:Make()).
 
 local _, Q = ...
 local O = Q.Options
+local CreateFrame = O.CreateFrame
+local F = Q.Frame
 local D, M = O.Draw, O.Motion
 local C, At, Solid, Outline, Recolor, Text, Say = D.C, D.At, D.Solid, D.Outline, D.Recolor, D.Text, D.Say
-local INK, SOFT, VALUE, DIM = D.INK, D.SOFT, D.VALUE, D.DIM
 
-local WIDTH = 370 -- of a line, from its name to where its control ends
-local SIDE = 14 -- what is lit under the mouse goes this far past both
-local ROW = 60
-local APART = 10 -- from a line's middle up to its name's and its control's, and down to that of what stands under them
-local X, R = SIDE, SIDE + WIDTH
-local CONTROL = 188 -- the room for a control
+local PAGE = 680 -- how wide a page is; its rules, and what is lit under the mouse, go from side to side
+local X, R = 24, 656 -- where a line's name starts, and where its control ends
+local WIDTH = R - X
+local ROW = 56
+local NAME, UNDER = -8, 10 -- from a line's middle to that of its name, and of what stands under it
+local CONTROL = 216 -- how wide a slider with its number is, and a choice of words
+local CELL = { tall = 60, name = 20, bar = 41, gap = 30 } -- a slider beside others: how tall, the middles of its name and of its bar
 local CATCH = 26 -- how large the place for the mouse is, of the small signs
-O.PAGE_WIDTH = WIDTH + 2 * SIDE
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The small signs beside a control
@@ -25,15 +30,22 @@ O.PAGE_WIDTH = WIDTH + 2 * SIDE
 -- A button of that size with its middle at a place. sign:Shade(end) dims what is on it, at the end of the choices; draw(alpha) does it.
 local function Sign(parent, x, y, alpha, draw)
 	local sign = At(CreateFrame("Button", nil, parent), parent, x - CATCH / 2, y - CATCH / 2, CATCH, CATCH)
-	local ended = false
+	local ended, offered = false, true
 	local function Paint()
-		draw(ended and 0.25 or alpha + (1 - alpha) * math.max(sign.hot.x, sign.press.x))
+		draw(not offered and 0 or ended and 0.25 or alpha + (1 - alpha) * math.max(sign.hot.x, sign.press.x))
 	end
 	sign.hot, sign.press = M.Spring(Paint, 0.01, 0), M.Spring(Paint, 0.01, 0)
 	Paint()
 	function sign:Shade(last)
 		if ended ~= last then
 			ended = last
+			Paint()
+		end
+	end
+	function sign:Offer(on)
+		sign:SetShown(on)
+		if on ~= offered then
+			offered = on
 			Paint()
 		end
 	end
@@ -80,7 +92,7 @@ end
 local function Arrow(parent, x, y, turn)
 	local arrow = D.Chevron(parent, x, y, turn)
 	return function(alpha)
-		arrow:SetVertexColor(1, 1, 1, alpha)
+		arrow:SetVertexColor(C.ink[1], C.ink[2], C.ink[3], alpha)
 	end
 end
 
@@ -91,12 +103,12 @@ end
 local CONTROLS = {}
 
 -- What a slider says can be typed too: a click on it.
-local function Typing(row, slider, value, y)
+local function Typing(row, slider, value)
 	local spec, parent = row.spec, row.control
-	local field = At(CreateFrame("Button", nil, parent), parent, R - 41, y - 12, 47, 24)
+	local field = At(CreateFrame("Button", nil, parent), parent, row.right - 42, row.valueY - 12, 48, 24)
 	local edges = Outline(field, C.white, 0)
 	local hot = M.Spring(function(x)
-		Recolor(edges, C.white, 0.4 * x)
+		Recolor(edges, C.soft, 0.6 * x)
 	end, 0.01, 0)
 	local edit = CreateFrame("EditBox", nil, field)
 	edit:SetAllPoints()
@@ -107,7 +119,7 @@ local function Typing(row, slider, value, y)
 	edit:SetJustifyH("RIGHT")
 	edit:SetTextInsets(2, 6, 0, 0)
 	Solid(edit, "BACKGROUND", C.field, 1):SetAllPoints()
-	Outline(edit, C.teal, 1)
+	Outline(edit, C.gold, 1)
 	edit:Hide()
 	field:SetScript("OnEnter", function()
 		hot:Go(1)
@@ -126,6 +138,9 @@ local function Typing(row, slider, value, y)
 			edit:Show()
 			edit:SetFocus()
 			edit:HighlightText()
+			D.Begin(function()
+				edit:ClearFocus()
+			end)
 		end
 	end)
 	local function Close(keep)
@@ -161,10 +176,47 @@ local function Typing(row, slider, value, y)
 	row.edit = edit
 end
 
+-- The switch of a slider that has one, left of it. While it is off the slider is dimmed and out of reach.
+local function SliderSwitch(row, left)
+	local spec, parent = row.spec, row.control
+	local pill = D.Pill(parent)
+	local cover = CreateFrame("Button", nil, parent)
+	cover:SetFrameLevel(row.frame:GetFrameLevel() + 18) -- under the one of all the line, over the slider
+	cover:EnableMouseWheel(true)
+	cover:SetScript("OnMouseWheel", function(_, delta)
+		O.Wheel(delta)
+	end)
+	row:Hover(cover)
+	row:Hover(pill)
+	D.Pick(pill, function()
+		Q.SetAll({ [spec.switch] = not Q.Get(spec.switch) })
+		D.Changed()
+	end, pill.press, function()
+		return O.ChangeInWords(spec)
+	end, row.frame)
+	row.pill, row.off = pill, cover
+	local lit = M.Spring(function(share)
+		for _, part in ipairs({ row.slider, row.value }) do
+			part:SetAlpha(D.DIM + (1 - D.DIM) * share)
+		end
+	end, 0.01)
+	return function()
+		local on = Q.Get(spec.switch) and true or false
+		pill:SetOn(on)
+		local from = left - (Q.GamepadUI() and 62 or 20) -- clear of the two signs, which are out of reach with the slider
+		At(pill, parent, from - pill:GetWidth(), (row.height - pill:GetHeight()) / 2)
+		At(cover, parent, from + 4, 0, R + 6 - from - 4, row.height)
+		cover:SetShown(not on)
+		lit:Go(on and 1 or 0)
+	end
+end
+
 function CONTROLS.slider(row)
-	local spec, parent, y = row.spec, row.control, row.middle
-	local left = R - CONTROL
-	local value = D.SayRight(parent, 14, R, y - 7.5, VALUE)
+	local spec, parent, cell = row.spec, row.control, row.cell
+	local y = cell and CELL.bar or row.height / 2
+	local left, long = cell and row.left or R - CONTROL, cell and row.right - row.left or CONTROL - 56
+	row.valueY = cell and CELL.name or y
+	local value = D.SayRight(parent, 14.5, row.right, row.valueY - 7.2, 1, nil, C.ink)
 	local range = { step = spec.step or 1, format = spec.format or function(number)
 		return ("%g"):format(number)
 	end }
@@ -176,7 +228,7 @@ function CONTROLS.slider(row)
 	local function Get()
 		return O.Get(spec)
 	end
-	local slider = D.SliderBar(parent, range, CONTROL - 86, { get = Get, usual = function()
+	local slider = D.SliderBar(parent, range, long, { get = Get, usual = function()
 		return O.Usual(spec)
 	end, set = function(number)
 		O.Set(spec, number)
@@ -184,42 +236,58 @@ function CONTROLS.slider(row)
 		value:SetText(words)
 	end, words = function()
 		return O.ChangeInWords(spec)
-	end, follow = spec.follow and function(number)
+	end, follow = spec.follow and function(number, stepped)
 		Q.SetAll(O.Values(spec, number))
-		spec.follow()
-		O.PaintSample()
+		if stepped then
+			O.Refresh()
+		else
+			O.PaintSample()
+		end
 	end })
-	At(slider, parent, left + 19, y - 8.7)
-	M.Reach(slider, 1, 1, row.height / 2 - 9, row.height / 2 - 9) -- as tall as the line
+	At(slider, parent, left, y - 8)
+	if cell then
+		M.Reach(slider, 4, 4, 0, 8) -- no higher than itself: the number to type in, and the two signs, are over it
+	else
+		M.Reach(slider, 4, 4, y - 9, y - 9) -- as tall as the line
+	end
 	row:Hover(slider)
-	local less, more = Sign(parent, left + 4.5, y, 0.6, Strokes(parent, left + 4.5, y)), nil
-	more = Sign(parent, left + CONTROL - 52.5, y, 0.6, Strokes(parent, left + CONTROL - 52.5, y, true))
+	-- A controller has no wheel and no arrow keys here, and can't drag: it gets two signs to click.
+	local signs = cell and row.right - 54 or left - 18
+	local less = Sign(parent, signs - 26, row.valueY, 0.7, Strokes(parent, signs - 26, row.valueY))
+	local more = Sign(parent, signs, row.valueY, 0.7, Strokes(parent, signs, row.valueY, true))
 	for index, sign in ipairs({ less, more }) do
 		Repeats(sign, function()
-			slider:Nudge(index == 1 and -1 or 1)
+			row.Nudge(index == 1 and -1 or 1)
 		end)
 		row:Hover(sign)
 	end
-	Typing(row, slider, value, y)
+	Typing(row, slider, value)
+	local Switch = spec.switch and SliderSwitch(row, left) or function()
+		return true
+	end
 	row.slider, row.less, row.more, row.value = slider, less, more, value
 	function row.Nudge(across)
-		if across ~= 0 then
+		if across ~= 0 and (not spec.switch or Q.Get(spec.switch)) then
 			slider:Nudge(across)
 		end
 		return across ~= 0
 	end
 	return function()
+		Switch()
 		Range()
 		slider:Refresh()
-		less:Shade(Get() <= range.min)
-		more:Shade(Get() >= range.max)
+		local off = spec.switch and not Q.Get(spec.switch)
+		less:Shade(off or Get() <= range.min)
+		more:Shade(off or Get() >= range.max)
+		less:Offer(Q.GamepadUI())
+		more:Offer(Q.GamepadUI())
 	end
 end
 
 function CONTROLS.switch(row)
 	local spec = row.spec
-	local pill = D.Pill(row.control, 38, 20, 3)
-	At(pill, row.control, R - 38, row.middle - 10)
+	local pill = D.Pill(row.control)
+	At(pill, row.control, R - pill:GetWidth(), (row.height - pill:GetHeight()) / 2)
 	local function Flip()
 		O.Set(spec, not O.Get(spec))
 	end
@@ -244,15 +312,14 @@ end
 
 -- A few words, one at a time: an arrow to either side steps through them, a click on the word lists them all.
 function CONTROLS.steps(row)
-	local spec, parent, y = row.spec, row.control, row.middle
+	local spec, parent, y = row.spec, row.control, row.height / 2
 	local left = R - CONTROL
-	local word = Text(parent, "GameFontHighlight", 14, VALUE)
+	D.Box(At(CreateFrame("Frame", nil, parent), parent, left, y - 16, CONTROL, 32), 4, C.field, C.fieldEdge)
+	parent = At(CreateFrame("Frame", nil, parent), parent, 0, 0, PAGE, row.height)
+	local word = Text(parent, "GameFontHighlight", 14.5, 1, C.ink)
 	word:SetPoint("CENTER", parent, "TOPLEFT", left + CONTROL / 2, -y)
 	word:SetWordWrap(false)
 	word:SetJustifyH("CENTER")
-	local fresh = M.Spring(function(alpha)
-		word:SetAlpha(alpha)
-	end, 0.01, 1)
 	local function At_()
 		local options, chosen = O.Options(spec), O.Get(spec)
 		for index, option in ipairs(options) do
@@ -276,7 +343,7 @@ function CONTROLS.steps(row)
 	end
 	local signs = {}
 	for index, across in ipairs({ -1, 1 }) do
-		local x = index == 1 and left + 5 or R - 5
+		local x = index == 1 and left + 16 or R - 16
 		local sign = Sign(parent, x, y, 0.75, Arrow(parent, x, y, index == 1 and 180 or 0))
 		D.Pick(sign, function()
 			local option = Next(across)
@@ -287,27 +354,42 @@ function CONTROLS.steps(row)
 		row:Hover(sign)
 		signs[index] = sign
 	end
-	local list = At(CreateFrame("Button", nil, parent), parent, left + 5 + CATCH / 2, y - 14, CONTROL - 10 - CATCH, 28)
+	local list = At(CreateFrame("Button", nil, parent), parent, left + 32, y - 16, CONTROL - 64, 32)
 	row:Hover(list)
+	local menu -- the game's own, while it lists them; the game uses its few menus again for others
+	local function Listed()
+		return menu ~= nil and menu.GetOwnerRegion ~= nil and menu:GetOwnerRegion() == list and menu:IsShown()
+	end
+	function list:HandlesGlobalMouseEvent(button, event) -- the game asks: else it closes its menu as the mouse goes down, and the click opens it again
+		return event == "GLOBAL_MOUSE_DOWN" and button == "LeftButton" and Listed()
+	end
 	list:SetScript("OnClick", function()
 		if M.Dead(list) then
 			return
+		elseif Listed() then -- a second click closes it
+			menu:Close()
+			return
 		end
-		Q.Frame.OpenMenu(list, function(_, root)
+		menu = Q.Frame.OpenMenu(list, O.Own(function(_, root)
 			root:CreateTitle(spec.name)
 			local now = O.Get(spec)
 			for _, option in ipairs(O.Options(spec)) do
 				if not option.alone then
-					root:CreateButton(option[1] == now and "|cffdca77f" .. option[2] .. "|r" or option[2], function()
+					root:CreateButton(option[1] == now and "|cfff2c14e" .. option[2] .. "|r" or option[2], O.Own(function()
 						D.Change(function()
 							O.Set(spec, option[1])
 						end, Words)
-					end)
+					end))
 				end
 			end
-		end)
+		end))
 	end)
 	M.Watch(list, function() end)
+	list:HookScript("OnHide", function() -- what is picked in it belongs to this window, open
+		if Listed() then
+			menu:Close()
+		end
+	end)
 	row.word, row.signs, row.list = word, signs, list
 	function row.Nudge(across)
 		local option = across ~= 0 and Next(across)
@@ -318,75 +400,34 @@ function CONTROLS.steps(row)
 		end
 		return across ~= 0
 	end
-	local said
 	return function()
 		local at, options = At_()
-		local words = at and options[at][2] or O.InWords(spec)
-		if words ~= said then
-			word:SetText(words)
-			if said then
-				fresh:Start(0.25, 1)
-			end
-			said = words
-		end
+		word:SetText(at and options[at][2] or O.InWords(spec))
 		signs[1]:Shade(Next(-1) == nil)
 		signs[2]:Shade(Next(1) == nil)
 	end
 end
 
--- A line that opens: a press on any of it. What it says while it is closed goes as it opens. One that is open when its switch goes off stays
--- open, dimmed: folding up, it would take the switch away from under the mouse.
-local function Opens(row)
-	local spec, parent, y = row.spec, row.control, row.middle
-	local arrow = D.Chevron(parent, R - 5, y, -90)
-	local turned = M.Spring(function(x)
-		arrow:SetRotation(math.rad(-90 + 180 * x))
-	end, 0.004, 0)
-	local held = false
-	M.Press(row.frame, function()
-		if not held and not O.Why(spec) then
-			O.OpenLine(O.open ~= spec.id and spec.id or nil, row.frame)
-		end
-		held = true
-	end, nil, function()
-		held = false
-	end)
-	return turned
-end
-
-function CONTROLS.pictures(row)
-	local spec, turned = row.spec, Opens(row)
-	local name = D.SayRight(row.control, 14, R - 20, row.middle - 7.5, 0.75)
-	local seen = M.Spring(function(alpha)
-		name:SetAlpha(alpha)
-	end, 0.01, 1)
-	row.word = name
-	return function()
-		local open = O.open == spec.id
-		turned:Go(open and 1 or 0)
-		seen:Go(open and 0 or 1)
-		name:SetText(O.InWords(spec))
-	end
-end
-
--- A square of colour. square:Paint(color) fills it, or with no colour shows the ones quests have by how hard they are.
+-- A square of colour with round corners, in the colour of what it lies on: square.Ground(r, g, b) says another. square:Paint(color) fills it, or
+-- with no colour shows the ones quests have by how hard they are.
 local function Square(parent, x, y, width, height, kind)
 	local square = At(CreateFrame(kind or "Frame", nil, parent), parent, x, y, width, height)
-	local fill, stripes = Solid(square, "ARTWORK", C.black), nil
+	local fill, stripes = Solid(square, "BACKGROUND", C.black), nil
 	fill:SetAllPoints()
-	Outline(square, C.black, 0.6, "OVERLAY")
+	square.Ground = D.RoundOff(square, 4, C.panel)
+	D.Ring(square, 4, 1):Color(C.white, 0.35)
 	function square:Paint(color)
 		if color then
 			fill:SetColorTexture(color.r, color.g, color.b, 1)
 		elseif not stripes then
 			stripes = {}
-			for index = 1, 3 do
-				stripes[index] = At(Solid(square, "ARTWORK", C.white, 1, 1), square, (index - 1) * width / 3, 0, width / 3, height)
+			for index = 1, 4 do
+				stripes[index] = At(Solid(square, "BACKGROUND", C.white, 1, 1), square, (index - 1) * width / 4, 0, width / 4, height)
 			end
 		end
 		for index, stripe in ipairs(stripes or {}) do
 			stripe:SetShown(not color)
-			local shade = D.DifficultyColor(index)
+			local shade = D.DifficultyColor(4 - index)
 			stripe:SetColorTexture(shade.r, shade.g, shade.b, 1)
 		end
 	end
@@ -398,30 +439,39 @@ local function ColorOf(spec)
 	return not (spec.first and O.Get(spec) == spec.first[1]) and Q.Color(spec.id) or nil
 end
 
+-- What it colours, on the module's own ground, and the colour. A press on any of the line opens the colours under it, or closes them again.
+-- They stay when its switch goes off, dimmed: folding up, they would take the switch away from under the mouse.
 function CONTROLS.colour(row)
-	local spec, turned = row.spec, Opens(row)
-	local square = Square(row.control, R - 42, row.middle - 10, 20, 20)
-	local words = spec.first and D.SayRight(row.control, 14, R - 54, row.middle - 7.5, 0.75, spec.first[2])
-	row.square = square
-	return function()
-		turned:Go(O.open == spec.id and 1 or 0)
-		local color = ColorOf(spec)
-		square:Paint(color)
-		if words then
-			words:SetShown(color == nil)
+	local spec, y = row.spec, row.height / 2
+	local square = Square(row.control, R - 44, y - 12, 44, 24)
+	row.square, row.shows = square, O.ColorSample(row.control, spec, 200, 32)
+	At(row.shows, row.control, R - 260, y - 16)
+	row.corners = { square.Ground, row.shows.Ground }
+	local held = false
+	M.Press(row.frame, function()
+		if not held and not O.Why(spec) then
+			O.OpenLine(O.open ~= spec.id and spec.id or nil, row.frame)
 		end
+		held = true
+	end, nil, function()
+		held = false
+	end)
+	return function()
+		square:Paint(ColorOf(spec))
+		row.shows:Paint()
 	end
 end
 
--- The two that do something other than change a setting: the tracker's place, and Reset everything.
+-- The two that do something other than change a setting, at once: the tracker's place, and Reset everything.
 local BUTTONS = {
 	place = function(row)
-		local move = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Unlock", nil, function()
-			Q.SetLocked(false)
+		local move = D.Button(row.control, R - 120, ROW / 2 - 16, 120, 32, "Unlock", function()
+			Q.InSaved(Q.SetLocked, false)
 		end)
-		local keep = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Lock", C.accent, function()
-			Q.SetLocked(true)
+		local keep = D.Button(row.control, R - 120, ROW / 2 - 16, 120, 32, "Lock", function()
+			Q.InSaved(Q.SetLocked, true)
 		end)
+		keep:Choose(true)
 		row:Hover(move)
 		row:Hover(keep)
 		row.buttons = { move, keep }
@@ -431,7 +481,7 @@ local BUTTONS = {
 		end
 	end,
 	reset = function(row)
-		local ask = D.Button(row.control, R - 118, ROW / 2 - 15, 118, 30, "Reset...", nil, function()
+		local ask = D.Button(row.control, R - 120, ROW / 2 - 16, 120, 32, "Reset...", function()
 			O.OpenLine("reset")
 		end)
 		row:Hover(ask)
@@ -446,24 +496,16 @@ function CONTROLS.button(row)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- A line
+-- A setting's name, and what it does or waits for
 ------------------------------------------------------------------------------------------------------------------------
--- Its name and its control beside each other, and under them what it does, or what it waits for. `name` is what it goes by on this page.
-local function NewRow(page, spec, name)
-	local height = page.info.row or ROW
-	local frame = page:Part("Button", height)
-	local row = { frame = frame, spec = spec, full = height, height = height, middle = height / 2 - APART }
-	row.rule = At(Solid(frame, "ARTWORK", C.white, 0.055), frame, X, 0, WIDTH, 1)
-	row.hot = D.Glow({ At(Solid(frame, "BACKGROUND", C.white, 0.045, 3), frame, 0, 2, O.PAGE_WIDTH, height - 3) })
-	local label = Say(frame, 14.5, X, row.middle - 7.2, INK)
-	local under = Say(frame, 12, X, height / 2 + APART - 6, SOFT)
-	under:SetWidth(spec.kind == "button" and WIDTH - 130 or WIDTH) -- a button stands beside both
-	under:SetJustifyH("LEFT")
+-- On `frame`, round a middle `y` down. row:Hover(part) makes a part of it count as on it, `words` is what that has to say for itself.
+-- Returns what brings it up to date.
+local function Name(row, frame, y)
+	local spec = row.spec
+	local label = Say(frame, 14.5, row.left, y + NAME - 7.2, 1, row.name or spec.name, C.ink)
+	local under = not row.cell and Say(frame, 13, row.left, y + UNDER - 6.5, 1, nil, C.soft) or nil -- in a cell the hint says it
 	row.label, row.under = label, under
-	row.control = CreateFrame("Frame", nil, frame)
-	row.control:SetAllPoints()
 
-	-- Whether the mouse is on the line, by any of its parts. `words` is what one of them has to say for itself.
 	local function Enter(words)
 		M.Later(row, function()
 			row.hot:Go(1)
@@ -482,22 +524,28 @@ local function NewRow(page, spec, name)
 		end)
 		part:HookScript("OnLeave", Leave)
 	end
-	row:Hover(frame)
 	frame:SetScript("OnHide", function() -- nothing says that the mouse left something that went from under it
 		row.hot:Go(0, true)
 		O.PointAway(row)
 	end)
 
-	-- The blue arrow after the name of what was changed: it puts that back.
+	-- After the name of what isn't saved yet: how it is saved, and an arrow that puts it back to that.
 	local back = CreateFrame("Button", nil, frame)
 	back:SetSize(CATCH, CATCH)
-	local sign = D.Back(back, 6, 6, 14, C.teal, 1)
+	local sign = D.Back(back, 6, 6, 14, C.unsaved, 1)
 	local lit = M.Spring(function(x)
-		sign:SetVertexColor(D.Mix(C.teal, C.tealLit, x))
+		sign:SetVertexColor(D.Mix(C.unsaved, C.white, x))
 	end, 0.01, 0)
+	local after = CreateFrame("Frame", nil, frame)
+	after:SetAllPoints()
+	local backX = row.left + math.ceil(label:GetStringWidth()) + 3
+	local was = Say(after, 13, backX + 25, y + NAME - 6.2, 1, nil, C.unsaved)
+	local colour -- of a colour, that one instead of words
 	local seen = M.Spring(function(alpha)
-		back:SetAlpha(alpha)
-		back:SetShown(alpha > 0 or back.pressed == true)
+		for _, part in ipairs({ back, after }) do
+			part:SetAlpha(alpha)
+			part:SetShown(alpha > 0 or part.pressed == true)
+		end
 	end, 0.01)
 	seen:Go(0)
 	back:SetScript("OnEnter", function()
@@ -508,60 +556,118 @@ local function NewRow(page, spec, name)
 			lit:Go(0)
 		end)
 	end
-	row:Hover(back, "Reset to default")
+	row:Hover(back, "Back to how it is saved")
 	back:SetFrameLevel(frame:GetFrameLevel() + 25) -- over the cover: what can do nothing now can still be put back
 	D.Pressable(back, lit, function()
 		if row.changed then
-			O.Reset({ spec }, spec.long .. ", reset")
+			O.PutBackSaved(spec)
 		end
 	end)
-	row.back = back
+	At(back, frame, backX, y + NAME - CATCH / 2)
+	row.back, row.was = back, was
 
-	label:SetText(name or spec.name)
-	At(back, frame, X + math.ceil(label:GetStringWidth()) + 3, row.middle - 13)
-	local Control = CONTROLS[spec.kind](row)
-	row.waiting = M.Spring(function(x) -- for a switch that is off
-		label:SetAlpha(1 - (1 - DIM / INK) * x)
-		row.control:SetAlpha(1 - 0.65 * x)
-		if row.body then
-			row.body:Dim(x)
-		end
-	end, 0.01)
-
-	-- The control of a line that waits is out of reach of the mouse, but the line still says why.
+	-- What waits is dimmed and out of reach of the mouse, but still says why.
 	local cover = CreateFrame("Button", nil, frame)
 	cover:SetAllPoints()
 	cover:SetFrameLevel(frame:GetFrameLevel() + 20)
 	cover:Hide()
+	cover:EnableMouseWheel(true) -- it would turn the slider under it
+	cover:SetScript("OnMouseWheel", function(_, delta)
+		O.Wheel(delta)
+	end)
 	row:Hover(cover)
-	function row:Refresh()
+	row.waiting = M.Spring(function(x)
+		local alpha = 1 - (1 - D.DIM) * x
+		label:SetAlpha(alpha) -- what it waits for stays as clear as ever
+		row.control:SetAlpha(alpha)
+		if row.body then
+			row.body:Dim(alpha)
+		end
+	end, 0.01)
+	return function()
 		row.waits = O.Why(spec)
-		under:SetText(row.waits or O.Line(spec))
+		if under then
+			under:SetText(row.waits or O.Line(spec))
+		end
 		row.waiting:Go(row.waits and 1 or 0)
 		cover:SetShown(row.waits ~= nil)
-		if row.body then
-			row.body.cover:SetShown(row.waits ~= nil)
+		row.changed = O.IsUnsaved(spec)
+		if row.changed then -- as it goes, it says so still
+			local words, saved = O.SavedInWords(spec)
+			was:SetText(saved and "was" or "was " .. words)
+			if saved and not colour then
+				colour = Square(after, backX + 25 + math.ceil(was:GetStringWidth()) + 5, y + NAME - 6.5, 22, 13)
+				row.corners[#row.corners + 1] = colour.Ground
+			end
+			if saved then
+				colour:Paint(saved)
+			end
+			if colour then
+				colour:SetShown(saved ~= nil)
+			end
 		end
-		Control()
-		row.changed = O.IsChanged(spec)
 		seen:Go(row.changed and 1 or 0)
 	end
-	-- Whether it is on the page now.
-	function row:Wanted()
-		return O.Applies(spec) and (not spec.with or page.found or O.open == spec.with)
+end
+
+-- A line: that, and its control at the right.
+local LIT = 0.07 -- how much whiter it is under the mouse
+local function MakeRow(page, row)
+	local spec, height = row.spec, row.full
+	local frame = page:Part("Button", height)
+	row.frame, row.height = frame, height
+	row.left, row.right = row.left or X, row.right or R
+	if not row.cell then
+		row.rule = At(Solid(frame, "ARTWORK", C.line), frame, 0, 0, PAGE, 1)
 	end
-	return row
+	local light = Solid(frame, "BACKGROUND", C.white, LIT)
+	light:SetAllPoints()
+	light:Hide()
+	row.hot = M.Spring(function(share)
+		light:SetAlpha(share)
+		light:SetShown(share > 0)
+		for _, Ground in ipairs(row.corners or {}) do -- what is round on it has its corners in the colour of the line
+			Ground(D.Mix(C.panel, C.white, LIT * share))
+		end
+	end, 0.01, 0)
+	row.control = CreateFrame("Frame", nil, frame)
+	row.control:SetAllPoints()
+	local Write = Name(row, frame, row.cell and CELL.name - NAME or height / 2)
+	row:Hover(frame)
+	local Control = CONTROLS[spec.kind](row)
+	function row:Refresh()
+		Write()
+		Control()
+	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Pictures to choose from
 ------------------------------------------------------------------------------------------------------------------------
--- Some of them on `parent`, `options` in lines of `columns`, `height` tall and `gap` apart, for the setting of `row`. tiles.height is the
--- room they take, from `lead` down. The names stand under them, and count as on them.
-local UNDER, LINE = 9, 38 -- from a picture down to its name, and to the next one
-local function Tiles(parent, row, options, columns, height, gap, lead)
-	local spec, width = row.spec, (WIDTH - gap * (columns - 1)) / columns
-	local tiles = { marker = D.Marker(parent), height = math.ceil(#options / columns) * (height + LINE) }
+local BETWEEN = 12 -- the gap between two
+local FIRST, NAMED = 56, 40 -- from the top of the block to the first row of them, and from the foot of one row to the next
+local ROUND = 6 -- their corners
+
+-- Of a setting's pictures: how many in a row, how wide and how tall they are, and from one row to the next.
+local function Grid(spec)
+	local columns, tall = spec.columns or 4, spec.tall or 68
+	return columns, (WIDTH - (columns - 1) * BETWEEN) / columns, tall, tall + NAMED
+end
+
+-- How tall the block of a setting is, with as many as there are to choose from now.
+local function TallOf(spec)
+	local columns, _, _, down = Grid(spec)
+	return FIRST + math.ceil(#O.Options(spec) / columns) * down
+end
+
+-- Some of them on `parent`, for the setting of `row`. Their names stand under them, and count as on them. tiles:Look(from, to, spare) says
+-- which part of the block is in view: only the pictures there are drawn and kept up to date.
+local function Tiles(parent, row, options)
+	local spec = row.spec
+	local columns, wide, tall, down = Grid(spec)
+	local framed = spec.picture == "border" or spec.bare -- those have an edge and corners of their own
+	local round = framed and 13 or ROUND
+	local tiles = { marker = D.Marker(parent, round), spec = spec }
 	local function Picked()
 		local chosen = O.Get(spec)
 		for index, tile in ipairs(tiles) do
@@ -573,30 +679,31 @@ local function Tiles(parent, row, options, columns, height, gap, lead)
 	local function Words()
 		return O.ChangeInWords(spec)
 	end
-	row.tiles = tiles
 	for index, option in ipairs(options) do
-		local x = X + (index - 1) % columns * (width + gap)
-		local y = lead + math.floor((index - 1) / columns) * (height + LINE)
-		local tile = At(CreateFrame("Button", nil, parent), parent, x, y, width, height)
+		local x = X + (index - 1) % columns * (wide + BETWEEN)
+		local y = FIRST + math.floor((index - 1) / columns) * down
+		local tile = At(CreateFrame("Button", nil, parent), parent, x, y, wide, tall)
 		tile.choice, tile.x, tile.y = option[1], x, y
-		M.Reach(tile, 0, 0, 0, UNDER + 14)
-		tile.face = At(CreateFrame("Frame", nil, tile), tile, 0, 0, width, height)
+		M.Reach(tile, 0, 0, 0, 24)
+		tile.face = At(CreateFrame("Frame", nil, tile), tile, 0, 0, wide, tall)
 		tile.face:SetClipsChildren(true)
 		local rim = CreateFrame("Frame", nil, tile)
 		rim:SetAllPoints()
-		rim:SetFrameLevel(tile:GetFrameLevel() + 30) -- over a small tracker's words
-		local edges = Outline(rim, C.white, 0.1, "OVERLAY")
-		local name = Text(tile, "GameFontHighlight", columns > 3 and 12 or 13)
-		name:SetPoint("TOP", tile, "BOTTOM", 0, -UNDER)
+		rim:SetFrameLevel(tile:GetFrameLevel() + 41) -- over a small tracker
+		if not spec.bare then
+			D.RoundOff(rim, round, C.panel)
+		end
+		local edge = D.Ring(rim, round, 1)
+		local name = Text(tile, "GameFontHighlight", 13, 1, C.item)
+		name:SetPoint("CENTER", tile, "BOTTOM", 0, -16)
 		name:SetJustifyH("CENTER")
 		name:SetWordWrap(false)
 		name:SetText(option[2])
 		tile.name = name
-		local function Shade() -- bronze when it is the one in use, brighter under the mouse
+		local function Shade() -- its name is gold when it is the one in use, brighter under the mouse
 			local lit, hot = tile.lit.x or 0, tile.hot.x
-			local r, g, b = D.Mix(C.white, C.accent, lit)
-			name:SetTextColor(r, g, b, 0.75 + 0.25 * math.max(lit, hot))
-			Recolor(edges, C.white, (1 - lit) * (0.1 + 0.45 * hot))
+			name:SetTextColor(D.Mix({ D.Mix(C.item, C.white, hot) }, C.gold, lit))
+			edge:Color({ D.Mix(C.black, C.soft, hot * (1 - lit)) }, framed and hot * (1 - lit) or 1)
 		end
 		tile.hot, tile.lit = M.Spring(Shade, 0.01, 0), M.Spring(Shade, 0.01)
 		local function Hot(on, now)
@@ -608,7 +715,7 @@ local function Tiles(parent, row, options, columns, height, gap, lead)
 		tile:SetScript("OnEnter", function()
 			M.Later(tile, function()
 				Hot(true)
-				O.PointAt(tiles, option[2])
+				O.PointAt(tiles)
 				O.Try(spec, option[1])
 			end)
 		end)
@@ -628,24 +735,48 @@ local function Tiles(parent, row, options, columns, height, gap, lead)
 				O.Choose(spec, option[1])
 			end
 		end, D.Sinking(tile, tiles.marker), Words)
-		O.PICTURES[spec.picture](tile, option[1], width, height)
 		tiles[index] = tile
 	end
-	tiles.spec = spec
 	tiles.Nudge = D.Steps(tiles, columns, Picked, function(index)
 		O.Choose(spec, tiles[index].choice)
 	end, Words)
+	local first, last = 0, 0 -- what is in view
+	local function Draw(tile)
+		tile.stale = nil
+		if not tile.drawn then
+			tile.drawn = true
+			O.PICTURES[spec.picture](tile, tile.choice, wide, tall)
+		end
+		if tile.paint then
+			tile.paint()
+		end
+	end
+	function tiles:Look(from, to)
+		first, last = from, to
+		for _, tile in ipairs(tiles) do
+			if tile.stale and tile.y < to and tile.y + tall > from then
+				Draw(tile)
+			end
+		end
+	end
+	function tiles:Ahead() -- draws one that isn't in view yet; says whether there was any
+		for _, tile in ipairs(tiles) do
+			if not tile.drawn then
+				Draw(tile)
+				return true
+			end
+		end
+	end
 	function tiles:Refresh()
 		local at = Picked()
 		for index, tile in ipairs(tiles) do
 			tile.lit:Go(index == at and 1 or 0)
-			if tile.paint then
-				tile.paint()
-			end
+			tile.stale = true
 		end
+		tiles:Look(first, last)
 		local tile = tiles[at]
 		if tile then
-			tiles.marker:To(tile.x, tile.y, width, height)
+			tiles.marker:To(tile.x, tile.y, wide, tall)
 		else
 			tiles.marker:To()
 		end
@@ -653,92 +784,67 @@ local function Tiles(parent, row, options, columns, height, gap, lead)
 	return tiles
 end
 
-------------------------------------------------------------------------------------------------------------------------
--- What opens under a line
-------------------------------------------------------------------------------------------------------------------------
--- Each returns a body: body.full is how tall it is now, body:Fill() makes and refreshes what is on it.
-local BODIES = {}
-
--- The pictures of a setting. What there is to choose from can go by the theme, so each has its own. More than nine come in two sets, with a
--- button from one to the other; it opens at the set of the one in use.
-local MOST = 9
-function BODIES.pictures(row, body)
-	local spec, made, shown = row.spec, {}, nil
-	local set, last -- which of the two sets is on show, and what was chosen when that was last looked at
+-- A setting with its pictures. What there is to choose from goes by the module, so each has pictures of its own.
+local function MakePictures(page, row)
+	local spec, frame = row.spec, page:Part("Frame", FIRST)
+	frame:SetClipsChildren(true) -- with another module it can be on its way to being taller, or less so
+	if frame.SetMouseMotionEnabled then -- it says what it is under the mouse, and is nothing to click
+		frame:SetMouseMotionEnabled(true)
+		frame:SetMouseClickEnabled(false)
+	end
+	row.frame, row.clips, row.left = frame, true, X
+	row.rule = At(Solid(frame, "ARTWORK", C.line), frame, 0, 0, PAGE, 1)
+	row.hot = M.Spring(function() end, 0.01, 0) -- the pictures light up, not all of it
+	row.control = CreateFrame("Frame", nil, frame)
+	row.control:SetAllPoints()
+	local Write = Name(row, frame, 26)
+	row:Hover(frame)
+	local made, shown = {}, nil
 	local turn = M.Turn(function(holder, alpha, drop)
-		At(holder, body.frame, 0, drop)
+		At(holder, row.control, 0, drop)
 		holder:SetAlpha(alpha)
 	end)
-	local function Make(options, key)
-		local holder = At(CreateFrame("Frame", nil, body.frame), body.frame, 0, 0, O.PAGE_WIDTH, 10)
-		holder:Hide()
-		local columns, height = spec.columns, spec.height
-		columns = type(columns) == "function" and columns(#options) or columns
-		height = type(height) == "function" and height() or height
-		holder.tiles = Tiles(holder, row, options, columns, height, spec.gap or 16, row.frame and 4 or body.over)
-		holder.height = holder.tiles.height + 8
-		holder:SetHeight(holder.height)
-		made[key] = holder
-		return holder
-	end
-	function body:Fill(now)
-		local options, first = O.Options(spec), nil
+	function row:Refresh()
+		Write()
 		local key = Q.ThemeKey()
-		if spec.id == "theme" then
-			key = "all"
-		end
-		if #options > MOST then
-			local chosen = O.Get(spec)
-			if not set or chosen ~= last then
-				for index, option in ipairs(options) do
-					set = option[1] == chosen and (index > MOST and 2 or 1) or set or 1
-				end
-				last = chosen
-			end
-			key, first = key .. set, (set - 1) * MOST
-		end
 		local holder = made[key]
 		if not holder then
-			local some = {}
-			for index = first and first + 1 or 1, first and math.min(first + MOST, #options) or #options do
-				some[#some + 1] = options[index]
-			end
-			holder = Make(some, key)
-			if first then
-				local other = D.Button(holder, X + WIDTH / 2 - 90, holder.tiles.height + 8, 180, 30,
-					set == 1 and "More backgrounds" or "Previous backgrounds", nil, function()
-						set = 3 - set
-						M.Wait()
-						O.Refresh()
-					end)
-				row:Hover(other)
-				holder.other = other
-				holder.height = holder.height + 44
-			end
+			holder = At(CreateFrame("Frame", nil, row.control), row.control, 0, 0, PAGE, TallOf(spec))
+			holder:Hide()
+			holder.tiles = Tiles(holder, row, O.Options(spec))
+			made[key] = holder
 		end
-		if holder ~= shown then
-			M.Still(holder.tiles.Refresh, holder.tiles) -- it wasn't kept up to date while it was hidden
+		if holder ~= shown then -- it wasn't kept up to date while it was hidden
+			M.Still(holder.tiles.Refresh, holder.tiles)
 		else
 			holder.tiles:Refresh()
 		end
-		shown, body.tiles, body.other = holder, holder.tiles, holder.other
-		turn:To(holder, now)
-		body.full = holder.height
+		shown, row.tiles = holder, holder.tiles
+		turn:To(holder)
 	end
-	function body:Closed() -- it opens at the one in use again
-		set = nil
+	function row:Look(from, to)
+		row.tiles:Look(from, to)
+	end
+	function row:Ahead()
+		return row.tiles:Ahead()
 	end
 end
 
--- The colours for a setting: the theme's own (for quest names, after the one by how hard they are), some to pick from, and any at all.
+------------------------------------------------------------------------------------------------------------------------
+-- What opens under a line
+------------------------------------------------------------------------------------------------------------------------
+-- Each gives a body its Refresh(), which makes and refreshes what is on it. FULL is how tall they are.
+local BODIES, FULL = {}, {}
+
+-- The colours for a setting: the module's own (for quest names, after the one by how hard they are), some to pick from, and any at all.
 local PALETTE = { "d9b04a", "ffd100", "f2dfa0", "dca77f", "c27a4a", "e89b2e", "ede6d6", "cccccc", "8ec9f0", "1f9eff", "4fd1b5", "1aff1a",
 	"e88fa0", "b79cf0", "2f7fe0", "a96be0" }
 local HUES = { { 1, 0.2, 0.2 }, { 1, 0.85, 0.2 }, { 0.3, 0.95, 0.35 }, { 0.2, 0.85, 0.95 }, { 0.35, 0.45, 1 },
 	{ 0.95, 0.35, 0.9 }, { 1, 0.2, 0.2 } } -- across the one for any colour
-local ACROSS, SWATCH, BETWEEN, DOWN = 9, 28, 10, 40 -- to a line, how tall, between two, and from one line to the next
+local MOST, SWATCH, APART = 18, 28, 8 -- how many in the line, how tall they are, and between two
+FULL.colour = SWATCH + 20
 function BODIES.colour(row, body)
 	local spec, squares = row.spec, nil
-	body.full = 6 + SWATCH + DOWN - SWATCH + SWATCH + 20
 	local marker
 	local control = { spec = spec }
 	local function OwnHex()
@@ -765,34 +871,44 @@ function BODIES.colour(row, body)
 		return O.ChangeInWords(spec)
 	end
 	local function Make()
-		squares, marker = {}, D.Marker(body.frame)
+		squares, marker = {}, D.Marker(body.frame, 4)
 		body.squares = squares
 		local choices = { "own" }
 		if spec.first then
 			table.insert(choices, 1, spec.first[1])
 		end
 		for _, hex in ipairs(PALETTE) do
-			if #choices < 2 * ACROSS - 1 then
+			if #choices < MOST - 1 then
 				choices[#choices + 1] = hex
 			end
 		end
 		squares.any = O.HasWheel()
 		choices[#choices + 1] = squares.any and "any" or nil
-		local width = (WIDTH - (ACROSS - 1) * BETWEEN) / ACROSS
+		local width = (WIDTH - (MOST - 1) * APART) / MOST
 		for index, choice in ipairs(choices) do
-			local x, y = X + (index - 1) % ACROSS * (width + BETWEEN), 6 + math.floor((index - 1) / ACROSS) * DOWN
+			local x, y = X + (index - 1) * (width + APART), 5
 			local square = Square(body.frame, x, y, width, SWATCH, "Button")
 			square.choice, square.x, square.y, square.width = choice, x, y, width
-			M.Reach(square, BETWEEN / 2, BETWEEN / 2, 6, 6) -- no gap between two of them
-			local rim = CreateFrame("Frame", nil, square)
-			rim:SetPoint("TOPLEFT", -3, 3)
-			rim:SetPoint("BOTTOMRIGHT", 3, -3)
-			local hot = D.Glow(Outline(rim, C.white, 0.7, "OVERLAY"))
+			M.Reach(square, APART / 2, APART / 2, 5, 12) -- no gap between two of them
+			local hot -- a thin line round it, made the first time the mouse is on it
+			local function Hot(on, now)
+				if on and not hot then
+					local rim = CreateFrame("Frame", nil, square)
+					rim:SetPoint("TOPLEFT", -3, 3)
+					rim:SetPoint("BOTTOMRIGHT", 3, -3)
+					local line = D.Ring(rim, 7, 1)
+					line:Color(C.soft)
+					hot = D.Glow(line)
+				end
+				if hot then
+					hot:Go(on and 1 or 0, now)
+				end
+			end
 			local hint = choice == "own" and "own" or choice == "any" and "Custom colour" or nil
 			square:SetScript("OnEnter", function()
 				M.Later(square, function()
-					hot:Go(Picked() ~= index and 1 or 0)
-					O.PointAt(control, hint == "own" and (Q.Look() and "Theme default" or "Default") or hint)
+					Hot(Picked() ~= index)
+					O.PointAt(control, hint == "own" and "Module default" or hint)
 					if choice ~= "any" then
 						O.Try(spec, Hex(square))
 					end
@@ -800,20 +916,20 @@ function BODIES.colour(row, body)
 			end)
 			square:SetScript("OnLeave", function()
 				M.Later(square, function()
-					hot:Go(0)
+					Hot(false)
 					O.PointAway(control)
 					O.Untry()
 				end)
 			end)
 			square:SetScript("OnHide", function()
-				hot:Go(0, true)
+				Hot(false, true)
 				O.PointAway(control)
 			end)
 			local press = D.Sinking(square, marker)
 			if choice == "any" then
 				for piece = 1, #HUES - 1 do
 					local from, to = HUES[piece], HUES[piece + 1]
-					local texture = At(Solid(square, "ARTWORK", C.white, 1, 1), square, (piece - 1) * width / 6, 0, width / 6, SWATCH)
+					local texture = At(Solid(square, "BACKGROUND", C.white, 1, 1), square, (piece - 1) * width / 6, 0, width / 6, SWATCH)
 					Q.Paint.Gradient(texture, "HORIZONTAL", from[1], from[2], from[3], 1, to[1], to[2], to[3], 1)
 				end
 				D.Pressable(square, press, function()
@@ -821,7 +937,7 @@ function BODIES.colour(row, body)
 				end)
 			else
 				D.Pick(square, function()
-					hot:Go(0)
+					Hot(false)
 					if O.Get(spec) ~= Hex(square) then
 						O.Choose(spec, Hex(square))
 					end
@@ -829,13 +945,13 @@ function BODIES.colour(row, body)
 			end
 			squares[index] = square
 		end
-		control.Nudge = D.Steps(squares, ACROSS, Picked, function(index)
+		control.Nudge = D.Steps(squares, MOST, Picked, function(index)
 			if squares[index].choice ~= "any" then
 				O.Choose(spec, Hex(squares[index]))
 			end
 		end, Words)
 	end
-	function body:Fill(now)
+	function body:Refresh()
 		if not squares then
 			Make()
 		end
@@ -845,195 +961,329 @@ function BODIES.colour(row, body)
 			end
 		end
 		local square = squares[Picked() or 0]
-		local function Mark()
-			if square then
-				marker:To(square.x, square.y, square.width, SWATCH)
-			else
-				marker:To()
-			end
-		end
-		if now then
-			M.Still(Mark)
+		if square then
+			marker:To(square.x, square.y, square.width, SWATCH)
 		else
-			Mark()
+			marker:To()
 		end
 	end
 end
 
 -- Before everything is reset.
-local SURE = "Are you sure? You can undo this afterwards."
-function BODIES.reset(row, body)
-	body.full = 76
-	function body:Fill()
+FULL.reset = 52
+function BODIES.reset(_, body)
+	function body:Refresh()
 		if body.keep then
 			return
 		end
-		local probe = Text(body.frame, "GameFontHighlight", 13.5, 0)
-		probe:SetWordWrap(false)
-		for index, words in ipairs(D.Lines(probe, WIDTH, SURE)) do
-			Say(body.frame, 13.5, X, index * 20 - 16, 0.9, words)
-		end
-		probe:Hide()
-		body.keep = D.Button(body.frame, X, 34, 160, 32, "Cancel", C.accent, function()
+		Say(body.frame, 14.5, X, 13, 1, "This resets your tracker right away. You can undo it.", C.ink)
+		body.reset = D.Button(body.frame, R - 120, 4, 120, 32, "Reset", function()
 			O.OpenLine(nil)
+			D.Command(Q.ResetSettings, "All settings, reset", true)
 		end)
-		body.reset = D.Button(body.frame, X + 176, 34, 160, 32, "Reset", nil, function()
+		body.keep = D.Button(body.frame, R - 248, 4, 120, 32, "Cancel", function()
 			O.OpenLine(nil)
-			D.Change(function()
-				Q.ResetSettings()
-				D.Changed()
-			end, "All settings, reset")
 		end)
 	end
 end
 
--- What is under `row`, shown while that line is open (`always`: all the time).
-local function NewBody(page, row, always)
-	local spec = row.spec
-	local body = { frame = page:Part("Frame", 1), full = 0, over = 0 }
+-- What is under `row`, shown while that line is open. It shows as much as it has room for.
+local function MakeBody(page, row)
+	local body = row.body
+	body.frame, body.clips = page:Part("Frame", 1), true
 	body.frame:SetClipsChildren(true)
-	body.frame:Hide()
-	BODIES[spec.id == "reset" and "reset" or spec.kind](row, body)
-	function body:Wanted()
-		return always or O.open == spec.id
-	end
 	-- While the line waits for its switch, what is under it is out of reach too.
 	local cover = CreateFrame("Button", nil, body.frame)
 	cover:SetAllPoints()
-	cover:SetFrameLevel(body.frame:GetFrameLevel() + 20)
-	cover:Hide()
+	cover:SetFrameLevel(body.frame:GetFrameLevel() + 45)
+	body.cover = cover
 	row:Hover(cover)
-	body.cover, body.seen, body.dim = cover, 1, 0
-	function body:Dim(x)
-		body.dim = x
-		body.frame:SetAlpha(body.seen * (1 - 0.65 * x))
+	BODIES[body.kind](row, body)
+	local Refresh = body.Refresh
+	function body:Refresh()
+		cover:SetShown(row.waits ~= nil)
+		Refresh(body)
 	end
-	local filled = false
-	function body:Refresh(now)
-		body:Fill(now or not filled)
-		filled = true
-	end
-	function body:Gone()
-		filled = false
-		if body.Closed then
-			body:Closed()
-		end
-	end
-	return body
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- A heading over what belongs together
+-- A heading over what belongs together, or with a note at its right over a whole part of the page
 ------------------------------------------------------------------------------------------------------------------------
--- What a page or a block changes.
-local function Says(words)
-	if words == "theme" then
-		return "Per-theme settings: " .. O.ThemeName()
-	elseif words == "all" then
-		return "Shared by all themes"
+local function MakeHeading(page, heading)
+	local frame = page:Part("Frame", heading.full)
+	heading.frame = frame
+	heading.rule = At(Solid(frame, "ARTWORK", C.line), frame, 0, 0, PAGE, 1)
+	if heading.tracker then -- the sign of the button that leads to all of them
+		local sign = At(frame:CreateTexture(nil, "ARTWORK"), frame, X, 23.2, 16, 16)
+		sign:SetTexture(D.MEDIA .. "Sliders")
+		sign:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
 	end
-	return words
+	if heading.note then
+		Say(frame, 14.5, heading.tracker and X + 24 or X, 24, 1, heading.words, C.gold)
+		D.SayRight(frame, 13, PAGE - 24, 25, 1, heading.note, C.soft)
+	else
+		Say(frame, 13, X, 19.5, 1, heading.words, C.soft)
+	end
+	function heading:Refresh() end
 end
 
-local function NewHeading(page, words)
-	local frame = page:Part("Frame", 22)
-	local heading = { frame = frame, heading = true, full = 22 }
-	local text = Text(frame, "GameFontHighlight", 12.5, 0.9, C.accent)
-	text:SetWordWrap(false)
-	heading.text = text
-	function heading:Refresh(_, first)
-		heading.full = first and 22 or 46
-		frame:SetSize(O.PAGE_WIDTH, heading.full)
-		At(text, frame, X, first and 0 or 24)
-		text:SetText(Says(type(words) == "function" and words() or words))
+------------------------------------------------------------------------------------------------------------------------
+-- What stands over the pages, the same for all of them: the name of the open one and what is under that. And the bar at their right, for
+-- how far that one is rolled.
+------------------------------------------------------------------------------------------------------------------------
+O.PAGE_HEAD = 64 -- how tall it is
+O.SEARCH = 236 -- how wide the search box in it is
+local BOTTOM = 8 -- under the last part, where there is more than fits
+local OVER = 70 -- how many levels what lies over a page is above it
+
+-- On `parent`, `x` right and `y` down, over pages `room` tall. head.page is the one it is for: only that says anything to it.
+function O.NewHead(parent, x, y, room)
+	local frame, head = At(CreateFrame("Frame", nil, parent), parent, x, y, PAGE, O.PAGE_HEAD), {}
+	head.title = Say(frame, 20, X, 16, 1, nil, C.title)
+	head.title:SetWidth(PAGE - X - 24 - O.SEARCH - 16) -- the search box is at its right
+	head.sub = Say(frame, 13, X, 41.5, 1, nil, C.soft)
+	At(Solid(frame, "BORDER", C.line), frame, 0, O.PAGE_HEAD, PAGE, 1)
+	local track = At(CreateFrame("Frame", nil, frame), frame, PAGE - 12, O.PAGE_HEAD + 8, 4, room - 16)
+	Solid(track, "BACKGROUND", C.field):SetAllPoints()
+	local thumb = Solid(track, "ARTWORK", C.thumb)
+	thumb:SetWidth(4)
+	track:SetFrameLevel(frame:GetFrameLevel() + OVER + 10)
+	track:Hide()
+	-- share: how much of it shows, of a page `tall` units long that is rolled `offset` down, with `room` of it in view.
+	function head:Bar(offset, tall, share, room)
+		local long = room - 16
+		track:SetHeight(long)
+		track:SetAlpha(share)
+		track:SetShown(share > 0)
+		local range = math.max(0, tall - room)
+		local size = math.max(24, long * room / (room + range))
+		thumb:SetHeight(size)
+		thumb:SetPoint("TOPLEFT", 0, range > 0 and -(long - size) * math.min(1, offset / range) or 0)
 	end
-	function heading:Wanted()
-		return true
-	end
-	return heading
+	return head
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- A page
 ------------------------------------------------------------------------------------------------------------------------
-local TOP = 88 -- where its parts start to show, from the window's top; the first stands LEAD further down
-local LEAD = 8
-local BOTTOM = 14 -- under the last one, where there is more than fits
-local SCROLL, NOTCH = M.SCROLL, 2 * ROW -- one step of the wheel goes two lines
+local NOTCH = 2 * ROW -- one step of the wheel goes two lines
+local SPARE = ROW -- how far past what is in view parts are made: a controller goes to the next one there is
 
--- On `parent`, `width` by `height`, as `info` in O.PAGES has it. Its name and what is under that stand still; the rest can be rolled.
-function O.NewPage(parent, info, x, width, height)
-	local page = { info = info, offset = 0, items = {}, rows = {} }
-	local frame = CreateFrame("Frame", nil, parent)
-	frame:SetSize(width, height)
-	frame:SetPoint("TOPLEFT", x, 0)
+-- What stays in view under a page, however far that is rolled: `ids`, one with a whole line, more of them side by side. Which of them there are
+-- goes by the module and the background, and the two take each other's place where they stand.
+local function NewFoot(page, ids)
+	local frame = At(CreateFrame("Frame", nil, page.frame), page.frame, 0, page.room, PAGE, CELL.tall)
+	frame:SetFrameLevel(page.frame:GetFrameLevel() + OVER) -- what is rolled past the foot lies under it, and must not get its clicks
+	frame:SetClipsChildren(true)
+	At(Solid(frame, "ARTWORK", C.line), frame, 0, 0, PAGE, 1)
+	local foot, made, shown = { frame = frame }, {}, nil
+	local turn = M.Turn(function(holder, alpha, drop)
+		At(holder, frame, 0, drop)
+		holder:SetAlpha(alpha)
+	end)
+	local function Make(list)
+		local holder = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, CELL.tall)
+		holder:Hide()
+		holder.rows = {}
+		local wide = (WIDTH - (#list - 1) * CELL.gap) / #list
+		for index, spec in ipairs(list) do
+			local left = X + (index - 1) * (wide + CELL.gap)
+			local from, to = index == 1 and 0 or left - CELL.gap / 2, index == #list and PAGE or left + wide + CELL.gap / 2
+			local row = { spec = spec, full = CELL.tall, cell = #list > 1, left = left - from, right = left - from + wide }
+			MakeRow({ Part = function(_, kind, tall)
+				return At(CreateFrame(kind, nil, holder), holder, from, 0, to - from, tall)
+			end }, row)
+			if row.rule then
+				row.rule:Hide() -- there is one already
+			end
+			holder.rows[spec.id] = row
+		end
+		return holder
+	end
+	function foot:Refresh()
+		local list, key = {}, ""
+		for _, id in ipairs(ids) do
+			if O.Applies(O.SETTINGS[id]) then
+				list[#list + 1], key = O.SETTINGS[id], key .. " " .. id
+			end
+		end
+		made[key] = made[key] or Make(list)
+		local holder = made[key]
+		for _, row in pairs(holder.rows) do
+			if holder ~= shown then -- it wasn't kept up to date while it was hidden
+				M.Still(row.Refresh, row)
+			else
+				row:Refresh()
+			end
+		end
+		shown, foot.rows = holder, holder.rows
+		turn:To(holder)
+	end
+	return foot
+end
+
+-- The end of a page that has more past it: there it fades into its ground. `below`: at its foot. fade:To(share, tint): how much of it shows,
+-- and how much of the ground there is that of Tracker settings.
+local FADE = 40 -- how tall, and over how much rolling it comes and goes
+local function NewFade(over, y, below)
+	local fade = At(over:CreateTexture(nil, "ARTWORK"), over, 0, y, PAGE, FADE)
+	fade:SetColorTexture(1, 1, 1, 1)
+	return { texture = fade, To = function(_, share, tint)
+		fade:SetShown(share > 0)
+		if share > 0 then
+			local r, g, b = D.Mix(C.panel, C.tracker, tint)
+			local foot, top = below and share or 0, below and 0 or share
+			Q.Paint.Gradient(fade, "VERTICAL", r, g, b, foot, r, g, b, top)
+		end
+	end }
+end
+
+local function Within(share)
+	return math.max(0, math.min(1, share))
+end
+
+-- On `parent`, `x` right and `y` down, `room` tall, as `info` in O.PAGES has it. sub() says what stands under its name, in `head`.
+function O.NewPage(parent, info, x, y, room, head, sub)
+	local page = { info = info, name = info.name, room = room, offset = 0, range = 0, to = 0, items = {}, rows = {} }
+	local frame = At(CreateFrame("Frame", nil, parent), parent, x, y, PAGE, room)
+	frame:SetFrameLevel(parent:GetFrameLevel() + 3)
+	frame:SetClipsChildren(true)
 	frame:Hide()
 	page.frame = frame
-	page.title = Say(frame, 23, X, 26, 1, info.name)
-	page.sub = Say(frame, 13, X, 58, SOFT)
-	local view = At(CreateFrame("Frame", nil, frame), frame, 0, TOP, width, height - TOP)
+	if info.pinned then
+		room = room - CELL.tall
+		page.room = room
+	end
+	local view = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, room)
 	view:SetClipsChildren(true)
-	page.view, page.room = view, height - TOP - LEAD
-	page.inner = CreateFrame("Frame", nil, view)
-	page.inner:SetSize(O.PAGE_WIDTH, 10)
+	local inner = CreateFrame("Frame", nil, view)
+	inner:SetSize(PAGE, 10)
+	-- Under what is the same in every module there is the ground of Tracker settings, down to the end.
+	local ground = Solid(inner, "BACKGROUND", C.tracker)
+	ground:Hide()
+	page.ground = ground
+	local over = CreateFrame("Frame", nil, view)
+	over:SetAllPoints()
+	over:SetFrameLevel(frame:GetFrameLevel() + OVER)
+	page.fades = { NewFade(over, 0), NewFade(over, room - FADE, true) }
+	local function Edges(offset, tall, from)
+		local shared = info.group == "tracker"
+		ground:SetShown(from ~= nil)
+		if from then
+			At(ground, inner, 0, from, PAGE, math.max(tall, offset + room) - from + 1)
+		end
+		page.fades[1]:To(Within(offset / FADE), shared and 1 or from and Within((offset - from) / FADE) or 0)
+		page.fades[2]:To(Within((tall - room - offset) / FADE), shared and 1 or from and Within((offset + room - from) / FADE) or 0)
+	end
 	-- A frame for a part of it. It has a place from the start, since what is on it has no size without one.
 	function page:Part(kind, tall)
-		return At(CreateFrame(kind, nil, page.inner), page.inner, 0, 0, O.PAGE_WIDTH, tall)
+		return At(CreateFrame(kind, nil, inner), inner, 0, 0, PAGE, tall)
 	end
-	local thumb = Solid(frame, "OVERLAY", C.accent, 0.7)
-	thumb:SetWidth(3)
-	thumb:Hide()
 
-	local function Place(offset)
-		page.offset = offset
-		page.inner:SetPoint("TOPLEFT", view, "TOPLEFT", 0, offset - LEAD)
-		local range = page.range or 0
-		thumb:SetShown(range > 0)
-		if range > 0 then
-			local track = page.room
-			local size = math.max(24, track * track / (track + range))
-			thumb:SetHeight(size)
-			thumb:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -TOP - LEAD - (track - size) * math.min(1, offset / range))
+	-- Makes what isn't in view yet, one thing in each picture, while nothing else is going on: so it is there when it comes into view.
+	local function Ahead()
+		if head.page ~= page or not frame:IsVisible() or page.moves:Moving() or M.Holding() then
+			return
+		end
+		for _, item in ipairs(page.items) do
+			local new = item.on and not item.frame
+			if new then
+				item:Make()
+				item.frame:Hide()
+				M.Still(item.Refresh, item)
+			end
+			if new or item.on and item.Ahead and item:Ahead() then
+				M.After(page, 0, Ahead)
+				return
+			end
 		end
 	end
-	Place(0)
+
+	-- How far it is rolled and how much of its bar shows, and then for each part how tall it is now and how much of it shows.
+	page.moves = M.Springs(function(offset, bar, ...)
+		offset = math.max(0, offset)
+		page.offset = offset
+		inner:SetPoint("TOPLEFT", 0, Q.Tracker.SnapToPixels(inner, offset, true))
+		local y, from = 0, nil
+		for index, item in ipairs(page.items) do
+			local tall, share = select(2 * index - 1, ...), M.Seen(select(2 * index, ...) / M.WHOLE)
+			from = from or item.tracker and share > 0 and y or nil
+			local shows = share > 0 and y + tall > offset - SPARE and y < offset + room + SPARE
+			if shows then
+				if not item.frame then
+					item:Make()
+				end
+				local part = item.frame
+				part:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, y > 0 and -Q.Tracker.SnapToPixels(part, y, true) or 0)
+				if item.clips then
+					part:SetHeight(math.max(1, tall))
+				end
+				item.share = share
+				part:SetAlpha(share * (item.dim or 1))
+				part:Show()
+				if item.stale and item.on then -- it comes into view as it is by now
+					item.stale = nil
+					M.Still(item.Refresh, item)
+				end
+				if item.rule then
+					item.rule:SetShown(not item.first)
+				end
+				if item.Look then
+					item:Look(offset - SPARE - y, offset + room + SPARE - y)
+				end
+			elseif item.frame then
+				item.frame:Hide()
+				item.stale = true
+			end
+			item.there = shows
+			y = y + tall
+		end
+		if head.page == page then
+			head:Bar(offset, y + BOTTOM, M.Seen(bar / M.WHOLE), room)
+		end
+		Edges(offset, y + (page.range > 0 and BOTTOM or 0), from)
+		M.After(page, 0.1, Ahead)
+	end, 0.05)
+
+	local wanted = {}
+	local function Send()
+		wanted[1], wanted[2] = page.to, page.range > 0 and M.WHOLE or 0
+		page.moves:Go(wanted)
+	end
 
 	-- One step of the wheel; steps that come quickly add up.
 	function page:Roll(delta, by)
-		local range = page.range or 0
-		local target = math.max(0, math.min(range, (Q.Motion.Target(SCROLL) or page.offset) - delta * (by or NOTCH)))
-		if target ~= page.offset or Q.Motion.Target(SCROLL) then
-			Q.Motion.Tween(SCROLL, page.offset, target, Q.Motion.SCROLL, Place)
+		page.to = math.max(0, math.min(page.range, page.to - delta * (by or NOTCH)))
+		Send()
+	end
+	-- It stays where it is on its way.
+	function page:Stay()
+		if page.to ~= page.offset and page.moves.x then
+			page.to = page.offset
+			page.moves:Put(1, page.offset)
+			Send()
+			if page.to > page.range then -- a line was closing
+				M.Later(page, function()
+					page:Refresh()
+				end)
+			end
 		end
 	end
-	function page:ToTop()
-		Q.Motion.Stop(SCROLL)
-		Place(0)
-	end
-
-	local heights = M.Springs(function(...)
+	-- Has a part of it in view, clear of where the page fades, `under` with it. Returns where that is, to be sent for.
+	local function Reach(part, under)
+		local top, foot
 		local y = 0
 		for index, item in ipairs(page.items) do
-			local now = select(index, ...)
-			local shown, part = now > 0.01, item.frame
-			local over = item.over or 0
-			part:SetShown(shown)
-			if shown then
-				local at = y > 0 and Q.Tracker.SnapToPixels(part, y, true) or 0
-				part:SetPoint("TOPLEFT", page.inner, "TOPLEFT", 0, over - at)
-				if item.Fill then -- a body shows as much as it has room for
-					part:SetHeight(now + over)
-				end
-				item.seen = item.full > 0 and M.Seen(now / item.full) or 0
-				part:SetAlpha(item.seen * (1 - 0.65 * (item.dim or 0)))
-			elseif item.shown and item.Gone then
-				item:Gone()
-			end
-			item.shown = shown
-			y = y + now
+			top = item == part and y or top
+			y = y + wanted[2 * index + 1]
+			foot = (item == part or item == under) and y or foot
 		end
-	end, 0.15)
-	page.heights = heights
+		return top and math.max(0, math.min(top - FADE, page.range, math.max(page.to, foot + FADE - room))) or page.to
+	end
+	function page:Bring(id)
+		page.to = Reach(page.rows[id])
+		Send()
+	end
 
 	-- What is on it, from the top down.
 	function page:SetItems(items)
@@ -1043,93 +1293,125 @@ function O.NewPage(parent, info, x, width, height)
 		end
 		for _, item in ipairs(page.items) do
 			if not on[item] then
-				item.frame:Hide()
-				item.shown = false
+				item.on = nil
+				if item.frame then
+					item.frame:Hide()
+					item.there, item.stale = false, true
+				end
 			end
 		end
-		page.items, heights.x = items, nil
+		page.items, page.moves.x, wanted = items, nil, {}
 	end
 
-	-- The line for a setting and what opens under it, made when they are first wanted.
-	function page:Row(id, name)
+	-- The line for a setting, and what opens under it.
+	function page:Row(id)
 		local row = page.rows[id]
 		if not row then
 			local spec = O.SETTINGS[id]
-			row = NewRow(page, spec, name)
-			if spec.kind == "pictures" or spec.kind == "colour" or id == "reset" then
-				row.body = NewBody(page, row)
+			local pictures = spec.kind == "pictures"
+			row = { spec = spec, name = spec.kind == "colour" and not info.overview and spec.long or nil, full = info.row or ROW, Make = function(self)
+				(pictures and MakePictures or MakeRow)(page, self)
+			end }
+			function row:Wanted() -- whether it is on the page now
+				if pictures then
+					row.full = TallOf(spec)
+				end
+				return O.Applies(spec)
+			end
+			local kind = id == "reset" and "reset" or spec.kind
+			if BODIES[kind] then
+				local body = { kind = kind, full = FULL[kind], share = 1, Make = function()
+					MakeBody(page, row)
+				end }
+				function body:Wanted()
+					return O.open == id
+				end
+				function body:Dim(alpha)
+					body.dim = alpha
+					if body.frame then
+						body.frame:SetAlpha(body.share * alpha)
+					end
+				end
+				row.body, body.row = body, row
 			end
 			page.rows[id] = row
 		end
 		return row
 	end
-	function page:Heading(words)
-		return NewHeading(page, words)
+	-- `tracker`: over what is the same in every module, on a page of one.
+	function page:Heading(words, note, tracker)
+		return { words = words, note = note, tracker = tracker, heading = true, full = note and 44 or 36, Wanted = function()
+			return true
+		end, Make = function(heading)
+			MakeHeading(page, heading)
+		end }
 	end
 
-	-- Brings it up to date with the settings; with `now` everything is at once in its place.
-	function page:Refresh(now)
+	-- Brings it up to date with the settings.
+	function page:Refresh()
 		if page.Arrange then
-			page:Arrange(now)
+			page:Arrange()
 		end
-		page.sub:SetText(Says(type(info.sub) == "function" and info.sub() or info.sub) or "")
-		local wanted, first, top = {}, true, true -- no rule above the first line under a heading; nothing is above it yet
-		local tall, last = 0, nil
+		if head.page == page then
+			head.title:SetText(page.name)
+			head.sub:SetText(sub())
+		end
+		if page.foot then
+			page.foot:Refresh()
+		end
+		local tall, first, opened = 0, true, nil -- no rule above the first line under a heading, nor at the top, where there is one
 		for index, item in ipairs(page.items) do
-			local on = item:Wanted()
-			if on then
-				item:Refresh(now, top)
-				if item.rule then
-					item.rule:SetShown(not first)
-				end
-				first, top = item.heading == true, false
+			item.on, item.stale = item:Wanted(), true
+			if item.on then
+				item.first, first = first, item.heading == true
 				tall = tall + item.full
-				if item.Fill then
-					last = tall
+				opened = item.row and item or opened
+				if item.there and page.moves.x then
+					item.stale = nil
+					item:Refresh()
 				end
 			end
-			wanted[index] = on and item.full or 0
+			wanted[2 * index + 1], wanted[2 * index + 2] = item.on and item.full or 0, item.on and M.WHOLE or 0
 		end
-		heights:Go(wanted, now)
-		local range = tall > page.room and tall + BOTTOM - page.room or 0
-		page.range = range
+		page.range = tall > room and tall + BOTTOM - room or 0
 		-- What opened comes into view, and nothing is left past the end.
-		local at = Q.Motion.Target(SCROLL) or page.offset
-		local to = math.min(range, page.opened and last and math.max(at, last + BOTTOM - page.room) or at)
-		local moved = to ~= at and not page.opened and not now
-		page.opened = nil
-		if moved and M.Holding() then -- not from under the hand
-			M.Later(page, function()
-				page:Refresh()
-			end)
-			Place(page.offset)
-		elseif now then
-			Q.Motion.Stop(SCROLL)
-			Place(math.max(0, to))
-		elseif to ~= at then
-			Q.Motion.Tween(SCROLL, page.offset, math.max(0, to), Q.Motion.SCROLL, Place)
-		else
-			Place(page.offset)
+		if page.opened and opened then
+			page.to = Reach(opened.row, opened)
+		elseif page.to > page.range then
+			if M.Holding() then -- not from under the hand
+				M.Later(page, function()
+					page:Refresh()
+				end)
+			else
+				page.to = page.range
+			end
 		end
+		page.opened = nil
+		Send()
+		page.moves.apply(unpack(page.moves.x)) -- what came or changed without anything having to move
+	end
+	if info.pinned then
+		page.foot = NewFoot(page, info.pinned)
 	end
 	return page
 end
 
 -- One of O.PAGES.
-function O.NewSettingsPage(parent, info, x, width, height)
-	local page = O.NewPage(parent, info, x, width, height)
-	local items = {}
+function O.NewSettingsPage(parent, info, x, y, room, head)
+	local shared = false -- whether something on it is the same in every module
+	local page = O.NewPage(parent, info, x, y, room, head, function()
+		return info.group == "tracker" and "Changes here are the same in every module"
+			or shared and "Only changes " .. O.ModuleName() .. ", except under " .. O.TRACKER or "Changes here stay in " .. O.ModuleName()
+	end)
+	local items, pinned = {}, {}
+	for _, id in ipairs(info.pinned or {}) do
+		pinned[id] = true
+	end
 	for _, entry in ipairs(info.rows) do
-		if type(entry) == "table" and entry.block then
-			items[#items + 1] = page:Heading(entry.block)
-		elseif entry == "theme" then -- nothing but pictures
-			local row = { spec = O.SETTINGS.theme, Hover = function() end }
-			row.body = NewBody(page, row, true)
-			row.body.over = LEAD -- the frame round the picked one stands out over the first line of them
-			page.rows.theme = row
-			items[1] = row.body
-		else
-			local row = page:Row(type(entry) == "table" and entry[1] or entry, type(entry) == "table" and entry[2] or nil)
+		if type(entry) == "table" then
+			items[#items + 1], shared = page:Heading(entry.block, entry.note, entry.tracker), shared or entry.tracker
+		elseif not pinned[entry] then
+			local row = page:Row(entry)
 			items[#items + 1] = row
 			items[#items + 1] = row.body
 		end
@@ -1139,170 +1421,56 @@ function O.NewSettingsPage(parent, info, x, width, height)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Changed settings: what is different from how it came, each with an arrow that puts it back
-------------------------------------------------------------------------------------------------------------------------
-local CHANGE_ROW = 42
-local function NewChange(page, spec)
-	local frame = page:Part("Button", CHANGE_ROW)
-	local change = { frame = frame, full = CHANGE_ROW, spec = spec }
-	change.rule = At(Solid(frame, "ARTWORK", C.white, 0.055), frame, X, 0, WIDTH, 1)
-	local hot = D.Glow({ At(Solid(frame, "BACKGROUND", C.white, 0.045, 3), frame, 0, 2, O.PAGE_WIDTH, CHANGE_ROW - 3) })
-	local name = Say(frame, 14.5, X, CHANGE_ROW / 2 - 7.2, INK, spec.long)
-	local value = D.SayRight(frame, 14, R - 32, CHANGE_ROW / 2 - 7.5, 0.75)
-	local square = spec.kind == "colour" and Square(frame, R - 50, CHANGE_ROW / 2 - 9, 18, 18)
-	local back = At(CreateFrame("Button", nil, frame), frame, R - 7.5 - CATCH / 2, (CHANGE_ROW - CATCH) / 2, CATCH, CATCH)
-	local sign = D.Back(back, 5.5, 5.5, 15, C.teal, 1)
-	local lit = M.Spring(function(x)
-		sign:SetVertexColor(D.Mix(C.teal, C.tealLit, x))
-	end, 0.01, 0)
-	for _, part in ipairs({ frame, back }) do
-		part:SetScript("OnEnter", function()
-			hot:Go(1)
-			lit:Go(part == back and 1 or 0)
-			O.PointAt(change, part == back and "Reset to default" or nil)
-		end)
-		for _, script in ipairs({ "OnLeave", "OnHide" }) do
-			part:SetScript(script, function()
-				hot:Go(0)
-				lit:Go(0)
-				O.PointAway(change)
-			end)
-		end
-	end
-	D.Pressable(back, lit, function()
-		M.Wait() -- the next one comes under the mouse
-		O.Reset({ spec }, spec.long .. ", reset")
-	end)
-	M.Press(frame, function() end)
-	frame:HookScript("OnClick", function() -- to where it is changed
-		O.GoTo(spec.id)
-	end)
-	change.back, change.value = back, value
-	function change:Refresh()
-		local color = square and ColorOf(spec)
-		if square then
-			square:Paint(color)
-			value:SetText(color == nil and O.InWords(spec) or "")
-			value:SetPoint("TOPRIGHT", frame, "TOPLEFT", R - 62, -(CHANGE_ROW / 2 - 7.5))
-		else
-			value:SetText(O.InWords(spec))
-		end
-		value:SetWidth(0)
-		value:SetWidth(math.min(math.ceil(value:GetStringWidth()) + 1, WIDTH - 32 - 12 - math.ceil(name:GetStringWidth())))
-	end
-	function change:Wanted()
-		return O.IsChanged(spec)
-	end
-	return change
-end
-
--- The button under a group of them.
-local function NewResetAll(page, theme)
-	local frame = page:Part("Frame", 44)
-	local all = { frame = frame, full = 44, list = {} }
-	all.button = D.Button(frame, X, 8, 250, 32, "", C.teal, function()
-		M.Wait()
-		O.Reset(all.list, (theme and O.ThemeName() or "Shared settings") .. ", reset", theme)
-	end)
-	function all:Refresh()
-		local count = #all.list
-		all.button:Say(count == 1 and "Reset this setting" or ("Reset these %d settings"):format(count))
-	end
-	function all:Wanted()
-		return #all.list > 0
-	end
-	return all
-end
-
-function O.NewChangesPage(parent, x, width, height)
-	local page
-	page = O.NewPage(parent, { name = "Changed settings", sub = function()
-		return #page.mine.list + #page.all.list > 0 and "The blue arrow resets a single setting" or "Every setting is at its default"
-	end }, x, width, height)
-	page.mine, page.all = NewResetAll(page, true), NewResetAll(page, false)
-	local heads = { page:Heading("theme"), page:Heading("all") }
-	for index, group in ipairs({ page.mine, page.all }) do
-		heads[index].Wanted = group.Wanted
-		heads[index].list = group.list
-	end
-	local changes, theme = {}, nil
-	-- A line that goes fades where it stood; one that comes (Undo) needs a place of its own.
-	function page:Arrange(now)
-		local lists = { O.Changes() }
-		local on, missing = {}, now or theme ~= Q.ThemeKey()
-		for _, item in ipairs(page.items) do
-			on[item.spec or item] = true
-		end
-		for index, group in ipairs({ page.mine, page.all }) do
-			group.list, heads[index].list = lists[index], lists[index]
-			for _, spec in ipairs(lists[index]) do
-				missing = missing or not on[spec]
-			end
-		end
-		if not missing then
-			return
-		end
-		theme = Q.ThemeKey()
-		local items = {}
-		for index, group in ipairs({ page.mine, page.all }) do
-			items[#items + 1] = heads[index]
-			for _, spec in ipairs(group.list) do
-				changes[spec] = changes[spec] or NewChange(page, spec)
-				items[#items + 1] = changes[spec]
-			end
-			items[#items + 1] = group
-		end
-		page:SetItems(items)
-	end
-	page.changes = changes
-	return page
-end
-
-------------------------------------------------------------------------------------------------------------------------
 -- What was found: the settings themselves, to be changed on the spot
 ------------------------------------------------------------------------------------------------------------------------
--- found() returns what was typed, and groups of settings: { page, spec, spec, ... } each.
-function O.NewFoundPage(parent, x, width, height, found)
-	local page, count
-	page = O.NewPage(parent, { name = "", sub = function()
-		return count == 0 and "No settings found" or count == 1 and "1 setting" or count .. " settings"
-	end }, x, width, height)
-	page.found = true
-	local heads, last = {}, nil
+-- `open`: whose settings are searched, "module" or "tracker"; a module's page has those of the tracker after its own. page.none: whether
+-- what is open has nothing that fits.
+function O.NewFoundPage(parent, x, y, room, head, open)
+	local page, sub
+	page = O.NewPage(parent, { name = "", group = open }, x, y, room, head, function()
+		return sub
+	end)
+	local heads, last, shown = {}, nil, nil
+	local function Head(key, ...)
+		heads[key] = heads[key] or page:Heading(...)
+		return heads[key]
+	end
 	function page:Arrange()
-		local typed, groups = found()
-		if typed == last then
-			return
-		end
-		last, count = typed, 0
-		page.title:SetText('"' .. typed .. '"')
-		local items = {}
-		for _, group in ipairs(groups) do
-			local head = heads[group.page] or page:Heading(group.page.name)
-			heads[group.page] = head
-			items[#items + 1] = head
-			for _, spec in ipairs(group) do
-				local row = page:Row(spec.id, O.NameOn(spec.id, group.page))
-				count = count + 1
-				items[#items + 1] = row
-				items[#items + 1] = row.body
+		local typed = O.Typed()
+		local module, sides = O.ModuleName(), O.FindSettings(typed)
+		local items, list, said, count = {}, {}, {}, 0
+		page.none = false
+		for _, side in ipairs(open == "module" and { "module", "tracker" } or { "tracker" }) do
+			local name = side == "module" and module or O.TRACKER
+			local groups = sides[side]
+			local many = groups.count
+			page.none = page.none or side == open and many == 0
+			count = count + many
+			said[#said + 1] = (many > 0 or side == open) and (many > 0 and many or "None") .. " in " .. name or nil
+			if many > 0 then
+				items[#items + 1] = Head(name, name, side == "module" and "Changes only " .. name or "The same in every module",
+					side == "tracker" and open == "module")
+				list[#list + 1] = name
+			end
+			for _, group in ipairs(groups) do
+				items[#items + 1] = Head(group.page, group.page.name)
+				for _, spec in ipairs(group) do
+					local row = page:Row(spec.id)
+					list[#list + 1] = spec.id
+					items[#items + 1] = row
+					items[#items + 1] = row.body
+				end
 			end
 		end
+		sub = count > 0 and table.concat(said, ", ") or "No settings found in " .. (open == "module" and module or O.TRACKER)
+		local all = table.concat(list, " ")
+		if typed == last and all == shown then -- another module, or another choice, can have other settings
+			return
+		end
+		page.to = typed == last and page.to or 0
+		last, shown = typed, all
+		page.name = '"' .. typed .. '"'
 		page:SetItems(items)
-		page:ToTop()
-	end
-	function page:Forget()
-		last = nil
 	end
 	return page
-end
-
--- What a setting is called on a page.
-function O.NameOn(id, info)
-	for _, entry in ipairs(info.rows) do
-		if type(entry) == "table" and entry[1] == id then
-			return entry[2]
-		end
-	end
-	return O.SETTINGS[id].name
 end

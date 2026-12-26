@@ -12,6 +12,7 @@
 Core\Core.lua
 Core\Paint.lua
 Core\Themes.lua
+Core\Draft.lua
 Core\Backgrounds.lua
 Core\Effects.lua
 Core\ZoneNames.lua
@@ -49,4 +50,6 @@ UI\OptionsChanges.lua
 UI\OptionsPictures.lua
 UI\OptionsRows.lua
 UI\OptionsSearch.lua
+UI\OptionsShelf.lua
+UI\OptionsSave.lua
 UI\Options.lua

@@ -7,6 +7,7 @@ local TEST = TEST
 
 local made -- every frame, texture and text of the window that was opened last, in the order they were made
 local ticking -- those of them with something to do for each picture
+local told -- the boxes there is another text in since the last picture
 local under -- what the mouse is on
 local PER_LETTER = 7
 
@@ -86,7 +87,9 @@ local methods = {
 	end,
 	SetText = function(self, text)
 		self.text = text == nil and "" or tostring(text)
-		Run(self, "OnTextChanged")
+		if self.kind == "EditBox" then -- the game tells of it with the next picture
+			told[#told + 1] = self
+		end
 	end,
 	GetText = function(self) return self.text end,
 	SetFormattedText = function(self, text, ...) self:SetText(text:format(...)) end,
@@ -147,6 +150,7 @@ local methods = {
 	GetStringHeight = function() return 14 end,
 	GetNumLines = function() return 1 end,
 	SetScale = function(self, scale) self.scaled = scale end,
+	GetScale = function(self) return self.scaled or 1 end,
 	GetEffectiveScale = function() return 1 end,
 	GetLeft = function() return 0 end,
 	GetRight = function(self) return self:GetWidth() end,
@@ -189,13 +193,68 @@ function Stub(kind, parent)
 	return frame
 end
 
--- An add-on of its own with `saved` settings, and its settings window open.
+-- A function that is run in the draft (Core/Draft.lua), while there is one, as all that the window calls is.
+local looking = false -- it looks at what is saved (Q.WithSaved), and what it calls does too
+local function Within(client, act)
+	return function(...)
+		if looking then
+			return act(...)
+		end
+		local given, results = { n = select("#", ...), ... }, nil
+		client.InDraft(function()
+			results = { n = 0 }
+			local function Take(...)
+				results = { n = select("#", ...), ... }
+			end
+			Take(act(unpack(given, 1, given.n)))
+		end)
+		return unpack(results, 1, results.n)
+	end
+end
+
+-- The add-on as the window has it.
+local function InDraft(client)
+	local settings = setmetatable({}, { __index = function(_, key)
+		return client.InDraft(function() return client.db[key] end)
+	end, __newindex = function(_, key, value)
+		client.InDraft(function() client.db[key] = value end)
+	end })
+	return setmetatable({}, { __index = function(_, name)
+		local value = client[name]
+		if name == "db" then
+			return settings
+		elseif type(value) ~= "function" then
+			return value
+		end
+		return Within(client, value)
+	end, __newindex = function(_, name, value)
+		client[name] = value
+	end })
+end
+
+-- An add-on of its own with `saved` settings, and its settings window open. W.client is that as the window has it, W.real as its tracker does.
 return function(saved)
 	local client, env = TEST.Client(saved, function() end)
-	local W = { client = client, env = env, O = client.Options, hand = env.WOW.hand }
+	local W = { client = InDraft(client), real = client, env = env, O = client.Options, hand = env.WOW.hand }
 	local O, hand = W.O, W.hand
-	made, ticking, under, env.UISpecialFrames = {}, {}, nil, {}
-	local mine, ticks = made, ticking
+	local WithSaved = client.WithSaved
+	client.WithSaved = function(...)
+		looking = true
+		WithSaved(...)
+		looking = false
+	end
+	for _, list in ipairs({ { O }, O.SETTINGS }) do -- the tests ask for things by themselves too
+		for _, one in pairs(list) do
+			for name, value in pairs(one) do
+				if type(value) == "function" then
+					one[name] = Within(client, value)
+				end
+			end
+		end
+	end
+	W.In = function(act) return Within(client, act)() end
+	made, ticking, told, under, env.UISpecialFrames = {}, {}, {}, nil, {}
+	local mine, ticks, texts = made, ticking, told
 	W.made = mine
 	env.GetPhysicalScreenSize = function() return 1920, 1080 end
 	env.UIParent.GetEffectiveScale = function() return 1 end
@@ -218,6 +277,13 @@ return function(saved)
 		for _ = 1, math.floor((seconds or 0.5) * W.rate + 0.5) do
 			env.WOW.Advance(step)
 			env.WOW.RunTimers()
+			for index = #texts, 1, -1 do
+				local box = texts[index]
+				if box:IsVisible() then
+					table.remove(texts, index)
+					Run(box, "OnTextChanged")
+				end
+			end
 			for index = 1, #ticks do
 				if ticks[index]:IsVisible() then
 					Run(ticks[index], "OnUpdate", step)
@@ -294,67 +360,95 @@ return function(saved)
 		local words = W.Text(text)
 		return words and words.parent
 	end
-	function W.Hint()
-		local lines = {}
-		for _, line in ipairs(O.hint.lines) do
-			lines[#lines + 1] = line.text ~= "" and line.text or nil
-		end
-		return table.concat(lines, " ")
-	end
-	local function UndoButton()
-		return W.Button("Undo") or W.Button("Undo older")
+	function W.Hint() -- the line under the module's name
+		return O.hint.text
 	end
 	function W.CanUndo()
-		return UndoButton():IsEnabled()
+		return O.undo:IsEnabled()
 	end
 	function W.Undo()
-		W.Click(UndoButton())
+		W.Click(O.undo)
 	end
 	function W.Last() -- "Border style, Silver"
-		for _, frame in ipairs(mine) do
-			local words = frame.kind == "FontString" and frame:IsVisible() and frame.text:match("^Last change: (.*)$")
-			if words then
-				return words
-			end
+		local last = O.Draw.LastChange()
+		return last and last.words
+	end
+
+	-- Closes the window with its cross; asked about what isn't saved, it is "save"d or "discard"ed.
+	function W.Close(how)
+		W.Click(O.close)
+		if O.card.on then
+			W.Click(O.card[how or "discard"])
 		end
+	end
+
+	-- A key, held for so long. Returns whether the game gets it too.
+	function W.Key(key, seconds)
+		local keys = W.keys
+		Run(keys, "OnKeyDown", key)
+		local passed = keys.passes
+		hand.keys[key] = true
+		W.Settle(seconds or 0.1)
+		hand.keys[key] = nil
+		W.Settle()
+		return passed
 	end
 
 	-- Pages and lines.
 	function W.Page(id)
+		if not O.items[id].button:IsVisible() then -- one of the module's while those of the tracker are listed, or the other way round
+			W.Click(O.tracker)
+		end
 		W.Click(O.items[id].button)
 		return O.Showing()
 	end
-	function W.Row(id)
-		return (O.Showing()).rows[id]
+	function W.Row(id) -- the line of a setting; the page is rolled to where it is in view, since until then it isn't made
+		local page = O.Showing()
+		local row = page.foot and page.foot.rows[id] or page.rows[id]
+		if row and not row.there and row.on then
+			Within(client, O.Motion.Still)(page.Bring, page, id)
+		end
+		return row
 	end
-	-- Opens the line of a setting whose choices are under it.
+	-- A module's tab.
+	function W.Module(key)
+		W.Click(O.shelf.tabs[key])
+	end
+	-- A slider one step on or back, with the arrow keys.
+	function W.Step(id, by)
+		W.On(W.Row(id).frame)
+		W.Settle(0.1)
+		W.Key(by > 0 and "RIGHT" or "LEFT")
+	end
+	-- Opens the line of a colour.
 	function W.Open(id)
 		if O.open ~= id then
 			W.Click(W.Row(id).frame)
 		end
 		return W.Row(id).body
 	end
-	-- The square, picture or theme for a choice.
+	-- The square or picture for a choice.
 	function W.Choice(id, choice)
 		local row = W.Row(id)
-		local body = row.body
-		for _ = 1, 2 do
-			for _, one in ipairs(body.squares or body.tiles) do
-				if one.choice == choice then
-					return one
-				end
-			end
-			if body.other then
-				W.Click(body.other)
+		for _, one in ipairs(row.tiles or row.body.squares) do
+			if one.choice == choice then
+				return one
 			end
 		end
 	end
 
 	function W.Show()
-		if not W.O.Showing() then
+		if not (O.close and O.close:IsVisible()) then
 			O.Toggle()
 			W.Settle()
 		end
+		for _, frame in ipairs(mine) do
+			W.keys = frame.scripts.OnKeyDown and frame.kind == "Frame" and frame or W.keys
+		end
+	end
+	function W.Gamepad() -- the game's own interface for a controller, from now on
+		env.InputUtil, env.GamepadMode = { IsGamepadUIEnabled = function() return true end }, { FrameControlsManager = {} }
+		O.Refresh()
 	end
 	W.Run, W.Visible = Run, Visible
 	return W

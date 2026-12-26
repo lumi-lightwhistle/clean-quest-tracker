@@ -1,5 +1,6 @@
 """Draws the settings window's two arrows in the flat, white-with-alpha style the game tints: Media/Chevron.tga, pointing right (the
-window turns it for up, down and left), and Media/Back.tga, which goes back (Undo, and the blue one that resets a setting)."""
+window turns it for up, down and left), Media/Back.tga, which goes back (Undo, and the one that resets a setting), Media/Sliders.tga, for
+Tracker settings, and Media/Corner.tga: a square without the quarter of a disc, which makes a corner round."""
 import math
 import os
 import sys
@@ -33,6 +34,22 @@ def back(x, y):
     return ring or LINE(x, y) or END(x, y)
 
 
+def sliders(x, y):
+    """Two lines, a ring on each: 16 by 12 units in a square of 16."""
+    x, y = x * 16, y * 16 - 2
+    for left, right, line, knob in ((0, 16, 3, 10), (0, 16, 9, 5)):
+        far = math.hypot(x - knob, y - line)
+        if 1.1 <= far <= 2.5 or far > 2.5 and abs(y - line) <= 0.7 and left <= x <= right:
+            return True
+    return False
+
+
+def corner(x, y):
+    return math.hypot(1 - x, 1 - y) > 1
+
+
 if __name__ == "__main__":
     write_tga(os.path.join(MEDIA, "Chevron.tga"), render(CHEVRON, SIZE, 4))
     write_tga(os.path.join(MEDIA, "Back.tga"), render(back, SIZE, 4))
+    write_tga(os.path.join(MEDIA, "Sliders.tga"), render(sliders, SIZE, 4))
+    write_tga(os.path.join(MEDIA, "Corner.tga"), render(corner, SIZE, 4))

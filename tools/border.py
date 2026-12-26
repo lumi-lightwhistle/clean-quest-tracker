@@ -3,9 +3,11 @@ python tools/border.py Media
 
   BorderRing.blp             512x256, white with alpha (tinted in game). 32 quarter rings in 64px cells, 8 across:
                              cell i has inner radius / outer radius = i / 32, so cell 0 is a solid quarter disc. Each
-                             ring fills the cell's top-left 62x62 with its arc centre at (62, 62), and runs on straight
-                             for 2px past that, so texture filtering at the 62px edge samples the line rather than
-                             empty space. Used for the rounded corners of the background and of each border layer.
+                             ring fills 60x60 from (2, 2) with its arc centre at (62, 62). It runs on straight for 2px
+                             past that, and its outer edges repeat for 2px before it, so that texture filtering at any
+                             edge samples the ring itself: never empty space, nor the ring of the cell beside it, which
+                             showed as a hairline outside a corner. Used for the rounded corners of the background and of
+                             each border layer.
   BackdropGlow.blp           128x128, white with alpha: a soft glow, opaque at the centre and fading straight down to
                              nothing at an ellipse that fills the image (in a theme: the light at a
                              progress bar's tip and behind the focused quest's icon, tinted in game).
@@ -21,7 +23,7 @@ SS = 4  # samples per pixel along each axis
 
 
 def ring_atlas(out):
-    width, height, cell, region = 512, 256, 64, 62
+    width, height, cell, margin, region = 512, 256, 64, 2, 60
     alpha = [[0.0] * width for _ in range(height)]
     for index in range(32):
         cx, cy = (index % 8) * cell, (index // 8) * cell
@@ -31,8 +33,8 @@ def ring_atlas(out):
                 hits = 0
                 for sy in range(SS):
                     for sx in range(SS):
-                        dx = max(region - (x + (sx + 0.5) / SS), 0.0)
-                        dy = max(region - (y + (sy + 0.5) / SS), 0.0)
+                        dx = max(region - (max(x - margin, 0) + (sx + 0.5) / SS), 0.0)
+                        dy = max(region - (max(y - margin, 0) + (sy + 0.5) / SS), 0.0)
                         if inner <= math.hypot(dx, dy) <= outer:
                             hits += 1
                 alpha[cy + y][cx + x] = hits / (SS * SS)

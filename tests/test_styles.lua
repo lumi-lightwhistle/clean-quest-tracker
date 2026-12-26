@@ -297,7 +297,7 @@ end
 -- An icon that goes further than the game's own, as the themes' own do: the light on the quest you focus, the outline under the mouse and
 -- the gaps between quests make room for it, and no row moves for it at either preset's size.
 do
-	local usual = { hover = db.questHover }
+	local usual = { hover = Q.Get("questHover") }
 	local KEYS = { "fontSize", "zoneSize", "questGap", "zoneGap", "poiSize" }
 	for _, key in ipairs(KEYS) do
 		usual[key] = db[key]
@@ -374,7 +374,7 @@ do
 		Q.SetTheme(on)
 		for name, preset in pairs(Q.PRESETS) do
 			for _, key in ipairs(KEYS) do
-				db[key] = preset[key]
+				Q.Set(key, preset[key])
 			end
 			Q.Set("poiStyle", "button")
 			local plain = F.ThemeSpacing()
@@ -384,8 +384,8 @@ do
 				moved[#moved + 1] = name .. " " .. style
 			end
 			for size = 16, 40 do
-				db.poiSize = size
-				local line = db.fontSize + 1
+				Q.Set("poiSize", size)
+				local line = Q.Get("fontSize") + 1
 				local gap, above, below = F.ThemeSpacing(), T.PoiPast(line / 2, line)
 				if above + 2 > gap.quest or above > gap.zone or below > gap.quest then -- 2: the outline of the mouse, under the quest above
 					touching[#touching + 1] = name .. " " .. style .. " " .. size
@@ -406,13 +406,13 @@ do
 	check("S14e and has all of it inside, with some to spare", #tight == 0, table.concat(tight, ", "))
 	-- A title starts T.PoiGap past the button, which is 20 of the 32 units its size is for: clear of a focused icon at any size, and
 	-- where it always was at the usual sizes.
-	local over, shifted, before_ = {}, {}, { Q.ThemeKey(), Q.Get("poiStyle"), db.poiSize }
+	local over, shifted, before_ = {}, {}, { Q.ThemeKey(), Q.Get("poiStyle"), Q.Get("poiSize") }
 	for style, on in pairs(OWN) do
 		Q.SetTheme(on)
 		Q.Set("poiStyle", style)
 		local wide = math.max(Reach(PICTURES[style], 1, true), Reach(PICTURES[style], 3, true))
 		for size = 16, 40 do
-			db.poiSize = size
+			Q.Set("poiSize", size)
 			local gap = T.PoiGap()
 			if wide / 64 * size + 1 > size * 20 / 32 / 2 + gap then
 				over[#over + 1] = style .. " " .. size
@@ -425,10 +425,10 @@ do
 	check("S14n a focused icon stops short of its title at any size", #over == 0, table.concat(over, ", "))
 	check("S14o and the title only moves for one bigger than usual", #shifted == 0, table.concat(shifted, ", "))
 	Q.Set("poiStyle", "button")
-	check("S14p the other styles keep their gap", T.PoiGap() == 7 and T.PoiRoom() == db.poiSize + 4, T.PoiGap() .. " " .. T.PoiRoom())
+	check("S14p the other styles keep their gap", T.PoiGap() == 7 and T.PoiRoom() == Q.Get("poiSize") + 4, T.PoiGap() .. " " .. T.PoiRoom())
 	Q.SetTheme(before_[1])
 	Q.Set("poiStyle", before_[2])
-	db.poiSize = before_[3]
+	Q.Set("poiSize", before_[3])
 	local tall, below = T.PoiPast(7, 60)
 	check("S14f a quest with goals needs more only over its title", tall > 0 and below == 0, tall .. " " .. below)
 
@@ -447,8 +447,9 @@ do
 	function quest:GetHeight() return 14 end
 	function quest.HeaderText:GetStringHeight() return 14 end
 	function quest.HeaderText:GetNumLines() return 1 end
-	db.questHover, db.poiSize = "card", 24
 	Q.SetTheme("thunder")
+	Q.Set("questHover", "card")
+	Q.Set("poiSize", 24)
 	T.ShowHover(quest)
 	local outline = Ends(quest.qcHover)
 	T.FitHover(quest)
@@ -473,7 +474,7 @@ do
 		Q.Set("poiStyle", style)
 	end
 	Q.SetTheme(theme)
-	db.questHover = usual.hover
+	Q.Set("questHover", usual.hover)
 	for _, key in ipairs(KEYS) do
 		db[key] = usual[key]
 	end
@@ -531,7 +532,7 @@ local dim = T.DimTitle({ r = 1, g = 0.5, b = 0 })
 check("S8 a fainter name is darker in every channel", dim.r < 1 and dim.g < 0.5 and dim.b == 0)
 
 -- A player can hide objectives on the world map and still click the tracker's icons, or do the reverse.
-local getCVarBool, showFocusIcons = GetCVarBool, db.showFocusIcons
+local getCVarBool, showFocusIcons = GetCVarBool, Q.Get("showFocusIcons")
 check("S9 tracker icons default to on even with map objectives hidden", showFocusIcons == true)
 for _, mapOn in ipairs({ false, true }) do
 	GetCVarBool = function(key)
@@ -540,12 +541,13 @@ for _, mapOn in ipairs({ false, true }) do
 		end
 		return getCVarBool(key)
 	end
-	db.showFocusIcons = true
-	check("S10 tracker reserves room for icons", T.PoiShown() and T.QuestOffset(true) == T.PoiRoom() + db.poiIndent, mapOn)
-	db.showFocusIcons = false
-	check("S11 tracker uses the plain indent", not T.PoiShown() and T.QuestOffset(true) == T.ZONE_OFFSET_X + db.indent, mapOn)
+	Q.Set("showFocusIcons", true)
+	check("S10 tracker reserves room for icons", T.PoiShown() and T.QuestOffset(true) == T.PoiRoom() + Q.Get("poiIndent"), mapOn)
+	Q.Set("showFocusIcons", false)
+	check("S11 tracker uses the plain indent", not T.PoiShown() and T.QuestOffset(true) == T.ZONE_OFFSET_X + Q.Get("indent"), mapOn)
 end
-GetCVarBool, db.showFocusIcons = getCVarBool, showFocusIcons
+GetCVarBool = getCVarBool
+Q.Set("showFocusIcons", showFocusIcons)
 
 for key, value in pairs(saved) do
 	Q.Set(key, value)
@@ -560,7 +562,7 @@ do
 	local P, db = W.client.Party, W.client.db
 	local badge, wrong, widths = P.CreatePreview(W.env.UIParent), {}, {}
 	for _, kind in ipairs({ "icon", "text" }) do
-		db.partyStyle = kind
+		W.client.Set("partyStyle", kind)
 		for _, style in ipairs(P.STYLES) do
 			badge:ShowStyle(style.key)
 			local lead, other = kind == "text" and badge.word or badge.icon, kind == "text" and badge.icon or badge.word

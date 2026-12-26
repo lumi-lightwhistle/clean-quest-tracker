@@ -110,7 +110,7 @@ end
 -- The box is a well sitting on the bar's rule, with no underline of its own. Typing: the well is at full depth and the
 -- lit line is teal. Resting (filter kept, not typing): the well is faded, the line turns bronze and the text
 -- turns bronze; the band stays.
-local function Paint()
+local Paint = Q.InDrawnLook(function()
 	local focused = edit:HasFocus()
 	local text = edit:GetText() or ""
 	local accent, typing = Tones()
@@ -130,7 +130,7 @@ local function Paint()
 	placeholder:SetShown(focused and text == "")
 	clear:SetShown(text ~= "")
 	count:SetShown(text ~= "")
-end
+end)
 
 function F.CloseSearch()
 	if not open then
@@ -179,7 +179,7 @@ function F.PlaceSearch()
 	local find = header.find
 	find:ClearAllPoints()
 	find:SetPoint("LEFT", LeftOffset(), 0)
-	-- The box is as tall as the bar, so its bottom edge is the bar's own rule, or a theme's line just under it.
+	-- The box is as tall as the bar, so its bottom edge is the bar's own rule, or the line from edge to edge just under it.
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", header, "TOPLEFT", LeftOffset() - 2, 0)
 	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, -F.ThemeLineDrop())
@@ -221,7 +221,7 @@ function F.ShowNoMatch(show, height)
 		noMatch:SetPoint("TOPLEFT", 26, -8)
 		noMatch:SetPoint("RIGHT", F.content, "RIGHT", -8, 0)
 	end
-	Q.ZoneFont(noMatch, Q.db.fontSize, Q.TextEdge(), GameFontHighlight)
+	Q.ZoneFont(noMatch, Q.Get("fontSize"), Q.TextEdge(), GameFontHighlight)
 	local color = Q.Color("colorObjective")
 	noMatch:SetTextColor(color.r, color.g, color.b, 0.8)
 	local typed = F.TypedText(edit)

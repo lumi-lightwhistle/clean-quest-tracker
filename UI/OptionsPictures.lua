@@ -1,4 +1,4 @@
--- Clean Quest Tracker: the small pictures to choose from in the settings window. Each is drawn by the tracker's own code, so it shows what the
+-- Clean Quest Tracker: the small pictures to choose from in the settings window, and what stands beside a colour there. Each is drawn by the tracker's own code, so it shows what the
 -- tracker will: a small tracker, a piece of one with an effect on it, or only the part itself.
 --
 -- O.PICTURES has one for each kind of picture (`picture` in OptionsPages.lua): draw(tile, choice, width, height) draws on tile.face, once. It can
@@ -6,6 +6,7 @@
 
 local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
+local CreateFrame = O.CreateFrame
 local D = O.Draw
 local C, At, Solid = D.C, D.At, D.Solid
 
@@ -21,10 +22,6 @@ local function Small(tile, choice, scale, margin, look, lines, x, y, width, heig
 		small:Paint(look(choice))
 	end
 	return small
-end
-
-function PICTURES.theme(tile, choice, width, height)
-	Small(tile, choice, 0.65, 13, Q.Resolve, O.SHORT, 0, 0, width, height)
 end
 
 function PICTURES.background(tile, choice, width, height)
@@ -50,8 +47,8 @@ local PIECES = {
 }
 local NO_PIECE = { effect = { 151, 26, 161 }, focusEffect = { 0, 20, 150 } }
 local LIST_X, LIST_Y = 5, 32 -- where the list of that tracker starts, from its own top left
-local BARE = { { "zone", 28, here = true, count = 4 } } -- no quests over an effect on the list, so it can be seen
-local FOCUSED = { { "zone", 28, here = true }, { "quest", 969, 57, rate = 2, focused = true }, { "goal", 12334, 1, 4 } }
+local BARE = { { "zone", 28, here = true, count = 4, bare = true } } -- no quests over an effect on the list, so it can be seen
+local FOCUSED = { { "zone", 28, here = true, bare = true }, { "quest", 969, 57, rate = 2, focused = true }, { "goal", 12334, 1, 4 } }
 
 -- Where one shows on the window's own tracker, to be clicked there: { x, y, width, height } from the list's top left, or with a `y` below 0
 -- from its foot. Those that wander have the part they are mostly on.
@@ -75,11 +72,11 @@ local function Effect(key)
 		local piece = PIECES[choice] or NO_PIECE[key]
 		local scale = width / piece[3]
 		local small = Small(tile, choice, scale, 4, function()
-			return Q.Resolve(Q.ThemeKey(), { effect = key == "effect" and choice or "none", effectStrength = 1, effectPlace = "behind",
+			local border = Q.Get("border") and (key == "effect" or not Q.Get("backdrop")) or false -- these are the middle of a tracker
+			return O.UsualLook({ border = border, effect = key == "effect" and choice or "none", effectStrength = 1, effectPlace = "behind",
 				focusEffect = key == "focusEffect" and choice or "none" })
 		end, key == "effect" and BARE or FOCUSED, -(piece[1] + LIST_X) * scale, -(piece[2] + LIST_Y) * scale, 326 * scale, 416 * scale)
 		small.shows = key
-		small.lines[1].list:SetAlpha(0) -- only the heading's band
 		if key == "effect" then
 			tile.art = small
 		end
@@ -87,10 +84,9 @@ local function Effect(key)
 end
 PICTURES.effect, PICTURES.focusEffect = Effect("effect"), Effect("focusEffect")
 
--- A small panel with that border, on the background in use.
+-- That border round the picture, on the background in use.
 function PICTURES.border(tile, choice, width, height)
-	O.World(tile.face)
-	local owner = CreateFrame("Frame", nil, tile.face) -- over the world
+	local owner = CreateFrame("Frame", nil, tile.face)
 	owner:SetAllPoints()
 	local backdrop, drawn = F.NewBackdrop(owner), nil
 	function tile.paint()
@@ -107,17 +103,18 @@ function PICTURES.border(tile, choice, width, height)
 		end
 		Q.WithLook(Q.Resolve(Q.ThemeKey(), trying), function()
 			backdrop:Read(1)
-			backdrop:Layout(14, 14, width - 28, height - 28)
+			local edge = choice == "none" and 0 or 3
+			backdrop:Layout(edge, edge, width - 2 * edge, height - 2 * edge)
 		end)
 	end
 end
 
--- The top of a small tracker: its bar and a zone's.
-local BAND = { { "head" }, { "zone", 618, here = true, count = 1 } }
-function PICTURES.title(tile, choice, width)
-	Small(tile, choice, 0.62, 4, function()
-		return Q.Resolve(Q.ThemeKey(), { titlePicture = choice, cornerSize = 0 }) -- round ones would leave specks in the picture's corners
-	end, BAND, -4, -5, width + 8, 96)
+-- The title bar alone, as a minimised tracker has it.
+local FOLDED = { { "head", folded = true } }
+function PICTURES.title(tile, choice, width, height)
+	Small(tile, choice, 1, 3, function()
+		return O.UsualLook({ titlePicture = choice })
+	end, FOLDED, 0, 0, width, height)
 end
 
 -- A quest icon: still to do, ready to hand in, and the quest you clicked.
@@ -135,11 +132,119 @@ function PICTURES.icon(tile, choice, width)
 	end
 end
 
+local BADGE = 1.6 -- times the size it has on the tracker: its shape is what there is to see
 function PICTURES.badge(tile, choice)
 	Solid(tile.face, "BACKGROUND", C.black, 0.35):SetAllPoints()
 	local badge = Q.Party.CreatePreview(tile.face)
 	badge:SetPoint("CENTER")
+	badge:SetScale(BADGE)
 	function tile.paint()
 		badge:ShowStyle(choice)
 	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- What a colour is for, beside it: a few words, a bar or an icon of the tracker in its own colours, on the module's own ground
+------------------------------------------------------------------------------------------------------------------------
+local LEFT, SIZE = 12, 14 -- where it starts, and how large the words are
+
+-- For a colour of words: say() returns them, with their colours in them where they have several.
+local function Coloured(color, words)
+	return T.Hex(color) .. words .. "|r"
+end
+local WORDS = {
+	colorHead = function()
+		return Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests"))
+	end,
+	colorZone = function()
+		return Q.ZoneLabel("zone:28")
+	end,
+	colorCount = function()
+		return "3"
+	end,
+	colorTitle = function()
+		if not Q.Get("difficulty") then
+			return "[57] " .. D.PreviewQuest(5537)
+		end
+		local words = {}
+		for rate, level in pairs({ [3] = "[60]", [2] = "[57]", [1] = "[52]", [0] = "[41]" }) do
+			words[4 - rate] = Coloured(D.DifficultyColor(rate), level)
+		end
+		return table.concat(words, "  ")
+	end,
+	colorObjective = function()
+		return "- 9/15 " .. D.PreviewItem(14619)
+	end,
+	colorDone = function()
+		return "[57] " .. D.PreviewQuest(97986)
+	end,
+	colorSearch = function()
+		local first, rest = D.Split(D.PreviewItem(14619), 4)
+		return Coloured(Q.Color("colorSearch"), first) .. Coloured(Q.Color("colorObjective"), rest)
+	end,
+}
+
+-- The others draw on `frame`, and return what draws that again.
+local THINGS = {
+	colorBar = function(frame, width)
+		local bar = At(Q.NewProgressBar(frame), frame, LEFT, 14, width - 2 * LEFT, 4)
+		return function()
+			bar:SetSize(width - 2 * LEFT, 4)
+			bar.sample = Q.Resolve(Q.ThemeKey())
+			Q.SetBarProgress(bar, "sample", 3, 5, false)
+		end
+	end,
+	colorUntracked = function(frame)
+		local slot = CreateFrame("Frame", nil, frame)
+		slot:SetSize(20, 20)
+		slot:SetPoint("LEFT", LEFT, 0)
+		local icon = T.NewPoiArt(slot)
+		local row = At(CreateFrame("Frame", nil, frame), frame, LEFT + 28, 8, 40, 16)
+		return function()
+			icon:Draw(T.PoiStyle(), { untracked = true }, 20)
+			icon:Show()
+			local style = T.MarkerStyle()
+			T.PlaceMarker(row, style and style ~= "dim" and 0 or nil, style)
+		end
+	end,
+	colorBadge = function(frame)
+		local badge = Q.Party.CreatePreview(frame)
+		badge:SetPoint("LEFT", LEFT, 0)
+		return function()
+			badge:ShowStyle(Q.Get("badgeStyle") or Q.defaults.badgeStyle)
+		end
+	end,
+}
+
+-- For the colour setting `spec`: a frame for the caller to place, with a Paint() that draws it as the settings are now.
+function O.ColorSample(parent, spec, width, height)
+	local shows = CreateFrame("Frame", nil, parent)
+	shows:SetSize(width, height)
+	local ground = At(F.BackgroundSample(shows, width, height), shows, 0, 0)
+	local front = CreateFrame("Frame", nil, shows) -- over the ground and what moves on it
+	front:SetAllPoints()
+	front:SetFrameLevel(shows:GetFrameLevel() + 12)
+	shows.Ground = D.RoundOff(front, 4, C.panel)
+	D.Ring(front, 4, 1):Color(C.black)
+	local text, Draw
+	if WORDS[spec.id] then
+		text = D.Text(front, "GameFontHighlight", SIZE)
+		text:SetPoint("LEFT", LEFT, 0)
+		text:SetWidth(width - 2 * LEFT)
+		text:SetWordWrap(false)
+	else
+		Draw = THINGS[spec.id](front, width)
+	end
+	function shows:Paint()
+		ground:ShowStyle(Q.Get("backdrop") and Q.Background().key or "plain")
+		if text then
+			local color = Q.Color(spec.id == "colorSearch" and "colorObjective" or spec.id)
+			Q.Font(text, SIZE, Q.TextEdge())
+			text:SetText(WORDS[spec.id]())
+			text:SetTextColor(color.r, color.g, color.b, 1)
+		else
+			Draw()
+		end
+	end
+	return shows
 end

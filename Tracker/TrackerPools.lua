@@ -116,7 +116,7 @@ function T.FirstLineHeight(text)
 		height = height / lines
 	end
 	-- An unmeasured title reads as 0 high; use the text size so the icon is not pinned to the top edge.
-	return height > 0 and height or (Q.db.fontSize or Q.defaults.fontSize)
+	return height > 0 and height or (Q.Get("fontSize") or Q.defaults.fontSize)
 end
 
 -- Same as ObjectiveTrackerQuestPOIBlockMixin:AddPOIButton, except the icon is centred on the title's first line.

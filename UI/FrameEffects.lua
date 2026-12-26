@@ -589,7 +589,7 @@ EFFECTS.undiscovered = { start = 0, still = 5, bed = true, ownMap = true, build 
 	frame:SetAllPoints()
 	stage.rims = F.NewCanvas(frame)
 end, tie = function(stage, art, heading)
-	local strength = Q.Get("questMap")
+	local strength = Q.MapStrength("questMap")
 	stage.usual:Draw(art, heading, strength, 0.25, WHITE, 0.44, stage.loose)
 	strength = max(0.27, strength)
 	stage.blank:Draw(art, heading, strength, 0.25, WHITE, 0.44, stage.loose)

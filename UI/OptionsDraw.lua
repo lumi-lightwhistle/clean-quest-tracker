@@ -1,48 +1,64 @@
 -- Clean Quest Tracker: what the settings window is drawn with, and how a change is made. The colours, the small drawing helpers and the
 -- controls (switch, slider, buttons, the mark round a picture) are here; what they are for is in the files after this one:
 --
---   OptionsSample.lua    the tracker in the window's middle, drawn by the tracker's own code
+--   OptionsSample.lua    the tracker in the window, drawn by the tracker's own code
 --   OptionsPages.lua     every setting: its name, its texts, what it changes, and which page it is on
 --   OptionsChanges.lua   what the player changed: values in words, and putting them back
---   OptionsPictures.lua  the pictures of the choices
---   OptionsRows.lua      a page: lines with a control at the right, and the pictures and colours that open under them
+--   OptionsPictures.lua  the pictures of the choices, and the samples beside the colours
+--   OptionsRows.lua      a page: lines with a control at the right, blocks of pictures, and what opens under a colour
 --   OptionsSearch.lua    finding a setting
+--   OptionsSave.lua      what isn't saved yet: the bar at the foot that saves it, and what is asked as the window closes
+--   OptionsShelf.lua     the modules along the top, and the panel the one in use opens into
 --   Options.lua          the window round all that
 --
 -- How it answers the hand (OptionsMotion.lua has the movement itself): settings change as the mouse goes down, and change back if it slides
 -- off before it is let go (Pick); what marks the one in use glides from one to the next; a slider's knob goes with the hand. The arrow
--- keys, and the wheel right on a slider, turn the setting the mouse is on. Every change can be taken back, the last one first (Keep).
+-- keys, and the wheel right on a slider, turn the setting the mouse is on. Every change can be taken back, the last one first (Keep). All of
+-- that is on the window's own tracker, until it is saved.
 
 local _, Q = ...
 local O = Q.Options
+local CreateFrame = O.CreateFrame
 local M = O.Motion
 
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 
--- The Forever palette. Text and lines are white at an alpha, so they sit right on the warm background.
+-- Nearly neutral, so the module's own art and rim are the only colours. Gold is for what is chosen, and for nothing else.
+local function Hex(hex)
+	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
+end
 local C = {
-	window = { 0.069, 0.058, 0.047 },
-	side = { 0.055, 0.043, 0.035 },
-	accent = { 0.863, 0.655, 0.498 },
-	teal = { 0.247, 0.663, 0.788 },
-	tealLit = { 0.663, 0.89, 0.961 }, -- under the mouse
+	window = Hex("0f0d0b"),
+	rim = Hex("463d31"),
+	panel = Hex("171410"),
+	list = Hex("12100d"), -- under the names of the pages
+	tracker = Hex("141b21"), -- in place of the panel under what is the same in every module, and on the button that leads there
+	line = Hex("2a251e"), -- between two settings
+	gold = Hex("f2c14e"),
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
-	toggleOff = { 0.267, 0.267, 0.267 },
-	field = { 0.03, 0.023, 0.018 }, -- where something is typed
-	button = { 0.089, 0.08, 0.072 },
+	title = Hex("f3ece0"),
+	ink = Hex("ece6da"), -- names
+	soft = Hex("aea698"), -- what stands under them
+	item = Hex("cfc7b9"), -- a page's name, a picture's
+	field = Hex("0a0908"),
+	fieldEdge = Hex("453e34"),
+	button = Hex("191714"),
+	buttonEdge = Hex("393734"),
+	track = Hex("050403"),
+	trackEdge = Hex("3d372e"),
+	unsaved = Hex("6db9f5"), -- what isn't saved, and nothing else
+	inkOnGold = Hex("1c1405"),
+	filled = Hex("9d907a"),
+	knob = Hex("e8dfcc"),
+	thumb = Hex("776d5e"),
+	switchOff = Hex("080706"),
+	switchEdge = Hex("51493d"),
+	switchKnob = Hex("9b9284"),
+	switchLit = Hex("1d1708"), -- the knob on gold
 }
-
--- The switch's track is drawn as two round ends and a middle that overlap, so it uses solid colours: see-through
--- pieces would stack where they overlap and show as darker patches. These are the Forever track colours (bronze at
--- 75%, grey at 65%) already blended over the window background.
-local TRACK_ON = { 0.665, 0.506, 0.385 }
-local TRACK_OFF = { 0.198, 0.194, 0.190 }
-local KNOB_OFF = { 0.6, 0.59, 0.585 }
-
--- White alphas: a setting's name, what is said under it, a control's own words, and a line that can do nothing now.
-local INK, SOFT, VALUE, DIM = 0.92, 0.62, 0.9, 0.42
+local DIM = 0.5 -- how much shows of a line that can do nothing now
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Drawing helpers
@@ -103,6 +119,76 @@ local function Text(parent, template, size, alpha, color)
 	return fontString
 end
 
+-- A line with round corners just inside a frame's edges, `thick` units wide, with nothing within it. ring:Color(color, alpha) colours it.
+local POINTS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+local function Ring(frame, radius, thick, layer)
+	local ring = {}
+	for corner = 1, 4 do
+		local texture = frame:CreateTexture(nil, layer or "OVERLAY")
+		texture:SetPoint(POINTS[corner])
+		texture:SetSize(radius, radius)
+		ring[corner] = texture
+		local across, vertical = corner % 2 == 1, corner > 2
+		local side = frame:CreateTexture(nil, layer or "OVERLAY")
+		local from, to = POINTS[vertical and corner - 2 or across and 1 or 3], POINTS[vertical and corner or across and 2 or 4]
+		if vertical then -- the left and the right one
+			side:SetPoint(from, 0, -radius)
+			side:SetPoint(to, 0, radius)
+			side:SetWidth(thick)
+		else
+			side:SetPoint(from, radius, 0)
+			side:SetPoint(to, -radius, 0)
+			side:SetHeight(thick)
+		end
+		ring[corner + 4] = side
+	end
+	function ring:Color(color, alpha)
+		for index, texture in ipairs(ring) do
+			if index <= 4 then
+				Q.Frame.SetRingTexture(texture, index, (radius - thick) / radius)
+				texture:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+			else
+				texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
+			end
+		end
+	end
+	return ring
+end
+
+-- A box with round corners that fills a frame: what fills it, and a line of one unit round it. Paint colours it anew.
+local function Box(frame, radius, fill, edge, fillAlpha, edgeAlpha)
+	local box = Q.Frame.RoundedBox(frame)
+	function box:Color(inside, line, insideAlpha, lineAlpha)
+		box:Paint(radius, { inside[1], inside[2], inside[3], insideAlpha or 1 }, { line[1], line[2], line[3], lineAlpha or 1 })
+	end
+	box:Color(fill, edge, fillAlpha, edgeAlpha)
+	return box
+end
+
+-- Makes the corners of a picture round: pieces in the colour of what it lies on (Media\Corner, drawn by tools/ui_icons.py: a square
+-- without the quarter of a disc). `frame` lies over the picture and is as large.
+local TURNS = { { 0, 1, 0, 1 }, { 1, 0, 0, 1 }, { 0, 1, 1, 0 }, { 1, 0, 1, 0 } }
+local function Corner(parent, corner, radius, color, layer)
+	local texture = parent:CreateTexture(nil, layer or "ARTWORK")
+	texture:SetTexture(MEDIA .. "Corner")
+	texture:SetTexCoord(unpack(TURNS[corner]))
+	texture:SetSize(radius, radius)
+	texture:SetVertexColor(color[1], color[2], color[3], 1)
+	return texture
+end
+local function RoundOff(frame, radius, color)
+	local corners = {}
+	for corner = 1, 4 do
+		corners[corner] = Corner(frame, corner, radius, color)
+		corners[corner]:SetPoint(POINTS[corner])
+	end
+	return function(r, g, b) -- what it lies on changed colour
+		for _, corner in ipairs(corners) do
+			corner:SetVertexColor(r, g, b, 1)
+		end
+	end
+end
+
 -- Some textures that fade in and out as one, hidden to start with: glow:Go(1) and glow:Go(0). They are solid colours, whose
 -- own alpha stays.
 local function Glow(parts)
@@ -143,22 +229,6 @@ local function SayRight(parent, size, x, y, alpha, words, color)
 	return text
 end
 
--- Words on as many lines as they need in `width`, broken where the game would. `probe` is a text of the size they will have.
-local function Lines(probe, width, words)
-	local lines, now = {}, ""
-	for word in words:gmatch("%S+") do
-		local longer = now == "" and word or now .. " " .. word
-		probe:SetText(longer)
-		if now ~= "" and probe:GetStringWidth() > width then
-			lines[#lines + 1], now = now, word
-		else
-			now = longer
-		end
-	end
-	lines[#lines + 1] = now
-	return lines
-end
-
 -- Shows that a button which acts when it is let go is held down: `press` as for Pick. act() is what it does.
 local function Pressable(button, press, act)
 	local function Up()
@@ -185,12 +255,19 @@ local function Chevron(parent, x, y, turn, alpha)
 	return arrow
 end
 
--- The arrow that goes back (Media\Back): Undo's, and the blue one that resets a setting.
+-- The arrow that goes back (Media\Back): Undo's, and the one that resets a setting.
 local function Back(parent, x, y, size, color, alpha)
 	local arrow = At(parent:CreateTexture(nil, "OVERLAY"), parent, x, y, size, size)
 	arrow:SetTexture(MEDIA .. "Back")
 	arrow:SetVertexColor(color[1], color[2], color[3], alpha)
 	return arrow
+end
+
+-- The round mark of what isn't saved.
+local function Dot(parent, x, y)
+	local dot = At(Solid(parent, "OVERLAY", C.unsaved), parent, x, y, 7, 7)
+	Round(dot, parent)
+	return dot
 end
 
 -- A button's X: two crossed strokes, recoloured together.
@@ -209,48 +286,85 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Making a change, and taking it back
 ------------------------------------------------------------------------------------------------------------------------
--- Draws the tracker and the window again after a setting was saved; `light` as in OptionsPages.lua.
+-- Draws the window again after a setting was changed. The real tracker stays as it is until that is saved, but for the few settings that can
+-- only be seen there (Core/Draft.lua).
 local dragging = false -- a slider's knob is on its way with the hand
-local function Changed(light)
-	Q.UpdatePresetName()
-	if dragging then
-		Q.ApplySoon(light)
-	else
-		Q.Apply(true, light)
+local function Changed()
+	if Q.TakeTried() then
+		if dragging then
+			Q.InSaved(Q.ApplySoon)
+		else
+			Q.Apply(true)
+		end
 	end
 	O.Refresh()
 end
 
--- Every change since you logged in, the last one at the end: { was, run, words }. `opened` is how many of them there were when the window
--- was opened: those are "older".
-local changes, opened = {}, 0
+-- Every change, the last one at the end: { was, run, words, module, spec, from, to }. `words` say what it was; of a setting there is that
+-- (`spec`) and what it was changed `from` and `to`, in words. One with `save` is the draft being saved (Q.SaveDraft), one with `command` was
+-- saved at once: `view` is what the draft had before it (Q.CopyDraft). As the window closes, what isn't saved goes from here too.
+local changes = {}
 local MOST = 200
-local told = function() end -- the window is told that the list is another one (D.WhenChanged)
+
+-- What is begun and not over: a number being typed, or the game's colour wheel. ends() is what finishes it, and does nothing once it is. The
+-- next press on anything, change of anything else, or other page finishes it first, so it is saved where it belongs and has its own place in
+-- the list. (The game ends both as the mouse goes down anywhere, but nothing says whether before the press is ours or after it.)
+local open -- { ends, run }
+local function Begin(ends, run)
+	open = { ends = ends, run = run }
+end
+local function Settle(run)
+	local one = open
+	if one and not (run and one.run == run) then
+		open = nil
+		one.ends()
+	end
+end
+M.pressed = Settle
+local tookBack -- when something last took itself back, by GetTime(), which is the same all through one picture
+
+local function Note(one)
+	if #changes == MOST then
+		table.remove(changes, 1)
+	end
+	one.module = Q.ThemeKey()
+	O.Changing()
+	changes[#changes + 1] = one
+end
 
 -- Notes a change that is over, for Undo. `before` is Q.Snapshot() from before it, and `words` says what it was ("Border style, Silver"), or
--- is a function that does, asked now that it is made. A `run` is what is turned step by step (the arrow keys, the wheel, the buttons beside
--- a slider): all its steps together are one change, and what happened between two of them is not part of it.
+-- is a function that does, asked now that it is made; that can say too which setting it was (O.ChangeInWords). A `run` is what is turned step
+-- by step (the arrow keys, the wheel, the buttons beside a slider): all its steps together are one change, and what happened between two of
+-- them is not part of it.
 local function Keep(before, words, run)
 	local was = Q.ChangedSince(before)
 	if was then
 		local last = changes[#changes]
-		if run and last and last.run == run and #changes > opened then
+		if run and last and last.run == run then
 			changes[#changes] = nil
 			was = Q.JoinChanges(last.was, was) -- nil: back where it started
+			tookBack = was == nil and GetTime() or tookBack
 		end
 		if was then
-			if #changes == MOST then
-				table.remove(changes, 1)
-				opened = math.max(0, opened - 1)
+			local one, spec = { was = was, run = run, words = words }, nil
+			if type(words) == "function" then
+				one.words, spec = words()
 			end
-			changes[#changes + 1] = { was = was, run = run, words = type(words) == "function" and words() or words }
+			if spec then
+				one.spec, one.to = spec, O.InWords(spec, true)
+				Q.AsBefore(was, function()
+					one.from = O.InWords(spec, true)
+				end)
+			end
+			Note(one)
 		end
 	end
-	told()
+	O.PaintUndo()
 end
 
 -- Makes a change that is over at once.
 local function Change(act, words, run)
+	Settle(run)
 	local before = Q.Snapshot()
 	act()
 	Keep(before, words, run)
@@ -258,49 +372,105 @@ end
 
 local function PutBack(was)
 	Q.PutBack(was)
+	Changed()
+end
+
+-- Saves what is changed in `modules` and in what they share, and has the real tracker use `use`.
+local function Save(modules, use)
+	Settle()
+	Note({ save = Q.SaveDraft(modules, use), words = "Settings saved" })
 	Q.Apply(true)
 	O.Refresh()
 end
 
--- Takes the last change back.
-local undone, deeper = false, false -- something was, since the window was opened; one from before that
+-- Makes a change that is saved at once: a command, and Reset all settings, which asks first. `all`: what wasn't saved goes too.
+-- It is typed in the chat, so it can come from outside the draft.
+local Command = O.Own(function(act, words, all)
+	Settle()
+	local view = Q.HasDraft() and Q.CopyDraft() or nil
+	local dropped = view and all and Q.DropDrafts()
+	local was
+	Q.InSaved(function()
+		local before = Q.Snapshot()
+		act()
+		was = Q.ChangedSince(before)
+	end)
+	if was or dropped then
+		Note({ command = true, was = was, view = view, words = words })
+	end
+	O.Refresh()
+end)
+
+-- Whether what is under the mouse button now was taken back by this same press: a press beside the colour wheel cancels that, so on Undo it
+-- has done what the click is for.
+local function TookBack()
+	return tookBack == GetTime()
+end
+
+-- Takes the last change back, and returns it.
 local function Undo()
+	Settle()
 	local last = changes[#changes]
 	changes[#changes] = nil
-	undone, deeper = true, deeper or #changes < opened
-	opened = math.min(opened, #changes)
-	told()
-	if last then
+	if not last then
+		return
+	elseif last.save then
+		Q.TakeSaveBack(last.save)
+		Q.Apply(true)
+		O.Refresh()
+	elseif last.command then
+		if last.was then
+			Q.InSaved(Q.PutBack, last.was)
+		end
+		if last.view then
+			Q.PutBackDraft(last.view)
+		end
+		Q.Apply(true)
+		O.Refresh()
+	else
+		if last.spec and Q.IsLook(last.spec.keys[1]) and last.module ~= Q.ThemeKey() then -- it was made before the window was opened anew
+			Q.SetTheme(last.module)
+		end
 		PutBack(last.was)
 	end
+	return last
 end
 
--- For the button: the last change in words, or nil when all is as it was when the window was opened; whether there is anything to take back,
--- whether that is from before then, and whether something was taken back since.
 local function LastChange()
-	local last, older = changes[#changes], #changes <= opened
-	return last and (deeper or not older) and last.words or nil, last ~= nil, last ~= nil and older, undone and not deeper
+	return changes[#changes]
 end
 
--- The window was opened: what was changed before is older.
-local function Opened()
-	opened, undone, deeper = #changes, false, false
+-- The window closes, and what isn't saved goes. From then on what was saved together is taken back together.
+local function Forget()
+	local all = changes
+	changes = {}
+	for _, one in ipairs(all) do
+		one.view = nil
+		if one.save or one.command and one.was then
+			changes[#changes + 1] = one
+		end
+	end
 end
 
 -- Makes a button change a setting: act() as the mouse goes down on it. Sliding off before letting go takes that back, and sliding on again
 -- does it again. `press` shows that it is held (press:Go(1) and Go(0)), `area` is what counts as on it when that is more than the button,
--- `words` and `run` are as for Keep.
+-- `words` and `run` are as for Keep. act() can return what takes back more than settings do.
 local function Pick(button, act, press, words, area, run)
-	local before
+	local before, back
 	M.Press(button, function()
-		before = before or Q.Snapshot()
+		if not before then
+			before = Q.Snapshot()
+		end
 		press:Go(1)
-		act()
+		back = act()
 	end, function()
 		press:Go(0)
 		local was = Q.ChangedSince(before)
 		if was then
 			PutBack(was)
+		end
+		if back then
+			back()
 		end
 	end, function()
 		press:Go(0)
@@ -314,16 +484,16 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The shading fades in and out, and goes from one part to the next without a flash of none in the gap between two rows.
 local shade = M.Spring(function(alpha)
-	Q.Tracker.FadeHighlight(alpha)
+	Q.InSaved(Q.Tracker.FadeHighlight, alpha)
 end, 0.01, 0)
 function shade.done()
 	if shade.to == 0 then
-		Q.Tracker.SetHighlight(nil)
+		Q.InSaved(Q.Tracker.SetHighlight, nil)
 	end
 end
 local shading = M.Rest(function(key)
 	if key then
-		Q.Tracker.SetHighlight(key)
+		Q.InSaved(Q.Tracker.SetHighlight, key)
 	end
 	shade:Go(key and 1 or 0)
 end, M.TRY)
@@ -338,57 +508,54 @@ local function Point(control, key)
 	O.Listen()
 end
 
-local function Unpoint(control)
-	if on.control == control then
-		Point(nil)
-	end
-end
-
 ------------------------------------------------------------------------------------------------------------------------
 -- Controls
 ------------------------------------------------------------------------------------------------------------------------
--- A pill switch `width` by `height` with its knob `inset` from the ends. The track is two round ends and a middle in
--- solid colours (see TRACK_ON). Returns the button; switch:SetOn(on) sends the knob there, and switch.press:Go(1) shows it
--- held: the knob gets longer. The knob is two round ends and a middle too, one on the other while it isn't.
-local function Pill(parent, width, height, inset)
+-- A switch with its knob. Its track is two round ends and a middle in solid colours, and in it the same a unit smaller: see-through pieces
+-- would stack where they overlap and show as darker patches. Returns the button; switch:SetOn(on) sends the knob there, and
+-- switch.press:Go(1) shows it held: the knob gets longer. The knob is two round ends and a middle too, one on the other while it isn't.
+local SWITCH, HIGH, INSET = 44, 24, 4
+local function Pill(parent)
 	local switch = CreateFrame("Button", nil, parent)
-	switch:SetSize(width, height)
-	local track, knob = {}, {}
-	for index, point in ipairs({ "LEFT", "RIGHT" }) do
-		track[index] = Solid(switch, "ARTWORK", C.toggleOff)
-		track[index]:SetSize(height, height)
-		track[index]:SetPoint(point)
-		Round(track[index], switch)
+	switch:SetSize(SWITCH, HIGH)
+	local function Shape(layer, less)
+		local pieces, tall = {}, HIGH - 2 * less
+		for index, point in ipairs({ "LEFT", "RIGHT" }) do
+			pieces[index] = Solid(switch, layer, C.black)
+			pieces[index]:SetSize(tall, tall)
+			pieces[index]:SetPoint(point, index == 1 and less or -less, 0)
+			Round(pieces[index], switch)
+		end
+		pieces[3] = Solid(switch, layer, C.black)
+		pieces[3]:SetPoint("TOPLEFT", HIGH / 2, -less)
+		pieces[3]:SetPoint("BOTTOMRIGHT", -HIGH / 2, less)
+		return pieces
 	end
-	track[3] = Solid(switch, "ARTWORK", C.toggleOff)
-	track[3]:SetPoint("TOPLEFT", height / 2, 0)
-	track[3]:SetPoint("BOTTOMRIGHT", -height / 2, 0)
-	local size = height - 2 * inset
-	for index = 1, 2 do
+	local edge, track, knob = Shape("BORDER", 0), Shape("ARTWORK", 1), {}
+	local size = HIGH - 2 * INSET
+	for index = 1, 3 do
 		knob[index] = Solid(switch, "OVERLAY", C.white)
 		knob[index]:SetSize(size, size)
-		Round(knob[index], switch, true)
+		if index < 3 then
+			Round(knob[index], switch, true)
+		end
 	end
-	knob[3] = Solid(switch, "OVERLAY", C.white)
-	knob[3]:SetHeight(size)
 	knob[3]:Hide()
 	local at, press
 	local function Paint()
 		local on, longer = at.x or 0, press.x * size / 3
-		for _, part in ipairs(track) do
-			part:SetColorTexture(Mix(TRACK_OFF, TRACK_ON, on))
+		for index = 1, 3 do
+			edge[index]:SetColorTexture(Mix(C.switchEdge, C.gold, on))
+			track[index]:SetColorTexture(Mix(C.switchOff, C.gold, on))
+			knob[index]:SetColorTexture(Mix(C.switchKnob, C.switchLit, on))
 		end
-		local left = inset + on * (width - 2 * inset - size - longer)
+		local left = INSET + on * (SWITCH - 2 * INSET - size - longer)
 		knob[1]:SetPoint("LEFT", left, 0)
 		knob[2]:SetPoint("LEFT", left + longer, 0)
 		knob[3]:SetShown(longer > 0.5)
 		if longer > 0.5 then
 			knob[3]:SetPoint("LEFT", left + size / 2, 0)
 			knob[3]:SetWidth(longer)
-		end
-		-- Off: a dimmed knob, also solid so it can't show the track through it.
-		for _, part in ipairs(knob) do
-			part:SetColorTexture(Mix(KNOB_OFF, C.white, on))
 		end
 	end
 	at, press = M.Spring(Paint), M.Spring(Paint, 0.01, 0)
@@ -400,13 +567,13 @@ local function Pill(parent, width, height, inset)
 end
 
 -- A slider's track, `width` wide, for the caller to place. `spec` has its min, max, step and format. `how` is a table: get() returns the
--- saved value, set(value) stores a new one, usual() is the one it has before the player changes it, which gets a small mark under the track,
--- write(words) shows the value, `words` says what the change was (Keep), and with follow(value) what it changes goes with the hand between
--- two steps too.
+-- saved value, set(value) stores a new one, usual() is the one it has before the player changes it,
+-- write(words) shows the value, `words` says what the change was (Keep), and with follow(value, stepped) what it changes goes with the hand
+-- between two steps too; `stepped`: it came to another step.
 -- The knob goes where the hand does, from where it was taken hold of, or to the hand from elsewhere; it settles on a step when it is let go.
 -- By the usual value it catches lightly, and a double click goes there. The wheel turns it, right on it. slider:Step(1) moves it one step on,
 -- slider:Nudge(1) as well but as a change for Undo, slider:Take(number) is a number that was typed, slider:Refresh() shows what is saved.
-local KNOB, RING = 12, 16
+local KNOB, RING = 16, 18
 local GRAB = 18 -- how near the knob counts as on it
 local DOUBLE_TIME, DOUBLE_NEAR = 0.36, 9 -- a second click this soon after the first and this near it
 local function SliderBar(parent, spec, width, how)
@@ -448,32 +615,42 @@ local function SliderBar(parent, spec, width, how)
 	local slider = CreateFrame("Frame", nil, parent)
 	slider:SetSize(width, 16)
 	slider:EnableMouse(true)
-	local track = Solid(slider, "BACKGROUND", C.white, 0.16)
-	track:SetPoint("LEFT")
-	track:SetPoint("RIGHT")
-	track:SetHeight(4)
-	local filled = Solid(slider, "BORDER", C.accent, 0.75)
-	filled:SetPoint("LEFT")
+	local groove = CreateFrame("Frame", nil, slider)
+	groove:SetPoint("LEFT", -1, 0)
+	groove:SetPoint("RIGHT", 1, 0)
+	groove:SetHeight(6)
+	Box(groove, 3, C.track, C.trackEdge)
+	local front = CreateFrame("Frame", nil, slider) -- what lies in the groove, and the knob over it
+	front:SetAllPoints()
+	front:SetFrameLevel(groove:GetFrameLevel() + 1)
+	for index, corner in ipairs({ 1, 3 }) do -- the round end of what is filled
+		local round = front:CreateTexture(nil, "BORDER")
+		Q.Frame.SetRingTexture(round, corner, 0)
+		round:SetVertexColor(C.filled[1], C.filled[2], C.filled[3], 1)
+		round:SetSize(2, 2)
+		round:SetPoint(index == 1 and "BOTTOMLEFT" or "TOPLEFT", slider, "LEFT")
+	end
+	local filled = Solid(front, "BORDER", C.filled)
+	filled:SetPoint("LEFT", 2, 0)
 	filled:SetHeight(4)
-	local mark = Solid(slider, "BACKGROUND", C.white, 0.34)
-	mark:SetSize(2, 5)
-	local ring = slider:CreateTexture(nil, "OVERLAY", nil, 1)
-	ring:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.9)
-	Round(ring, slider, true)
-	local knob = slider:CreateTexture(nil, "OVERLAY", nil, 2)
-	knob:SetColorTexture(1, 1, 1, 1)
+	local ring = front:CreateTexture(nil, "OVERLAY", nil, 1)
+	ring:SetColorTexture(0, 0, 0, 1)
+	Round(ring, front, true)
+	local knob = front:CreateTexture(nil, "OVERLAY", nil, 2)
+	knob:SetColorTexture(C.knob[1], C.knob[2], C.knob[3], 1)
 	knob:SetPoint("CENTER", ring)
-	Round(knob, slider, true)
+	Round(knob, front, true)
 
 	local at = M.Spring(function(share)
 		local x = KNOB / 2 + share * span
 		ring:SetPoint("CENTER", slider, "LEFT", x, 0)
-		filled:SetWidth(x)
+		filled:SetWidth(x - 2)
 	end, 0.15 / span)
 	local hot, press
 	local function Grow() -- the knob, under the mouse and in the hand
 		knob:SetSize(KNOB + 1.5 * press.x, KNOB + 1.5 * press.x)
-		ring:SetSize(RING + hot.x + 2 * press.x, RING + hot.x + 2 * press.x)
+		ring:SetSize(RING + 1.5 * press.x, RING + 1.5 * press.x)
+		knob:SetColorTexture(Mix(C.knob, C.white, hot.x))
 	end
 	hot, press = M.Spring(Grow, 0.01, 0), M.Spring(Grow, 0.01, 0)
 	Grow()
@@ -528,13 +705,14 @@ local function SliderBar(parent, spec, width, how)
 			Store(raw)
 			dragging = false
 		elseif raw ~= followed then
+			local stepped = not followed or Snap(raw) ~= Snap(followed)
 			followed = raw
-			how.follow(raw)
+			how.follow(raw, stepped)
 		end
 		Write(Snap(raw))
 	end
 
-	local last -- the press before: { time, hand, before, run }; a double click is one change with it
+	local last -- the press before: { time, hand, run }; a double click is one change with it
 	slider:SetScript("OnMouseDown", function(_, which)
 		if not M.Counts(slider, which) then
 			return
@@ -545,11 +723,11 @@ local function SliderBar(parent, spec, width, how)
 			last = nil
 			Store(how.usual())
 			slider:Refresh()
-			Keep(first.before, how.words, first.run)
+			Keep(before, how.words, first.run)
 			return
 		end
 		local run = {}
-		last = { time = now, hand = hand, before = before, run = run }
+		last = { time = now, hand = hand, run = run }
 		local away = at.x * span - hand
 		local on = math.abs(away) <= GRAB
 		from, grip = on and hand or nil, on and away or 0
@@ -619,11 +797,6 @@ local function SliderBar(parent, spec, width, how)
 			at:Go(Share(shown))
 			Write(shown)
 		end
-		if how.usual then
-			mark:SetPoint("TOP", slider, "LEFT", KNOB / 2 + Share(how.usual()) * span, -4)
-		else
-			mark:Hide()
-		end
 	end
 	return slider
 end
@@ -631,18 +804,14 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Pictures to pick from
 ------------------------------------------------------------------------------------------------------------------------
--- The mark round what is in use, on `parent`: a bronze line two units thick, which goes from one picture to the next. marker:To(x, y, width,
--- height) puts it round what is there, from the parent's top-left corner; with nothing, there is none. MARK is how far out it reaches, two
--- units clear of what it is round.
+-- The mark round what is in use, on `parent`: a gold line two units thick, which goes from one picture to the next. marker:To(x, y, width,
+-- height) puts it round what is there, from the parent's top-left corner; with nothing, there is none. `radius` is of the corners of what it
+-- is round, and MARK how far out it reaches, two units clear of that.
 local MARK = 4
-local function Marker(parent)
+local function Marker(parent, radius)
 	local marker, frame = {}, CreateFrame("Frame", nil, parent)
-	frame:SetFrameLevel(parent:GetFrameLevel() + 40) -- over a small tracker's words
-	Outline(frame, C.accent, 1, "OVERLAY")
-	local inner = CreateFrame("Frame", nil, frame)
-	inner:SetPoint("TOPLEFT", 1, -1)
-	inner:SetPoint("BOTTOMRIGHT", -1, 1)
-	Outline(inner, C.accent, 1, "OVERLAY")
+	frame:SetFrameLevel(parent:GetFrameLevel() + 43) -- over a small tracker
+	Ring(frame, radius + MARK, 2):Color(C.gold)
 	frame:Hide()
 	local inset, place = 0, nil
 	local function Paint(x, y, width, height)
@@ -667,8 +836,8 @@ local function Marker(parent)
 	return marker
 end
 
--- What shows that a picture is held down: it sinks in, its edge by a pixel or two, and darkens. For Pick's `press`. The window has one of
--- these, since only one can be held; it goes to the one that is. `marker` is the mark that goes in with it.
+-- What shows that a picture is held down: it darkens, and the mark round it goes in a little. For Pick's `press`. The window has one of
+-- these, since only one can be held; it goes to the one that is.
 local sunk
 local function Sinking(card, marker)
 	local press = {}
@@ -681,21 +850,10 @@ local function Sinking(card, marker)
 			sunk:Hide()
 			sunk.shade = Solid(sunk, "BACKGROUND", C.black)
 			sunk.shade:SetAllPoints()
-			sunk.sides = Outline(sunk, C.window, 1, "ARTWORK")
-			sunk.inner = CreateFrame("Frame", nil, sunk)
-			Outline(sunk.inner, C.white, 0.1)
 			sunk.depth = M.Spring(function(depth)
-				local width, height = sunk.card:GetWidth(), sunk.card:GetHeight()
-				local inset = depth * (math.min(width, height) * 0.018 + 0.6)
-				sunk.shade:SetAlpha(0.2 * depth)
-				for index, side in ipairs(sunk.sides) do
-					local along = index < 3 and side.SetHeight or side.SetWidth
-					along(side, math.max(0.01, inset))
-				end
-				sunk.inner:SetPoint("TOPLEFT", inset, -inset)
-				sunk.inner:SetPoint("BOTTOMRIGHT", -inset, inset)
+				sunk.shade:SetAlpha(0.3 * depth)
 				if sunk.marker then
-					sunk.marker:Inset(inset)
+					sunk.marker:Inset(1.5 * depth)
 				end
 				sunk:SetShown(depth > 0)
 			end, 0.01, 0)
@@ -708,7 +866,7 @@ local function Sinking(card, marker)
 			sunk:SetParent(card)
 			sunk:ClearAllPoints()
 			sunk:SetAllPoints(card)
-			sunk:SetFrameLevel(card:GetFrameLevel() + 13)
+			sunk:SetFrameLevel(card:GetFrameLevel() + 40) -- over a small tracker, under its rim
 		end
 		sunk.depth:Go(to, now)
 	end
@@ -730,31 +888,56 @@ local function Steps(list, columns, picked, pick, words)
 	end
 end
 
--- A button with words, in a colour or white. It acts when the mouse is let go on it, but shows the press. button:Say(words) writes others.
-local function Button(parent, x, y, width, height, words, color, act)
+-- A button with words. It acts when the mouse is let go on it, but shows the press. button:Say(words) writes others, and
+-- button:Choose(on) has it gold while what it opens is open. `icon` makes a sign on it: icon(button) returns how to colour that, and the
+-- words then start `lead` from its left. `ground`: its colour, if not the usual one; with gold it is the one thing to click.
+local function Button(parent, x, y, width, height, words, act, icon, lead, ground)
+	ground = ground or C.button
+	local gold = ground == C.gold
 	local button = At(CreateFrame("Button", nil, parent), parent, x, y, width, height)
-	Solid(button, "BACKGROUND", C.button, 0.6):SetAllPoints()
-	local dark = Solid(button, "BORDER", C.black, 0.35)
-	dark:SetAllPoints()
-	local edges = Outline(button, color or C.white, color and 0.6 or 0.28, "ARTWORK")
-	button.label = Text(button, "GameFontHighlight", 13.5, color and 1 or 0.88, color)
-	button.label:SetPoint("CENTER")
+	local box = Box(button, 4, ground, C.buttonEdge)
+	button.label = Text(button, "GameFontHighlight", 13, 1, C.ink)
+	if icon then
+		button.label:SetPoint("LEFT", lead, 0)
+	else
+		button.label:SetPoint("CENTER")
+	end
 	button.label:SetText(words)
-	button.hot = M.Spring(function(share)
-		Recolor(edges, color or C.white, (color and 0.6 or 0.28) + 0.25 * share)
-	end, 0.01, 0)
+	if gold then
+		button.label:SetShadowColor(0, 0, 0, 0)
+	end
+	local Ink = icon and icon(button) or function() end
+	local chosen = false
+	local lit, press
+	local function Paint()
+		local ink = gold and C.inkOnGold or chosen and C.gold or C.ink
+		local up = lit.x
+		box:Color({ Mix({ Mix(ground, gold and C.white or C.buttonEdge, (gold and 0.25 or 0.35) * up) }, C.black, 0.5 * press.x) }, -- the press lies over the light of the mouse
+			chosen and C.gold or { Mix(C.buttonEdge, C.soft, 0.5 * up) })
+		button.label:SetTextColor(ink[1], ink[2], ink[3], 1)
+		Ink(ink)
+	end
+	lit, press = M.Spring(Paint, 0.01, 0), M.Spring(Paint, 0.01, 0)
+	Paint()
+	button.hot, button.press = lit, press
 	button:SetScript("OnEnter", function()
-		button.hot:Go(1)
+		lit:Go(1)
 	end)
 	button:SetMotionScriptsWhileDisabled(true) -- the mouse can be on Undo as it goes out
 	for _, script in ipairs({ "OnLeave", "OnHide" }) do
 		button:SetScript(script, function()
-			button.hot:Go(0)
+			lit:Go(0)
 		end)
 	end
-	Pressable(button, Glow({ dark }), act)
+	Pressable(button, press, act)
 	function button:Say(other)
 		button.label:SetText(other)
+	end
+	function button:Choose(on)
+		if chosen ~= on then
+			chosen = on
+			Paint()
+		end
 	end
 	return button
 end
@@ -781,14 +964,11 @@ local function PreviewItem(id)
 	return SAMPLE_ITEMS[id]
 end
 
-O.Draw = { C = C, INK = INK, SOFT = SOFT, VALUE = VALUE, DIM = DIM, MEDIA = MEDIA,
-	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Round = Round, Text = Text, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
-	Lines = Lines, Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
-	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Keep = Keep, Undo = Undo, LastChange = LastChange,
-	Opened = Opened, Pick = Pick, Point = Point, Unpoint = Unpoint, on = on, shading = shading, PreviewQuest = PreviewQuest,
+O.Draw = { C = C, DIM = DIM, MEDIA = MEDIA, Hex = Hex, Ring = Ring, Box = Box, Corner = Corner, RoundOff = RoundOff,
+	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Text = Text, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
+	Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
+	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Undo = Undo, LastChange = LastChange,
+	Save = Save, Command = Command, Forget = Forget, Dot = Dot,
+	Begin = Begin, Settle = Settle, TookBack = TookBack, Pick = Pick, Point = Point, on = on, shading = shading, PreviewQuest = PreviewQuest,
 	PreviewItem = PreviewItem, SAMPLE_QUESTS = SAMPLE_QUESTS, SAMPLE_ITEMS = SAMPLE_ITEMS }
 
--- What to call when a change was made or taken back.
-function O.Draw.WhenChanged(act)
-	told = act
-end

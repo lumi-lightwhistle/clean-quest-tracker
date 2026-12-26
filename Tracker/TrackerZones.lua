@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: zone heading rows (arrow, name, quest count and the line under it), which zone you're in, and
 -- the zone tools: folding a zone, focus on the current zone, and expand or collapse all. The list (Tracker.lua) lays
--- out a heading row for each zone with T.StyleZone and sorts your zone first with T.CurrentZone. In a theme a heading is a band
+-- out a heading row for each zone with T.StyleZone and sorts your zone first with T.CurrentZone. With a theme, a border or a background a heading is a band
 -- with its words in the middle; what is behind them and the line under them is drawn by UI/FrameTheme.lua.
 
 local _, Q = ...
@@ -104,15 +104,15 @@ function T.StyleZone(block, group, here)
 	block:AdjustRightEdgeOffset(-ZONE_COUNT_WIDTH - (searching and 16 or 0))
 	block:SetHeader(db.searchZones and T.MarkSearch(group.label) or group.label)
 	-- Changing scripts can switch the font and reset its height. Size the new text, then measure it.
-	Q.ZoneFont(block.HeaderText, math.max(db.zoneSize, db.fontSize + 1), Q.TextEdge())
+	Q.ZoneFont(block.HeaderText, math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1), Q.TextEdge())
 	local height = block.HeaderText:GetHeight()
 	T.RowDrawn(block.id, height > 0)
 	local zoneColor = T.ZoneColor(block)
 	local color = block.isHighlighted and zoneColor.reverse or zoneColor
-	local themed = Q.Look() ~= nil
+	local banded = Q.Frame.ThemeArt() ~= nil -- on a band of its own (UI/FrameTheme.lua), which has the lines
 	local middle = height / 2 -- of the words, down from the row's top
 	block.height = height + 7
-	if themed then
+	if banded then
 		block.height = math.max(height, Q.Frame.ThemeSpacing().band)
 		middle = block.height / 2
 	end
@@ -137,8 +137,8 @@ function T.StyleZone(block, group, here)
 
 	-- One unit, rounded up to whole screen pixels: a part pixel would draw some lines thinner than others, depending on
 	-- where each row lands. The small allowance keeps a scale that is a hair over a whole pixel from adding another.
-	block.qcRule:SetShown(not themed)
-	if themed then
+	block.qcRule:SetShown(not banded)
+	if banded then
 		return
 	end
 	local perUnit = T.PixelsPerUnit(block)
@@ -158,9 +158,9 @@ function T.EndsFolded()
 	return last ~= nil and last.template == ZONE_TEMPLATE
 end
 
--- A theme's art behind the list (UI/FrameTheme.lua), for the rows as they were just laid out.
+-- The bands and lines behind the list (UI/FrameTheme.lua), for the rows as they were just laid out.
 function T.LayoutTheme()
-	if not Q.Look() or not T.module then -- the settings can ask for it while the tracker is off
+	if not Q.Frame.ThemeArt() or not T.module then -- the settings can ask for it while the tracker is off
 		return
 	end
 	local zones, last, focused = {}, nil, nil
@@ -177,7 +177,6 @@ function T.LayoutTheme()
 			if Q.Readable(target) and row.id == target then
 				focused = row
 			end
-			T.FitHover(row)
 		end
 		last, row = row, row.nextBlock
 	end

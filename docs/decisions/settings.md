@@ -1,5 +1,77 @@
 # Decisions: the settings window
 
+## Modules, always in view (25 Dec 2026)
+Asked for: "You would choose a module and you would go into that module, and inside that module you would then edit the peculiarities with it ... not shared
+across other themes", drawn "as if the current UI didn't exist at all, except for the options' words", with "a relaxed, not too comfortable" spacing. Eight designs,
+three judges, three finalists as pictures. Picked: **B, "Modules always in view"** ("Build B"). It takes the place of the window under "Fourteen pages"; its names,
+lines, Undo and "Requires ..." stand.
+
+- **The modules stand along the top, each in its own title art and rim.** A click puts one on and opens it, on the page that was open; Undo takes that back. Under the
+  name: "Default settings", or how many the player changed. (Since 26 Dec a click only shows it, until it is saved.)
+- **The open one opens into the panel under it:** one line in the module's colours goes round both.
+- **Everything about how the tracker looks belongs to the module,** text size, spacing, icons, bars and badge too (schema 13). Everyone's sizes were copied into each,
+  so nobody's tracker changed. A theme that is first put on is as it comes: it takes nothing over from Original any more.
+- **What the tracker does and where it stands is behind Tracker settings,** at the top right: the same in every module. A second click goes back.
+- **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a setting puts a thin white line round its places.
+  A click on a part leads to its page.
+- **Pictures are always open, four in a row.** Only colours open under their line, with what each colours shown beside it.
+- **Gold is only for what is chosen.** The ground is nearly neutral, so that the module's own colours are the only others.
+- **Reset this module:** at once, since Undo brings it back. Reset all settings still asks.
+
+Different from the picture: a changed setting has its small arrow after the name still, neutral now; - and + beside a slider only with the gamepad
+interface; the window's tracker shows the party badge and an untracked quest, so that their settings have something to show.
+Gone: the Theme page, the list of Changed settings (the count on each tab says it), Done, the backgrounds' halves.
+**Reviewed by six the same day** ("make sure everything is smooth and no flickers", fixed "at the source ... instead of patching"). What came of it, to keep:
+- The real tracker takes a module's change in one picture, frame and list together; in a fight all of it waits, and all of it follows when the fight ends.
+- In the window the old look stays until the new one covers it; names and words are never half seen. Only the pages, a line opening, and lines that change
+  places move; a try with the mouse and a click are at once.
+- What a player changed in the modules survives going back to 1.1.1 for a while (`modulesSchema`), and a damaged file costs only what is damaged.
+**The search is in the module** (the same day; asked: "How do we make it apparent to the user ... what module it is that they're searching the settings in and within?").
+Three ways as pictures; picked: **B, the box inside the module's panel** ("Build it"), over the open page, saying "Search Darnassus" or "Search Tracker settings".
+- What was found comes in two parts, each saying what it changes: the module's own ("Changes only Darnassus"), then Tracker settings ("The same in every module").
+  From Tracker settings only those are searched.
+- Where the open module has nothing that fits, the modules that do say "3 found" on their tabs. A click on another module or on Tracker settings searches for the
+  same there; on the module that is open already it ends the search.
+- **Reset this module** stands beside the module's name, which it is about, and stays there during a search.
+- Letters inside a word ("reset" in "preset") count only when no setting has a word that starts with them.
+Shown and not picked: A, the module only in the words; C, its name as a tag in a box at the top.
+
+### Everything about a part in its own section (26 Dec 2026)
+Asked for: "I want each section to be easy for the user to change ... if they're already in that section, rather than having to go to anything that holds it all",
+"we need to focus exactly on what it is that they're changing". Two ways as pictures; picked: **B, Title bar and Zone headings each a section of its own**.
+
+- **The page of a part has all of it:** its colours, spacing and maps too, and last what every module shares about it. **Colours** and **Spacing** stay, as
+  overviews. A setting on two pages is one setting: counted, found and undone once, and found under its part (`O.HOME`).
+- **What every module shares looks like Tracker settings wherever it stands:** the button at the top, those pages and the block on a part's page have one
+  cool, slightly lighter ground, and the block the button's sign and name. Asked for as "a different background colour or something like that"; also drawn: a stronger blue, which
+  pulls the eye from the settings, and a warm one, which is hardly told from the module's.
+- **Opacity is pinned under the pictures of Background,** since it was out of sight below them. With a moving background it is Opacity, Intensity and Speed side by side there.
+- **Zone heading map and Quest map have a switch before their slider** (schema 14): off is a choice of its own, and the strength is kept for when it goes on
+  again. The slider starts at 5% now; one that stood lower became a switch that is off.
+- **A page fades at an end that has more past it,** in the ground's own colour, and not where it ends.
+- **Title bar artwork shows the minimized bar alone,** two in a row, with the look's own rim and buttons. A choice's picture shows only what is chosen.
+Shown and not picked: A, one section "Title & headings".
+
+### Changes are saved first (26 Dec 2026)
+Asked for: "how do they save the module? How is it alerted to the user that they need to save the module? ... only whenever it saves then does that get applied to their
+external tracker." Three ways as pictures; picked: **A, a bar that comes out at the window's foot** ("Build the bottom bar").
+
+- **A change shows only on the window's own tracker.** With the first one the bar comes out: "3 changes are not on your tracker yet", their names, Discard, and a gold
+  Save to tracker. Saved, it says so for a moment and goes. Where the tracker is and how large (Tracker scale, width, height) is tried on the real one, since the window
+  can't show it, and goes back if it isn't saved.
+- **Blue means "not saved" and nothing else:** on the module's tab, beside the page's name, and on the line an arrow with "was 15.7", which goes back to that. It took the
+  place of the grey arrow that reset a setting. Tabs say "Default settings" or "Your settings" otherwise.
+- **Another module is only shown.** "In use" stays on the tracker's own; the bar's button says "Use Thunder Bluff". Each module keeps its unsaved changes while the window is open.
+- **Reset to default** beside the module's name, a change like any other. Reset all settings and the chat commands are saved at once; the first asks.
+- **Undo stays at the top right,** with what it takes back in words beside it, and goes to the page of what it took back. It takes a save back too. After the window was
+  closed, what was saved together is taken back together.
+- **Closing with something unsaved asks:** Keep editing, Discard, Save to tracker. A module that was only looked at isn't asked about.
+Shown and not picked: B, the button at the top beside Undo; C, the bar inside the module's panel.
+
+A sixth module needs a second row of tabs, with the panel starting under it (`PLACE` in `UI/OptionsShelf.lua`).
+Shown and not picked: A, the window becomes the module's place; C, a stage as when making a character. Turned down before that: a gallery, the tracker as the menu,
+a wall of parts, one long column, a photo editor's tray.
+
 ## Fourteen pages, by what you look at (25 Dec 2026)
 Asked for: "I just want to make it 100 times better and more easy to use", for "a 10-year-old who's just started playing the game to someone
 who's a veteran", with texts that "must not be ambiguous"; and, of a first picture, "things should not be compact ... Things should be nicely
@@ -32,7 +104,7 @@ What it changes of earlier picks:
 - **Text size moves quests and zone headings together;** Zone headings still has a size of its own, which starts one over the text's.
 - A theme with no picture has nothing filled behind it: its border was. Opacity rests at 0% there, and dragging it puts Plain dark behind the quests.
 
-Taken away: Show sections, the Themes switch ("No theme" is a picture), the Custom card, the links, the long boxes of text, and two ways to mark
+Taken away: Show sections, the Themes switch ("No theme" is a picture, called Original since), the Custom card, the links, the long boxes of text, and two ways to mark
 searched letters (whoever has one keeps it).
 
 Found while building it, and different from the pictures:

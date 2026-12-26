@@ -1,11 +1,12 @@
--- Clean Quest Tracker: themes, and the look the tracker is drawn in. A theme is a ready-made kit: a title
--- picture, headings, colours, a border, a background and quest icons that belong together. The player can change any part of it,
--- and each theme keeps what was changed in it, so trying another never loses anything.
+-- Clean Quest Tracker: the modules, and the look the tracker is drawn in. A module is a whole look of its own: background, border, colours,
+-- text, icons, bars and spacing. The player puts one on and changes what they like in it, and none of that touches the others.
 --
--- Themes are off until the player turns one on. Without one it is the plain tracker ("original" in the saved settings): its
--- settings are the plain ones in Q.db, it starts from Q.defaults, and no theme changes them. A theme has an entry in LOOKS, and
--- one in Q.db.themes once it is used: `changes`, what the player changed in it, and `base`, what it took over from the plain
--- tracker the first time it was chosen, for everything it has no say in itself.
+-- Original is the plain tracker: its settings are the plain ones in Q.db, and it starts from Q.defaults. Every other module has an entry in
+-- LOOKS, with what it starts from, and one in Q.db.themes once something was changed in it: `changes`, by the same keys. What a module has
+-- no say in is as in Q.defaults, whatever the player has in another.
+--
+-- Three of them are themes (Adventurer, Thunder Bluff, Darnassus): they bring art of their own, and Q.Look() has the one that is on. Framed is
+-- the plain tracker in a border and on a background (`plain` in LOOKS), so there Q.Look() is nil as on Original.
 --
 -- Drawing works none of that out. The look in use is one ready table, made again only when a setting changes
 -- (Q.ReadLook). Ask Q.Get(key) for a setting and Q.Color(key) for a colour; the settings window draws its samples in other
@@ -14,33 +15,50 @@
 local _, Q = ...
 
 ------------------------------------------------------------------------------------------------------------------------
--- What belongs to a look: each theme has its own of these. Every other setting is the same in all of them.
+-- What belongs to a look: each module has its own of these. Every other setting is the same in all of them.
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge", "colorSearch" }
-local OTHERS = { "titlePicture", "headMap", "questMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
+local OTHERS = { "titlePicture", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
+-- Until schema 13 these were the same in all of them (Q.MoveToModules).
+local SIZES = { "fontSize", "zoneSize", "levels", "questType", "questHover", "showFocusIcons", "poiSize", "bars", "barHeight", "barStyle",
+	"partyStyle", "badgeStyle", "spacing", "questGap", "zoneGap", "barGap", "indent", "poiIndent" }
 local KEYS, IN_LOOK = {}, {}
-for _, list in ipairs({ COLORS, OTHERS }) do
+for _, list in ipairs({ COLORS, OTHERS, SIZES }) do
 	for _, key in ipairs(list) do
 		KEYS[#KEYS + 1], IN_LOOK[key] = key, true
 	end
 end
-Q.LOOK_KEYS = KEYS
+Q.SIZE_KEYS = SIZES
+
+-- Every setting that no quest's own row is drawn from: with one of these changed the list is only laid out again, a quarter of the work
+-- (Q.RowsChanged; tests/test_rows.lua has them all looked for). Any other counts as one the rows are drawn from.
+Q.NOT_ON_ROWS = {}
+for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titlePicture", "headMap",
+	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
+	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
+	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "animSpeed", "point", "x", "y" }) do
+	Q.NOT_ON_ROWS[key] = true
+end
 
 -- Settings that are one choice to the player together with another: a title colour or by difficulty, a background or none, a
 -- border or none. At that value of the other, this one doesn't count.
 local TOGETHER = { colorTitle = { "difficulty", true }, background = { "backdrop", false }, borderFinish = { "border", false } }
 
 ------------------------------------------------------------------------------------------------------------------------
--- The themes. What was picked and why: docs/decisions/themes.md. The pictures and lines that come with them (title, headings,
+-- The modules. What was picked and why: docs/decisions/themes.md. The pictures and lines that come with a theme (title, headings,
 -- light) are in UI/FrameTheme.lua, by the same keys.
 --
--- `starts` are a theme's own values for the settings above; the colours it leaves out stay as the player had them. `colors`
--- answer Q.Color too, but only a theme has them: they aren't settings. `follows`: see FOLLOWS.
+-- `starts` are a module's own values for the settings above; what it leaves out is as in Q.defaults. `colors` answer Q.Color too, but only a
+-- theme has them: they aren't settings. `follows`: see FOLLOWS. `plain`: the plain tracker with other settings to start from.
 ------------------------------------------------------------------------------------------------------------------------
 local LOOKS = {
+	framed = {
+		plain = true,
+		starts = { backdrop = true, background = "plain", opacity = 0.93, border = true },
+	},
 	-- An old map of the world: gold on near-black brown.
 	adventurer = {
 		starts = {
@@ -230,7 +248,8 @@ local FOLLOWS = {
 
 -- In the order the settings show them.
 Q.THEMES = {
-	{ key = "original", name = "No theme" },
+	{ key = "original", name = "Original" },
+	{ key = "framed", name = "Framed" },
 	{ key = "adventurer", name = "Adventurer" },
 	{ key = "thunder", name = "Thunder Bluff" },
 	{ key = "darnassus", name = "Darnassus" },
@@ -253,10 +272,10 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local NOTHING = {}
 
--- What is saved for a theme: its `changes` or its `base`.
-local function Saved(theme, part)
+-- What the player changed in a module.
+local function Changes(theme)
 	local entry = Q.db and Q.db.themes and Q.db.themes[theme]
-	return entry and entry[part] or NOTHING
+	return entry and entry.changes or NOTHING
 end
 
 -- A setting as the plain tracker has it.
@@ -268,18 +287,12 @@ local function Plain(key)
 	return value
 end
 
--- A setting as `theme` has it before the player changes it there.
+-- A setting as the module `theme` has it before the player changes it there.
 local function Start(theme, key)
 	local own = LOOKS[theme]
-	if not own then
-		return Q.defaults[key]
-	end
-	local value = own.starts[key]
+	local value = own and own.starts[key]
 	if value == nil then
-		value = Saved(theme, "base")[key]
-	end
-	if value == nil then
-		value = Plain(key) -- a theme never chosen yet
+		value = Q.defaults[key]
 	end
 	return value
 end
@@ -301,12 +314,13 @@ local function Followed(look, key)
 end
 
 -- The look of `theme`, ready to draw with: every setting above by its key, `theme` (its key), `own` (its entry in LOOKS;
--- nil for the plain tracker), `flags` (the text edge's) and `colors`, tables as Q.Color hands them out. `trial` is a table of
+-- nil for the plain tracker, and for Framed), `flags` (the text edge's) and `colors`, tables as Q.Color hands them out. `trial` is a table of
 -- settings to try in it.
 function Q.Resolve(theme, trial)
 	local own = LOOKS[theme or ""]
 	theme = own and theme or "original"
-	local changes = own and Saved(theme, "changes")
+	local changes = own and Changes(theme)
+	own = own and not own.plain and own or nil
 	local look, colors = { theme = theme, own = own }, {}
 	for _, key in ipairs(KEYS) do
 		local value = trial and trial[key]
@@ -337,7 +351,7 @@ function Q.Resolve(theme, trial)
 	return look
 end
 
--- Whether a setting belongs to a look, so that each theme has its own.
+-- Whether a setting belongs to a look, so that each module has its own.
 function Q.IsLook(key)
 	return IN_LOOK[key] == true
 end
@@ -352,7 +366,14 @@ function Q.ReadLook()
 	now = Q.Resolve(Q.db and Q.db.theme)
 end
 
--- A setting, as the theme that is on has it.
+-- Puts another look (Q.Resolve) in its place, and returns the one there was (Draft.lua).
+function Q.SwapLook(look)
+	local before = now
+	now = look
+	return before
+end
+
+-- A setting, as the module in use has it.
 function Q.Get(key)
 	local value = now[key]
 	if value == nil then
@@ -361,13 +382,19 @@ function Q.Get(key)
 	return value
 end
 
+-- How strongly the zone's map shows, 0 to 1: `key` is headMap, on its heading, or questMap, behind its quests. 0 while it is off.
+local SHOWN = { headMap = "showHeadMap", questMap = "showQuestMap" }
+function Q.MapStrength(key)
+	return Q.Get(SHOWN[key]) and Q.Get(key) or 0
+end
+
 -- The colour for a colour setting (colorZone, colorBar...) or one of a theme's own: r, g, b and a `reverse`, the lighter
 -- shade Blizzard's line code uses while the mouse is over a quest.
 function Q.Color(key)
 	return now.colors[key]
 end
 
--- The theme that is on, or nil for the plain tracker (and for a name this version doesn't know). Its `colors` say what it draws in
+-- The theme that is on, or nil for the plain tracker, Framed or not (and for a name this version doesn't know). Its `colors` say what it draws in
 -- a way of its own; everything else about a look is a setting.
 function Q.Look()
 	return now.own
@@ -404,6 +431,40 @@ function Q.WithLook(look, draw, ...)
 	end
 end
 
+-- The tracker can't always be drawn again at once: not in a fight with a quest item's button on it, and while a slider is dragged only as
+-- often as there is time. Until then it is in the look it was last drawn in. Q.TakeLook notes that as frame and list are drawn, and returns
+-- the one before; what paints a part of the tracker in between (the mouse on it, the search box) is made with Q.InDrawnLook.
+local drawn
+function Q.TakeLook()
+	local before = drawn
+	drawn = now
+	return before
+end
+
+function Q.InDrawnLook(paint)
+	return function(...)
+		if not drawn or drawn == now then
+			return paint(...)
+		end
+		return Q.WithLook(drawn, paint, ...)
+	end
+end
+
+-- Whether a setting that quests' rows are drawn from is another than when this was last asked.
+local rows = {}
+function Q.RowsChanged()
+	local changed = rows.module ~= now.theme
+	rows.module = now.theme
+	for key in pairs(Q.defaults) do
+		if not Q.NOT_ON_ROWS[key] then
+			local value = Q.Get(key)
+			changed = changed or rows[key] ~= value
+			rows[key] = value
+		end
+	end
+	return changed
+end
+
 -- Runs `draw` as if the settings in `other` were the saved ones, for the same samples.
 function Q.WithSettings(other, draw, ...)
 	local before, db = {}, Q.db
@@ -423,12 +484,12 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Changing it
 ------------------------------------------------------------------------------------------------------------------------
--- What a setting is in the theme that is on before the player changes it there: the theme's own.
+-- What a setting is in the module in use before the player changes it there: the module's own.
 function Q.Own(key)
 	return Start(now.theme, key)
 end
 
--- The saved entry of a theme, made when it is first needed.
+-- The saved entry of a module, made when it is first needed.
 local function Entry(theme)
 	local themes = Q.db.themes
 	themes[theme] = themes[theme] or {}
@@ -436,26 +497,14 @@ local function Entry(theme)
 	return themes[theme]
 end
 
--- Puts a theme on. The first time, it takes over from the plain tracker what it has no say in itself, such as the colours of
--- finished and untracked quests. From then on neither changes the other.
+-- Puts a module on.
 function Q.SetTheme(theme)
-	if LOOKS[theme or ""] then
-		local entry = Entry(theme)
-		if not entry.base then
-			entry.base = {}
-			for _, key in ipairs(KEYS) do
-				if LOOKS[theme].starts[key] == nil then
-					entry.base[key] = Plain(key)
-				end
-			end
-		end
-	end
 	Q.db.theme = theme
 	Q.ReadLook()
 end
 
 local function Put(key, value)
-	if now.own and IN_LOOK[key] then
+	if LOOKS[now.theme] and IN_LOOK[key] then
 		if value == Start(now.theme, key) then
 			value = nil -- as the theme has it: no change
 		end
@@ -465,7 +514,92 @@ local function Put(key, value)
 	end
 end
 
--- Saves a setting: one that belongs to a look, with the theme that is on. (The theme itself: Q.SetTheme.)
+-- The modules' saved entries without anything that can't be one (the file can be damaged, or edited by hand).
+function Q.SoundModules(themes)
+	local sound = {}
+	for theme, entry in pairs(type(themes) == "table" and themes or NOTHING) do
+		if type(entry) == "table" and type(entry.changes) == "table" then
+			local changes = {}
+			for key, value in pairs(entry.changes) do
+				if Q.defaults[key] == nil or type(value) == type(Q.defaults[key]) then
+					changes[key] = value
+				end
+			end
+			sound[theme] = { changes = changes }
+		end
+	end
+	return sound
+end
+
+-- For settings from before Framed (Core.lua, Migrate): a plain tracker with a border or a background is that now, just as it was, and
+-- Original is without either again.
+function Q.MoveToFramed(saved)
+	if not (saved.border or saved.backdrop) then
+		return
+	end
+	local changes = {}
+	for _, key in ipairs(KEYS) do
+		local value = saved[key]
+		if value == nil then
+			value = Q.defaults[key]
+		end
+		if value ~= Start("framed", key) then
+			changes[key] = value
+		end
+	end
+	saved.themes = type(saved.themes) == "table" and saved.themes or {}
+	saved.themes.framed = { changes = changes }
+	saved.border, saved.backdrop = false, false
+	if not LOOKS[saved.theme or ""] then
+		saved.theme = "framed"
+	end
+end
+
+-- For settings from before every module had all of its own (Core.lua, Migrate). Text, icons, bars, badge and spacing were the same in all of
+-- them, so each has what the player had; and a theme had `base`, what it took over from Original the first time it was put on.
+function Q.MoveToModules(saved)
+	saved.themes = type(saved.themes) == "table" and saved.themes or {}
+	for theme in pairs(LOOKS) do
+		local entry = type(saved.themes[theme]) == "table" and saved.themes[theme] or {}
+		local changes = type(entry.changes) == "table" and entry.changes or {}
+		local function Take(keys, from)
+			for _, key in ipairs(keys) do
+				if changes[key] == nil and from[key] ~= nil and from[key] ~= Start(theme, key) then
+					changes[key] = from[key]
+				end
+			end
+		end
+		Take(KEYS, type(entry.base) == "table" and entry.base or NOTHING)
+		Take(SIZES, saved)
+		saved.themes[theme] = next(changes) and { changes = changes } or nil
+	end
+end
+
+-- Until schema 14 a zone's map was off at a strength of 0. Now that has a switch of its own, and the strength stays what it was.
+function Q.MoveMapSwitches(saved)
+	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and entry.changes
+		for key, shown in pairs(type(changes) == "table" and SHOWN or NOTHING) do
+			if type(changes[key]) == "number" and changes[key] < 0.05 then -- the least the slider goes down to now
+				changes[key], changes[shown] = nil, false
+			end
+		end
+	end
+end
+
+-- Every setting of the module in use as it comes.
+function Q.ResetModule()
+	if LOOKS[now.theme] then
+		Q.db.themes[now.theme] = nil
+	else
+		for _, key in ipairs(KEYS) do
+			Q.db[key] = Q.defaults[key]
+		end
+	end
+	Q.ReadLook()
+end
+
+-- Saves a setting: one that belongs to a look, in the module in use. (The module itself: Q.SetTheme.)
 function Q.Set(key, value)
 	Put(key, value)
 	if IN_LOOK[key] then
@@ -481,7 +615,7 @@ function Q.SetAll(values)
 	Q.ReadLook()
 end
 
--- Whether the player changed a setting of the look from how the theme has it; for one that is a choice together with another,
+-- Whether the player changed a setting of the look from how the module has it; for one that is a choice together with another,
 -- whether that choice is a different one.
 function Q.IsChanged(key)
 	local with = TOGETHER[key]
@@ -496,7 +630,7 @@ function Q.IsChanged(key)
 	return Q.Get(key) ~= Q.Own(key)
 end
 
--- Settings as the theme has them (for Q.SetAll), with those they are one choice with.
+-- Settings as the module has them (for Q.SetAll), with those they are one choice with.
 function Q.OwnValues(keys)
 	local values = {}
 	for _, key in ipairs(keys) do
@@ -511,7 +645,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Taking a change back (Undo in the settings window)
 ------------------------------------------------------------------------------------------------------------------------
-local WITH = { "collapsed", "collapsedBeforeFocus" } -- what Reset to defaults changes that isn't a setting
+local WITH = { "collapsed", "collapsedBeforeFocus" } -- what Reset to defaults changes that isn't a setting: lists of zones
 
 local function Copy(values)
 	local copy = {}
@@ -528,10 +662,10 @@ function Q.Snapshot()
 		settings[key] = Q.db[key]
 	end
 	for _, key in ipairs(WITH) do
-		settings[key] = Q.db[key]
+		settings[key] = Q.db[key] and Copy(Q.db[key])
 	end
 	for theme, entry in pairs(Q.db.themes) do
-		themes[theme] = { changes = Copy(entry.changes), base = entry.base and Copy(entry.base) }
+		themes[theme] = { changes = Copy(entry.changes) }
 	end
 	return { settings = settings, themes = themes }
 end
@@ -546,9 +680,16 @@ local function Same(one, other)
 end
 
 local function SameTheme(one, other)
-	return one and other and Same(one.changes, other.changes) and Same(other.changes, one.changes)
-		and Same(one.base, other.base) and Same(other.base, one.base)
+	one, other = one and one.changes, other and other.changes -- no entry is one without a change
+	return Same(one, other) and Same(other, one)
 end
+
+-- The same for what is saved under one name.
+local function SameValue(one, other)
+	return one == other or type(one) == "table" and type(other) == "table" and Same(one, other) and Same(other, one)
+end
+
+Q.CopyValue, Q.SameTheme = Copy, SameTheme
 
 -- What was changed since a snapshot was taken, as it was then; nil when nothing was. Q.PutBack puts just that back, and
 -- leaves alone whatever else happened (the tracker moved, a zone folded).
@@ -557,7 +698,7 @@ function Q.ChangedSince(snapshot)
 	local was = { settings = {}, themes = {} }
 	local function Compare(key)
 		local before = snapshot.settings[key]
-		if before ~= Q.db[key] then
+		if not SameValue(before, Q.db[key]) then
 			was.settings[key] = before == nil and UNSET or before
 		end
 	end
@@ -590,13 +731,14 @@ function Q.JoinChanges(first, second)
 		end
 	end
 	for key, value in pairs(was.settings) do
-		if value == Q.db[key] or value == UNSET and Q.db[key] == nil then
+		local now = Q.db[key]
+		if value == UNSET and now == nil or value ~= UNSET and SameValue(value, now) then
 			was.settings[key] = nil
 		end
 	end
 	for theme, entry in pairs(was.themes) do
 		local now = Q.db.themes[theme]
-		if SameTheme(entry, now) or not entry and not now then
+		if SameTheme(entry, now) then
 			was.themes[theme] = nil
 		end
 	end
@@ -608,12 +750,31 @@ function Q.PutBack(was)
 		if value == UNSET then
 			value = nil
 		end
-		Q.db[key] = value
+		Q.db[key] = type(value) == "table" and Copy(value) or value
 	end
 	for theme, entry in pairs(was.themes) do
-		Q.db.themes[theme] = entry and { changes = Copy(entry.changes), base = entry.base and Copy(entry.base) } or nil
+		Q.db.themes[theme] = entry and { changes = Copy(entry.changes) } or nil
 	end
 	Q.ReadLook()
+end
+
+-- Puts every setting back as a snapshot has it.
+function Q.Restore(snapshot)
+	local was = Q.ChangedSince(snapshot)
+	if was then
+		Q.PutBack(was)
+	end
+end
+
+-- Runs act() with the settings as they were before a change (what Q.ChangedSince returned), for what is to be said about it.
+function Q.AsBefore(was, act)
+	local now = Q.Snapshot()
+	Q.PutBack(was)
+	local ok, problem = pcall(act)
+	Q.Restore(now)
+	if not ok then
+		error(problem, 0)
+	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------

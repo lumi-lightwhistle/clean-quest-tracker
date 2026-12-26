@@ -61,17 +61,17 @@ local function Strip(index, block, left, right)
 	return 1
 end
 function SHADERS.qg(block, index)
-	return not block.qcZone and Band(index, block, Q.db.questGap, 0) or 0
+	return not block.qcZone and Band(index, block, Q.Get("questGap"), 0) or 0
 end
 function SHADERS.zg(block, index)
-	return block.qcZone and Band(index, block, Q.db.zoneGap, 0, -ZONE_OFFSET_X) or 0
+	return block.qcZone and Band(index, block, Q.Get("zoneGap"), 0, -ZONE_OFFSET_X) or 0
 end
 function SHADERS.lg(block, index)
 	if block.qcZone or not next(block.usedLines or {}) then
 		return 0
 	end
 	local top = -(block.HeaderText:GetHeight() or 0)
-	return Band(index, block, top, top - math.max(Q.db.spacing, 1))
+	return Band(index, block, top, top - math.max(Q.Get("spacing"), 1))
 end
 function SHADERS.ind(block, index)
 	if block.qcZone then

@@ -184,7 +184,9 @@ end
 Q.Active = function()
 	return true
 end
-Q.db.grouping, Q.db.showUntracked, Q.db.bars = false, false, false
+Q.db.grouping = false
+Q.db.showUntracked = false
+Q.Set("bars", false)
 for _, name in ipairs({ "SetContent", "SetSearchCount", "UpdateZoneTools" }) do
 	Q.Frame[name] = function() end
 end
@@ -389,7 +391,7 @@ do
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Settings that leave the quests' own rows as they are (`light` in OptionsPages.lua): changing one only lays the list out again
+-- Settings that leave the quests' own rows as they are (Q.NOT_ON_ROWS): changing one only lays the list out again
 ------------------------------------------------------------------------------------------------------------------------
 -- Every setting read while a quest's row is drawn. Where the row goes is worked out again for the ones that stay too, so what
 -- is read for that alone (AnchorBlock) doesn't count.
@@ -401,6 +403,13 @@ Q.db = setmetatable({}, { __newindex = saved, __index = function(_, key)
 	end
 	return saved[key]
 end })
+local get = Q.Get
+Q.Get = function(key) -- what a module has of its own
+	if drawing then
+		read[key] = true
+	end
+	return get(key)
+end
 local quest, anchor = module.QCQuest, module.AnchorBlock
 module.QCQuest = function(...)
 	drawing = true
@@ -420,8 +429,11 @@ T.StyleZone = function(block) -- the headings are always drawn again
 	T.RowDrawn(block.id, true)
 end
 Q.PaintEdge = function() end -- there are no fonts here
-Q.db.grouping, Q.db.showUntracked, Q.db.bars, Q.db.showFocusIcons = true, true, true, true
-for _, theme in ipairs({ "original", "adventurer", "thunder", "darnassus" }) do
+Q.db.grouping = true
+Q.db.showUntracked = true
+Q.Set("bars", true)
+Q.Set("showFocusIcons", true)
+for _, theme in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
 	Q.SetTheme(theme)
 	Q.ReadLook()
 	T.Update()
@@ -429,28 +441,35 @@ end
 Q.SetTheme("original")
 Q.ReadLook()
 T.Update()
-local light, wrong, seen = {}, {}, 0
-for id, spec in pairs(Q.Options.SETTINGS) do
-	if spec.light then
-		light[#light + 1] = spec
-		for _, key in ipairs(spec.keys) do
-			wrong[#wrong + 1] = read[key] and key or nil
-		end
-	elseif spec.min and read[id] then
-		seen = seen + 1
-	end
+local wrong, seen = {}, 0
+for key in pairs(Q.NOT_ON_ROWS) do
+	wrong[#wrong + 1] = (read[key] or Q.defaults[key] == nil) and key or nil
 end
-check("K17 no quest's row is drawn from a setting said to leave them alone", #light > 0 and #wrong == 0, table.concat(wrong, " "))
+for key in pairs(read) do
+	seen = seen + (Q.defaults[key] ~= nil and 1 or 0)
+end
+check("K17 no quest's row is drawn from a setting said to leave them alone", #wrong == 0, table.concat(wrong, " "))
 check("K17b which the settings that do change a row would fail", seen >= 5 and read.fontSize and read.questGap and read.poiSize, seen)
 module.QCQuest, module.AnchorBlock, Q.db = quest, anchor, saved
 T.Update()
 Q.ready, Q.Frame.Apply = true, function() end
-Expect("K18 such a slider draws no quest", "", Q.Apply, true, true)
+Q.Apply(true)
+Q.Set("zoneSize", Q.Get("zoneSize") + 1)
+Expect("K18 such a slider draws no quest", "", Q.Apply, true)
 drawn = ""
+Q.Set("spacing", Q.Get("spacing") + 1)
 Q.Apply(true)
 WOW.Advance(0.01)
 WOW.RunTimers()
 check("K18b and any other setting draws them all", #drawn == 6, drawn)
+drawn = ""
+Q.Set("zoneSize", Q.Get("zoneSize") + 1)
+Q.ApplySoon() -- dragged
+T.MarkDirty()
+T.RunQueued()
+check("K18c when all is to be drawn anyway while such a slider is dragged, all of it is", #drawn == 6, drawn)
+Q.Set("zoneSize", Q.Own("zoneSize"))
+Q.Set("spacing", Q.Own("spacing"))
 
 -- Under a quest that is only its title, the next one stands far enough down for both icons of a theme (T.PoiApart); under a longer one,
 -- the usual gap is enough. No row is stretched for it.
@@ -477,7 +496,7 @@ check("K19 a quest of one line leaves room for a theme's icons, whichever is foc
 check("K19c also when its row is kept as it was", kept)
 Q.SetTheme("original")
 T.Update()
-check("K19b without a theme the gap is the setting's", -module:GetExistingBlock(2).qcAnchorY == Q.db.questGap, module:GetExistingBlock(2).qcAnchorY)
+check("K19b without a theme the gap is the setting's", -module:GetExistingBlock(2).qcAnchorY == Q.Get("questGap"), module:GetExistingBlock(2).qcAnchorY)
 -- In a theme a heading that follows quests stands a little further down than a quest under its heading, for the line between them.
 local log = WOW.log
 WOW.log = { { title = "Westfall", isHeader = true }, { questID = 1 }, { title = "Duskwood", isHeader = true }, { questID = 2 }, { questID = 3 } }
@@ -486,7 +505,7 @@ for _, theme in ipairs({ "adventurer", "original" }) do
 	Q.SetTheme(theme)
 	T.Update()
 	local own, block = Q.Frame.ThemeSpacing(), module.firstBlock
-	local usual = theme == "original" and { Q.db.zoneGap, Q.db.questGap } or { own.after, own.zone }
+	local usual = theme == "original" and { Q.Get("zoneGap"), Q.Get("questGap") } or { own.after, own.zone }
 	while block do
 		local heading = tostring(block.id):find("^qczone:") ~= nil
 		if block ~= module.firstBlock and (heading or before) then

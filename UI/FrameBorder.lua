@@ -65,10 +65,11 @@ end
 -- the dark: blended into each other they would make a third, blue.
 local STOPS = { { 1, 0 }, { 2, 0.18 }, { 3, 0.42 }, { 4, 0.6 }, { 2, 0.8 }, { 5, 1 } }
 local OWN_STOPS = { darnassus = { { 1, 0 }, { 2, 0.18 }, { 2, 0.46 }, { 3, 0.62 }, { 4, 0.78 }, { 5, 1 } } }
+local METAL = 2 -- which of the line's layers is the metal (Layers)
 local SEGMENTS = 6 -- pieces per edge, each shaded from one point of that gradient to the next
 
 -- The quarter-ring atlas (see tools/border.py): 32 rings in 64px cells, 8 across; cell i has inner/outer radius i/32.
-local RING = { file = MEDIA .. "BorderRing", width = 512, height = 256, cell = 64, region = 62, across = 8, steps = 32 }
+local RING = { file = MEDIA .. "BorderRing", width = 512, height = 256, cell = 64, margin = 2, region = 60, across = 8, steps = 32 }
 
 -- What fills the panel for the Plain dark background: one flat colour, top to bottom.
 local PLAIN = { top = PANEL, bottom = PANEL }
@@ -126,8 +127,8 @@ end
 -- Points a corner texture at the quarter ring with the nearest inner/outer ratio.
 local function SetRing(texture, corner, ratio)
 	local index = math.max(0, math.min(RING.steps - 1, math.floor(ratio * RING.steps + 0.5)))
-	local left = (index % RING.across) * RING.cell
-	local top = math.floor(index / RING.across) * RING.cell
+	local left = (index % RING.across) * RING.cell + RING.margin
+	local top = math.floor(index / RING.across) * RING.cell + RING.margin
 	Mirror(texture, corner, left / RING.width, (left + RING.region) / RING.width, top / RING.height,
 		(top + RING.region) / RING.height)
 end
@@ -191,7 +192,7 @@ function F.NewBackdrop(owner)
 		look = { darkness = 0, sky = 0, pad = 0, radius = 0, border = false } }, Backdrop)
 end
 
--- The metal line, one entry per layer: { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
+-- The metal line, one entry per layer (only the metal one is shaded along an edge, so the others have one piece for each): { corners = { 4 }, edges = { top, bottom, left, right = { pieces } } }.
 local function NewLine(owner)
 	local line = {}
 	for index = 1, 4 do
@@ -201,7 +202,7 @@ local function NewLine(owner)
 		end
 		for _, side in ipairs({ "top", "bottom", "left", "right" }) do
 			local pieces = {}
-			for piece = 1, SEGMENTS do
+			for piece = 1, index == METAL and SEGMENTS or 1 do
 				pieces[piece] = Piece(owner, "BORDER", index)
 			end
 			layer.edges[side] = pieces
@@ -260,9 +261,6 @@ local function Run(pieces, layer, x, y, width, height, vertical, frame)
 		local color = layer.color
 		Paint.Flat(pieces[1], color[1], color[2], color[3], color[4])
 		Place(pieces[1], x, y, width, height, owner)
-		for index = 2, #pieces do
-			Hide(pieces[index])
-		end
 		return
 	end
 	local length = vertical and height or width
@@ -430,7 +428,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local STRIP_PLAIN = { 0.071, 0.059, 0.047, 0.93 }
 local STRIP_RULE = { 0.863, 0.655, 0.498, 0.6 }
-local strip -- { header, middle, left, right, corners = { top-left, top-right }, rule, all }
+local strip -- { header, middle, left, right, corners = { top-left, top-right, and the lower two }, rule, all }
 local stripAlpha = 0
 
 -- The strip's colour inside a frame: the panel's top colour lifted a little, and more opaque than the panel, so the bar stays
@@ -453,12 +451,12 @@ function F.CreateSearchStrip(header)
 		return texture
 	end
 	strip = { header = header, middle = Piece(3), left = Piece(3), right = Piece(3), rule = Piece(4) }
-	strip.corners = { Piece(3, true), Piece(3, true) }
-	strip.all = { strip.middle, strip.left, strip.right, strip.corners[1], strip.corners[2], strip.rule }
+	strip.corners = { Piece(3, true), Piece(3, true), Piece(3, true), Piece(3, true) }
+	strip.all = { strip.middle, strip.left, strip.right, strip.rule, unpack(strip.corners) }
 end
 
 -- Lays the strip out for the current look and frame size, at its current opacity (hidden at 0).
-local function LayoutStrip()
+local LayoutStrip = Q.InDrawnLook(function()
 	if not (strip and own) then
 		return
 	end
@@ -483,31 +481,40 @@ local function LayoutStrip()
 		Hide(strip.right)
 		HideAll(strip.corners)
 	else
-		-- Inside the line, from the panel's top down to the bar's rule. The header sits over the frame's top, so the panel's top is `pad` above it.
+		-- Inside the border, from the panel's top down to the bar's line. With a border or a background of its own the bar starts at that top
+		-- and has its line (FrameTheme.lua); the panel shown only while unlocked goes `pad` over it.
 		local pad = look.pad
 		local inset = look.border and look.inside or 0
-		local x0, y0 = inset - pad, inset - pad
+		local framed = F.ThemeArt() ~= nil
+		local x0, y0 = inset - pad, framed and 0 or inset - pad
 		local w, h = width + 2 * (pad - inset), height - y0
 		local radius = math.min(look.radius, width / 2 + pad, frameHeight / 2 + pad)
-		local r = math.max(0, math.min(radius - inset, h, w / 2))
+		local alone = framed and F.BarAlone() -- it is all there is of the frame, and rounded below as well
+		local r = math.max(0, math.min(radius - inset, alone and h / 2 or h, w / 2))
+		local foot = alone and r or 0
 		local red, green, blue, alpha = StripColor(look.colors, look.darkness)
 		for _, texture in ipairs({ middle, strip.left, strip.right }) do
 			Paint.Flat(texture, red, green, blue, alpha)
 		end
 		Place(middle, x0 + r, y0, w - 2 * r, h, header)
-		Place(strip.left, x0, y0 + r, r, h - r, header)
-		Place(strip.right, x0 + w - r, y0 + r, r, h - r, header)
+		Place(strip.left, x0, y0 + r, r, h - r - foot, header)
+		Place(strip.right, x0 + w - r, y0 + r, r, h - r - foot, header)
 		for corner, texture in ipairs(strip.corners) do
 			SetRing(texture, corner, 0)
 			Paint.Tint(texture, red, green, blue, alpha)
-			Place(texture, corner == 1 and x0 or x0 + w - r, y0, r, r, header)
+			local size = corner <= 2 and r or foot
+			Place(texture, corner % 2 == 1 and x0 or x0 + w - r, corner <= 2 and y0 or y0 + h - size, size, size, header)
 		end
-		Place(rule, x0, height - 1, w, 1, header)
+		if framed then
+			Hide(rule)
+		else
+			Place(rule, x0, height - 1, w, 1, header)
+		end
 	end
 	for _, texture in ipairs(strip.all) do
 		texture:SetAlpha(stripAlpha)
 	end
-end
+end)
 
 -- Sets the strip's opacity (0 hides it). FrameSearch.lua calls this every frame while it fades, so only showing or
 -- hiding it lays it out again; the frame's own changes reach it through F.LayoutBackdrop.

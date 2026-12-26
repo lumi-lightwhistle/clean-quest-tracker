@@ -341,6 +341,24 @@ do
 	resized(scroll, 300, 130)
 end
 
+-- A width that has no room for its buttons is widened, and stays saved as it was set.
+do
+	local db, wide = Q.db, nil
+	local width, focus = db.width, db.superFocus
+	db.width, db.superFocus = 220, true
+	function Q.Frame.host:SetWidth(value) wide = value end
+	for number = made + 1, #WOW.frames do
+		local frame = WOW.frames[number]
+		if rawget(frame, "flat") and rawget(frame, "box") then -- the strip it is moved by, which has its highlight from the game
+			frame.highlight = CreateFrame("Frame")
+		end
+	end
+	Q.Frame.Apply()
+	check("R20h narrower than its buttons need", wide == 220 + Q.Frame.ExtraRight() and db.width == 220 and Q.Frame.ExtraRight() > 0, tostring(wide) .. " " .. db.width)
+	db.width, db.superFocus, Q.Frame.host.SetWidth = width, focus, nil
+	Q.Frame.Apply()
+end
+
 -- A fight that begins while the list rolls up under its header. With an item button on the list the game refuses to hide
 -- or resize it then, so it stays, no longer faded, and is hidden when the fight is over.
 local driver -- eases everything (Q.Motion)

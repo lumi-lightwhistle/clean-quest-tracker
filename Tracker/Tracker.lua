@@ -51,7 +51,7 @@ end
 
 -- The tracker controls both the buttons and the room kept for them, even with world map objectives hidden.
 function T.PoiShown()
-	return Q.db.showFocusIcons
+	return Q.Get("showFocusIcons")
 end
 
 -- Focus mode is on when the Super focus mode setting is on and the Quests bar's target button is lit.
@@ -77,7 +77,7 @@ end
 
 -- The icon's width in pixels: the setting, whole and never tiny. The one place that reads it.
 function T.PoiSize()
-	local size = tonumber(Q.db and Q.db.poiSize) or Q.defaults.poiSize
+	local size = tonumber(Q.db and Q.Get("poiSize")) or Q.defaults.poiSize
 	return math.floor(math.max(8, size) + 0.5)
 end
 
@@ -102,7 +102,7 @@ function T.PoiMinRow()
 	if T.PoiReach() then
 		return 0
 	end
-	return T.PoiSize() - POI_OVERLAP - (Q.db.questGap or 0)
+	return T.PoiSize() - POI_OVERLAP - (Q.Get("questGap") or 0)
 end
 
 local module, container -- also T.module and T.container once created
@@ -893,8 +893,8 @@ function T.Title(questID, info, isComplete, dim)
 	local name = T.QuestName(questID, info, isComplete)
 	local level = Q.Readable(info.difficultyLevel) and info.difficultyLevel or info.level
 	local prefix = ""
-	if db.levels and Q.Readable(level) and level > 0 then
-		prefix = ("[%d%s] "):format(level, db.questType and T.TypeLetter(questID) or "")
+	if Q.Get("levels") and Q.Readable(level) and level > 0 then
+		prefix = ("[%d%s] "):format(level, Q.Get("questType") and T.TypeLetter(questID) or "")
 	end
 	local color, highlight
 	if isComplete then
@@ -953,8 +953,8 @@ end
 -- their own use the colour for what to do.
 local function AddLine(block, key, text, dashStyle, color)
 	local line = block:GetLine(key)
-	Q.Font(line.Text, Q.db.fontSize, Q.TextEdge())
-	Q.Font(line.Dash, Q.db.fontSize, Q.TextEdge())
+	Q.Font(line.Text, Q.Get("fontSize"), Q.TextEdge())
+	Q.Font(line.Dash, Q.Get("fontSize"), Q.TextEdge())
 	line = block:AddObjective(key, text, nil, true, dashStyle, color or Q.Color("colorObjective"))
 	PaintDash(line)
 	return line
@@ -984,8 +984,8 @@ local function AddBar(block, line, key, done, total)
 		block.qcBars[key] = bar
 	end
 	bar.qcUsed = true
-	bar:SetHeight(Q.db.barHeight)
-	local gap = Q.db.barGap or 2
+	bar:SetHeight(Q.Get("barHeight"))
+	local gap = Q.Get("barGap") or 2
 	block:AddCustomRegion(bar, 0, -gap)
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -gap)
@@ -1413,7 +1413,7 @@ function T._internal.ClickHeader(block, mouseButton)
 	M:OnBlockHeaderClick(block, mouseButton)
 end
 
-function M:OnBlockHeaderEnter(block)
+local Enter = Q.InDrawnLook(function(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block).reverse)
 		Q.Frame.HoverThemeZone(block)
@@ -1444,9 +1444,12 @@ function M:OnBlockHeaderEnter(block)
 		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end
+end)
+function M:OnBlockHeaderEnter(block)
+	Enter(block)
 end
 
-function M:OnBlockHeaderLeave(block)
+local Leave = Q.InDrawnLook(function(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block))
 		Q.Frame.HoverThemeZone(block)
@@ -1460,6 +1463,9 @@ function M:OnBlockHeaderLeave(block)
 	if not block.qcOnGoals then
 		GameTooltip:Hide()
 	end
+end)
+function M:OnBlockHeaderLeave(block)
+	Leave(block)
 end
 
 function M:OnFreeBlock(block)
@@ -1552,7 +1558,7 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 					if bar and GetQuestProgressBarPercent then
 						bar:SetPercent(GetQuestProgressBarPercent(questID))
 					end
-				elseif db.bars then
+				elseif Q.Get("bars") then
 					local objective = objectives and objectives[index]
 					local required = objective and objective.numRequired or 0
 					local fulfilled = objective and objective.numFulfilled or 0
@@ -1690,7 +1696,7 @@ function M:QCQuest(quest, grouped)
 	end
 
 	block.qcTitle, block.qcTitleHi = T.Title(questID, info, isComplete, markerStyle == "dim")
-	Q.Font(block.HeaderText, db.fontSize + (Q.Look() and 1 or 0), Q.TextEdge()) -- a theme's titles stand out more
+	Q.Font(block.HeaderText, Q.Get("fontSize") + (Q.Look() and 1 or 0), Q.TextEdge()) -- a theme's titles stand out more
 	block:SetHeader(block.isHighlighted and block.qcTitleHi or block.qcTitle)
 	local measured = block.height > 0 and (not members or Q.Party.Measured())
 	-- Flare once when a quest seen in progress turns complete (not for quests already complete at login).
@@ -1815,9 +1821,9 @@ function M:LayoutContents()
 		self.qcCount = shown
 	end
 	-- Blizzard's module puts one fixed gap (fromBlockOffsetY) above every block. Setting it just before each block
-	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment. In a theme the
-	-- headings are bands, which touch each other and the title, with room above and below the quests between them.
-	local spacing = Q.Look() and Q.Frame.ThemeSpacing()
+	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment. With a theme, a
+	-- border or a background the headings are bands, which touch each other and the title, with room above and below the quests between them.
+	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
 	self.fromHeaderOffsetY = -6
 	if spacing then
 		self.fromHeaderOffsetY = groups[1] and groups[1].name and 0 or -spacing.zone
@@ -1825,7 +1831,7 @@ function M:LayoutContents()
 	local open = false -- the zone above shows its quests
 	for _, group in ipairs(groups) do
 		if group.name then
-			self.fromBlockOffsetY = -(not spacing and db.zoneGap or open and spacing.after or 0)
+			self.fromBlockOffsetY = -(not spacing and Q.Get("zoneGap") or open and spacing.after or 0)
 			local block = self:GetBlock("qczone:" .. group.name, ZONE_TEMPLATE)
 			block.offsetX = ZONE_OFFSET_X
 			self:AnchorBlock(block)
@@ -1835,12 +1841,12 @@ function M:LayoutContents()
 			end
 		end
 		if not (group.name and db.collapsed[group.name] and not searching) then
-			self.fromBlockOffsetY = -(spacing and spacing.zone or db.questGap)
+			self.fromBlockOffsetY = -(spacing and spacing.zone or Q.Get("questGap"))
 			for _, quest in ipairs(group.quests) do
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
-				local gap = db.questGap
+				local gap = Q.Get("questGap")
 				if spacing then -- a quest of one line leaves room for its icon and the next
 					gap = math.max(spacing.quest, spacing.apart - self:GetExistingBlock(quest.id).height)
 				end
@@ -1866,9 +1872,9 @@ T._internal.QCQuest = M.QCQuest
 -- it: the indent (poiIndent, kept separately) is the space from the list's left edge to the icon.
 function T.QuestOffset(grouped)
 	if T.PoiShown() then
-		return T.PoiRoom() + (tonumber(Q.db.poiIndent) or 0)
+		return T.PoiRoom() + (tonumber(Q.Get("poiIndent")) or 0)
 	end
-	return (grouped and ZONE_OFFSET_X or UNGROUPED_OFFSET_X) + Q.db.indent
+	return (grouped and ZONE_OFFSET_X or UNGROUPED_OFFSET_X) + Q.Get("indent")
 end
 
 -- Redraws come in three sizes, and at most once a frame: the largest asked for. A whole list takes thousands of calls to
@@ -1934,6 +1940,11 @@ function T.Update(size)
 		Q.Frame.SetContent(0, 0)
 		return
 	end
+	queued = size -- drawn along with a change that was still to come, not instead of it
+	if Q.ApplyOwed() then
+		return
+	end
+	queued = nil
 	local changed, readable = T.SignatureChanged()
 	if size == CHECK and readable and not changed then
 		Q.Party.RefreshTooltip()
@@ -1948,7 +1959,7 @@ function T.Update(size)
 		T.RowsStart()
 	end
 	container.isCollapsed = Q.db.minimized and true or false
-	module.lineSpacing = Q.db.spacing
+	module.lineSpacing = Q.Get("spacing")
 	local instant = instantNext
 	instantNext = false
 	local before = not instant and not Q.db.minimized and Motion.On() and T.Snapshot() or nil
@@ -1962,8 +1973,13 @@ function T.Update(size)
 	local height = Q.Frame.ShowNoMatch(T.SearchActive() and count == 0, module:GetContentsHeight())
 	-- The frame hides only when no quests are tracked at all, never because a search matched nothing.
 	local total = module.qcTotal or count
-	Q.Frame.SetContent(height, total, T.EndsFolded())
+	Q.Frame.SetContent(height, total, T.EndsFolded(), instant)
 	T.LayoutTheme()
+	local row = module.firstBlock
+	while row do
+		T.FitHover(row)
+		row = row.nextBlock
+	end
 	Q.Frame.SetSearchCount(count, total)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()

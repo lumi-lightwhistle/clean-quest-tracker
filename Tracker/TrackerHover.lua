@@ -168,7 +168,7 @@ end
 -- The chosen style, or the default for one this version doesn't know.
 function T.HoverStyle()
 	for _, style in ipairs(T.HOVER_STYLES) do
-		if style.key == Q.db.questHover then
+		if style.key == Q.Get("questHover") then
 			return style.key
 		end
 	end
@@ -195,11 +195,17 @@ local function Fit(block, art, style)
 	art:Cover(block, left, Q.Frame.LIST_GAP, style, above, below)
 end
 
--- After the list is laid out again: a quest that was focused with the mouse on it needs more room than it did.
+-- After the list is laid out again: a quest that was focused with the mouse on it needs more room than it did, and another look has a light of
+-- its own.
 function T.FitHover(block)
-	local art = block.qcHover
-	if art and art:IsShown() then
-		Fit(block, art, T.HoverStyle())
+	local art, style = block.qcHover, T.HoverStyle()
+	if not (art and art:IsShown()) then
+		return
+	elseif style == "words" then
+		T.DropHover(block)
+	else
+		Fit(block, art, style)
+		art:Draw(style, not Q.Get("backdrop"))
 	end
 end
 

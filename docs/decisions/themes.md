@@ -5,8 +5,8 @@ Asked for: themes with an idea of their own instead of recolours of one design, 
 Locked from pictures after thirteen rounds, and the maps' strengths and their settings after a fourteenth. Built in steps, and all
 of it is in.
 
-- **Your plain tracker is no theme.** It stays exactly as it is, and themes are off until a player turns one on. What was called
-  Original is called "Your plain tracker" now; its saved name is still `original`.
+- **Your plain tracker is no theme.** It stays exactly as it is (but in a border or on a background: the section after Darnassus), and themes are off until a player turns one on. What was called
+  Original was called "Your plain tracker" then (Original again since 25 Dec, below); its saved name is still `original`.
 - **The same layout, darkness and bands in all of them.** Only the title's picture, the border, the colours and the icons differ. Quest titles
   are a size larger than the plain tracker's and coloured by difficulty.
 - **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Compass icons (`icons.md`).
@@ -50,6 +50,35 @@ The third theme, on the same layout. Locked from pictures, part by part; its ico
 - **Animals' steps fit the ground:** the nightsaber and the stag go as far as the game's own do with each turn of their legs.
 - **Dropped:** an owl, a spider, a waterfall, a moonwell, a moon, an ancient, a vine, a glaive, an arrow, claws, leaves and others: "plonked
   down in the bottom right corner", or too purple.
+
+## The plain tracker in a border or on a background (25 Dec 2026)
+Asked for with a screenshot of the plain tracker with both on: "if we go on to Adventurer, you can see that Winterspring is flush with the
+bottom. It's all one coherent piece whenever it's got its border and background."
+
+- **It is one piece with them.** Lines run from edge to edge, a folded zone at the end of the list sits flush on the bottom, a zone's
+  heading has the room of a theme's, and the shade behind "Quests" is gone. It is drawn by the code that draws a theme's bands
+  (`UI/FrameTheme.lua`, `FRAMED`), so the two can't drift apart.
+- **By itself, no setting:** with a border, a background or both. With neither the tracker is exactly as it was, and a background at 0%
+  is none.
+- **Only the lines and the room.** Colours, icons, text and its size stay the plain tracker's. No picture, no maps, no effects, no light on a
+  focused quest. Nothing is darkened between the lines either: under a faint background that made stripes.
+- **A folded zone at the end has no line under it,** in the themes neither (seen in the game: "Winterspring still has its own divider line below it"): the
+  border closes it, and the two together looked double. It has its line where there is empty room under the list.
+- The lines take a zone colour the player picked. An open list is a little taller than before: about one row on the list it was picked with.
+- **Turned down before it:** eighteen invented headers, dividers and scroll bars for the plain tracker ("trash"), then the themes' parts on
+  the bare tracker. Wanted next, on top of this one: the zones' maps on the headings and behind the quests, each with its own strength, and an effect.
+
+## Five looks to choose from (25 Dec 2026)
+"Original, or default ... then one which would be background with border ... then Adventurer, Thunder Bluff, Darnassus ... I can tweak each one, and each one becomes its own
+module of sorts ... modules that we work with and can design for."
+
+- **Original, Framed, Adventurer, Thunder Bluff, Darnassus,** in that order along the top of the settings window. "No theme" is called Original.
+- **Framed** is the plain tracker in a bronze border on a dark background (93%). It keeps its own settings like a theme, and what isn't changed in it is as
+  the add-on comes, not as it is on Original.
+- **Each is a module with settings of its own,** all of how the tracker looks, sizes and spacing too (schema 13; `settings.md`, "Modules, always in view").
+- **It is still the plain tracker that is drawn** (`Q.Look()` is nil): its icons, colours and backgrounds are Original's to choose from, and nothing is drawn twice.
+- **Nobody's tracker changes.** Whoever had a border or a background on Original is on Framed after the update, with all of their settings, and Original is without
+  either. A border can still be put on Original by hand.
 
 ## The themes' effects (24 Dec 2026)
 Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or

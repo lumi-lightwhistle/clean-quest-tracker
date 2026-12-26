@@ -330,12 +330,12 @@ local function Missing(members)
 end
 
 local function LabelSize()
-	return math.max(10, Q.db.fontSize - 1)
+	return math.max(10, Q.Get("fontSize") - 1)
 end
 
 -- The word that stands in the little person's place ("Party", in the game's language), or nil for the person.
 local function Word()
-	return Q.db.partyStyle == "text" and Q.Text("PARTY", "Party") or nil
+	return Q.Get("partyStyle") == "text" and Q.Text("PARTY", "Party") or nil
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -373,7 +373,7 @@ for _, style in ipairs(P.STYLES) do
 end
 
 local function CurrentStyle()
-	local key = Q.db and Q.db.badgeStyle
+	local key = Q.db and Q.Get("badgeStyle")
 	return KNOWN[key] and key or "pill"
 end
 P.Style = CurrentStyle
@@ -451,7 +451,7 @@ end
 -- row of one line (a finished quest, or any quest folded by focus mode) is shorter than the badge, so stacked badges
 -- would otherwise touch or overlap. The distance between two badges' tops is a row's height plus the gap below it.
 function P.MinRow()
-	return HEIGHT + BADGE_GAP - (Q.db.questGap or 0)
+	return HEIGHT + BADGE_GAP - (Q.Get("questGap") or 0)
 end
 
 -- How wide the badge is. Every style and every count uses the Pill's width, so switching styles never moves the
