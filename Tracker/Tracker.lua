@@ -1812,15 +1812,15 @@ function M:LayoutContents()
 	-- Blizzard's module puts one fixed gap (fromBlockOffsetY) above every block. Setting it just before each block
 	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment. With a theme, a
 	-- border or a background the headings are bands, which touch each other and the title, with room above and below the quests between them.
-	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
+	local spacing = Q.Frame.Spacing()
 	self.fromHeaderOffsetY = -6
-	if spacing then
+	if Q.Frame.ThemeArt() then
 		self.fromHeaderOffsetY = groups[1] and groups[1].name and 0 or -spacing.zone
 	end
 	local open = false -- the zone above shows its quests
 	for _, group in ipairs(groups) do
 		if group.name then
-			self.fromBlockOffsetY = -(not spacing and Q.Get("zoneGap") or open and spacing.after or 0)
+			self.fromBlockOffsetY = -(open and spacing.after or spacing.folded)
 			local block = self:GetBlock("qczone:" .. group.name, ZONE_TEMPLATE)
 			block.offsetX = ZONE_OFFSET_X
 			self:AnchorBlock(block)
@@ -1830,12 +1830,12 @@ function M:LayoutContents()
 			end
 		end
 		if not (group.name and db.collapsed[group.name] and not searching) then
-			self.fromBlockOffsetY = -(spacing and spacing.zone or Q.Get("questGap"))
+			self.fromBlockOffsetY = -spacing.zone
 			for _, quest in ipairs(group.quests) do
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
-				self.fromBlockOffsetY = -Q.Get("questGap")
+				self.fromBlockOffsetY = -spacing.quest
 			end
 			open = true
 		else

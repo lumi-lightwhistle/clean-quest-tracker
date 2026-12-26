@@ -847,17 +847,28 @@ do
 	local chosen = Window({ schema = 22, modulesSchema = 22, theme = "original", headMap = 0.7, questMap = 0.5 })
 	check("D17 Original's maps start at 60% and 25% now, and what a player had set stays", moved.client.MapStrength("headMap") == 0.6 and moved.client.Get("questMap") == 0.25
 		and chosen.client.Get("headMap") == 0.7 and chosen.client.Get("questMap") == 0.5)
-	-- Original has no room round a zone's quests: what is saved for that doesn't count there.
-	local plain = Window({ schema = 8, modulesSchema = TEST.Q.SCHEMA, theme = "original", zonePad = 5 })
-	check("D15g the preset of Original goes by the sizes it has", plain.client.PresetName() == "comfortable"
-		and not plain.In(function() return plain.O.IsChanged(plain.O.SETTINGS.preset) end), plain.client.PresetName())
+	-- Until schema 24 Original had no padding: a zone's first quest was as far under the heading as the quests are apart, and it stays there.
+	local stays = {}
+	for _, case in ipairs({ { 8 }, { 23 }, { 23, 4, 12 }, { 8, 2 }, { 23, 0 }, { 8, 12 }, { 23, 17, 3 }, { 23, 20 }, { 8, 2, nil, Tight() } }) do
+		local saved = { schema = case[1], modulesSchema = case[1] > 8 and case[1] or nil, zonePad = case[3] }
+		for key, value in pairs(case[4] or {}) do
+			saved[key] = value
+		end
+		saved.questGap = case[2]
+		local opened = Window(saved)
+		local own = opened.client.Frame.Spacing()
+		stays[#stays + 1] = own.zone - own.quest .. (own.after ~= own.folded and " more under" or "") .. " " .. opened.client.Get("zonePad") .. " " .. opened.client.PresetName()
+	end
+	check("D15g from before Original had padding, all of it stays where it was", table.concat(stays, ", ") == "0 7 comfortable, 0 7 comfortable, 0 7 comfortable, "
+		.. "0 5 custom, 0 3 custom, 0 15 custom, 0 20 custom, -3 20 custom, 0 5 compact", table.concat(stays, ", "))
+	local plain = Window({ theme = "original" })
 	plain.Show()
 	local own = plain.In(function()
 		plain.client.Set("zonePad", 9)
 		plain.O.ReadUnsaved()
-		return plain.O.IsModuleChanged("original") or #plain.O.Unsaved("original") > 0
+		return plain.O.IsModuleChanged("original") and #plain.O.Unsaved("original") > 0
 	end)
-	check("D15h nor is it a change of Original's, saved or not", not own)
+	check("D15h and it is a change of Original's like any other", own)
 	-- One of the versions in between, with a theme's entry for Framed that says nothing: its border still makes it Framed.
 	local between = Window({ schema = 12, modulesSchema = 12, border = true, themes = { framed = { base = { colorSearch = "4fd1b5" } } } })
 	check("D15i a border from before Original was without one isn't lost", between.real.db.theme == "framed" and between.client.Get("border") == true,

@@ -23,6 +23,7 @@
 --   hl        what is shaded on the real tracker while the mouse is on it (TrackerHighlight.lua)
 --   show      what the tracker in the window shows meanwhile: `buttons` of its title bar, a quest under the mouse (`hover`)
 --   words     what else people may call it, for the search
+--   leads     the search has it before others that fit as well
 --
 -- O.PAGES are the pages, in the order of the list. `group`: "module", for what each module keeps for itself, or "tracker", for what is the same
 -- in all of them; `column`: which of the list's two. A page's rows are ids, or { block = "Words" }, a heading.
@@ -31,11 +32,13 @@
 -- Colours and Sizes & spacing (`overview`) have those of all the parts once more. What is the same in every module is only on the pages of the
 -- tracker. `pinned`: these stay in view at the foot, however far the page is rolled.
 --
--- The pages and their order are the same in every module, so nothing is somewhere else in the next one; only Original has no Border, which is
--- the last one, and of Background only the zone maps. What is on a page stands in cards (`rows`):
+-- The pages and their order are the same in every module; only Original has no Border, so there the two under it stand one place higher, and of
+-- Background only the zone maps. `called`: a shorter name for a setting on that page, under a heading that says the rest. What is on a page
+-- stands in cards (`rows`):
 --   "id"            a setting with a line to itself, or a block of pictures
 --   { "id", "id" }  two side by side: switches, sliders and colours. Only the second can be missing in a module; { "id" } is one alone in the left half
 --   CARD            the next card starts here; { block = words } the same with a heading
+--   { side = words, line = words, "id", "id" }  two sliders at the right of what they are about; with side = true they go on with the one above
 --   { maps = words, line = words, "id", "id" }  two sliders with a switch, a picture over each, and a name over both
 --   { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS (O.IsNews)
 
@@ -217,7 +220,7 @@ O.SETTINGS = {
 		needs = function()
 			return O.WaitsFor("grouping") or not Q.Get("backdrop") and "Requires a background" or nil
 		end, words = "sunk pressed inset lowered lines separate names" },
-	headMap = { kind = "slider", name = "Zone heading map", line = "The zone's map behind its name",
+	headMap = { kind = "slider", name = "Heading map", long = "Zone heading map", line = "The zone's map behind its name",
 		keys = { "headMap", "showHeadMap" }, switch = "showHeadMap", min = 0.05, max = 1, step = 0.01, format = Percent, needs = "grouping", follow = true,
 		words = "background picture headings behind zones strength opacity transparent off" },
 	questMap = { kind = "slider", name = "Quest map",
@@ -225,14 +228,14 @@ O.SETTINGS = {
 		needs = function()
 			return O.WaitsFor("grouping") or Q.PictureBehind() and "Requires the Plain dark background" or nil
 		end, follow = true, words = "background picture zones behind strength opacity transparent off" },
-	backgroundStrength = { kind = "slider", name = "Intensity", long = "Background intensity", shown = Pictured, line = "How strongly the picture shows",
+	backgroundStrength = { kind = "slider", name = "Picture intensity", long = "Background intensity", shown = Pictured, line = "How strongly the picture shows",
 		min = LIMITS.backgroundStrength[1], max = LIMITS.backgroundStrength[2], step = 0.01, format = Percent, follow = true,
 		words = "background picture strength fade faint bright visible" },
-	backgroundSpeed = { kind = "slider", name = "Speed", long = "Background speed", shown = Pictured, line = "How fast the picture moves. 0% is still",
+	backgroundSpeed = { kind = "slider", name = "Picture speed", long = "Background speed", shown = Pictured, line = "How fast the picture moves. 0% is still",
 		min = 0, max = 2, step = 0.01, format = Percent, needs = "animSpeed", words = "picture movement animated animation motion still slow fast" },
 
 	-- Border
-	borderFinish = { kind = "pictures", name = "Border style", shown = NotPlain, keys = { "borderFinish", "border" },
+	borderFinish = { kind = "pictures", name = "Border style", leads = true, shown = NotPlain, keys = { "borderFinish", "border" },
 		line = "The frame around the tracker", options = Named(F.BORDERS, { "none", "None" }), picture = "border",
 		get = function()
 			return Q.Get("border") and F.BorderFinish() or "none"
@@ -244,7 +247,7 @@ O.SETTINGS = {
 		max = LIMITS.borderWeight[2], step = 0.1, needs = NoBorder, words = "border weight thick thin width" },
 	cornerSize = { kind = "slider", name = "Corner radius", shown = NotPlain, line = "How rounded the corners are. 0 is square", min = LIMITS.cornerSize[1],
 		max = LIMITS.cornerSize[2], needs = NoFrame, words = "border round corners rounded size" },
-	padding = { kind = "slider", name = "Padding", shown = NotPlain, line = "Space between the border and your quests",
+	padding = { kind = "slider", name = "Border padding", shown = NotPlain, line = "Space between the border and your quests",
 		min = LIMITS.padding[1], max = LIMITS.padding[2], needs = NoFrame, words = "border gap inside spacing margin space" },
 
 	-- Colours
@@ -252,18 +255,18 @@ O.SETTINGS = {
 		line = function()
 			return Themed() and 'The word "Quests" and the quest count' or 'The word "Quests" in the title bar'
 		end, words = "header top count number" },
-	colorZone = { kind = "colour", name = "Zone headings", short = "The zone names", long = "Zone heading colour", hl = "zfs",
+	colorZone = { kind = "colour", name = "Zone names", short = "Above your quests", long = "Zone heading colour", hl = "zfs",
 		line = function() -- a theme has the others a shade darker
 			return Themed() and "The zone names. Your current zone is the brightest" or "The zone names above your quests"
 		end, needs = "grouping", words = "names" },
-	colorCount = { kind = "colour", name = "Quest count", short = "The number beside each", long = "Quest count colour", hl = "zcount",
+	colorCount = { kind = "colour", name = "Quest numbers", short = "Beside each zone name", long = "Quest number colour", hl = "zcount",
 		line = function()
 			return Themed() and "The numbers beside zone headings" or "The numbers in the title bar and beside zone headings"
 		end,
 		needs = function() -- in a theme the one in the title bar has the title's colour
 			return (Themed() or not Q.db.questCount) and O.WaitsFor("grouping") or nil
 		end, words = "zone number" },
-	colorTitle = { kind = "colour", name = "Quest titles", short = "By difficulty, or one colour", long = "Quest title colour", keys = { "colorTitle", "difficulty" }, hl = "diff",
+	colorTitle = { kind = "colour", name = "Quest titles", short = "Difficulty or one colour", long = "Quest title colour", keys = { "colorTitle", "difficulty" }, hl = "diff",
 		line = "Coloured by difficulty, or all in one colour", first = { HARD, "By difficulty" },
 		more = "Green is easy, yellow is your level, red is too hard",
 		get = function()
@@ -282,7 +285,7 @@ O.SETTINGS = {
 		line = "Their icon and marker, not their title", needs = "showUntracked" },
 	colorBadge = { kind = "colour", name = "Party badge", long = "Party badge colour", hl = "party",
 		line = "The badge and its icon or text, not the number", needs = "party", words = "group" },
-	colorSearch = { kind = "colour", name = "Search highlight", short = "Letters your search matches", long = "Search highlight colour", hl = "search",
+	colorSearch = { kind = "colour", name = "Search highlight", short = "The letters found", long = "Search highlight colour", hl = "search",
 		line = "Matching letters while you search the tracker", words = "find filter match" },
 
 	-- Title bar
@@ -292,7 +295,7 @@ O.SETTINGS = {
 			local style = F.TitleStyle()
 			return style and style.key or "line"
 		end, words = "top bar header heading line band scroll stone rods pressed hollow look" },
-	titleColor = { kind = "stone", name = "Title background", long = "Title background colour", shown = Plain, line = "The colour behind the title",
+	titleColor = { kind = "stone", name = "Title bar background", long = "Title bar background colour", shown = Plain, line = "The colour behind the title",
 		keys = { "bandColor", "scrollColor", "pressedColor" }, options = Listed(F.TITLE_COLORS),
 		key = function() -- each style keeps its own
 			local style = F.TitleStyle()
@@ -311,7 +314,7 @@ O.SETTINGS = {
 	framedTitle = { kind = "pictures", name = "Title style", long = "Framed title style", shown = Framed, line = "The line under the title, and how tall its bar is",
 		options = Named(F.FRAMED_TITLES, { "usual", "Line" }), picture = "framedTitle", columns = 3, tall = 54, bare = true,
 		needs = NoFrame, words = "top bar header heading line point slim small" },
-	framedFill = { kind = "pictures", name = "Title material", shown = FramedTitle, line = "Faction is dark blue, or dark red for the Horde",
+	framedFill = { kind = "pictures", name = "Title bar background", long = "Framed title bar background", shown = FramedTitle, line = "Faction is dark blue, or dark red for the Horde",
 		options = { { "stone", "Stone" }, { "slate", "Slate" }, { "faction", "Faction" } }, picture = "framedFill", columns = 3, tall = 44, bare = true,
 		words = "top bar header heading background colour color alliance horde blue red grey gray" },
 	titleIcons = { kind = "pictures", name = "Title bar icons", line = "Design of the buttons in the title bar", show = { buttons = true },
@@ -326,10 +329,10 @@ O.SETTINGS = {
 		line = "A soft shadow that makes the quest count easier to read", needs = function()
 			return O.WaitsFor("questCount") or Q.Get("titlePicture") == "none" and "Requires a title bar background" or nil
 		end, words = "top header number shade dark darken readable contrast" },
-	alwaysShowIcons = { kind = "switch", name = "Always show buttons", short = "Off: shown while you hover", long = "Always show title bar buttons",
+	alwaysShowIcons = { kind = "switch", name = "Always show buttons", short = "Off: only on hover", long = "Always show title bar buttons",
 		line = "When off, they appear as you hover over the title bar", show = { buttons = true },
 		words = "top header icons cog magnifying glass padlock fade mouseover" },
-	superFocus = { kind = "switch", name = "Focus mode button", short = "Folds up all but the focused one", hl = "target", show = { buttons = true },
+	superFocus = { kind = "switch", name = "Focus mode button", short = "Folds the other quests", hl = "target", show = { buttons = true },
 		line = "Collapses every quest except the one you focus",
 		more = "Adds a button to the title bar to turn it on and off",
 		values = function(on)
@@ -366,7 +369,7 @@ O.SETTINGS = {
 	-- Quest text
 	textEdge = { kind = "pictures", name = "Text shadow", line = "A shadow or outline that keeps text readable", picture = "textEdge", columns = 3, tall = 28,
 		options = Listed(Q.TEXT_EDGES), words = "edge outline drop font words letters dark readable" },
-	fontSize = { kind = "slider", name = "Text size", hl = "fs", line = "Font size of quests, taking the zone headings along",
+	fontSize = { kind = "slider", name = "Text size", leads = true, hl = "fs", line = "Font size of quests, taking the zone headings along",
 		min = 10, max = 20,
 		values = TextSize, words = "font bigger smaller letters quests" },
 	levels = { kind = "steps", name = "Quest level", keys = { "levels", "questType" }, hl = "lvl",
@@ -470,12 +473,15 @@ O.SETTINGS = {
 		min = function()
 			return F.ThemeArt() and 4 or 0
 		end, needs = "grouping", words = "gap names" },
-	zonePad = { kind = "slider", name = "Quest area padding", hl = "zp", line = "Space above and below the quests in each zone", shown = NotPlain, min = 0, max = 20,
+	zonePad = { kind = "slider", name = "Quest area padding", hl = "zp", line = "Space above and below the quests in each zone", max = 20,
+		min = function() -- closer than that and the first quest's icon is on the heading's line
+			return Plain() and F.UNDER_LINE or 0
+		end,
 		needs = function()
-			return O.WaitsFor("grouping") or NoArt()
+			return O.WaitsFor("grouping") or not Plain() and NoArt() or nil
 		end,
 		words = "zone gap top bottom margin room inside container" },
-	barGap = { kind = "slider", name = "Progress bar spacing", hl = "bars", line = "Space between an objective and its bar",
+	barGap = { kind = "slider", name = "Bar spacing", long = "Progress bar spacing", hl = "bars", line = "Space between an objective and its bar",
 		min = 0, max = 10, needs = "bars", words = "gap above" },
 	indent = { kind = "slider", name = "Quest indent", hl = "ind", line = "Distance of quests from the left edge", min = 0, max = 40,
 		-- Kept apart with icons (from the list's left edge to the icon) and without (from the zone name).
@@ -540,22 +546,29 @@ local MODULE, TRACKER = "module", "tracker"
 O.PAGES = {
 	{ id = "title", group = MODULE, column = 1, name = "Title bar", rows = { "titleStyle", "titleColor", "titlePicture", "framedTitle", "framedFill",
 		"colorHead", CARD, "titleIcons" } },
-	{ id = "colours", group = MODULE, column = 1, name = "Colours", overview = true, rows = {
-		{ block = "Title bar and headings" }, { "colorHead", "colorZone" }, { "colorCount" },
-		{ block = "Quests" }, { "colorTitle", "colorObjective" }, { "colorDone", "colorUntracked" }, { "colorBar", "colorBadge" } } },
-	{ id = "spacing", group = MODULE, column = 1, name = "Sizes & spacing", overview = true, rows = {
-		"preset", { "fontSize", "zoneSize" }, { "poiSize", "barHeight" },
-		{ block = "Spacing" }, { "questGap", "spacing" }, { "zoneGap", "zonePad" }, { "barGap", "indent" }, { "padding" } } },
-	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background", CARD,
-		{ maps = "Zone maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
-		"opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" },
+	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background",
+		{ block = "Zones" }, "zoneStyle", { maps = "Maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
+		"opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" }, called = { zoneStyle = "Style" },
 		pinned = { "opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" } },
 	{ id = "border", group = MODULE, column = 1, name = "Border", rows = { "borderFinish", CARD, "borderWeight", "cornerSize", "padding" } },
-	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { "zoneStyle", { "zoneSize", "boldZones" }, { "colorZone", "colorCount" },
-		{ block = "Zone maps" }, { "headMap", "questMap" }, { block = "Spacing" }, { "zoneGap", "zonePad" } } },
+	{ id = "colours", group = MODULE, column = 1, name = "Colours", overview = true, rows = {
+		{ side = "Title bar", line = "Above the list", "colorHead" },
+		{ side = "Zone headings", line = "The name of each zone", "colorZone", "colorCount" },
+		{ side = "Each quest", line = "Title and objectives", "colorTitle", "colorObjective" }, { side = true, "colorDone", "colorUntracked" },
+		{ side = "Bar and badge", line = "On a quest", "colorBar", "colorBadge" } } },
+	{ id = "spacing", group = MODULE, column = 1, name = "Sizes & spacing", overview = true, rows = {
+		"preset", CARD, -- from the outside in, and what goes round all of it
+		{ side = "Zone headings", line = "The name of each zone", "zoneSize", "zoneGap" },
+		{ side = "Quests in a zone", line = "The list under a heading", "zonePad", "questGap" },
+		{ side = "Each quest", line = "Icon, title and objectives", "fontSize", "poiSize" }, { side = true, "spacing", "indent" },
+		{ side = "Progress bars", line = "Under an objective", "barHeight", "barGap" },
+		{ side = "Border", line = "Round the whole tracker", "borderWeight", "padding" } } },
+	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { { side = "Text", line = "The name of each zone", "zoneSize", "boldZones" },
+		{ side = "Colours", line = "Name and number", "colorZone", "colorCount" }, { side = "Zone maps", line = "Behind name and quests", "headMap", "questMap" },
+		{ side = "Spacing", line = "Around the heading", "zoneGap", "zonePad" } } },
 	{ id = "text", group = MODULE, column = 2, name = "Quest text", rows = { "textEdge", CARD, "questHover",
-		{ block = "Size and spacing" }, { "fontSize", "questGap" }, { "spacing", "indent" },
-		{ block = "Colours" }, { "colorTitle", "colorObjective" }, { "colorDone" } } },
+		CARD, { side = "Text", line = "Letters and lines", "fontSize", "spacing" }, { side = "Spacing", line = "Around each quest", "questGap", "indent" },
+		{ side = "Colours", line = "Title and objectives", "colorTitle", "colorObjective" }, { side = true, "colorDone" } } },
 	{ id = "icons", group = MODULE, column = 2, name = "Quest icons", rows = { { "showFocusIcons", "poiSize" }, "poiStyle", CARD, "focusEffect",
 		{ block = "Untracked quests" }, "colorUntracked", "untrackedMarker" } },
 	{ id = "bars", group = MODULE, column = 2, name = "Progress bars", rows = { "bars", "barStyle", CARD, "colorBar", "barHeight", "barGap" } },
@@ -563,12 +576,12 @@ O.PAGES = {
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
 		{ news = "New: zone maps", line = "Behind zone names and quests", part = "headMap" },
-		{ block = "Clean Quest Tracker" }, { "enabled", "hideBlizzard" }, { block = "Language" }, "zoneLanguage",
-		{ block = "Animation" }, "animSpeed", { block = "Defaults" }, "reset" } },
+		CARD, { "enabled", "hideBlizzard" }, CARD, "zoneLanguage", "animSpeed", CARD, "reset" } },
 	{ id = "size", group = TRACKER, column = 1, name = "Size & position", rows = {
 		"place", { block = "Size" }, { "scale", "width" }, { "maxHeight", "autoHeight" } } },
 	{ id = "top", group = TRACKER, column = 1, name = "Title bar & search", rows = {
-		{ block = "Title bar" }, { "questCount", "countShade" }, { "alwaysShowIcons", "superFocus" }, { block = "Search" }, { "searchZones", "colorSearch" } } },
+		{ side = "Title bar", line = "Beside the title", "questCount", "countShade" }, { side = "Buttons", line = "In the title bar", "alwaysShowIcons", "superFocus" },
+		{ side = "Search", line = "The magnifying glass", "searchZones", "colorSearch" } } },
 	{ id = "sorting", group = TRACKER, column = 2, name = "Sorting", rows = {
 		{ block = "Quests" }, "questSort", "completeOrder", { block = "Zones" }, "currentFirst" } },
 	{ id = "list", group = TRACKER, column = 2, name = "Quest list", rows = {
@@ -583,7 +596,7 @@ for _, page in ipairs(O.PAGES) do
 	local block = ""
 	page.ids, page.under = {}, {}
 	for _, row in ipairs(page.rows) do
-		block = type(row) == "table" and (row.block or row.maps or row == CARD and "") or block
+		block = type(row) == "table" and (row.block or row.maps or row.side ~= true and row.side or row == CARD and "") or block
 		for _, id in ipairs(type(row) == "table" and row or { row }) do
 			page.ids[#page.ids + 1], page.under[id] = id, block
 		end
@@ -602,7 +615,7 @@ O.PARTS = {
 	titlePicture = { page = "title", name = "Title bar" },
 	colorHead = { page = "title", name = "Title", colour = true },
 	colorZone = { page = "zones", name = "Zone heading" },
-	colorCount = { page = "zones", name = "Quest count", colour = true },
+	colorCount = { page = "zones", name = "Quest numbers", colour = true },
 	colorTitle = { page = "text", name = "Quest text" },
 	colorObjective = { page = "text", name = "Objectives", colour = true },
 	colorDone = { page = "text", name = "Completed quest", colour = true },

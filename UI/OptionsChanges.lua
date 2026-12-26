@@ -186,7 +186,7 @@ local function Nearest(values)
 			else
 				is = Q.Get(key)
 			end
-			same = same + (is == value and (values or Q.InPreset(key)) and 1 or 0)
+			same = same + (is == value and 1 or 0)
 		end
 		if preset and (not best or same > most) then
 			best, most = option[1], same
@@ -228,7 +228,7 @@ function O.IsChanged(spec)
 			if Q.IsChanged(key) then
 				return true
 			end
-		elseif Q.InPreset(key) and Q.Get(key) ~= Own(key) then
+		elseif Q.Get(key) ~= Own(key) then
 			return true
 		end
 	end
@@ -288,7 +288,7 @@ local function Differ(was, is)
 			if not seen[id] and HOME[id] == page then
 				local differs = id == "preset" and before ~= after
 				for _, key in ipairs(id == "preset" and NOTHING or spec.keys) do
-					differs = differs or was[key] ~= is[key] and Q.InPreset(key) and not Along(key)
+					differs = differs or was[key] ~= is[key] and not Along(key)
 				end
 				seen[id] = true
 				if differs then

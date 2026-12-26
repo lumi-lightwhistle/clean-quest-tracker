@@ -241,7 +241,7 @@ function F.LayoutLineMaps(zones, last, focused, quest)
 		list:Left(below)
 		F.FollowLineMaps()
 	end
-	list:Layout(zones, last)
+	list:Layout(zones, last, F.ListFoot(nil, false))
 	F.NoteFocus(host, play, list, quest, focused, true, 0)
 end
 

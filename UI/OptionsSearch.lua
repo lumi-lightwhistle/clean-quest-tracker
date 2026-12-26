@@ -165,6 +165,9 @@ local function Fitting(typed, whole, loose)
 		if scores[a] ~= scores[b] then
 			return scores[a] > scores[b]
 		end
+		if a.spec.leads ~= b.spec.leads then
+			return a.spec.leads == true
+		end
 		return a.order < b.order
 	end)
 	return found

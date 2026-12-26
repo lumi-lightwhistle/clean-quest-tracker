@@ -192,7 +192,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       it goes on behind an open zone's quests with no step between the two. Dungeons and raids have a painting. The words and counts
       read on all of them, at 60% and at 100%. A place you haven't explored is blank there, as on the game's map; explore some of it and it
       fills in within a second. Fold and unfold zones, scroll, search, minimise, change the width and the text size: the maps go with their headings, and nothing
-      jumps or stutters. With no picture, no border and neither. Drag Zone heading map and Quest map (Background page): both trackers follow the
+      jumps or stutters. With no picture, no border and neither. Drag Heading map and Quest map (Background page): both trackers follow the
       hand; at 0% there is no map. Choose each background on the Title bar page, None too; no other theme's picture is there. With each: narrow and wide, square and very round corners, no border, neither border nor background, minimised, and with the search open. Each theme keeps its own, also after /reload. Closed
       headings are as tall as open ones. With Zone style on Flat every heading has a faint line at its foot with a dark one under it, each as strong as the next at any UI scale. Folding a zone, the map behind its quests fades out with them. With Group quests by zone off
       there are no maps, and both sliders say under their names that they require it. Pointing at a closed zone's heading lights up its map, and leaving it puts it back. In combat nothing errors.
@@ -227,10 +227,15 @@ Walk the lines that match the change. Note in the PR which ones you did.
       without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Bold
       headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
       script (Heading language, Zone headings page) shows letters, not boxes, in all three.
-- [ ] **Zone style** (Zone headings page, in Framed and in each theme). Sunken: the quests lie lower than the headings, the shadow has no hard edge or seam, and the edge of the next heading
+- [ ] **Zone style** (Background page, in the card Zones, in Framed and in each theme). Sunken: the quests lie lower than the headings, the shadow has no hard edge or seam, and the edge of the next heading
       is as strong under each zone, at any UI scale. The last open zone runs into the border. Fold and open zones: the shadow goes with the quests, and the line under the heading comes back. With
       zone maps on and off, very round corners, scrolled, minimised and back, a zone of one quest. No background: the setting waits, and it looks Flat. Flat in Framed has
       one gold line under each heading. Then go through the modules: the list hardly moves. Zone spacing from one end to the other: snug to roomy. Quest area padding (Sizes & spacing and Zone headings pages) moves only the room above and below each zone's quests, the last zone's too. Its number is 7 with Comfortable and 5 with Compact in every module, whichever Zone style is on, and stays as that changes.
+- [ ] **Quest area padding in Original** (Sizes & spacing page). After updating, nothing in the list has moved. From 3 to 20: the first quest goes down from the heading's line and, over 7, the next heading
+      goes as far from the last quest; folded zones stay as close as they were. With the mouse on the slider the room over the first quest and under the last is yellow, in every module. With both zone maps on, the last zone's map ends below its last quest.
+- [ ] **Sizes & spacing.** The names at the left stay clear of the sliders, also in another language's font; under the mouse only that slider's part is lit. With grouping, bars and the border off, each says what it needs.
+- [ ] **The other settings pages.** Change every setting on Colours, Zone headings, Quest text and Title bar & search: what it was stands between its name and its control, and on neither. On Background in Framed
+      switch on a moving picture, then an effect: the foot grows smoothly to two lines and gives the room back without them, also while the page is at its end; no name is on a number.
 - [ ] **Quest count.** Go on the title bar and off it again over the minimize button, over the top, and with its right-click menu open: the buttons go and the count is back.
 - [ ] **Original's title** (Title bar page). Go through the five styles, and a few colours with Band, Scroll and Pressed: the colours open by themselves, and each style keeps its own. In each
       style: the mouse on the title and off again, scroll the list, search, minimise, make it narrow and wide, unlock. The word stays in the middle, the short line runs out smoothly, and Line
@@ -238,14 +243,14 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Border and background, on Framed.** Turn a border on, then a background, then each off again, also by only pointing at one: with either on, the line under each heading goes
       from edge to edge, a folded zone at the end sits on the bottom, and nothing is behind "Quests"; with both off it is the plain tracker again. Both trackers
       agree. Then with both on: search, minimise, scroll a long list, fold zones, unlock and resize: nothing goes past the border.
-- [ ] **Framed's titles** (Title bar page, on Framed). Each Title style in each Title material: "Quests" is in the middle of the bar, the line joins the border at both sides
+- [ ] **Framed's titles** (Title bar page, on Framed). Each Title style in each Title bar background: "Quests" is in the middle of the bar, the line joins the border at both sides
       without a gap, and the stone has no seams. Scroll with Point: the quests go under it. Open the search box: its blue line rests on the title's line. Minimise and
-      open again: nothing jumps or blinks. Then with Padding at 0 and 16, Corner radius at 0 and 14, the border off, and minimised.
+      open again: nothing jumps or blinks. Then with Border padding at 0 and 16, Corner radius at 0 and 14, the border off, and minimised.
 - [ ] **Zone maps, their card** (Background page, in every module). Each picture shows its map also while that is off. Point at one that is off: the preview shows it, and lets go of it again. Click it: the map is on,
       its switch and its rim with it. In the preview click a zone's name (Zone headings opens), beside the name (this card) and between the quests' words (this card at the top, the effects under it); icons, words, bars and
       the badge lead where they did. A picture as the background in Framed: the quest map's picture is dimmed and can't be clicked. Before any map is on, General has "New: zone maps" at the top: Show me opens the card, the
       cross closes it, and after either it stays away, also after a `/reload`.
-- [ ] **Zone maps** (Zone headings page, on Original and on Framed). Switch on Zone heading map and Quest map: each zone's map stands on its heading's line, runs on
+- [ ] **Zone maps** (Zone headings page, on Original and on Framed). Switch on Heading map and Quest map: each zone's map stands on its heading's line, runs on
       behind its quests and has no hard edge but the lines: between two closed zones it fills the room from line to line, at any Zone spacing. Fold and open a zone: its map goes and comes with the quests. Point at a folded zone: its map comes up. Scroll a
       long list: the maps go under the title and fade out at the foot. Search, minimise and open, group quests by zone off and on, and fold a zone in combat.
 - [ ] **Backgrounds** (Background page, on Framed). Open Background picture, and go to the other pictures and back with the button under them; it opens at those yours is with.

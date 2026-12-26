@@ -724,14 +724,13 @@ function Q.MovePadding(saved)
 		for _, key in ipairs(Q.PRESET_KEYS) do
 			all = all and (key == "zonePad" or Is(key) == compact[key])
 		end
-		local pad = LOOKS[theme] and tonumber(values.zonePad) -- Original has no such room
+		local pad = tonumber(values.zonePad)
 		if pad and Is("zoneStyle") == "sunken" and Is("backdrop") then
 			pad = math.max(0, pad - SHADE)
 		end
 		pad = pad or all and compact.zonePad or nil
 		return pad ~= Start(theme, "zonePad") and pad or nil
 	end
-	saved.zonePad = Moved(saved, "original")
 	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
 		if LOOKS[theme] and type(entry) == "table" and type(entry.changes) == "table" then
 			entry.changes.zonePad = Moved(entry.changes, theme)
@@ -784,6 +783,13 @@ function Q.MovePlainMaps(saved)
 			saved[key] = nil
 		end
 	end
+end
+
+-- Until schema 24 Original had no Quest area padding: its zones' first quests stood as far under the heading as Quest spacing is. They stay
+-- there, however far that is (F.PlainSpacing).
+function Q.PadOriginal(saved)
+	local pad = math.min(20, (tonumber(saved.questGap) or Q.defaults.questGap) + Q.Frame.UNDER_LINE)
+	saved.zonePad = pad ~= Q.defaults.zonePad and pad or nil
 end
 
 -- Every setting of the module in use as it comes.

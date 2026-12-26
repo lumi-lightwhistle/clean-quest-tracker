@@ -313,7 +313,7 @@ local WORDS = {
 		return Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests"))
 	end,
 	colorZone = function()
-		return Q.ZoneLabel("zone:28")
+		return Q.ZoneLabel("zone:618")
 	end,
 	colorCount = function()
 		return "3"
@@ -329,7 +329,7 @@ local WORDS = {
 		return table.concat(words, "  ")
 	end,
 	colorObjective = function()
-		return "- 9/15 " .. D.PreviewItem(14619)
+		return "- 14/20 " .. D.PreviewItem(14047)
 	end,
 	colorDone = function()
 		return "[57] " .. D.PreviewQuest(97986)

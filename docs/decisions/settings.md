@@ -17,12 +17,45 @@ probably be within the footer tray that comes out if they make a change there. A
 This comes before what is said about Undo in the sections below: that it stands at the top right, takes back a save, a module or a command, or reaches back to before the window was opened.
 Shown and not picked: B, the words "Undo" and "Redo" on buttons (too wide for the longest line); C, a cross on the name of each change, much like the blue arrow on its line.
 
+## One Zones card on Background, and the order of Look (26 Dec 2026)
+Asked for: "should the zone style ... not be with inside background", and whether Look is in the right order. Shown: Zone style above or below Zone maps, or on both pages; three orders. Picked: "one card, and one card is for like
+zones ... one section in that would be for style, and the other one for the maps background. And then do B, title bar first."
+
+- **Background has a card Zones with Style and Maps in it.** Zone style is no longer on Zone headings, which is one card now; the maps' sliders are on both, as before. In Original the card has only Maps. Away from the card
+  (search, Undo) they are Zone style and Zone heading map: `called` on the page has the short name.
+- **Look goes Title bar, Background, Border, Colours, Sizes & spacing:** from the top of the tracker, then what is round and behind it, then the two pages that go over all of it. A module still opens on Title bar.
+  Original has no Border, so there Colours and Sizes & spacing stand one place higher than in the others (Border was last before, so that nothing moved).
+Shown and not picked: Background first (a module would open on it, and in Original it is nearly empty); Colours and Sizes & spacing first.
+
+## The other pages by what they change (26 Dec 2026)
+Asked for, after Sizes & spacing: "go through every single other settings page and see if there's any kind of enhancements that we could make that are of a similar ilk". Pictures of today beside the new; picked: "Build them all".
+
+- **Names at the left** on Colours, Zone headings, Quest text and Title bar & search. Zone headings no longer has to be rolled. In such a group a colour has its short name ("Zone names"): the group says that they are colours.
+- **General has no headings:** each only said again what was under it.
+- **Background's foot has two sliders to a line** (`NewFoot`): four in one line ran into their numbers. It is as tall as it has lines, and the page takes what it leaves.
+- **One name for one thing:** Title bar background in every module (it was Title background in Original and Title material in Framed). "Quest numbers" are those beside the zones, "Quest count" the one in the title bar.
+  Picture intensity and Picture speed instead of Intensity and Speed; Bar spacing beside Bar thickness; Heading map beside Quest map.
+- **Where there is no room for how something was,** the word "was" goes first, then the rest: the arrow's hint says it then. Never half a number.
+Left as they were: Border, Quest icons, Party badge, Size & position, Sorting, Quest list.
+
+## Sizes & spacing by what it changes (26 Dec 2026)
+Asked for: "group up these sliders into like a hierarchy of what they affect ... a bit easier to know what things they're doing", padding in Original too, and it "being descriptive of what kind of padding
+it is". Three ways as pictures; picked: "Build the one with names at the left".
+
+- **What two sliders are about stands at their left, with a line that says what it is,** from the outside in: Zone headings, Quests in a zone, Each quest, Progress bars; then Border, which goes round all of
+  it (not in Original). All of it is in view without rolling the page. In `O.PAGES`: `{ side = words, line = words, "id", "id" }`.
+- **Padding is called Border padding,** and Border thickness is beside it here as well as on Border.
+- **Original has Quest area padding too** (schema 24, `F.PlainSpacing`). 7 and 5 are what Comfortable and Compact had there already. Who had Quest spacing at something else gets the padding that leaves
+  their quests where they were. Its least is 3 there: closer, and an icon is on the heading's line.
+- Search gives the size of quests before that of headings, and a border's style before its thickness, whatever page comes first (`leads`).
+Shown and not picked: A, a card for each with a heading over it (the page had to be rolled); C, each group stepped in under the one it is in (the sliders no longer lined up).
+
 ## Zone maps on Background, and clicks behind names and quests (26 Dec 2026)
 Asked for: in the preview, "click on the actual zone background section and then the quest background section", which leads to the background effect or the zone maps; the maps "within like the background section
 as well", as "a new card below background picture, which specifies like zone maps and shows a preview of that on the zone header ... and then one with it for the quest section"; and to "highlight somehow more so to
 the user that zone maps ... are a thing that they can turn off and on". Five sheets of pictures; picked: "Build all three": card 1, the clicks, and note A.
 
-- **Zone maps is a card of its own on Background, in every module:** a real picture for each map with its slider and switch under it. The picture always has its map, as strong as it is set, also while that is off. A click
+- **Zone maps are on a card on Background, in every module** (at first their own, now Zones, above): a real picture for each map with its slider and switch under it. The picture always has its map, as strong as it is set, also while that is off. A click
   on it switches the map as the switch does; pointing at one that is off tries it in the preview.
 - **So Original has a Background page, with that card alone.** The two stay on Zone headings as well, as they were; they belong to Background (the blue dot is there, and the search finds them there).
 - **In the preview a zone's name leads to Zone headings, what is behind it to the maps' card, and what is behind an open zone's quests to the same card at the top of the page with Background effect under it.** An effect has a
@@ -35,7 +68,7 @@ Shown and not picked: one choice of four pictures, the maps inside Background pi
 Asked for: "reevaluate the settings ... compare every setting. And I mean every setting." All 75 were compared in every module. Three ways to order the pages as pictures (cards,
 sections, tabs); picked: **B, cards** ("I like B"), and then "Yes, go off and build that".
 
-- **The same pages in the same places in every module,** under two headings: Look (Title bar, Colours, Sizes & spacing, Background, Border) and Quests (Zone headings, Quest text, Quest icons,
+- **The same pages in the same places in every module,** under two headings: Look (Title bar, Background, Border, Colours, Sizes & spacing) and Quests (Zone headings, Quest text, Quest icons,
   Progress bars, Party badge). Only Original lacks one, Border (and of Background it has only the zone maps, above). Before, a page more or less moved the others as you went from module to module. Background effect is on Background now.
 - **Every module opens on Title bar.** (Tracker settings' pages: "Tracker settings comes first", below.)
 - **What belongs together stands on one card,** two short settings side by side in it; one that is left over keeps to the left half. What every module shares is the last card, in the blue of Tracker settings.
@@ -92,7 +125,7 @@ Asked for: "I want each section to be easy for the user to change ... if they're
 - **What every module shares looks like Tracker settings wherever it stands:** the button at the top, those pages and the block on a part's page have one
   cool, slightly lighter ground, and the block the button's sign and name. Asked for as "a different background colour or something like that"; also drawn: a stronger blue, which
   pulls the eye from the settings, and a warm one, which is hardly told from the module's.
-- **Zone style is the first setting of Zone headings** (26 Dec 2026, `themes.md`): how the quests are told from the heading, in two pictures, the module's own start first.
+- **Zone style** (26 Dec 2026, `themes.md`) was the first setting of Zone headings, and is in the card Zones on Background now: how the quests are told from the heading, in two pictures, the module's own start first.
 - **Opacity is pinned under the pictures of Background,** since it was out of sight below them. With a moving background it is Opacity, Intensity and Speed side by side there.
 - **Zone heading map and Quest map have a switch before their slider** (schema 14): off is a choice of its own, and the strength is kept for when it goes on
   again. The slider starts at 5% now; one that stood lower became a switch that is off.

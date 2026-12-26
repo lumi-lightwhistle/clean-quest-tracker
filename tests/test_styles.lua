@@ -449,10 +449,10 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 do
 	local on, usual, wrong = Q.ThemeKey(), {}, {}
-	local KEYS = { "questGap", "zoneGap", "fontSize", "poiSize", "poiStyle" }
+	local KEYS = { "questGap", "zoneGap", "fontSize", "poiSize", "poiStyle", "zonePad" }
 	local function Reach(look, quests, zones, size)
 		Q.SetTheme(look)
-		usual[look or "none"] = usual[look or "none"] or { Q.Get(KEYS[1]), Q.Get(KEYS[2]), Q.Get(KEYS[3]), Q.Get(KEYS[4]), Q.Get(KEYS[5]) }
+		usual[look or "none"] = usual[look or "none"] or { Q.Get(KEYS[1]), Q.Get(KEYS[2]), Q.Get(KEYS[3]), Q.Get(KEYS[4]), Q.Get(KEYS[5]), Q.Get(KEYS[6]) }
 		Q.Set("questGap", quests)
 		Q.Set("zoneGap", zones)
 		Q.Set("fontSize", 13)
@@ -464,7 +464,7 @@ do
 			wrong[#wrong + 1] = name .. " " .. reach
 		end
 	end
-	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 6 }, { 20, 4, 2 }, { 20, 0, 2 } }) do
+	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 5 }, { 20, 4, 2 }, { 20, 0, 2 } }) do
 		Expect("Original " .. case[1] .. "/" .. case[2], Reach("original", case[1], case[2]), case[3])
 	end
 	local grouping = Q.db.grouping
@@ -478,6 +478,7 @@ do
 	-- The mouse is on a quest wherever that would light up (T.FitMouse), on a list of quests and headings.
 	local function Mouse(look, quests, list) -- `list`: how far each row is below the last, "z" before a heading's
 		Reach(look, quests, 10)
+		Q.Set("zonePad", quests + 3)
 		local first, before
 		local rows = {}
 		for gap in list:gmatch("%S+") do
@@ -574,14 +575,96 @@ do
 		with[#with + 1] = table.concat(says, ", ")
 		Q.Set("zoneStyle", style)
 	end
-	-- Original has no such room, so there it isn't looked at.
 	local all = "custom, compact 5, custom, comfortable 7, custom, compact 5, custom, comfortable 7"
 	check("H9 a preset has the same sizes in every module, Quest area padding with them, and says Custom once that is moved", #same == 0
-		and table.concat(with, "; ", 2) == table.concat({ all, all, all, all }, "; ") and with[1]:find("^custom, compact 5, compact, comfortable 7"), table.concat(same, ", ") .. table.concat(with, "; "))
+		and table.concat(with, "; ") == table.concat({ all, all, all, all, all }, "; "), table.concat(same, ", ") .. table.concat(with, "; "))
 	Q.SetTheme("original")
-	Q.Set("zonePad", 20)
-	check("H6 the plain tracker has none of it", Q.Frame.ListFoot({ shown = false, border = false, inside = 0, pad = 0, radius = 0 }, false) == 8)
-	Q.Set("zonePad", Q.Own("zonePad"))
+	-- In Original it is counted from the heading's line, 3 over the row's end; under the last quest it adds to Zone spacing.
+	local plain, none = {}, { shown = false, border = false, inside = 0, pad = 0, radius = 0 }
+	for _, case in ipairs({ { 7, 4 }, { 5, 2 }, { 0, 4 }, { 14, 4 }, { 14, 0 }, { 13, 10 }, { 20, 10 } }) do
+		Q.SetAll({ zonePad = case[1], questGap = case[2], zoneGap = 10 })
+		local own = Q.Frame.Spacing()
+		plain[#plain + 1] = ("%g %g %g %g"):format(own.zone, own.after, own.folded, Q.Frame.ListFoot(none, false) - 8)
+	end
+	Q.db.grouping = false
+	plain[#plain + 1] = Q.Frame.ListFoot(none, false)
+	Q.db.grouping = grouping
+	for _, key in ipairs({ "zonePad", "questGap", "zoneGap" }) do
+		Q.Set(key, Q.Own(key))
+	end
+	check("H6 Original has it too: as today at the usual, and more goes over the first quest and under the last alike", table.concat(plain, ", ")
+		== "4 10 10 0, 2 10 10 0, 0 10 10 0, 11 17 10 7, 11 17 10 7, 10 10 10 0, 17 17 10 7, 8", table.concat(plain, ", "))
+	-- With the mouse on it, the room over a zone's first quest is shaded, and that under its last one, also at the end of the list.
+	local module, container, shaded, wrong = T.module, T.container, {}, {}
+	local function Row(id, zone, anchor, gap)
+		return setmetatable({ id = id, qcZone = zone, qcAnchor = anchor, qcAnchorY = -gap }, { __index = function(_, key)
+			return key == "IsVisible" and function()
+				return true
+			end or nil
+		end })
+	end
+	T.container = CreateFrame("Frame")
+	T.container.GetFrameLevel = function()
+		return 1
+	end
+	local textures = {}
+	local Create = CreateFrame
+	CreateFrame = function(...)
+		local frame = Create(...)
+		frame.CreateTexture = function()
+			local texture = { points = {} }
+			texture.SetPoint = function(self, _, region, point, _, y)
+				self.points[#self.points + 1] = { region, point, y or 0 }
+			end
+			texture.ClearAllPoints = function(self)
+				self.points = {}
+			end
+			for _, name in ipairs({ "Show", "Hide", "SetColorTexture" }) do
+				texture[name] = function(self)
+					self.shown = name == "Show" or name ~= "Hide" and self.shown
+				end
+			end
+			textures[#textures + 1] = texture
+			return texture
+		end
+		return frame
+	end
+	for _, look in ipairs({ "original", "framed", "adventurer" }) do
+		Q.SetTheme(look)
+		for _, pad in ipairs({ 7, 15 }) do
+			Q.SetAll({ zonePad = pad, questGap = 4, zoneGap = 10 })
+			local own = Q.Frame.Spacing()
+			local zone = Row("a", "zone:28", nil, 0)
+			local first = Row(1, nil, zone, own.zone)
+			local second = Row(2, nil, first, own.quest)
+			local other = Row("b", "zone:139", second, own.after)
+			local last = Row(3, nil, other, own.zone)
+			T.module = { EnumerateActiveBlocks = function(_, each)
+				for _, block in ipairs({ zone, first, second, other, last }) do
+					each(block)
+				end
+			end }
+			T.SetHighlight("zp")
+			shaded = {}
+			for _, texture in ipairs(textures) do
+				if texture.shown then
+					local from, to = unpack(texture.points)
+					shaded[#shaded + 1] = tostring(from[1].id) .. (from[2] == "BOTTOMLEFT" and " under" or " over") .. (from[3] - to[3] >= pad and "" or " only " .. from[3] - to[3])
+				end
+			end
+			table.sort(shaded)
+			local says = table.concat(shaded, ", ")
+			wrong[#wrong + 1] = says ~= "1 over, 2 under, 3 over, 3 under" and look .. " " .. pad .. ": " .. says or nil
+		end
+	end
+	T.SetHighlight(nil)
+	CreateFrame, T.module, T.container = Create, module, container
+	check("H10 with the mouse on Quest area padding its room is shaded over the first quest and under the last, in every module", #textures == 4 and #wrong == 0,
+		#textures .. " " .. table.concat(wrong, "; "))
+	Q.SetTheme("original")
+	for _, key in ipairs({ "zonePad", "questGap", "zoneGap" }) do
+		Q.Set(key, Q.Own(key))
+	end
 	for look, values in pairs(usual) do
 		Q.SetTheme(look ~= "none" and look or nil)
 		for index, key in ipairs(KEYS) do

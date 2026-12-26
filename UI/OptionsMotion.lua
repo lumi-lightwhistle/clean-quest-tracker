@@ -532,7 +532,7 @@ function M.Wait(but)
 	lay = { x = x, y = y, but = but }
 end
 
-local function Waiting(button)
+function M.Waiting(button)
 	if M.padded then
 		return false
 	end
@@ -561,7 +561,7 @@ function M.Counts(button, which)
 	if (which or "LeftButton") ~= "LeftButton" or button.IsEnabled and button:IsEnabled() == false then
 		return false
 	end
-	button.dead = Waiting(button) or nil
+	button.dead = M.Waiting(button) or nil
 	if not button.dead then
 		M.pressed()
 	end

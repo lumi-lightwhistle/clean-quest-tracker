@@ -1096,9 +1096,17 @@ local function Pad()
 	return Q.db.grouping and Q.Get("zonePad") + (F.Sunken() and SHADE or 0) or PAD
 end
 
+-- The same in the plain list (Original), whose headings stand on a line of their own: over the first it is counted from that line, and under
+-- the last one Zone spacing is there already. So there it is what is more than usual that comes on top, or more than the quests are apart:
+-- those of who had them further apart from before there was a padding stay where they were (Q.PadOriginal).
+F.UNDER_LINE = 3 -- from the top of that line to where the heading's row ends
+local function PlainMore()
+	return Q.db.grouping and math.max(0, Q.Get("zonePad") - math.max(PAD, Q.Get("questGap") + F.UNDER_LINE)) or 0
+end
+
 -- How far the frame goes past the last quest: the last zone's room under it.
 local function Foot()
-	return FOOT + (F.ThemeArt() and Pad() - PAD or 0)
+	return FOOT + (F.ThemeArt() and Pad() - PAD or PlainMore())
 end
 
 -- How far the frame goes past the last row of its list. folded: that is a zone's heading, whose band then ends at the border.
@@ -1108,7 +1116,7 @@ function F.ListFoot(look, folded)
 end
 
 -- The list's heights and gaps where its headings are bands, from the settings: a heading's band, the space above a zone's first quest (`zone`)
--- and under its last (`after`), and between quests.
+-- and under its last (`after`), under a zone that is folded (`folded`), and between quests.
 --
 -- They are the same in every module and with any quest icons, and at the usual Zone spacing nearly what the plain tracker has, so that the list hardly moves as another
 -- one is put on (docs/decisions/themes.md). Less than the usual comes off the headings; what is more goes all round them.
@@ -1120,7 +1128,17 @@ function F.ThemeSpacing()
 	local seen, pad = Q.Look() or F.Sunken() or Q.MapStrength("headMap") > 0, Pad()
 	return { band = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1) + math.min(gap, GAP.usual) + GAP.band + MORE.band * more,
 		zone = pad + MORE.zone * more, after = (seen and pad or math.max(0, pad - GAP.bare)) + MORE.after * more,
-		quest = Q.Get("questGap") }
+		folded = 0, quest = Q.Get("questGap") }
+end
+
+-- And those of the plain list. All of a heading's room is over it.
+function F.PlainSpacing()
+	local gap = Q.Get("zoneGap")
+	return { zone = math.max(0, Q.Get("zonePad") - F.UNDER_LINE), after = gap + PlainMore(), folded = gap, quest = Q.Get("questGap") }
+end
+
+function F.Spacing()
+	return (F.ThemeArt() and F.ThemeSpacing or F.PlainSpacing)()
 end
 
 ------------------------------------------------------------------------------------------------------------------------

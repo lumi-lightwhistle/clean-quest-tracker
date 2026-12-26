@@ -15,7 +15,7 @@ quest log". Eight rounds of pictures.
   nearly 1.1.1's: a list of 479 units there is 490 in Framed; it was about 580. The themes have Framed's, to the unit, with the same Zone style and whatever the icons are (`icons.md`). The rest of the difference is the room for a heading whose edge can be seen (Sunken, a zone map, a theme).
 - **The Zone spacing slider goes from snug to roomy.** Under its usual 10 it takes room off the headings; over it, it opens up all round them.
 - **Quest area padding** (the same day, asked for as "the overall padding for that container for top and bottom only"): the room above a zone's first quest and below its last, 0 to 20, on Spacing
-  and Zone headings in every module but Original. The last zone has it down to the border.
+  and Zone headings, since schema 24 in Original too (`settings.md`). The last zone has it down to the border.
 - **It is one of a Layout preset's sizes: 7 in Comfortable, 5 in Compact** (schema 21, 26 Dec 2026). Before, it was no part of a preset and went with Zone style, 10 with Sunken and 7 with Flat, so
   Comfortable in Darnassus and in Thunder Bluff could be two different spacings: "some of them seem to be using different settings overall". The 3 more that sunken quests need for the shadow over them
   are added as the list is drawn (`SHADE`, `UI/FrameTheme.lua`), and no part of the number: 7 is 7 in every module. A padding from before is as much as it was.
@@ -320,8 +320,6 @@ run down the list was thin bright lines popping on and off in boxes of all heigh
 - Without a background a card's fill is stronger than it was (0.18, not 0.112), to be seen without its outline.
 - A quest's tooltip waits until the mouse has rested on its title for 0.15 seconds.
 - It fades in a fight too, since nothing moves. Animation speed Off turns the waits and fades off, so there is no setting for it.
-
-Seen in the game: "it feels much better"; the outline that waits: "Keep it".
 
 Tried in the game and turned down: soft fades (in 0.14 seconds, slow at first, out in 0.28): "things are constantly just like not getting a full shot". Tried by hand on
 a page with the outline on every quest: at once, at once with a short fade behind, one light that slides; all still "jittering around ... flickering".

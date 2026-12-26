@@ -292,7 +292,7 @@ do
 	check("TB31 a style that has a colour brings them up by itself", row.body.frame:IsVisible() and #row.body.tiles == 13 and O.open == nil)
 	W.Click(W.Choice("titleColor", "slate"))
 	check("TB32 a click picks one, for that style only", client.Get("scrollColor") == "slate" and client.Get("bandColor") == "dark"
-		and W.Last() == "Title background colour, Slate", W.Last())
+		and W.Last() == "Title bar background colour, Slate", W.Last())
 	W.Click(W.Choice("titleStyle", "pressed"))
 	check("TB33 the next style shows its own", O.Get(O.SETTINGS.titleColor) == "dark" and row.word.text == "Dark", tostring(row.word.text))
 	W.Click(W.Choice("titleStyle", "short"))

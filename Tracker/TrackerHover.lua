@@ -71,10 +71,12 @@ end
 -- How far the light goes past a quest, above and below: as far as there is room, and LEAST where there is none. Halfway to the next quest,
 -- so that two of them don't cross as the mouse goes from one to the other. The quests stand where they stood.
 function T.HoverReach()
-	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
-	local quests = spacing and spacing.quest or Q.Get("questGap")
-	local zones = spacing and spacing.zone or Q.db.grouping and Q.Get("zoneGap") or math.huge -- the plain list has no zones when not by zone
-	return math.max(LEAST, math.min(MOST, quests / 2, zones - ZONE_CLEAR))
+	local spacing = Q.Frame.Spacing()
+	local zones = spacing.zone
+	if not Q.Frame.ThemeArt() then -- the plain list has no zones when not by zone
+		zones = Q.db.grouping and math.min(spacing.after, zones + Q.Frame.UNDER_LINE) or math.huge
+	end
+	return math.max(LEAST, math.min(MOST, spacing.quest / 2, zones - ZONE_CLEAR))
 end
 
 local BLACK = { r = 0, g = 0, b = 0 }

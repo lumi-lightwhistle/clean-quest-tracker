@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 23
+Q.SCHEMA = 24
 
 Q.defaults = {
 	enabled = true,
@@ -49,7 +49,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
-	zonePad = 7, -- where headings are bands: above a zone's first quest and under its last (F.ThemeSpacing)
+	zonePad = 7, -- above a zone's first quest and under its last (F.Spacing)
 	poiSize = 24, -- width of the quest icon left of each title
 	-- bars
 	bars = true,
@@ -609,6 +609,9 @@ local function Migrate(saved)
 		if modules < 23 then
 			Q.MovePlainMaps(saved)
 		end
+		if modules < 24 then
+			Q.PadOriginal(saved)
+		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -681,17 +684,12 @@ function Q.ApplyPreset(name)
 	Q.Apply(true)
 end
 
--- Whether one of a preset's sizes counts in the module in use: Original has no room round a zone's quests to change.
-function Q.InPreset(key)
-	return key ~= "zonePad" or Q.ThemeKey() ~= "original"
-end
-
 -- The preset that the sizes and gaps in use are those of, or "custom".
 function Q.PresetName()
 	for name, preset in pairs(Q.PRESETS) do
 		local same = true
 		for _, key in ipairs(Q.PRESET_KEYS) do
-			same = same and (Q.Get(key) == preset[key] or not Q.InPreset(key))
+			same = same and Q.Get(key) == preset[key]
 		end
 		if same then
 			return name

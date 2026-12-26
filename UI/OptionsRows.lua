@@ -23,6 +23,8 @@ local CARD = { x = 10, wide = PAGE - 24, gap = 10, round = 8 } -- where a card i
 local MIDDLE = 20 -- from the middle of the page to a setting that shares its line with another
 local HALF = WIDTH / 2 - MIDDLE
 local PAIR, STACKED, STACK = 60, 72, 19 -- how tall two side by side are, and two colours with what they colour under their names; the middle of those
+local SQUARE = 22 -- how wide the colour is that something had, after its name
+local SIDE = 158 -- how much of a line what two sliders are about takes at their left
 local ROW = 56
 local NAME, UNDER = -8, 10 -- from a line's middle to that of its name, and of what stands under it
 local CONTROL = 216 -- how wide a slider with its number is, and a choice of words
@@ -387,6 +389,7 @@ function CONTROLS.steps(row)
 	end
 	local list = At(CreateFrame("Button", nil, parent), parent, left + 32, y - 16, CONTROL - 64, 32)
 	row:Hover(list)
+	M.Stop(list)
 	row.list = list
 	local menu -- the game's own, while it lists them; the game uses its few menus again for others
 	local function Listed()
@@ -592,7 +595,7 @@ local function Name(row, frame, y)
 	end
 	function row:Hover(part, words)
 		part:HookScript("OnEnter", function()
-			Enter(words)
+			Enter(type(words) == "function" and words() or words)
 		end)
 		part:HookScript("OnLeave", Leave)
 	end
@@ -629,7 +632,9 @@ local function Name(row, frame, y)
 			lit:Go(0)
 		end)
 	end
-	row:Hover(back, "Back to how it is saved")
+	row:Hover(back, function()
+		return "Back to how it is saved" .. (row.silent and ": " .. (O.SavedInWords(spec)) or "") -- where only the arrow had room
+	end)
 	back:SetFrameLevel(frame:GetFrameLevel() + 25) -- over the cover: what can do nothing now can still be put back
 	D.Pressable(back, lit, function()
 		if row.changed then
@@ -679,15 +684,20 @@ local function Name(row, frame, y)
 		if row.changed then -- as it goes, it says so still
 			local words, saved, hard = O.SavedInWords(spec)
 			local room = (row.Free and row.Free() or R) - backX - 25 - 6
+			local own = (saved or hard) and SQUARE + 5 or 0
+			row.silent = nil
 			was:SetWidth(0)
 			was:SetText((saved or hard) and "was" or "was " .. words)
-			if not (saved or hard) and was:GetStringWidth() > room then -- how it was matters more than the word
+			if was:GetStringWidth() + own > room then -- how it was matters more than the word
 				was:SetText(words)
+				row.silent = own == 0 and (row.cell or row.half) and was:GetStringWidth() > room -- half a number would be another one: then the arrow's hint says it
+				was:SetText((row.silent or own > 0) and "" or words)
 			end
 			was:SetWidth(math.max(1, math.min(room, math.ceil(was:GetStringWidth()) + 1)))
 			if (saved or hard) and not colour then
-				colour = Square(after, row.ground, backX + 25 + math.ceil(was:GetStringWidth()) + 5, y + NAME - 6.5, 22, 13)
-				row.corners[#row.corners + 1] = colour.Ground
+				local long = math.ceil(was:GetStringWidth())
+				colour = Square(after, row.ground, backX + 25 + (long > 0 and long + 5 or 0), y + NAME - 6.5, long > 0 and SQUARE or math.max(8, math.min(SQUARE, room)), 13)
+				row.corners[#row.corners + 1], row.square = colour.Ground, colour
 			end
 			if saved or hard then
 				colour:Paint(saved)
@@ -1292,24 +1302,30 @@ end
 
 -- `pair.rows` are the two; the second can go and come with the module.
 local function MakePair(page, pair)
-	local frame, maps = page:Part("Frame", pair.full), pair.maps
+	local frame, maps, side = page:Part("Frame", pair.full), pair.maps, pair.side
+	local first = side and SIDE or 0 -- where their half of the line starts
+	local half, middle = HALF - first / 2, (PAGE + first) / 2
 	pair.frame = frame
-	pair.rule = At(Solid(frame, "ARTWORK", C.line), frame, X, 0, WIDTH, 1)
+	pair.rule = not (side and side.side == true) and At(Solid(frame, "ARTWORK", C.line), frame, X, 0, WIDTH, 1) or nil
 	local top = maps and FIRST or 12
-	local between = At(Solid(frame, "ARTWORK", C.line), frame, PAGE / 2, top, 1, pair.full - top - 12)
+	local between = At(Solid(frame, "ARTWORK", C.line), frame, middle, top, 1, pair.full - top - 12)
 	if maps then
 		Say(frame, 14.5, X, 26 + NAME - 7.2, 1, maps.maps, C.ink)
 		Say(frame, 13, X, 26 + UNDER - 6.5, 1, maps.line, C.soft)
 	end
+	if side and side.side ~= true then
+		Say(frame, 14.5, X, CELL.name - 7.2, 1, side.side, C.title)
+		Say(frame, 12, X, CELL.bar - 7, 1, side.line, C.soft)
+	end
 	between:SetShown(pair.rows[2] ~= nil)
 	for index, row in ipairs(pair.rows) do
-		local from = (index - 1) * PAGE / 2
-		local edge = index == 1 and CARD.x or 0
+		local from = index == 1 and first or middle
+		local edge = index == 1 and (side and X - 12 or CARD.x) or 0
 		row.left = index == 1 and X or MIDDLE
-		row.right = row.left + HALF
-		row.lit = { edge, index == 1 and PAGE / 2 - edge or CARD.x + CARD.wide - PAGE / 2 }
+		row.right = row.left + half
+		row.lit = { edge, index == 1 and middle - first - edge or CARD.x + CARD.wide - middle }
 		MakeRow({ Part = function(_, kind, tall)
-			local part = At(CreateFrame(kind, nil, frame), frame, from, pair.over, PAGE / 2, tall)
+			local part = At(CreateFrame(kind, nil, frame), frame, from, pair.over, middle - first, tall)
 			part:SetPoint("BOTTOMLEFT", from, 0) -- as tall as the pair is by now
 			return part
 		end }, row)
@@ -1419,29 +1435,34 @@ end
 local NOTCH = 2 * ROW -- one step of the wheel goes two lines
 local SPARE = ROW -- how far past what is in view parts are made
 
--- What stays in view under a page, however far that is rolled: `ids`, one with a whole line, more of them side by side. Which of them there are
--- goes by the module and the background, and the two take each other's place where they stand.
+-- What stays in view under a page, however far that is rolled: `ids`, one with a whole line, more of them two to a line. Which of them there are
+-- goes by the module and the background, and the two take each other's place where they stand. foot.lines: how many it has now.
 local function NewFoot(page, ids)
-	local frame = At(CreateFrame("Frame", nil, page.frame), page.frame, 0, page.room, PAGE, CELL.tall)
+	local frame = At(CreateFrame("Frame", nil, page.frame), page.frame, 0, page.room, PAGE, 1)
 	frame:SetFrameLevel(page.frame:GetFrameLevel() + OVER) -- what is rolled past the foot lies under it, and must not get its clicks
 	frame:SetClipsChildren(true)
 	At(Solid(frame, "ARTWORK", C.line), frame, X, 0, WIDTH, 1)
-	local foot, made, shown = { frame = frame }, {}, nil
+	local foot, made, shown = { frame = frame, lines = 0 }, {}, nil
 	local turn = M.Turn(function(holder, alpha, drop)
 		At(holder, frame, 0, drop)
 		holder:SetAlpha(alpha)
 	end)
 	local function Make(list)
-		local holder = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, CELL.tall)
+		local lines = math.ceil(#list / 2)
+		local holder = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, lines * CELL.tall)
 		holder:Hide()
 		holder.rows = {}
-		local wide = (WIDTH - (#list - 1) * CELL.gap) / #list
+		for line = 1, lines - 1 do
+			At(Solid(holder, "ARTWORK", C.line), holder, X, line * CELL.tall, WIDTH, 1)
+		end
+		local wide = #list > 1 and (WIDTH - CELL.gap) / 2 or WIDTH
 		for index, spec in ipairs(list) do
-			local left = X + (index - 1) * (wide + CELL.gap)
-			local from, to = index == 1 and 0 or left - CELL.gap / 2, index == #list and PAGE or left + wide + CELL.gap / 2
+			local second = index % 2 == 0
+			local left = second and X + wide + CELL.gap or X
+			local from, to = second and left - CELL.gap / 2 or 0, (second or #list == 1) and PAGE or left + wide + CELL.gap / 2
 			local row = { spec = spec, full = CELL.tall, cell = #list > 1, left = left - from, right = left - from + wide }
 			MakeRow({ Part = function(_, kind, tall)
-				return At(CreateFrame(kind, nil, holder), holder, from, 0, to - from, tall)
+				return At(CreateFrame(kind, nil, holder), holder, from, math.floor((index - 1) / 2) * CELL.tall, to - from, tall)
 			end }, row)
 			if row.rule then
 				row.rule:Hide() -- there is one already
@@ -1457,6 +1478,7 @@ local function NewFoot(page, ids)
 				list[#list + 1], key = O.SETTINGS[id], key .. " " .. id
 			end
 		end
+		foot.lines = math.ceil(#list / 2)
 		frame:SetShown(#list > 0)
 		if #list == 0 then -- Original has none of them
 			foot.rows = {}
@@ -1480,8 +1502,10 @@ end
 -- The end of a page that has more past it: there it fades into its ground. `below`: at its foot. fade:To(share): how much of it shows;
 -- `ground` is what it fades into.
 local FADE = 40 -- how tall, and over how much rolling it comes and goes
-local function NewFade(over, ground, y, below)
-	local fade = At(over:CreateTexture(nil, "ARTWORK"), over, 0, y, PAGE, FADE)
+local function NewFade(over, ground, below)
+	local fade, edge = over:CreateTexture(nil, "ARTWORK"), below and "BOTTOMLEFT" or "TOPLEFT"
+	fade:SetPoint(edge, over, edge)
+	fade:SetSize(PAGE, FADE)
 	fade:SetColorTexture(1, 1, 1, 1)
 	return { texture = fade, To = function(_, share)
 		fade:SetShown(share > 0)
@@ -1499,18 +1523,16 @@ end
 
 -- On `parent`, `x` right and `y` down, `room` tall, as `info` in O.PAGES has it. sub() says what stands under its name, in `head`.
 function O.NewPage(parent, info, x, y, room, head, sub)
+	local whole = room -- `room` is what the foot leaves of it on the way, and page.room what it will
 	local page = { info = info, name = info.name, room = room, offset = 0, range = 0, to = 0, items = {}, rows = {} }
 	local frame = At(CreateFrame("Frame", nil, parent), parent, x, y, PAGE, room)
 	frame:SetFrameLevel(parent:GetFrameLevel() + 3)
 	frame:SetClipsChildren(true)
 	frame:Hide()
 	page.frame = frame
-	if info.pinned then
-		room = room - CELL.tall
-		page.room = room
-	end
 	local view = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, room)
 	view:SetClipsChildren(true)
+	page.view = view
 	M.Area(view, page)
 	local inner = CreateFrame("Frame", nil, view)
 	inner:SetSize(PAGE, 10)
@@ -1519,7 +1541,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 	over:SetFrameLevel(frame:GetFrameLevel() + OVER)
 	local shared = info.group == "tracker"
 	local ground = shared and C.tracker or C.panel
-	page.fades = { NewFade(over, ground, 0), NewFade(over, ground, room - FADE, true) }
+	page.fades = { NewFade(over, ground), NewFade(over, ground, true) }
 	local function Edges(offset, tall)
 		page.fades[1]:To(Within(offset / FADE))
 		page.fades[2]:To(Within((tall - room - offset) / FADE))
@@ -1552,9 +1574,15 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		end
 	end
 
-	-- How far it is rolled and how much of its bar shows, and then for each part how tall it is now and how much of it shows.
-	page.moves = M.Springs(function(offset, bar, ...)
+	-- How far it is rolled, how much of its bar shows and how tall its foot is, and then for each part how tall it is now and how much of it shows.
+	page.moves = M.Springs(function(offset, bar, under, ...)
 		offset = math.max(0, offset)
+		if page.foot then
+			room = whole - Q.Tracker.SnapToPixels(frame, math.max(0, under), true)
+			view:SetHeight(room)
+			page.foot.frame:SetPoint("TOPLEFT", 0, -room)
+			page.foot.frame:SetHeight(math.max(1, whole - room))
+		end
 		page.offset = offset
 		inner:SetPoint("TOPLEFT", 0, Q.Tracker.SnapToPixels(inner, offset, true))
 		local y, card, top = 0, nil, nil
@@ -1630,7 +1658,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 
 	local wanted = {}
 	local function Send()
-		wanted[1], wanted[2] = page.to, page.range > 0 and M.WHOLE or 0
+		wanted[1], wanted[2], wanted[3] = page.to, page.range > 0 and M.WHOLE or 0, whole - page.room
 		page.moves:Go(wanted)
 	end
 
@@ -1652,7 +1680,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		local _, bottom, _, tall = inner:GetScaledRect()
 		local start = -(bottom + tall) / scale
 		top, foot = top - start - 1.7 * FADE, foot - start + FADE
-		page.to = math.max(0, math.min(page.range, top < FADE and 0 or top, math.max(page.to, foot - room)))
+		page.to = math.max(0, math.min(page.range, top < FADE and 0 or top, math.max(page.to, foot - page.room)))
 		Send()
 	end
 	-- It stays where it is on its way.
@@ -1675,10 +1703,10 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		part = part and part.pair or part -- what is pinned at the foot is always in view, and stands nowhere on it
 		for index, item in ipairs(page.items) do
 			top = item == part and y or top
-			y = y + wanted[2 * index + 1]
+			y = y + wanted[2 * index + 2]
 			foot = (item == part or item == under) and y or foot
 		end
-		return top and math.max(0, math.min(top - FADE, page.range, first and page.range or math.max(page.to, foot + FADE - room))) or page.to
+		return top and math.max(0, math.min(top - FADE, page.range, first and page.range or math.max(page.to, foot + FADE - page.room))) or page.to
 	end
 	function page:Bring(id, first)
 		page.to = Reach(page.rows[id], nil, first)
@@ -1742,13 +1770,13 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 
 	-- Two settings side by side, or one alone in the left half.
 	function page:Pair(ids)
-		local pair = { rows = {}, full = PAIR, over = 0, maps = ids.maps and ids, Make = function(pair)
+		local pair = { rows = {}, full = PAIR, over = 0, maps = ids.maps and ids, side = ids.side and ids, Make = function(pair)
 			MakePair(page, pair)
 		end }
 		for index, id in ipairs(ids) do
 			local spec = O.SETTINGS[id]
 			local stacked = spec.kind == "colour" and info.overview or nil
-			local row = { spec = spec, name = spec.kind == "colour" and not info.overview and spec.long or nil, cell = spec.kind == "slider" or nil, half = true,
+			local row = { spec = spec, name = spec.kind == "colour" and not (info.overview or ids.side) and spec.long or nil, cell = spec.kind == "slider" or nil, half = true,
 				stacked = stacked, ground = CardColor(O.HOME[id].group == "tracker"), pair = pair }
 			row.body = BodyOf(row)
 			pair.full = stacked and STACKED or pair.full
@@ -1779,7 +1807,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		if not row then
 			local spec = O.SETTINGS[id]
 			local pictures = spec.kind == "pictures"
-			row = { spec = spec, name = spec.kind == "colour" and spec.long or nil, full = ROW, lit = { CARD.x, CARD.wide },
+			row = { spec = spec, name = info.called and info.called[id] or spec.kind == "colour" and spec.long or nil, full = ROW, lit = { CARD.x, CARD.wide },
 				ground = CardColor(O.HOME[id].group == "tracker"), Make = function(self)
 				(pictures and MakePictures or MakeRow)(page, self)
 			end }
@@ -1814,6 +1842,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		end
 		if page.foot then
 			page.foot:Refresh()
+			page.room = whole - page.foot.lines * CELL.tall
 		end
 		local tall, first, opened = 0, true, nil -- no rule above the first line under a heading, nor at the top, where there is one
 		for index, item in ipairs(page.items) do
@@ -1827,9 +1856,9 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 					item:Refresh()
 				end
 			end
-			wanted[2 * index + 1], wanted[2 * index + 2] = item.on and item.full or 0, item.on and M.WHOLE or 0
+			wanted[2 * index + 2], wanted[2 * index + 3] = item.on and item.full or 0, item.on and M.WHOLE or 0
 		end
-		page.range = tall > room and tall + BOTTOM - room or 0
+		page.range = tall > page.room and tall + BOTTOM - page.room or 0
 		-- What opened comes into view, and nothing is left past the end.
 		if page.opened and opened then
 			page.to = Reach(opened.row, opened)

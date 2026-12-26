@@ -759,7 +759,7 @@ function Sample:Rows()
 			EndQuest()
 			zones = zones + 1
 			if zones > 1 then
-				y = y + (not theme and gaps.zone or open and gaps.after or 0)
+				y = y + (open and gaps.after or gaps.folded)
 			end
 			local tall = theme and math.max(height, gaps.band) or height + 7
 			ys[index] = y + (theme and (tall - height) / 2 or 0)
@@ -767,10 +767,10 @@ function Sample:Rows()
 			y, open, first = y + tall, part.open, true
 		elseif part.kind == "quest" then
 			EndQuest()
-			if theme and first then
-				y = y + gaps.zone
-			elseif not first or zones > 0 then
+			if not first then
 				y = y + gaps.quest
+			elseif theme or zones > 0 then
+				y = y + gaps.zone
 			end
 			start, first = y, false
 			ys[index] = y
@@ -789,7 +789,7 @@ end
 -- The sizes and gaps the lines have in the look in use: the tracker's own.
 function Sample:Measure()
 	local db = Q.db
-	local gaps = F.ThemeArt() and F.ThemeSpacing() or { zone = Q.Get("zoneGap"), quest = Q.Get("questGap") }
+	local gaps = F.Spacing()
 	self.sizes = { gaps = gaps, zone = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1), quest = Q.Get("fontSize"), goal = Q.Get("fontSize"),
 		spacing = Q.Get("spacing"), barGap = Q.Get("barGap"), bar = Q.Get("barHeight"), least = T.PoiShown() and T.PoiMinRow() or 0,
 		offset = T.QuestOffset(db.grouping), icon = T.PoiSize() }

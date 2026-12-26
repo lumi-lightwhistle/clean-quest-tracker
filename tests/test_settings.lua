@@ -587,11 +587,31 @@ do
 	W.Settle(0.3)
 	check("S27d what each does is said over the tracker", W.Hint() == "How fast the picture moves. 0% is still", W.Hint())
 	W.Off()
+	-- With an effect too there are four, two to a line, and the page ends above them.
+	W.Settle(1)
+	local three = page.room
+	W.Click(W.Choice("effect", "compass"))
+	W.Settle(1)
+	local clash = {}
+	for _, id in ipairs({ "opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" }) do
+		local row = foot.rows[id]
+		clash[#clash + 1] = row.label:GetStringWidth() + row.value:GetStringWidth() + 10 > row.right - row.left and id or nil
+	end
+	local whole = page.room + 120
+	check("S27g four have two lines, clear of their numbers", #clash == 0 and foot.lines == 2 and three == page.room and math.abs(foot.frame:GetHeight() - 120) < 0.5
+		and math.abs(page.view:GetHeight() - page.room) < 0.5, table.concat(clash, " ") .. " " .. foot.lines .. " " .. foot.frame:GetHeight())
+	page.to = page.range
+	O.Refresh()
+	W.Settle(1)
+	W.Click(W.Choice("effect", "none"))
 	W.Click(W.Choice("background", "plain"))
+	W.Settle(1)
+	check("S27h and fewer give the room back, with nothing left past the end", page.room == whole - 60 and page.offset <= page.range and math.abs(foot.frame:GetHeight() - 60) < 0.5,
+		page.room .. " " .. page.offset .. " of " .. page.range)
 	check("S27e and without one it is alone again", not foot.rows.backgroundSpeed and not foot.rows.opacity.cell and foot.rows.opacity.frame:IsVisible())
 
 	-- The ends of a page fade where there is more.
-	page = W.Page("zones")
+	page = W.Page("text")
 	local top, below = page.fades[1].texture, page.fades[2].texture
 	page.to = 0
 	O.Refresh()
@@ -607,6 +627,10 @@ do
 	W.Settle(0.5)
 	check("S28 a page fades at the end that has more past it", first and middle and top:IsShown() and not below:IsShown(),
 		tostring(first) .. " " .. tostring(middle) .. " " .. page.offset .. " of " .. page.range)
+	W.Page("background")
+	local style, maps = W.Row("zoneStyle"), W.Row("headMap")
+	check("S28e Background has a zone's style and its maps on one card, by short names there and by their own elsewhere", style.label.text == "Style"
+		and O.SETTINGS.zoneStyle.name == "Zone style" and O.HOME.zoneStyle.id == "background" and O.HOME.headMap.id == "background" and maps.frame ~= nil)
 	W.Page("bars")
 	page = O.Showing()
 	check("S28b one that fits doesn't", not page.fades[1].texture:IsShown() and not page.fades[2].texture:IsShown())
@@ -762,12 +786,12 @@ do
 		for _, id in ipairs({ "headMap", "questMap", "boldZones", "zoneSize", "zoneGap", "zonePad" }) do
 			local row = W.Row(id)
 			local ends = row.back.at[4] + 25 + row.was:GetWidth()
-			local saved = O.SavedInWords(O.SETTINGS[id]) -- all of it is said, with "was" where there is room
-			wrong[#wrong + 1] = (not row.changed or not row.was.text:find(saved, 1, true) or row.was:GetWidth() < row.was:GetStringWidth() or ends > row.Free()) and what .. " " .. id .. " " .. tostring(ends) or nil
+			local saved = O.SavedInWords(O.SETTINGS[id]) -- all of it is said, with "was" where there is room, or by the arrow
+			wrong[#wrong + 1] = (not row.changed or not (row.silent and row.cell and row.was.text == "" or not row.silent and row.was.text:find(saved, 1, true)) or row.was:GetWidth() < row.was:GetStringWidth() or ends > row.Free()) and what .. " " .. id .. " " .. tostring(ends) or nil
 		end
 	end
 	W.Page("zones")
-	W.Row("headMap").value.GetStringWidth = function(self) return #(self.text or "") * 14 end -- wide figures: 100% leaves no room for "was"
+	W.Row("headMap").value.GetStringWidth = function(self) return #(self.text or "") * 10 end -- as wide as they are in the game: 100% leaves no room for "was"
 	W.In(function()
 		client.SetAll({ showHeadMap = true, headMap = 0.8, showQuestMap = true, questMap = 1, boldZones = true, zoneSize = 19, zoneGap = 14, zonePad = 12 })
 		O.ReadUnsaved()
@@ -782,12 +806,32 @@ do
 		O.Refresh()
 	end)
 	Marks("longer")
+	W.On(W.Row("headMap").back)
+	W.Settle(0.3)
+	check("S29c1 where there is only room for its arrow, that says how it is saved", W.Row("headMap").silent and not W.Row("zoneGap").silent
+		and W.Hint() == "Back to how it is saved: off", W.Hint())
+	W.Off()
 	local wide = W.Row("headMap").slider:GetWidth()
 	W.Gamepad()
 	O.Refresh()
 	W.Settle()
 	Marks("controller")
 	local row = W.Row("headMap")
+	for _, at in ipairs({ { "zones", "colorZone", "colorCount" }, { "text", "colorTitle", "colorObjective", "colorDone" } }) do
+		W.Page(at[1])
+		for index = 2, #at do
+			W.In(function()
+				O.Set(O.SETTINGS[at[index]], "8ec9f0")
+				O.ReadUnsaved()
+				O.Refresh()
+			end)
+			local row = W.Row(at[index])
+			local ends = row.square and row.square:IsShown() and row.square.at[4] + row.square:GetWidth()
+			wrong[#wrong + 1] = (not ends or ends > row.Free()) and at[index] .. " " .. tostring(ends) .. " of " .. row.Free() or nil
+		end
+	end
+	W.Page("zones")
+	row = W.Row("headMap")
 	check("S29c the mark of what isn't saved stands clear of the control", #wrong == 0, table.concat(wrong, ", "))
 	check("S29d a controller's signs are at the ends of the slider, clear of its number", row.slider:GetWidth() < wide and row.less:IsVisible()
 		and row.less.at[5] == row.more.at[5] and -row.less.at[5] > row.valueY - 1, row.slider:GetWidth() .. " " .. wide)
