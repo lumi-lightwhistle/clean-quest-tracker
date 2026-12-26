@@ -586,13 +586,18 @@ function F.NewFocus(field, owner, level)
 	local clip = CreateFrame("Frame", nil, field)
 	clip:SetFrameLevel(field:GetFrameLevel() + F.FOCUS_LEVEL)
 	clip:SetClipsChildren(true)
-	local above = CreateFrame("Frame", nil, owner)
-	above:SetAllPoints(field)
-	above:SetFrameLevel(level)
-	above:SetClipsChildren(true)
-	focus.clip, focus.above = clip, above
+	local function Over(size, up)
+		local frame = CreateFrame("Frame", nil, owner)
+		frame:SetAllPoints(size)
+		frame:SetFrameLevel(level + up)
+		frame:SetClipsChildren(true)
+		return frame
+	end
+	-- The icon and what shines on it are cut off where the list's own icons are: their light goes further than the field.
+	local above, lit = Over(field, 0), Over(field.light or field, 1)
+	focus.clip, focus.above = clip, { above, lit }
 	focus.row, focus.under = F.NewCanvas(On(clip, 2)), F.NewCanvas(On(field, F.FOCUS_LEVEL + 1))
-	focus.over, focus.icons, focus.shine = F.NewCanvas(On(above, 0)), On(above, 1), F.NewCanvas(On(above, 2))
+	focus.over, focus.icons, focus.shine = F.NewCanvas(On(above, 0)), On(lit, 0), F.NewCanvas(On(lit, 1))
 	focus.canvases = { focus.row, focus.under, focus.over, focus.shine }
 	return focus
 end
@@ -925,8 +930,10 @@ end
 function F.FollowFocus(field)
 	local player = players[field]
 	if player then
-		player.focus.above:SetAlpha(field:GetAlpha())
-		player.focus.above:SetShown(field:IsShown())
+		for _, frame in ipairs(player.focus.above) do
+			frame:SetAlpha(field:GetAlpha())
+			frame:SetShown(field:IsShown())
+		end
 	end
 end
 

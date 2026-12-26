@@ -69,11 +69,6 @@ local function Number(value)
 	return ("%g"):format(value)
 end
 
--- The module as a change of its own, for Undo.
-O.MODULE = { long = "Module", keys = {}, said = function()
-	return O.ModuleName()
-end }
-
 -- What the colour that one comes with is called.
 function O.OwnColor(spec)
 	return Q.IsLook(spec.id) and "Module default" or "Default"
@@ -104,9 +99,6 @@ local function InWords(spec)
 end
 
 function O.InWords(spec, within)
-	if spec.said then -- the module itself
-		return spec.said()
-	end
 	local words = InWords(spec)
 	if within and (spec.kind == "colour" or spec.kind == "switch" or words == "Off") then
 		words = words:sub(1, 1):lower() .. words:sub(2)
@@ -117,6 +109,19 @@ end
 -- "Border style, Silver", and the setting: for Undo.
 function O.ChangeInWords(spec)
 	return spec.long .. ", " .. O.InWords(spec, true), spec
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- What is new, until the player has seen it
+------------------------------------------------------------------------------------------------------------------------
+-- Whether the zone maps are still to be told of: not once that was followed or closed, for good, nor where one is on already.
+function O.IsNews()
+	return not (Q.db.toldMaps or Q.Get("showHeadMap") or Q.Get("showQuestMap"))
+end
+
+function O.Told()
+	Q.db.toldMaps = true -- no setting, so it is saved at once (Draft.lua)
+	O.Refresh()
 end
 
 ------------------------------------------------------------------------------------------------------------------------

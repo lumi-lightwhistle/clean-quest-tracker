@@ -91,7 +91,7 @@ do
 
 	-- What is saved and has no setting: where the tracker is, what is folded, and what older versions had. Anything else would be one that
 	-- the player can't change.
-	local others = { point = true, x = true, y = true, locked = true, minimized = true, focusZone = true, focusQuest = true, preset = true,
+	local others = { point = true, x = true, y = true, locked = true, minimized = true, timerFolded = true, focusZone = true, focusQuest = true, preset = true,
 		searchStyle = true, theme = true }
 	for _, spec in pairs(O.SETTINGS) do
 		for _, key in ipairs(spec.keys) do
@@ -385,8 +385,8 @@ do
 	W.Module("thunder")
 	check("S24c a click there searches for the same in it", Now() == "found, background effect, Thunder Bluff, 2 in Thunder Bluff" and client.ThemeKey() == "thunder"
 		and O.Showing().rows.effect.frame:IsVisible() and not Tabs():find("found"), Now() .. " / " .. Tabs())
-	W.Click(O.undo)
-	check("S24d Undo goes back, still searching", client.ThemeKey() == "original" and Now() == "found, background effect, Original, No settings found in Original"
+	W.Module("original")
+	check("S24d and back, still searching", client.ThemeKey() == "original" and Now() == "found, background effect, Original, No settings found in Original"
 		and Tabs() == none, Now() .. " / " .. Tabs())
 
 	-- Tracker settings, and back.
@@ -528,7 +528,7 @@ do
 	W.Click(W.Row("questMap").pill)
 	check("S26e the one behind the quests has its own", client.MapStrength("questMap") == 0.25 and client.MapStrength("headMap") == 0)
 
-	for _, module in ipairs({ { "original", 0.8, 0.65 }, { "framed", 0.6, 0.25 } }) do
+	for _, module in ipairs({ { "original", 0.6, 0.25 }, { "framed", 0.6, 0.25 } }) do
 		W.Module(module[1])
 		W.Page("zones")
 		local before = client.MapStrength("headMap") + client.MapStrength("questMap")
@@ -739,10 +739,10 @@ do
 	W.Click(W.Row("colorHead").frame)
 	W.Click(W.Choice("colorHead", "8ec9f0"))
 	W.Click(W.Row("colorHead").frame)
-	W.Down(O.undo)
+	W.Down(O.bar.undo)
 	W.Up()
 	W.Settle(0.5)
-	W.Down(O.undo)
+	W.Down(O.bar.undo)
 	W.Up()
 	W.Off()
 	W.Settle(3)
@@ -857,6 +857,140 @@ do
 end
 
 ------------------------------------------------------------------------------------------------------------------------
+-- The zone maps: a card with a picture of each, the places on the tracker that lead there, and the one time they are told of
+------------------------------------------------------------------------------------------------------------------------
+for _, theme in ipairs({ "original", "framed", "thunder" }) do
+	local W = Window({ schema = Q.SCHEMA, theme = theme })
+	local O, client = W.O, W.client
+	W.Show()
+	local page = W.Page("background")
+	local head, quest = W.Row("headMap"), W.Row("questMap")
+	local both = head.pair == quest.pair and head.picture:IsVisible() and quest.picture:IsVisible()
+	W.On(head.picture)
+	W.Settle(0.5)
+	local tried = O.sample.look.showHeadMap
+	W.Off()
+	W.Settle(0.5)
+	check("S29 pointing at a map's picture tries it, and leaves it as it was: " .. theme, both and tried == true and not O.sample.look.showHeadMap
+		and not client.Get("showHeadMap") and #O.Unsaved(theme) == 0, tostring(both) .. " " .. tostring(tried))
+	W.Click(head.picture)
+	check("S29b a click switches it on, and its switch with it", client.MapStrength("headMap") == client.Get("headMap") and client.MapStrength("questMap") == 0
+		and head.off:IsVisible() == false and W.Last():find("^Zone heading map, %d+%%$") and O.items.background.dot:IsShown(), W.Last())
+	W.Click(head.picture)
+	check("S29c another switches it off", client.MapStrength("headMap") == 0 and #O.Unsaved(theme) == 0)
+	check("S29d with nothing left to save there is nothing to undo either", W.Last() == nil and not W.CanUndo(), W.Last())
+	W.Tap(quest.picture)
+	check("S29e a controller's click does the same", client.MapStrength("questMap") > 0)
+	client.db.grouping = false
+	O.Refresh()
+	W.Click(quest.picture)
+	W.On(head.picture)
+	W.Settle(0.3)
+	check("S29f without zones neither can be clicked, and it says why", client.Get("showQuestMap") and head.waits == quest.waits and W.Hint() == head.waits
+		and not O.sample.look.showHeadMap, W.Hint())
+	client.db.grouping = true
+	O.Refresh()
+	W.Undo()
+
+	-- Behind a name, and behind an open zone's quests.
+	local function Spots(key)
+		local there = {}
+		for _, spot in ipairs(O.sample.spots) do
+			there[#there + 1] = spot.key == key and spot:IsVisible() and spot or nil
+		end
+		return there
+	end
+	local behind, under = Spots("headMap"), Spots("questMap")
+	check("S29g every heading has a place, and only the open zone's quests", #behind == 3 and #under == 1, #behind .. " " .. #under)
+	local above = Spots("effect")[1] or Spots("background")[1]
+	check("S29h over what moves and the background, under the words", (not above or under[1]:GetFrameLevel() > above:GetFrameLevel()
+		and behind[1]:GetFrameLevel() > above:GetFrameLevel()) and behind[1]:GetFrameLevel() < Spots("colorZone")[1]:GetFrameLevel()
+		and under[1]:GetFrameLevel() < Spots("colorTitle")[1]:GetFrameLevel())
+	check("S29i Original has no border or panel to click", (#Spots("borderFinish") == 0 and #Spots("background") == 0) == (theme == "original"))
+	local first, foot = O.sample.shown[2], nil
+	for _, part in ipairs(O.sample.shown) do
+		foot = foot or part.kind == "zone" and part ~= first and part or nil
+	end
+	local top = first.y - under[1].at[#under[1].at]
+	check("S29j the quests' place goes from their heading to the next", top >= first.y + first.top + first.tall and top + under[1]:GetHeight() <= foot.y + foot.top + 1
+		and under[1]:GetHeight() > 60, top .. " " .. under[1]:GetHeight() .. " " .. foot.y)
+	for index, spot in ipairs({ behind[1], under[1] }) do
+		W.Page("title")
+		W.Click(spot)
+		page = O.Showing()
+		check("S29k each leads to that card: " .. index, select(2, O.Showing()) == "background" and page.rows.headMap.pair.there and page.rows.questMap.picture:IsVisible())
+	end
+	local maps = page.rows.headMap.pair
+	local at = maps.frame.at[#maps.frame.at]
+	check("S29l behind the quests it is at the top, with the effects under it", theme == "original" and page.range == 0 or page.offset > 0 and math.abs(page.offset + at + 40) < 1, page.offset .. " " .. at)
+	client.db.grouping = false
+	O.Refresh()
+	W.Settle()
+	check("S29m without zones there is neither", #Spots("headMap") == 0 and #Spots("questMap") == 0)
+	client.db.grouping = true
+	-- What stays in view at the foot, where there is any.
+	check("S29n Original's page has only the maps", page.foot.frame:IsVisible() == (theme ~= "original"))
+end
+do
+	-- From Original to a Framed with nothing round it no line moves, and the places are the other module's all the same.
+	local W = Window({ schema = Q.SCHEMA, theme = "original", themes = { framed = { changes = { backdrop = false, border = false } } } })
+	W.Show()
+	local function Places()
+		local O, found = W.O, {}
+		for _, spot in ipairs(O.sample.spots) do
+			if spot.key == "borderFinish" or spot.key == "background" then
+				found[spot.key] = spot:IsVisible()
+			elseif spot.key == "headMap" and not found.top then
+				found.top = -spot.at[#spot.at]
+			end
+		end
+		return tostring(found.borderFinish) .. " " .. tostring(found.background) .. " " .. found.top
+	end
+	local before = Places()
+	W.Module("framed")
+	local framed = Places()
+	W.Module("original")
+	check("S29o the places are those of the module, also where no line moves", before == "false false -4" and framed == "true true -4" and Places() == before,
+		before .. ", " .. framed .. ", " .. Places())
+	W.Page("background")
+	local picture = W.Row("questMap").picture
+	check("S29p a picture has its edge before the mouse was on it", picture.edge[1].tinted ~= nil)
+end
+do
+	local function News(W)
+		local item = W.O.Showing().items[2]
+		return item.show and item.frame and item.frame:IsVisible() and item or nil
+	end
+	local function Opened(saved)
+		local W = Window(saved)
+		W.O.Toggle()
+		W.Settle()
+		return W, News(W)
+	end
+	local W, news = Opened({ schema = Q.SCHEMA, theme = "thunder" })
+	check("S30 the zone maps are told of on the page the window opens on", select(2, W.O.Showing()) == "general" and news and W.Text("New: zone maps"))
+	W.Click(news.close)
+	local row = W.Row("hideBlizzard")
+	W.hand.y = W.hand.y - 40 -- the mouse hasn't moved: the line came to it
+	W.Click(row.frame)
+	check("S30h a second click there doesn't count for what came under it", not W.client.db.hideBlizzard == not Q.defaults.hideBlizzard)
+	check("S30b its cross ends that for good, with nothing to save and nothing to undo", not News(W) and W.real.db.toldMaps and not W.O.AnyUnsaved() and not W.CanUndo())
+	W.real.ResetSettings()
+	W.O.Refresh()
+	W.Settle()
+	check("S30c also once all settings were reset", not News(W) and W.real.db.toldMaps)
+	W, news = Opened({ schema = Q.SCHEMA, theme = "framed" })
+	W.Click(news.show)
+	check("S30d Show me opens them in the module in use", select(2, W.O.Showing()) == "background" and W.client.ThemeKey() == "framed" and W.O.Showing().rows.headMap.picture:IsVisible()
+		and W.real.db.toldMaps)
+	W.Tracker()
+	W.Page("general")
+	check("S30e and is gone after it", not News(W) and W.Text("Enable the tracker"))
+	check("S30f who has one on isn't told", select(2, Opened({ schema = Q.SCHEMA, showQuestMap = true })) == nil)
+	check("S30g a new player is", select(2, Opened({})) ~= nil)
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- The tracker at the left, and the line over it
 ------------------------------------------------------------------------------------------------------------------------
 local IDLE = "A preview. Click a part to change it"
@@ -894,7 +1028,7 @@ do
 		missing[#missing + 1] = not seen[key] and key or nil
 	end
 	local leads = {}
-	for key, page in pairs({ background = "background", effect = "background", borderFinish = "border", titlePicture = "title", colorHead = "title",
+	for key, page in pairs({ background = "background", headMap = "background", questMap = "background", effect = "background", borderFinish = "border", titlePicture = "title", colorHead = "title",
 		colorZone = "zones", colorCount = "zones", colorObjective = "text", colorDone = "text", colorUntracked = "icons", colorTitle = "text", poiStyle = "icons", colorBar = "bars", colorBadge = "badge" }) do
 		leads[#leads + 1] = O.PARTS[key].page ~= page and key or nil
 	end
@@ -1267,7 +1401,7 @@ do
 	end
 	check("S12 a line that waits is covered and dimmed, and says why", why == "Requires Show progress bars" and covers == 1
 		and row.control:GetAlpha() <= 0.5 and row.under:GetAlpha() == 1, why .. " " .. covers)
-	W.Run(cover, "OnMouseWheel", 1)
+	W.Wheel(cover, 1)
 	check("S12g the wheel turns nothing that waits", client.Get("barHeight") == was)
 	W.Click(row.back)
 	check("S12b what was changed there can still be reset", was == 4 and client.Get("barHeight") == 3 and row.back:GetFrameLevel() > row.slider:GetFrameLevel())
@@ -1332,7 +1466,7 @@ do
 	check("S20b a click on one shows it on the page that was open, and the tracker keeps its own", client.ThemeKey() == "darnassus"
 		and InUse() == "original" and W.real.ThemeKey() == "original"
 		and O.name.text == "Darnassus" and select(2, O.Showing()) == "text" and W.Text("Changes here stay in Darnassus") ~= nil
-		and W.Last() == "Module, Darnassus", W.Last())
+		and W.Last() == nil and not O.bar.undo:IsVisible(), W.Last())
 	W.Page("border")
 	W.Click(W.Choice("borderFinish", "silver"))
 	W.Step("borderWeight", -1)
@@ -1377,17 +1511,16 @@ do
 	W.Undo()
 	check("S20k and Undo brings all of it back at once", Says("darnassus") == "3 not saved" and client.Get("borderFinish") == "silver"
 		and client.Get("fontSize") == size and O.reset:IsEnabled(), Says("darnassus") .. client.Get("borderFinish") .. client.Get("fontSize") .. tostring(O.reset:IsEnabled()))
-	-- The plain tracker has no background.
-	W.Page("background")
+	-- The plain tracker has no border.
+	W.Page("border")
 	W.Module("original")
-	check("S20l a module without the page that was open opens on its first", select(2, O.Showing()) == "title" and not O.items.background.button:IsVisible())
-	W.Undo()
-	W.Settle()
-	check("S20m Undo puts the one before on again", client.ThemeKey() == "darnassus" and O.items.background.button:IsVisible())
-	W.Page("background")
+	check("S20l a module without the page that was open opens on its first", select(2, O.Showing()) == "title" and not O.items.border.button:IsVisible())
+	W.Module("darnassus")
+	check("S20m and the one before on its own page again", client.ThemeKey() == "darnassus" and O.items.border.button:IsVisible())
+	W.Page("border")
 	W.Module("original")
 	W.Module("darnassus")
-	W.Page("background")
+	W.Page("border")
 	client.SetTheme("original")
 	O.Refresh()
 	W.Settle()
@@ -1410,7 +1543,7 @@ do
 	O.Refresh()
 	-- The module goes back while something is searched for.
 	W.Module("thunder")
-	W.Page("background")
+	W.Page("border")
 	O.box.edit:SetText("effect")
 	W.Settle()
 	local with = O.Showing().rows.effect.frame:IsVisible()
@@ -1463,32 +1596,19 @@ do
 	W.Page("bars")
 	W.Click(W.Row("bars").pill)
 	local bars = W.Last()
-	local said = { O.undo.what.text, O.undo.under.text }
 	W.Undo()
 	local back = W.Last()
-	said[3], said[4] = O.undo.what.text, O.undo.under.text
 	local page = select(2, O.Showing())
 	W.Page("text")
 	W.Undo()
-	said[5], said[6] = O.undo.what.text, O.undo.under.text
 	check("S13b the last change is said in words, and all of them can be taken back one by one", silver == "Title style, Band"
 		and bars == "Show progress bars, off" and back == silver and not W.CanUndo(), table.concat({ silver, bars, back }, " / "))
-	said = table.concat(said, " / ")
-	check("S13d beside Undo it says what a click takes back, and then what it did", said == "Show progress bars, on to off / Your last change, in Original"
-		.. " / Show progress bars is on again / Next: Title style, Line to Band / Title style is Line again / Nothing more to undo", said)
 	check("S13e and it goes to the page of what it took back", page == "bars" and select(2, O.Showing()) == "title", page)
-	W.Settle(6)
-	check("S13f with nothing to undo there are no words there after a while", O.undo.words.x == 0)
-	W.Page("bars")
-	W.Click(W.Row("bars").pill)
-	W.Close("save")
-	W.Show()
-	said = O.undo.what.text
-	W.Undo()
-	local still = client.Get("bars") == false and W.real.Get("bars") == true
-	check("S13c what was saved before the window was opened can be taken back too", said == "Saved Original" and still and not W.CanUndo()
-		and #O.Unsaved("original") == 1, said)
-	W.Click(O.bar.discard)
+	local up = 0 -- the only button at the top is the cross
+	for _, frame in ipairs(W.made) do
+		up = up + (frame.kind == "Button" and frame.at and frame.at[1] == "TOPLEFT" and frame.parent == O.close.parent and frame:IsVisible() and -(frame.at[5] or 0) < 50 and 1 or 0)
+	end
+	check("S13d at the top of the window there is only the cross", up == 1 and W.Text("Undo") == nil, up)
 	W.Close()
 	W.Show()
 
@@ -1532,16 +1652,14 @@ do
 	db.x, db.collapsed.Westfall = -77, true
 	O.Refresh()
 	W.Click(W.Row("reset").buttons[1])
-	local asks = W.Text("This resets your tracker right away. You can undo it.") ~= nil and db.x == -77
+	local asks = W.Text("Resets your tracker now. You can't undo it.") ~= nil and db.x == -77
 	W.Click(W.Button("Cancel"))
 	local kept = client.ThemeKey() == "thunder" and O.open == nil
 	W.Click(W.Row("reset").buttons[1])
 	W.Click(W.Row("reset").body.reset)
 	client.ReadLook() -- Q.Apply does, once the player is in the world
-	local gone = client.ThemeKey() == "original" and db.x ~= -77 and W.Last() == "All settings, reset"
-	W.Undo()
-	check("S16 Reset all settings asks first, and Undo brings all of it back", asks and kept and gone and client.ThemeKey() == "thunder"
-		and client.Get("colorZone") == "e88fa0" and db.x == -77 and db.collapsed.Westfall == true)
+	local gone = client.ThemeKey() == "original" and db.x ~= -77 and not db.collapsed.Westfall
+	check("S16 Reset all settings asks first, and then does it for good", asks and kept and gone and not W.CanUndo() and not W.CanRedo() and W.Last() == nil)
 
 	-- From the chat, and from a menu.
 	client.ready = true
@@ -1550,8 +1668,7 @@ do
 	W.env.SlashCmdList.CLEANQUESTTRACKER("compact")
 	W.Settle()
 	local compact = client.Get("fontSize")
-	check("S17 a command can be undone too", compact == client.PRESETS.compact.fontSize and W.Last() == "Layout preset, Compact", W.Last())
-	W.Undo()
+	check("S17 a command is done at once, with nothing to undo", compact == client.PRESETS.compact.fontSize and W.Last() == nil and not W.CanUndo(), W.Last())
 	W.Page("general")
 	local picked
 	client.Frame.OpenMenu = function(_, build)
@@ -1709,6 +1826,8 @@ do
 	client.Set("barHeight", 1)
 	O.Refresh()
 	W.Settle()
+	W.Click(O.bar.save)
+	W.Off()
 	local without = not row.more:IsVisible() and not row.less:IsVisible()
 	W.Gamepad()
 	W.Down(row.more)
@@ -1723,8 +1842,10 @@ do
 	check("H3 a controller's button beside a slider goes on while it is held, and all of it is one change", without and first == 2 and held > 2
 		and after == held and client.Get("barHeight") == 1 and not W.CanUndo(), first .. " " .. held .. " " .. after)
 	env.InputUtil, env.GamepadMode = nil, nil
+	client.Set("barHeight", 2) -- saved, for what comes back to it is nothing to undo
 	O.Refresh()
 	W.Settle()
+	W.Click(O.bar.save)
 
 	-- A slider: 1 to 6. `ring` tells where its knob is.
 	local slider = row.slider
@@ -1840,6 +1961,8 @@ do
 		client.SetTheme("original")
 		W.Page("bars")
 	end
+	Place(client.defaults.barHeight)
+	W.Click(O.bar.save)
 	Place(4)
 	W.Down(slider)
 	O.Toggle()
@@ -1862,36 +1985,65 @@ do
 	check("H6 a typed number is taken as near as there is, Esc and nonsense change nothing", table.concat(typed, " ") == "2 6 3 3 3",
 		table.concat(typed, " "))
 
-	-- The wheel.
-	local wheels, wheel = 0, O.Wheel
-	O.Wheel = function(...)
-		wheels = wheels + 1
-		return wheel(...)
-	end
+	-- The wheel: over any part of any slider it rolls the page as it does over the line's name, and turns nothing. Every slider of every page.
 	while W.CanUndo() do
 		W.Undo()
 	end
 	Place(2)
-	W.On(slider)
-	W.Off()
-	W.Run(slider, "OnMouseWheel", 1) -- on its place for the mouse, which is taller than it
-	check("H7 the wheel beside a slider's track is the page's", wheels == 1 and client.Get("barHeight") == 2, wheels)
-	W.On(slider)
-	W.Run(slider, "OnMouseWheel", 1)
-	W.Run(slider, "OnMouseWheel", 1)
-	W.Settle()
-	local turned = client.Get("barHeight")
-	W.Undo()
-	check("H7b right on it, it turns it, and all its notches are one change", wheels == 1 and turned == 4 and client.Get("barHeight") == 2, turned)
-	W.On(row.pill or row.frame)
-	W.On(slider)
-	local page = O.Showing()
-	page.range = 200 -- as if there were more on the page than fits
-	O.Wheel(-1)
-	W.Run(slider, "OnMouseWheel", 1)
-	check("H7c but not as the page is rolled past under a mouse that lies still", wheels == 3 and client.Get("barHeight") == 2, wheels)
-	W.Settle(1)
 	do
+		local wrong, sliders, rolled, short = {}, 0, 0, 0
+		local function Over(id, row)
+			local page = O.Showing()
+			local before, at, way = client.Snapshot(), page.to, page.to < page.range and -1 or 1
+			local function Goes(part)
+				W.Wheel(part, way)
+				local to, changed = page.to, client.ChangedSince(before)
+				W.Wheel(part, -way)
+				changed = changed or client.ChangedSince(before)
+				page.to = at
+				return to, changed
+			end
+			local to = Goes(row.frame)
+			for name, part in pairs({ track = row.slider, less = row.less, more = row.more, number = row.edit.parent, typed = row.edit, switch = row.pill,
+				off = row.off }) do
+				local goes, changed = Goes(part)
+				wrong[#wrong + 1] = (goes ~= to or changed) and id .. " " .. name or nil
+			end
+			wrong[#wrong + 1] = (to ~= at) ~= (page.range > 0) and id .. " rolls" or nil
+			sliders, rolled, short = sliders + 1, rolled + (to ~= at and 1 or 0), short + (to == at and 1 or 0)
+		end
+		local function Pages(tracker)
+			for id, item in pairs(O.items) do
+				if item.button:IsVisible() and (O.PAGE[id].group == "tracker") == tracker then
+					W.Click(item.button)
+					local page = O.Showing()
+					for _, rows in ipairs({ page.rows, page.foot and page.foot.rows or {} }) do
+						for setting in pairs(rows) do
+							local row = W.Row(setting)
+							if row.slider and row.frame:IsVisible() then
+								Over(id .. " " .. setting, row)
+							end
+						end
+					end
+				end
+			end
+		end
+		for _, tab in ipairs(O.shelf.tabs) do
+			W.Click(tab)
+			Pages(false)
+		end
+		W.Tracker()
+		Pages(true)
+		check("H7 the wheel over a slider rolls the page and changes nothing", #wrong == 0 and sliders > 0, #wrong .. " of " .. sliders .. ": " .. table.concat(wrong, ", "))
+		check("H7b a page that is all in view stays where it is", rolled > 0 and short > 0, rolled .. " " .. short)
+		check("H7c and nothing is there to undo", not W.CanUndo())
+		W.Module("original")
+		W.Page("bars")
+		row = W.Row("barHeight")
+	end
+	do
+		local page = O.Showing()
+		page.range = 200 -- as if there were more on the page than fits
 		O.Wheel(1)
 		O.Wheel(-1)
 		local gliding = page.to ~= page.offset
@@ -2043,10 +2195,12 @@ do
 	W.Module("framed")
 	check("Z3 each module remembers its text size", size ~= other and client.Get("fontSize") == size and O.reset:IsEnabled(), size .. " " .. other .. " " .. client.Get("fontSize") .. tostring(O.reset:IsEnabled()))
 
-	-- Undo after a module: back in one step.
+	-- Another module is no step of Undo's: that takes back what was changed.
 	W.Module("adventurer")
+	local none = not W.CanUndo()
+	W.Module("framed")
 	W.Undo()
-	check("Z4 Undo takes a module back in one step", client.ThemeKey() == "framed" and client.Get("fontSize") == size, client.ThemeKey())
+	check("Z4 a module that is clicked isn't a change to undo", none and client.ThemeKey() == "framed" and client.Get("fontSize") ~= size, client.ThemeKey())
 
 	-- From the tracker's own settings, pressing the module in use goes back to it; sliding off it stays.
 	W.Tracker()
@@ -2089,7 +2243,7 @@ do
 	O.Toggle()
 	W.Settle(0.5)
 	still = still and O.close:IsVisible()
-	check("Z8 closed on the way, everything has arrived", still and client.ThemeKey() == "original" and O.name:GetText() == "Original", tostring(still) .. client.ThemeKey() .. O.name:GetText())
+	check("Z8 closed on the way, everything has arrived", still and client.ThemeKey() == "original" and O.name:GetText() == "Tracker settings", tostring(still) .. client.ThemeKey() .. O.name:GetText())
 
 	-- A press on a module's tab while something is searched for, slid off: as if nothing had happened.
 	W.Page("colours")

@@ -1,4 +1,4 @@
--- Where the tracker starts, and how large: where Blizzard's own tracker is, and as large. A new player gets it, and Reset all settings goes
+-- Where the tracker starts, and how large: where Blizzard's own tracker is, as wide, and 0.7 of its height. A new player gets it, and Reset all settings goes
 -- back to it. Whoever has the add-on already keeps what is saved. Blizzard's tracker is only read, never written to.
 local _, Q = ...
 local F = Q.Frame
@@ -6,6 +6,7 @@ local F = Q.Frame
 local KEYS = { "point", "x", "y", "width", "maxHeight" }
 local ICONS = 30 -- its quest icons hang this far out of its left side; the box round it in Edit Mode has them in it too
 local HEIGHT = 800 -- how tall it is once moved, unless Edit Mode says otherwise
+local SHARE = 0.7 -- how much of that the list takes at most: the game's is the room set aside for it, seldom filled, and all of it looks too tall
 local LEAST, MOST = 120, 1200 -- what Maximum height goes to
 
 local function Round(number)
@@ -41,7 +42,7 @@ local function Read()
 		x = Round(onRight and right - across or math.max(0, right - width)),
 		y = Round(top - up),
 		width = Round(width),
-		maxHeight = Round(math.max(LEAST, math.min(MOST, height))),
+		maxHeight = Round(math.max(LEAST, math.min(MOST, height * SHARE))),
 	}
 end
 

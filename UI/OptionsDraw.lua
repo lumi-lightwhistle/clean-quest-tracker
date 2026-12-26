@@ -13,8 +13,8 @@
 --
 -- How it answers the hand (OptionsMotion.lua has the movement itself): settings change as the mouse goes down, and change back if it slides
 -- off before it is let go (Pick); what marks the one in use glides from one to the next; a slider's knob goes with the hand. The arrow
--- keys, and the wheel right on a slider, turn the setting the mouse is on. Every change can be taken back, the last one first (Keep). All of
--- that is on the window's own tracker, until it is saved.
+-- keys turn the setting the mouse is on. The wheel only ever rolls the page, over a slider too. Every change can be taken back, the last one
+-- first (Keep). All of that is on the window's own tracker, until it is saved.
 
 local _, Q = ...
 local O = Q.Options
@@ -262,7 +262,7 @@ local function Chevron(parent, x, y, turn, alpha)
 	return arrow
 end
 
--- The arrow that goes back (Media\Back): Undo's, and the one that resets a setting.
+-- The arrow that goes back (Media\Back): Undo's, Redo's the other way round, and the one that resets a setting.
 local function Back(parent, x, y, size, color, alpha)
 	local arrow = At(parent:CreateTexture(nil, "OVERLAY"), parent, x, y, size, size)
 	arrow:SetTexture(MEDIA .. "Back")
@@ -307,11 +307,12 @@ local function Changed()
 	O.Refresh()
 end
 
--- Every change, the last one at the end: { was, run, words, module, spec, from, to }. `words` say what it was; of a setting there is that
--- (`spec`) and what it was changed `from` and `to`, in words. One with `save` is the draft being saved (Q.SaveDraft), one with `command` was
--- saved at once: `view` is what the draft had before it (Q.CopyDraft). As the window closes, what isn't saved goes from here too.
-local changes = {}
-local MOST = 200
+-- What Undo steps back through, and Redo on again: every change that isn't saved yet, the last one at the end: { was, run, words, whose, spec,
+-- from, to }. `words` say what it was; of a setting there is that (`spec`) and what it was changed `from` and `to`, in words. `whose`: the
+-- module it is in, or "tracker" for what all of them share. As with Discard, only the open module's and the shared ones are in reach; no two
+-- modules touch the same setting. `over`: all was put back by hand, so it is no step; the next change drops it, unless it is of the same `run`.
+local changes, undone = {}, {}
+local dropped -- what Discard dropped last, until anything else is done: { was, changes, whose }
 
 -- What is begun and not over: a number being typed, or the game's colour wheel. ends() is what finishes it, and does nothing once it is. The
 -- next press on anything, change of anything else, or other page finishes it first, so it is saved where it belongs and has its own place in
@@ -330,30 +331,66 @@ end
 M.pressed = Settle
 local tookBack -- when something last took itself back, by GetTime(), which is the same all through one picture
 
-local function Note(one)
-	if #changes == MOST then
-		table.remove(changes, 1)
+local function Whose(was)
+	for key in pairs(was.settings) do
+		if key ~= "theme" and not Q.IsLook(key) then
+			return "tracker"
+		end
 	end
-	one.module = Q.ThemeKey()
-	O.Changing()
-	changes[#changes + 1] = one
+	return Q.ThemeKey()
+end
+
+local function InReach(one, module)
+	return one.whose == "tracker" or one.whose == (module or Q.ThemeKey())
+end
+
+-- Those of a list that aren't out(one).
+local function Without(list, out)
+	local rest = {}
+	for _, one in ipairs(list) do
+		rest[#rest + 1] = not out(one) and one or nil
+	end
+	return rest
+end
+local function Drop(out)
+	changes, undone, dropped = Without(changes, out), Without(undone, out), nil
+end
+
+-- A setting was saved from outside the window, as by dragging the tracker's corner: no step touches it any more.
+function Q.SavedElsewhere(key)
+	local function Empty(one)
+		one.was.settings[key] = nil
+		return not (next(one.was.settings) or next(one.was.themes))
+	end
+	changes, undone, dropped = Without(changes, Empty), Without(undone, Empty), Without({ dropped }, Empty)[1]
+	if dropped then
+		dropped.changes = Without(dropped.changes, Empty)
+	end
+end
+
+-- How many settings of the open module, and of what all of them share, aren't saved.
+local function Unsaved()
+	return #O.Unsaved(Q.ThemeKey()) + #O.Unsaved("tracker")
 end
 
 -- Notes a change that is over, for Undo. `before` is Q.Snapshot() from before it, and `words` says what it was ("Border style, Silver"), or
--- is a function that does, asked now that it is made; that can say too which setting it was (O.ChangeInWords). A `run` is what is turned step
--- by step (the arrow keys, the wheel, the buttons beside a slider): all its steps together are one change, and what happened between two of
--- them is not part of it.
+-- is a function that does, asked now that it is made; that can say too which setting it was (O.ChangeInWords). Without words it is only
+-- another module that is shown. A `run` is what is turned step by step (the arrow keys, the buttons beside a slider): all its
+-- steps together are one change, and what happened between two of them is not part of it.
 local function Keep(before, words, run)
-	local was = Q.ChangedSince(before)
+	local was = words and Q.ChangedSince(before)
 	if was then
-		local last = changes[#changes]
-		if run and last and last.run == run then
+		local last, whose = changes[#changes], Whose(was)
+		undone, dropped = Without(undone, InReach), nil
+		if run and last and last.run == run and last.whose == whose then
 			changes[#changes] = nil
 			was = Q.JoinChanges(last.was, was) -- nil: back where it started
 			tookBack = was == nil and GetTime() or tookBack
+		else
+			changes = Without(changes, function(one) return one.over end)
 		end
 		if was then
-			local one, spec = { was = was, run = run, words = words }, nil
+			local one, spec = { was = was, run = run, words = words, whose = whose }, nil
 			if type(words) == "function" then
 				one.words, spec = words()
 			end
@@ -363,10 +400,17 @@ local function Keep(before, words, run)
 					one.from = O.InWords(spec, true)
 				end)
 			end
-			Note(one)
+			changes[#changes + 1] = one
 		end
+		O.ReadUnsaved()
+		local over = Unsaved() == 0
+		for _, one in ipairs(changes) do
+			if InReach(one) then
+				one.over = over
+			end
+		end
+		O.bar:Refresh()
 	end
-	O.PaintUndo()
 end
 
 -- Makes a change that is over at once.
@@ -377,33 +421,36 @@ local function Change(act, words, run)
 	Keep(before, words, run)
 end
 
-local function PutBack(was)
-	Q.PutBack(was)
-	Changed()
-end
-
--- Saves what is changed in `modules` and in what they share, and has the real tracker use `use`. `words` say so, for Undo.
-local function Save(modules, use, words)
+-- Saves what is changed in `modules` and in what they share, and has the real tracker use `use`. That ends their steps.
+local function Save(modules, use)
 	Settle()
-	Note({ save = Q.SaveDraft(modules, use), words = words })
+	Q.SaveDraft(modules, use)
+	Drop(function(one) return one.whose == "tracker" or modules[one.whose] end)
 	Q.Apply(true)
 	O.Refresh()
 end
 
--- Makes a change that is saved at once: a command, and Reset all settings, which asks first. `all`: what wasn't saved goes too.
--- It is typed in the chat, so it can come from outside the draft.
-local Command = O.Own(function(act, words, all)
+-- The window closes, and what isn't saved goes.
+local function Forget()
+	changes, undone, dropped = {}, {}, nil
+end
+
+-- The bar goes with nothing left to save in `module`, and its steps too.
+local function Lapse(module)
+	Drop(function(one) return InReach(one, module) end)
+end
+
+-- Makes a change that is saved at once, and ends what there was to take back: a command, and Reset all settings. `all`: what wasn't saved
+-- goes too. It is typed in the chat, so it can come from outside the draft.
+local Command = O.Own(function(act, all)
 	Settle()
-	local view = Q.HasDraft() and Q.CopyDraft() or nil
-	local dropped = view and all and Q.DropDrafts()
-	local was
-	Q.InSaved(function()
-		local before = Q.Snapshot()
-		act()
-		was = Q.ChangedSince(before)
-	end)
-	if was or dropped then
-		Note({ command = true, was = was, view = view, words = words })
+	if all and Q.HasDraft() then
+		Q.DropDrafts()
+	end
+	Q.InSaved(act)
+	Forget()
+	if O.bar then
+		O.bar:Forget()
 	end
 	O.Refresh()
 end)
@@ -414,49 +461,64 @@ local function TookBack()
 	return tookBack == GetTime()
 end
 
+-- The last one in reach of a list that isn't over, and where that is in it.
+local function Last(list)
+	for index = #list, 1, -1 do
+		if InReach(list[index]) and not list[index].over then
+			return list[index], index
+		end
+	end
+end
+
+-- What Undo takes back next, and what Redo does again.
+local function LastChange()
+	return dropped and InReach(dropped) and dropped or Last(changes)
+end
+local function LastUndone()
+	return (Last(undone))
+end
+
+-- Takes the last one of `from` back. On `to` it is what takes this back again.
+local function Turn(from, to)
+	local one, index = Last(from)
+	if one then
+		local before = Q.Snapshot()
+		Q.PutBack(one.was)
+		one.was = Q.ChangedSince(before)
+		table.remove(from, index)
+		to[#to + 1] = one.was and one or nil
+		Changed()
+	end
+	return one
+end
+
 -- Takes the last change back, and returns it.
 local function Undo()
 	Settle()
-	local last = changes[#changes]
-	changes[#changes] = nil
-	if not last then
-		return
-	elseif last.save then
-		Q.TakeSaveBack(last.save)
-		Q.Apply(true)
-		O.Refresh()
-	elseif last.command then
-		if last.was then
-			Q.InSaved(Q.PutBack, last.was)
-		end
-		if last.view then
-			Q.PutBackDraft(last.view)
-		end
-		Q.Apply(true)
-		O.Refresh()
-	else
-		if last.spec and Q.IsLook(last.spec.keys[1]) and last.module ~= Q.ThemeKey() then -- it was made before the window was opened anew
-			Q.SetTheme(last.module)
-		end
-		PutBack(last.was)
+	local last = LastChange()
+	if dropped and last == dropped then
+		changes, dropped = last.changes, nil
+		Q.PutBack(last.was)
+		Changed()
+		return last
 	end
-	return last
+	return Turn(changes, undone)
 end
 
-local function LastChange()
-	return changes[#changes]
+-- Makes that change again, and returns it.
+local function Redo()
+	Settle()
+	return Turn(undone, changes)
 end
 
--- The window closes, and what isn't saved goes. From then on what was saved together is taken back together.
-local function Forget()
-	local all = changes
-	changes = {}
-	for _, one in ipairs(all) do
-		one.view = nil
-		if one.save or one.command and one.was then
-			changes[#changes + 1] = one
-		end
-	end
+-- Drops what isn't saved and in reach.
+local function Discard()
+	Settle()
+	local before = Q.Snapshot()
+	Q.DropDraft(Q.ThemeKey())
+	dropped = { was = Q.ChangedSince(before), changes = changes, whose = Q.ThemeKey() }
+	changes, undone = Without(changes, InReach), Without(undone, InReach)
+	Changed()
 end
 
 -- Makes a button change a setting: act() as the mouse goes down on it. Sliding off before letting go takes that back, and sliding on again
@@ -474,7 +536,8 @@ local function Pick(button, act, press, words, area, run)
 		press:Go(0)
 		local was = Q.ChangedSince(before)
 		if was then
-			PutBack(was)
+			Q.PutBack(was)
+			Changed()
 		end
 		if back then
 			back()
@@ -578,7 +641,7 @@ end
 -- write(words) shows the value, `words` says what the change was (Keep), and with follow(value, stepped) what it changes goes with the hand
 -- between two steps too; `stepped`: it came to another step.
 -- The knob goes where the hand does, from where it was taken hold of, or to the hand from elsewhere; it settles on a step when it is let go.
--- By the usual value it catches lightly, and a double click goes there. The wheel turns it, right on it. slider:Step(1) moves it one step on,
+-- By the usual value it catches lightly, and a double click goes there. slider:Step(1) moves it one step on,
 -- slider:Nudge(1) as well but as a change for Undo, slider:Take(number) is a number that was typed, slider:Refresh() shows what is saved.
 local KNOB, RING = 16, 18
 local GRAB = 18 -- how near the knob counts as on it
@@ -796,16 +859,6 @@ local function SliderBar(parent, spec, width, how)
 		end, how.words)
 		slider:Refresh()
 	end
-	slider:EnableMouseWheel(true)
-	slider:SetScript("OnMouseWheel", function(_, delta)
-		-- Only right on it, which its place for the mouse is more than: elsewhere, and while the page is being rolled past under a mouse
-		-- that lies still, the wheel is the page's.
-		if not slider:IsMouseOver() or O.Rolling() or M.Waiting() then
-			O.Wheel(delta)
-		elseif not M.Holding() then
-			slider:Nudge(delta > 0 and 1 or -1)
-		end
-	end)
 	function slider:Refresh()
 		if not held then
 			local shown = Shown()
@@ -982,8 +1035,8 @@ end
 O.Draw = { C = C, DIM = DIM, MEDIA = MEDIA, Hex = Hex, Ring = Ring, Box = Box, Corner = Corner, RoundOff = RoundOff,
 	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Text = Text, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
 	Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
-	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Undo = Undo, LastChange = LastChange,
-	Save = Save, Command = Command, Forget = Forget, Dot = Dot,
+	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Undo = Undo, Redo = Redo, LastChange = LastChange,
+	LastUndone = LastUndone, Discard = Discard, Unsaved = Unsaved, Save = Save, Command = Command, Forget = Forget, Lapse = Lapse, Dot = Dot,
 	Begin = Begin, Settle = Settle, TookBack = TookBack, Pick = Pick, Point = Point, on = on, shading = shading, PreviewQuest = PreviewQuest,
 	PreviewItem = PreviewItem, SAMPLE_QUESTS = SAMPLE_QUESTS, SAMPLE_ITEMS = SAMPLE_ITEMS }
 

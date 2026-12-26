@@ -76,6 +76,7 @@ local function Repeats(sign, step)
 		sign.press:Go(0)
 		M.Drop(sign.press)
 	end
+	sign.padRepeats = true
 	M.Press(sign, function()
 		sign.press:Go(1)
 		step()
@@ -137,6 +138,7 @@ local function Typing(row, slider, value)
 	end
 	row:Hover(field, "Click to enter a value")
 	M.Press(field, function() end)
+	field.padSkip = true -- a controller has the signs
 	field:HookScript("OnClick", function()
 		if not edit:IsShown() then
 			edit:SetText(value:GetText())
@@ -188,10 +190,7 @@ local function SliderSwitch(row, left)
 	local pill = D.Pill(parent)
 	local cover = CreateFrame("Button", nil, parent)
 	cover:SetFrameLevel(row.frame:GetFrameLevel() + 18) -- under the one of all the line, over the slider
-	cover:EnableMouseWheel(true)
-	cover:SetScript("OnMouseWheel", function(_, delta)
-		O.Wheel(delta)
-	end)
+	M.Cover(parent, cover)
 	row:Hover(cover)
 	row:Hover(pill)
 	D.Pick(pill, function()
@@ -268,7 +267,7 @@ function CONTROLS.slider(row)
 		M.Reach(slider, 4, 4, y - 9, y - 9) -- as tall as the line
 	end
 	row:Hover(slider)
-	-- A controller has no wheel and no arrow keys here, and can't drag: it gets two signs to click. In a cell they are at the ends of the slider,
+	-- A controller has no arrow keys here, and can't drag: it gets two signs to click. In a cell they are at the ends of the slider,
 	-- which is that much shorter then: over it there is only room for its name and its number.
 	local from, to = cell and left + 7 or left - 44, cell and row.right - 7 or left - 18
 	local less = Sign(bed, from, y, 0.7, Strokes(bed, from, y))
@@ -326,6 +325,7 @@ function CONTROLS.switch(row)
 		D.Pick(part, Flip, pill.press, Words, row.frame)
 	end
 	row:Hover(pill)
+	pill.padSkip = true -- the line does the same
 	row.pill = pill
 	function row.Free()
 		return row.right - pill:GetWidth()
@@ -387,6 +387,7 @@ function CONTROLS.steps(row)
 	end
 	local list = At(CreateFrame("Button", nil, parent), parent, left + 32, y - 16, CONTROL - 64, 32)
 	row:Hover(list)
+	row.list = list
 	local menu -- the game's own, while it lists them; the game uses its few menus again for others
 	local function Listed()
 		return menu ~= nil and menu.GetOwnerRegion ~= nil and menu:GetOwnerRegion() == list and menu:IsShown()
@@ -643,10 +644,8 @@ local function Name(row, frame, y)
 	cover:SetAllPoints()
 	cover:SetFrameLevel(frame:GetFrameLevel() + 20)
 	cover:Hide()
-	cover:EnableMouseWheel(true) -- it would turn the slider under it
-	cover:SetScript("OnMouseWheel", function(_, delta)
-		O.Wheel(delta)
-	end)
+	M.Cover(frame, cover)
+	M.Stop(cover) -- it says why
 	row:Hover(cover)
 	row.waiting = M.Spring(function(x)
 		local alpha = 1 - (1 - D.DIM) * x
@@ -658,6 +657,9 @@ local function Name(row, frame, y)
 		end
 		if row.body then
 			row.body:Dim(alpha)
+		end
+		if row.picture then
+			row.picture:SetAlpha(alpha)
 		end
 	end, 0.01)
 	return function()
@@ -755,6 +757,21 @@ local function TallOf(spec)
 	return FIRST + math.ceil(#O.Options(spec) / columns) * down
 end
 
+-- A picture on `parent`, with round corners in the colour of its `ground` (nil: it has corners of its own). It is drawn on picture.face.
+local function NewPicture(kind, parent, x, y, wide, tall, round, ground)
+	local picture = At(CreateFrame(kind, nil, parent), parent, x, y, wide, tall)
+	picture.face = At(CreateFrame("Frame", nil, picture), picture, 0, 0, wide, tall)
+	picture.face:SetClipsChildren(true)
+	local rim = CreateFrame("Frame", nil, picture)
+	rim:SetAllPoints()
+	rim:SetFrameLevel(picture:GetFrameLevel() + 41) -- over a small tracker
+	if ground then
+		D.RoundOff(rim, round, ground)
+	end
+	picture.edge = D.Ring(rim, round, 1)
+	return picture
+end
+
 -- Some of them on `parent`, for the setting of `row`. Their names stand under them, and count as on them. tiles:Look(from, to, spare) says
 -- which part of the block is in view: only the pictures there are drawn and kept up to date.
 local function Tiles(parent, row, options)
@@ -777,18 +794,10 @@ local function Tiles(parent, row, options)
 	for index, option in ipairs(options) do
 		local x = X + (index - 1) % columns * (wide + BETWEEN)
 		local y = FIRST + math.floor((index - 1) / columns) * down
-		local tile = At(CreateFrame("Button", nil, parent), parent, x, y, wide, tall)
+		local tile = NewPicture("Button", parent, x, y, wide, tall, round, not spec.bare and row.ground)
 		tile.choice, tile.x, tile.y = option[1], x, y
 		M.Reach(tile, 0, 0, 0, 24)
-		tile.face = At(CreateFrame("Frame", nil, tile), tile, 0, 0, wide, tall)
-		tile.face:SetClipsChildren(true)
-		local rim = CreateFrame("Frame", nil, tile)
-		rim:SetAllPoints()
-		rim:SetFrameLevel(tile:GetFrameLevel() + 41) -- over a small tracker
-		if not spec.bare then
-			D.RoundOff(rim, round, row.ground)
-		end
-		local edge = D.Ring(rim, round, 1)
+		local edge = tile.edge
 		local name = Text(tile, "GameFontHighlight", 13, 1, C.item)
 		name:SetPoint("CENTER", tile, "BOTTOM", 0, -16)
 		name:SetJustifyH("CENTER")
@@ -1152,11 +1161,12 @@ function BODIES.reset(_, body)
 		if body.keep then
 			return
 		end
-		Say(body.frame, 14.5, X, 13, 1, "This resets your tracker right away. You can undo it.", C.ink)
+		Say(body.frame, 14.5, X, 13, 1, "Resets your tracker now. You can't undo it.", C.ink)
 		body.reset = D.Button(body.frame, R - 120, 4, 120, 32, "Reset", function()
 			O.OpenLine(nil)
-			D.Command(Q.ResetSettings, "All settings, reset", true)
+			D.Command(Q.ResetSettings, true)
 		end)
+		body.reset.padWary = true
 		body.keep = D.Button(body.frame, R - 248, 4, 120, 32, "Cancel", function()
 			O.OpenLine(nil)
 		end)
@@ -1178,6 +1188,7 @@ local function MakeBody(page, row)
 	cover:SetAllPoints()
 	cover:SetFrameLevel(body.frame:GetFrameLevel() + 45)
 	body.cover = cover
+	M.Cover(body.frame, cover)
 	row:Hover(cover)
 	BODIES[body.kind](row, body)
 	local Refresh = body.Refresh
@@ -1221,12 +1232,75 @@ local function MakeCard(card, inner)
 	function card:Refresh() end
 end
 
+-- The picture over a zone map's line (O.PAGES, `maps`): with that map, and marked while it is on. A click switches it, as the switch does.
+local MAP = 86 -- how tall it is
+local function NewMapPicture(frame, row, x)
+	local spec, marker = row.spec, D.Marker(frame, ROUND)
+	local tile = NewPicture("Button", frame, x, FIRST, HALF, MAP, ROUND, row.ground)
+	O.PICTURES.zoneMap(tile, spec.id, HALF, MAP, 1)
+	local choice = { id = spec.id, values = function(on)
+		return { [spec.switch] = on }
+	end }
+	local function On()
+		return Q.Get(spec.switch) and true or false
+	end
+	local hot = M.Spring(function(share)
+		tile.edge:Color({ D.Mix(C.black, C.soft, share) })
+	end, 0.01)
+	hot:Go(0, true)
+	tile:SetScript("OnEnter", function()
+		M.Later(tile, function()
+			hot:Go(1)
+			if not (On() or row.waits) then
+				O.Try(choice, true)
+			end
+		end)
+	end)
+	tile:SetScript("OnLeave", function()
+		M.Later(tile, function()
+			hot:Go(0)
+			O.Untry()
+		end)
+	end)
+	tile:SetScript("OnHide", function()
+		hot:Go(0, true)
+	end)
+	row:Hover(tile)
+	local sinks, press = D.Sinking(tile, marker), {}
+	function press:Go(to, now)
+		if to == 0 or not row.waits then
+			sinks:Go(to, now)
+		end
+	end
+	D.Pick(tile, function()
+		if not row.waits then
+			O.Choose(choice, not On())
+		end
+	end, press, function()
+		return O.ChangeInWords(spec)
+	end)
+	row.picture = tile
+	return function()
+		tile.paint()
+		if On() and not row.waits then
+			marker:To(x, FIRST, HALF, MAP)
+		else
+			marker:To()
+		end
+	end
+end
+
 -- `pair.rows` are the two; the second can go and come with the module.
 local function MakePair(page, pair)
-	local frame = page:Part("Frame", pair.full)
+	local frame, maps = page:Part("Frame", pair.full), pair.maps
 	pair.frame = frame
 	pair.rule = At(Solid(frame, "ARTWORK", C.line), frame, X, 0, WIDTH, 1)
-	local between = At(Solid(frame, "ARTWORK", C.line), frame, PAGE / 2, 12, 1, pair.full - 24)
+	local top = maps and FIRST or 12
+	local between = At(Solid(frame, "ARTWORK", C.line), frame, PAGE / 2, top, 1, pair.full - top - 12)
+	if maps then
+		Say(frame, 14.5, X, 26 + NAME - 7.2, 1, maps.maps, C.ink)
+		Say(frame, 13, X, 26 + UNDER - 6.5, 1, maps.line, C.soft)
+	end
 	between:SetShown(pair.rows[2] ~= nil)
 	for index, row in ipairs(pair.rows) do
 		local from = (index - 1) * PAGE / 2
@@ -1235,10 +1309,11 @@ local function MakePair(page, pair)
 		row.right = row.left + HALF
 		row.lit = { edge, index == 1 and PAGE / 2 - edge or CARD.x + CARD.wide - PAGE / 2 }
 		MakeRow({ Part = function(_, kind, tall)
-			local part = At(CreateFrame(kind, nil, frame), frame, from, 0, PAGE / 2, tall)
+			local part = At(CreateFrame(kind, nil, frame), frame, from, pair.over, PAGE / 2, tall)
 			part:SetPoint("BOTTOMLEFT", from, 0) -- as tall as the pair is by now
 			return part
 		end }, row)
+		row.Paint = maps and NewMapPicture(frame, row, from + row.left)
 		row.seen = index == 2 and M.Spring(function(share)
 			row.frame:SetAlpha(share)
 			between:SetAlpha(share)
@@ -1254,8 +1329,51 @@ local function MakePair(page, pair)
 			end
 			if on then
 				row:Refresh()
+				if row.Paint then
+					row.Paint()
+				end
 			end
 		end
+	end
+end
+
+-- What is new (O.PAGES, `news`): a picture of it, a button that goes there, and a cross.
+local NEWS = { full = 84, wide = 200, tall = 60, scale = 0.7 }
+local function MakeNews(page, news)
+	local frame, entry = page:Part("Frame", NEWS.full), news.entry
+	local middle = NEWS.full / 2
+	news.frame = frame
+	local picture = NewPicture("Frame", frame, X, middle - NEWS.tall / 2, NEWS.wide, NEWS.tall, ROUND, news.ground)
+	picture.edge:Color(C.black)
+	O.PICTURES.zoneMap(picture, "both", NEWS.wide, NEWS.tall, NEWS.scale)
+	Say(frame, 14.5, X + NEWS.wide + 18, middle + NAME - 7.2, 1, entry.news, C.ink)
+	Say(frame, 13, X + NEWS.wide + 18, middle + UNDER - 6.5, 1, entry.line, C.soft)
+	news.show = D.Button(frame, R - 132, middle - 16, 92, 32, "Show me", function()
+		O.Told()
+		O.OpenPart(entry.part)
+	end)
+	local close = At(CreateFrame("Button", nil, frame), frame, R - CATCH, middle - CATCH / 2, CATCH, CATCH)
+	local strokes = D.Cross(close, 13, 1)
+	local hot = M.Spring(function(share)
+		Recolor(strokes, { D.Mix(C.item, C.white, share) }, 1)
+	end, 0.01, 0)
+	hot:Go(0, true)
+	Recolor(strokes, C.item, 1)
+	close:SetScript("OnEnter", function()
+		hot:Go(1)
+	end)
+	for _, script in ipairs({ "OnLeave", "OnHide" }) do
+		close:SetScript(script, function()
+			hot:Go(0)
+		end)
+	end
+	D.Pressable(close, hot, function()
+		M.Wait() -- the cards under it come up to where the mouse is
+		O.Told()
+	end)
+	news.close = close
+	function news:Refresh()
+		picture.paint()
 	end
 end
 
@@ -1299,7 +1417,7 @@ end
 -- A page
 ------------------------------------------------------------------------------------------------------------------------
 local NOTCH = 2 * ROW -- one step of the wheel goes two lines
-local SPARE = ROW -- how far past what is in view parts are made: a controller goes to the next one there is
+local SPARE = ROW -- how far past what is in view parts are made
 
 -- What stays in view under a page, however far that is rolled: `ids`, one with a whole line, more of them side by side. Which of them there are
 -- goes by the module and the background, and the two take each other's place where they stand.
@@ -1338,6 +1456,11 @@ local function NewFoot(page, ids)
 			if O.Applies(O.SETTINGS[id]) then
 				list[#list + 1], key = O.SETTINGS[id], key .. " " .. id
 			end
+		end
+		frame:SetShown(#list > 0)
+		if #list == 0 then -- Original has none of them
+			foot.rows = {}
+			return
 		end
 		made[key] = made[key] or Make(list)
 		local holder = made[key]
@@ -1388,6 +1511,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 	end
 	local view = At(CreateFrame("Frame", nil, frame), frame, 0, 0, PAGE, room)
 	view:SetClipsChildren(true)
+	M.Area(view, page)
 	local inner = CreateFrame("Frame", nil, view)
 	inner:SetSize(PAGE, 10)
 	local over = CreateFrame("Frame", nil, view)
@@ -1515,6 +1639,22 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		page.to = math.max(0, math.min(page.range, page.to - delta * (by or NOTCH)))
 		Send()
 	end
+	-- For a controller (OptionsGamepad.lua). Whether there is more that way, 1 for down and -1 for up; and there at once, as what the cursor
+	-- goes to next has to be there first.
+	function page:More(down)
+		return page.to ~= page.offset or down > 0 and page.to < page.range or down < 0 and page.to > 0
+	end
+	function page:Further(down)
+		M.Still(page.Roll, page, -down)
+	end
+	-- Has what the cursor is on in view, from `top` to `foot` of the screen in units of `scale`: clear of where the page fades, with the name over it.
+	function page:Reveal(top, foot, scale)
+		local _, bottom, _, tall = inner:GetScaledRect()
+		local start = -(bottom + tall) / scale
+		top, foot = top - start - 1.7 * FADE, foot - start + FADE
+		page.to = math.max(0, math.min(page.range, top < FADE and 0 or top, math.max(page.to, foot - room)))
+		Send()
+	end
 	-- It stays where it is on its way.
 	function page:Stay()
 		if page.to ~= page.offset and page.moves.x then
@@ -1528,8 +1668,8 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 			end
 		end
 	end
-	-- Has a part of it in view, clear of where the page fades, `under` with it. Returns where that is, to be sent for.
-	local function Reach(part, under)
+	-- Has a part of it in view, clear of where the page fades, `under` with it; `first`: at the top. Returns where that is, to be sent for.
+	local function Reach(part, under, first)
 		local top, foot
 		local y = 0
 		part = part and part.pair or part -- what is pinned at the foot is always in view, and stands nowhere on it
@@ -1538,10 +1678,10 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 			y = y + wanted[2 * index + 1]
 			foot = (item == part or item == under) and y or foot
 		end
-		return top and math.max(0, math.min(top - FADE, page.range, math.max(page.to, foot + FADE - room))) or page.to
+		return top and math.max(0, math.min(top - FADE, page.range, first and page.range or math.max(page.to, foot + FADE - room))) or page.to
 	end
-	function page:Bring(id)
-		page.to = Reach(page.rows[id])
+	function page:Bring(id, first)
+		page.to = Reach(page.rows[id], nil, first)
 		Send()
 	end
 
@@ -1602,7 +1742,7 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 
 	-- Two settings side by side, or one alone in the left half.
 	function page:Pair(ids)
-		local pair = { rows = {}, full = PAIR, Make = function(pair)
+		local pair = { rows = {}, full = PAIR, over = 0, maps = ids.maps and ids, Make = function(pair)
 			MakePair(page, pair)
 		end }
 		for index, id in ipairs(ids) do
@@ -1617,10 +1757,20 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 		for _, row in ipairs(pair.rows) do
 			row.full = pair.full
 		end
+		if ids.maps then
+			pair.over = FIRST + MAP + 8
+			pair.full = pair.over + pair.full + 4
+		end
 		function pair:Wanted()
 			return O.Applies(pair.rows[1].spec)
 		end
 		return pair
+	end
+
+	function page:News(entry)
+		return { entry = entry, full = NEWS.full, ground = CardColor(), Wanted = O.IsNews, Make = function(news)
+			MakeNews(page, news)
+		end }
 	end
 
 	-- The line for a setting.
@@ -1726,7 +1876,9 @@ function O.NewSettingsPage(parent, info, x, y, room, head)
 		items[#items + 1], card.items[#card.items + 1] = item, item
 	end
 	for _, entry in ipairs(info.rows) do
-		if type(entry) == "table" and not entry[1] then
+		if type(entry) == "table" and entry.news then
+			Add(page:News(entry))
+		elseif type(entry) == "table" and not entry[1] then
 			NewCard(entry)
 		elseif type(entry) == "table" then
 			local pair = page:Pair(entry)

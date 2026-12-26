@@ -186,6 +186,22 @@ Of the 2.0 MB the compiled Lua takes, the settings window is 0.6 and the themes 
 for (stage 4) is the most there is to win. Once 1.1.1 players have a version with modules, the steps for schemas 9 to 20 in `Core/Core.lua` and
 `Core/Themes.lua`, which no release ever saved, can become one.
 
+**The mouse, scrolling and clicks, offline** (26 Dec, `perf/list-speed`: 13 quests, 6 with items, Original; calls to the game). A hover's art
+remembers what it drew, a glide asks where the list is once instead of per row, and quest items stay on their quests.
+
+| | Before | After |
+|---|---|---|
+| The mouse comes to a quest | 130 | 10 |
+| From its name to its goals | 139 | 19 |
+| The end of a wheel's glide | 148 | 69 |
+| A quest focused | 420 | 293 |
+| A zone folded, the second after | 813 | 535 |
+| Laid out, nothing new | 344 | 212 |
+| Memory for one hover, in and out | 13 KB | 2.5 KB |
+| Items missing while in view, five quick turns of the wheel | up to 0.5 s | never |
+
+Not timed in the game yet.
+
 ## Measuring again
 - **Offline:** `python tools/measure/run.py calls`, and with a folder for an older version (`git archive COMMIT | tar -x -C FOLDER`);
   `python tools/measure/run.py size`.

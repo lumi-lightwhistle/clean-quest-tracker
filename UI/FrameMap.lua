@@ -15,8 +15,14 @@ local ACROSS = 579 -- how much of a map goes across the list, in the map's own p
 local TORN = 24 -- a map ends in torn paper: this much of it is left out
 local DEEP = 400 -- behind the quests: how far down it goes at most
 local STEP = 40 -- and it is cut out for this many units more at a time, so not again for each quest that comes or goes
--- The Adventure Guide's paintings: where in its file one is.
-local PAINTING = { file = "Interface\\EncounterJournal\\UI-EJ-LOREBG-", size = 512, x = 31, y = 43, width = 328, height = 245 }
+-- Pictures of places, by the key that names one in Core/ZoneArt.lua: its file (that name goes in at %s), how large that is, where in it the
+-- picture is, and how many of its pixels go across the list. One of fewer than that stands at the right.
+local PICTURES = {
+	painting = { "Interface\\EncounterJournal\\UI-EJ-LOREBG-%s", size = { 512, 512 }, x = 31, y = 43, w = 328, h = 245, across = 328 }, -- the Adventure Guide's
+	button = { "Interface\\EncounterJournal\\UI-EJ-DUNGEONBUTTON-%s", size = { 256, 128 }, x = 4, y = 4, w = 164, h = 86, across = 240 }, -- its small ones
+	banner = { "Interface\\PVPFrame\\PvpBg-%s-ToastBG", size = { 256, 128 }, x = 0, y = 0, w = 256, h = 128, across = 360 }, -- a battleground's
+	cut = { MEDIA .. "ZonePictures", size = { 1024, 512 }, x = 1, y = 1, w = 254, h = 254, across = 508, cell = 256 }, -- ours, by number (tools/zone_pictures.py)
+}
 
 -- How much of its strength a map has across the list, { how far across, how much }: on a heading faint under the zone's name, behind the
 -- quests faint under their words. A painting has no left half.
@@ -93,18 +99,29 @@ local function Watch()
 	end)
 end
 
--- The files of a zone's map or painting (an entry of Core/ZoneArt.lua); nil when the client hasn't got it.
-local function Files(art)
-	if art.painting then
-		if not art.files then
-			local P = PAINTING
-			local left, right = P.x / P.size, (P.x + P.width) / P.size
+local function Picture(art)
+	for kind, P in pairs(PICTURES) do
+		local name = art[kind]
+		if name then
+			local wide, tall, x, y = P.size[1], P.size[2], P.x, P.y
+			if P.cell then
+				local row = wide / P.cell
+				x, y = x + (name - 1) % row * P.cell, y + math.floor((name - 1) / row) * P.cell
+			end
+			local left, right = x / wide, (x + P.w) / wide
 			if art.turned then
 				left, right = right, left
 			end
-			art.files = { height = P.height, { file = P.file .. art.painting, level = BASE, x = 0, y = 0, w = P.width, h = P.height, u0 = left, u1 = right,
-				v0 = P.y / P.size, v1 = (P.y + P.height) / P.size } }
+			return { height = P.h, across = P.across, { file = P[1]:format(name), level = BASE, x = P.across - P.w, y = 0, w = P.w, h = P.h,
+				u0 = left, u1 = right, v0 = y / tall, v1 = (y + P.h) / tall } }
 		end
+	end
+end
+
+-- The files of a zone's map or painting (an entry of Core/ZoneArt.lua); nil when the client hasn't got it.
+local function Files(art)
+	if not art.map then
+		art.files = art.files or Picture(art)
 		return art.files
 	end
 	Watch()
@@ -296,13 +313,13 @@ function Map:Fit()
 		self:Hide()
 		return
 	end
-	local across = art.painting and PAINTING.width or ACROSS
+	local across = files.across or ACROSS
 	local scale = width / across
 	local rows = self.heading / scale
 	local top = max(0, min(files.height - rows, art.y - rows / 2))
 	if behind then
 		top = top + rows
-		rows = min(DEEP, files.height - (art.painting and 0 or TORN) - top)
+		rows = min(DEEP, files.height - (files.across and 0 or TORN) - top)
 		self.depth = rows * scale
 		if self.above then
 			top, rows = top - self.above / scale, rows + self.above / scale
@@ -338,10 +355,10 @@ function Map:Fit()
 	local left, stops = art.x or 0, self.stops or behind and QUESTS or HEAD
 	-- Where the map only starts in from the left: at its own edge, or past a neighbour's name.
 	local start = left < 0 and (TORN - left) / across or not behind and art.from or nil
-	self.share = behind and art.painting and PAINTED_QUESTS or 1
+	self.share = behind and files.across and PAINTED_QUESTS or 1
 	if self.stops == EVEN then
 		stops = EVEN
-	elseif art.painting then
+	elseif files.across then
 		stops = PAINTED
 	elseif start then
 		stops = StartAt(stops, start)

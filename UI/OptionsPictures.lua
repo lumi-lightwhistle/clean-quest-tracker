@@ -178,6 +178,22 @@ function PICTURES.zoneStyle(tile, choice, width, height)
 	end, ZONES, 0, 0, width, height)
 end
 
+-- A zone and a quest of it with its map: behind its name ("headMap"), behind the quest ("questMap"), or "both". As strong as that is set, also while
+-- it is switched off or waits: it is what a click gives.
+local MAPPED = { { "zone", 28, here = true, count = 1 }, { "quest", 5537, 57, rate = 2 }, { "goal", 14619, 9, 15 } }
+local MAPS_DOWN = 20
+function PICTURES.zoneMap(tile, choice, width, height, scale)
+	local small
+	small = Small(tile, choice, scale, -5, function()
+		local up = (F.ThemeArt() and 27 or 26) * scale -- its title is over the picture's edge
+		At(small.window, tile.face, 0, -up, width, height + up + MAPS_DOWN)
+		small.room = (height + up + MAPS_DOWN) / scale
+		-- With no background a border is what gives headings their bands (F.ThemeArt); else it only takes room.
+		return O.UsualLook({ border = not Q.Get("backdrop") and Q.Get("border"), showHeadMap = choice ~= "questMap", showQuestMap = choice ~= "headMap",
+			background = choice ~= "headMap" and Q.PictureBehind() and "plain" or nil })
+	end, MAPPED, 0, 0, width, height)
+end
+
 -- Quests of the list, in look(choice), the first of them `top` units from the picture's top edge: the title and the zone's heading are over it.
 -- How far down the list a quest stands goes by the module, so it is put there once it is drawn.
 local OVER = 90 -- more than there is over a quest in any of them

@@ -22,7 +22,7 @@ local STAGE = FOOT - LIST - TOP - HEAD -- how tall the place of the tracker is
 local SAMPLE = 348 -- the tracker on it, with room for its border
 local PAGE_X = LEFT + COLUMN
 
-local panel, sample, box, shelf, bar, card
+local panel, sample, box, shelf, bar, card, pad
 local head -- what stands over the pages (O.NewHead)
 local pages = {} -- by id, and what was found, by whose settings those are
 local showing, shown -- the page on show, and which it is
@@ -230,7 +230,7 @@ local function Ready(key)
 	return pages[id]
 end
 
--- Whether a page has anything on it now: Original has no background and no border.
+-- Whether a page has anything on it now: Original has no border.
 local function Useful(info)
 	for _, id in ipairs(info.ids) do
 		if O.Applies(O.SETTINGS[id]) then
@@ -342,6 +342,18 @@ local function Open(key)
 end
 O.Open = Open
 
+-- Opens the settings of a part of the tracker (O.PARTS).
+function O.OpenPart(key)
+	local part = O.PARTS[key]
+	sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
+	O.CloseSearch()
+	Show(part.page, part.colour and key or nil)
+	if part.bring then
+		showing:Bring(key, part.bring == "top")
+	end
+	pad:To(key)
+end
+
 -- A click on a tab, `key`: "tracker" for Tracker settings, or a module's. It shows those settings, on the page of theirs that was open last; the
 -- real tracker goes on with the module it has. What is searched for is searched for there, with no line open; on the one that is open already
 -- the search ends. Returns what shows again what was open before: a press that slides off is taken back, all of it.
@@ -400,55 +412,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Bringing it up to date
 ------------------------------------------------------------------------------------------------------------------------
-local undo
-local undone -- the change that was just taken back: for a moment that is said, and what the next one is
-
-local function Describe(one)
-	if not one.spec then
-		return one.words
-	elseif one.from == one.to then -- one colour for another
-		return one.spec.long .. ", another colour"
-	end
-	return ("%s, %s to %s"):format(one.spec.long, one.from, one.to)
-end
-
-local function Again(one)
-	if one.save then
-		return "The save is taken back"
-	elseif not one.spec then
-		return one.words .. ": taken back"
-	elseif one.from == one.to then
-		return one.spec.long .. " is as it was"
-	end
-	return ("%s is %s again"):format(one.spec.long, one.from)
-end
-
-function O.PaintUndo()
-	if not undo then -- a command, before the window was ever open
-		return
-	end
-	local last = D.LastChange()
-	undo:SetEnabled(last ~= nil)
-	undo.seen:Go(last and 1 or 0)
-	undo.words:Go((last or undone) and 1 or 0)
-	if undone then
-		undo.what:SetText(Again(undone))
-		undo.under:SetText(last and "Next: " .. Describe(last) or "Nothing more to undo")
-	elseif last then
-		undo.what:SetText(Describe(last))
-		local whose = last.spec and last.spec ~= O.MODULE and O.HOME[last.spec.id].group == "tracker" and O.TRACKER
-		undo.under:SetText("Your last change" .. ((last.command or last.save) and "" or ", in " .. (whose or O.ModuleName(last.module))))
-	end
-end
-
--- A change was made: that is what there is to say.
-function O.Changing()
-	undone = nil
-	M.Drop("undone")
-end
-
--- Takes the last change back, says so, and shows where it is: the page it is on, with its line lit for a moment.
-local SAID, FLASH = 5, 1.2 -- seconds
+-- Undo, and with `again` Redo: also shows where that is, the page it is on, with its line lit for a moment.
+local FLASH = 1.2 -- seconds
 local flashing -- the line that is lit for a moment, since what it sets was changed back
 
 local function Flash(row)
@@ -460,16 +425,12 @@ local function Flash(row)
 	end
 end
 
-local function Undo()
-	undone = D.Undo()
-	if not undone then
-		return
+function O.Undo(again)
+	local one = O.Quietly(again and D.Redo or D.Undo)
+	if one then
+		O.bar:Turned(one, again)
 	end
-	M.After("undone", SAID, function()
-		undone = nil
-		O.PaintUndo()
-	end)
-	local spec = undone.spec ~= O.MODULE and undone.spec
+	local spec = one and one.spec
 	if spec then
 		local page = shown and O.PAGE[shown]
 		local there = page and page.has[spec.id] or not page and showing.rows[spec.id] and showing.rows[spec.id].on
@@ -486,14 +447,12 @@ local function Undo()
 			end
 		end)
 	end
-	O.PaintUndo()
 end
 
 -- All that isn't the page.
 function PaintRest()
 	ScaleSample()
 	O.PaintSample()
-	O.PaintUndo()
 	Arrange()
 	Refer()
 	WriteHint()
@@ -505,7 +464,7 @@ end
 O.Refresh = O.Own(function()
 	if panel and panel:IsShown() and showing then
 		O.ReadUnsaved()
-		if O.PAGE[shown] and not Useful(O.PAGE[shown]) then -- Undo put on a module without this page
+		if O.PAGE[shown] and not Useful(O.PAGE[shown]) then -- the module has no such page any more
 			Show(shown)
 		else
 			showing:Refresh()
@@ -517,19 +476,12 @@ end)
 ------------------------------------------------------------------------------------------------------------------------
 -- The wheel, and the arrow keys
 ------------------------------------------------------------------------------------------------------------------------
--- The wheel rolls the open page. While something is held down it does nothing: the page would go from under the hand.
-local rolledX, rolledY -- where the mouse was
+-- The wheel rolls the open page, and nothing on it takes the wheel for itself. While something is held down it does nothing: the page would
+-- go from under the hand.
 function O.Wheel(delta)
 	if not M.Holding() then
-		rolledX, rolledY = GetCursorPosition()
 		showing:Roll(delta)
 	end
-end
-
--- Whether the page is being rolled with the mouse lying still: what comes under it then isn't what the wheel is for.
-function O.Rolling()
-	local x, y = GetCursorPosition()
-	return x == rolledX and y == rolledY and (showing.range or 0) > 0
 end
 
 -- The arrow keys turn the setting the mouse is on: a slider a step, a choice or a picture to the next, a switch off and on. Every other key
@@ -758,34 +710,10 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Building it
 ------------------------------------------------------------------------------------------------------------------------
--- The top: whose window it is, and the buttons.
+-- The top: whose window it is, and the cross.
 local function CreateTop()
 	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
 	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Use puts it on your tracker", C.soft)
-	undo = D.Button(panel, 937, 12, 79, 32, "Undo", function()
-		if not undo.done then
-			Undo()
-		end
-		undo.done = nil
-	end, function(button)
-		local sign = D.Back(button, 11, 7, 18, C.ink, 1)
-		return function(ink)
-			sign:SetVertexColor(ink[1], ink[2], ink[3])
-		end
-	end, 32)
-	undo.seen = M.Spring(function(share)
-		undo:SetAlpha(D.DIM + (1 - D.DIM) * share)
-	end, 0.01)
-	undo:HookScript("OnMouseDown", function()
-		undo.done = D.TookBack()
-	end)
-	undo.what, undo.under = D.SayRight(panel, 14.5, 923, 12.7, 1, nil, C.ink), D.SayRight(panel, 13, 923, 31.5, 1, nil, C.soft)
-	undo.words = M.Spring(function(share)
-		undo.what:SetAlpha(share)
-		undo.under:SetAlpha(share)
-	end, 0.01)
-	O.undo = undo
-
 	local close = At(CreateFrame("Button", nil, panel), panel, 1024, 12, 32, 32)
 	local strokes = D.Cross(close, 14, 1)
 	local hot = M.Spring(function(share)
@@ -828,20 +756,13 @@ local function CreateStage()
 	At(Solid(inside, "BORDER", C.line), inside, PAGE_X, TOP, 1, FOOT - TOP)
 	local stage = At(CreateFrame("Frame", nil, inside), inside, LEFT, TOP + HEAD, COLUMN, STAGE)
 	stage:SetClipsChildren(true)
+	M.Area(stage)
 	O.Scene(stage, 0.367, 0.755, 0.41, 0.983)
 	for _, y in ipairs({ 0, STAGE - 1 }) do
 		At(Solid(stage, "BORDER", C.black), stage, 0, y, COLUMN, 1)
 	end
 	box = At(CreateFrame("Frame", nil, stage), stage, (COLUMN - SAMPLE) / 2, 0, SAMPLE, STAGE)
-	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, function(key)
-		local part = O.PARTS[key]
-		sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
-		O.CloseSearch()
-		Show(part.page, part.colour and key or nil)
-		if part.bring then
-			showing:Bring(key)
-		end
-	end)
+	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, O.OpenPart)
 	O.sample = sample
 end
 
@@ -970,12 +891,20 @@ local function Create()
 		panel:SetHeight(HEIGHT + T.SnapToPixels(panel, O.BAR * share))
 	end)
 	card = O.NewCard(panel, WIDTH, Leave)
+	pad = O.NewPad(panel, { card = card, close = O.Close, page = function()
+		return showing
+	end, start = function()
+		return items[shown].button
+	end, line = function(id)
+		return showing.foot and showing.foot.rows[id] or showing.rows[id]
+	end })
 
 	panel:SetScript("OnShow", function()
 		panel:SetScale(Fit()) -- the screen or its scale can be another by now
 		glide.apply(glide.x)
 		O.Refresh()
 		M.Awake(true)
+		pad:Open()
 	end)
 	panel:SetScript("OnHide", function()
 		M.LetGo()
@@ -987,6 +916,7 @@ local function Create()
 				return
 			end
 		end
+		pad:Close()
 		M.Awake(false)
 		O.CloseSearch()
 		LetBe()
@@ -1000,7 +930,6 @@ local function Create()
 		if not panel:IsShown() then -- and not only all of the game's own interface with it
 			card:Keep()
 			bar:Forget()
-			O.Changing()
 			D.Forget()
 			if Q.EndDraft() then
 				Q.Apply(true)
@@ -1037,6 +966,21 @@ function O.Toggle()
 		panel:Show()
 	end)
 end
+
+-- Reset all settings, by its command: the window opens at it, and asks as it does for a click.
+local AskReset = O.Own(function()
+	if not (panel and panel:IsShown()) then
+		O.Toggle()
+	end
+	Q.InDraft(function()
+		if card.on then
+			card:Keep()
+		end
+		LetBe()
+		O.CloseSearch()
+		Show("general", "reset")
+	end)
+end)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Esc > Options > AddOns entry
@@ -1105,11 +1049,10 @@ SlashCmdList.CLEANQUESTTRACKER = function(message)
 	elseif command == "compact" or command == "comfortable" then
 		D.Command(function()
 			Q.ApplyPreset(command)
-		end, "Layout preset, " .. (command == "compact" and "Compact" or "Comfortable"))
+		end)
 		Q.Print("Layout preset: " .. (command == "compact" and "Compact." or "Comfortable."))
 	elseif command == "reset" then
-		D.Command(Q.ResetSettings, "All settings, reset", true)
-		Q.Print("All settings reset.")
+		AskReset()
 	elseif command == "help" then
 		Q.Print("/cqt opens settings (/sqt and /qc work too). /cqt lock, unlock, compact, comfortable, reset, preview, party, fakeparty 1-4.")
 	else

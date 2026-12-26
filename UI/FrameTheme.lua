@@ -115,7 +115,7 @@ local STRIP, BED = 0.86, 0.95 -- with nothing round the list: how solid the grou
 local EDGE = 0.2 -- the bands stop this much short of the border, which has a soft inside
 local FOOT = 8 -- how far the frame goes past the last row, at the usual zonePad
 local LOOSE_FOOT = 8 -- with nothing round the list, how far below the frame its ground may go
-local LOOSE_REACH = 14 -- and how far it goes past the list's sides
+local LOOSE_REACH = 14 -- and how far it goes past the list's sides; the light round the largest icon goes 10 past it
 local SOFT = { width = 48, height = 24, corner = 13 } -- its picture, in units
 -- How far a zone's ground then goes under the headings over and under it. Both end softly there: at 3 the two make up one solid ground,
 -- and with less the world shows between them as a gap.
@@ -1074,9 +1074,14 @@ local function PlaceField(frame, box, look)
 end
 F.PlaceThemeField = PlaceField -- also for the settings window's samples
 
--- How far left of the list its view goes (F.PlaceList): the light round a focused icon goes as far as the bands.
+-- How far left of the list its view goes (F.PlaceList): the light round a focused icon goes as far as the bands, and as far without any.
 function F.ThemeReach(look)
-	return F.ThemeArt() and math.max(0, F.ThemeStand(look) - EDGE) or 0
+	return F.ThemeArt() and math.max(0, F.ThemeStand(look) - EDGE) or LOOSE_REACH
+end
+
+-- Whether nothing is round the tracker's list, no border and no background: a theme's or the plain one.
+function F.ListLoose()
+	return not F.ThemeArt() or select(2, F.ThemeStand(F.BackdropLook()))
 end
 
 -- How far below the frame's foot the list goes on: to the border. 0 with nothing round it.
@@ -1183,8 +1188,9 @@ function F.LayoutTheme(look)
 			F.SetEffect(host, field)
 			F.ForgetFocus()
 			PlaceHeader(0, headerHeight)
-			F.PlaceList(0)
 		end
+		local reach = F.ThemeReach(look)
+		F.PlaceList(reach, reach)
 		return
 	end
 	if not title then
@@ -1193,6 +1199,7 @@ function F.LayoutTheme(look)
 		field:SetFrameLevel(host:GetFrameLevel() + 1)
 		title, list = F.NewThemeTitle(header), F.NewThemeList(field)
 		title:ShadeCount(countBeside)
+		field.light = scroll
 		F.FollowList()
 	end
 	on = true

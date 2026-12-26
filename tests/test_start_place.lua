@@ -1,4 +1,4 @@
--- Where a new player's tracker starts and how large: as Blizzard's own (UI/FramePlace.lua). Whoever has the add-on already keeps theirs.
+-- Where a new player's tracker starts and how large: where Blizzard's own is, as wide and 0.7 as tall (UI/FramePlace.lua). Whoever has the add-on already keeps theirs.
 local check = TEST.check
 
 -- A client on a screen of 2000 by 1200 with Blizzard's tracker where the game has it: in the stack at the right, 260 wide, beside 95 of action bars.
@@ -26,7 +26,7 @@ end
 local function Place(from)
 	return ("%s %s %s, %s x %s"):format(tostring(from.point), tostring(from.x), tostring(from.y), tostring(from.width), tostring(from.maxHeight))
 end
-local USUAL, BLIZZARD = "TOPRIGHT -70 -220, 320 x 520", "TOPRIGHT -95 -275, 290 x 885"
+local USUAL, BLIZZARD = "TOPRIGHT -70 -220, 320 x 520", "TOPRIGHT -95 -275, 290 x 620"
 
 local Q, tracker, _, applied = Client()
 check("P1 a new player is one with nothing saved", Q.isNew == true and Place(Q.db) == USUAL, Place(Q.db))
@@ -36,7 +36,7 @@ Q.Frame.ReadStart(true)
 check("P2 until the player's layout has come, it starts where it always did", Place(Q.db) == USUAL and applied() == 0, Place(Q.db))
 tracker.systemInfo = info
 Q.Frame.ReadStart(true)
-check("P3 then it goes where Blizzard's is, as large", Place(Q.db) == BLIZZARD and applied() == 1, Place(Q.db))
+check("P3 then it goes where Blizzard's is, as wide and 0.7 as tall", Place(Q.db) == BLIZZARD and applied() == 1, Place(Q.db))
 Q.Frame.ReadStart(true)
 check("P4 asked again with nothing new, nothing is drawn again", applied() == 1)
 tracker.layoutParent.GetPoint = function() return "TOPRIGHT", nil, "TOPRIGHT", -50, -260 end
@@ -47,7 +47,7 @@ tracker.layoutParent.GetPoint = function() return "TOPRIGHT", nil, "TOPRIGHT", -
 Q.Frame.ReadStart(true)
 check("P6 but not once the player has moved it", Q.db.x == -50 and Q.db.y == -400 and applied() == 2, Place(Q.db))
 Q.ResetSettings()
-check("P7 Reset all settings puts it where Blizzard's is now", Place(Q.db) == "TOPRIGHT -5 -275, 290 x 885", Place(Q.db))
+check("P7 Reset all settings puts it where Blizzard's is now", Place(Q.db) == "TOPRIGHT -5 -275, 290 x 620", Place(Q.db))
 
 local old, _, _, drawn = Client({ schema = 8, point = "TOPLEFT", x = 12, y = -34, width = 410, maxHeight = 600 })
 old.Frame.ReadStart(old.isNew)
@@ -56,7 +56,7 @@ check("P9 and what they'd go back to is Blizzard's", Place(old.defaults) == BLIZ
 
 local moved = Client(nil, { right = 400, top = 1000, height = 640 })
 moved.Frame.ReadStart(true)
-check("P10 moved to the left in Edit Mode, with a height of its own", Place(moved.db) == "TOPLEFT 110 -200, 290 x 640", Place(moved.db))
+check("P10 moved to the left in Edit Mode, with a height of its own", Place(moved.db) == "TOPLEFT 110 -200, 290 x 448", Place(moved.db))
 local edge = Client(nil, { right = 260, top = 1200, height = 9999 })
 edge.Frame.ReadStart(true)
 check("P11 at the screen's edge it stays on the screen, and no taller than it can be set", Place(edge.db) == "TOPLEFT 0 0, 290 x 1200", Place(edge.db))

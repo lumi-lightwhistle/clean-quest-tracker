@@ -69,13 +69,14 @@ local db = setmetatable({}, {
 })
 
 -- What something else saved meanwhile (a command, the tracker's own menu, its corner that was dragged) is so in the draft as well. Returns
--- whether there was any.
+-- whether there was any. Q.SavedElsewhere(key) is told of each setting: what the window has to undo of it is no more.
 local function Sync()
 	local base, found = draft.base, false
 	for key in pairs(Q.defaults) do
 		local value = draft.saved[key]
 		if base.settings[key] ~= value then
 			base.settings[key], draft.over[key], draft.lent[key], found = value, nil, nil, true
+			Q.SavedElsewhere(key)
 		end
 	end
 	local themes = draft.saved.themes
@@ -267,11 +268,8 @@ local function Keys(values)
 end
 
 -- Saves what is changed in `modules` ({ key = true }) and in what they share, and has the real tracker use `use`. The draft stays as it is.
--- Returns what Q.TakeSaveBack needs.
 function Q.SaveDraft(modules, use)
 	local saved, over, module = draft.saved, draft.over, Q.ThemeKey()
-	local before = { lent = draft.lent }
-	local snapshot = Q.InSaved(Q.Snapshot)
 	for _, key in ipairs(Keys(over)) do
 		if Belongs(key, modules) then
 			saved[key] = over[key]
@@ -284,48 +282,8 @@ function Q.SaveDraft(modules, use)
 		end
 	end
 	saved.theme = use
-	Q.InSaved(function()
-		Q.ReadLook()
-		before.was = Q.ChangedSince(snapshot)
-	end)
+	Q.InSaved(Q.ReadLook)
 	Q.SetTheme(module)
-	return before
-end
-
--- What is saved is as it was before that, and the draft stays as it is: so it isn't saved again.
-function Q.TakeSaveBack(before)
-	local now = Q.Snapshot()
-	if before.was then
-		Q.InSaved(Q.PutBack, before.was)
-	end
-	Q.Restore(now)
-	for key, value in pairs(before.lent) do
-		if draft.saved[key] ~= value then
-			draft.lent[key] = value
-		end
-	end
-end
-
--- What is changed in the draft, for Q.PutBackDraft: that and nothing of what is saved, so what the tracker saves meanwhile (its place, a zone
--- that is folded) stays.
-function Q.CopyDraft()
-	local own = { themes = CopyThemes(draft.themes) }
-	for key, value in pairs(draft.over) do
-		own[key] = value
-	end
-	for key in pairs(draft.lent) do
-		own[key] = draft.saved[key]
-	end
-	return own
-end
-
-function Q.PutBackDraft(own)
-	draft.over = {}
-	PutBackTried()
-	for key, value in pairs(own) do
-		db[key] = value
-	end
-	Q.ReadLook()
 end
 
 -- Drops what is changed in a module and in what they share.
@@ -342,17 +300,12 @@ function Q.DropDraft(module)
 	Q.ReadLook()
 end
 
--- Drops all there is, and returns whether that was anything.
+-- Drops all there is.
 function Q.DropDrafts()
-	local any = next(draft.over) ~= nil or next(draft.lent) ~= nil
-	for _, theme in ipairs(Q.THEMES) do
-		any = any or Q.IsDrafted(theme.key)
-	end
 	draft.over = {}
 	PutBackTried()
 	draft.themes = CopyThemes(draft.saved.themes)
 	Q.ReadLook()
-	return any
 end
 
 -- The settings are written as the game is left: what was only tried isn't among them.

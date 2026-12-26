@@ -193,6 +193,10 @@ Q.Set("bars", false)
 for _, name in ipairs({ "SetContent", "SetSearchCount", "UpdateZoneTools" }) do
 	Q.Frame[name] = function() end
 end
+Q.Frame.GaugeHeight = function() return 18 end
+Q.Frame.NewGauge = function()
+	return Thing()
+end
 Q.Frame.ShowNoMatch = function(_, height)
 	return height
 end

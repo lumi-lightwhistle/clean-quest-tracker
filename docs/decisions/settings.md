@@ -1,11 +1,42 @@
 # Decisions: the settings window
 
+## Undo and Redo in the bar at the foot (26 Dec 2026)
+Asked for: "Whenever we undo a change, which might be by accident, like, is there a redo? ... we probably should remove the undo and any logic it has there on the top right ... The undo should
+probably be within the footer tray that comes out if they make a change there. And that's only for up until they save or use the frame with those changes." Three ways as pictures; picked: **A, two arrows** ("Build A").
+
+- **Two arrows left of Discard, Undo and the same one mirrored for Redo.** The one with nothing to do is dimmed. At the top of the window there is only the cross.
+- **With the mouse on one, the bar's line says what it will do:** "Undo puts Quest spacing back to 4", "Redo sets Title style to Band". A click goes to the page of what it changed and lights its line, as before.
+- **They step through what isn't saved, and nothing else.** Save, Use and closing the window end both; so do Reset all settings and a command in the chat. A new change ends Redo.
+- **As with Discard, it is the open module and Tracker settings.** Another module's steps wait there. Clicking another module is no step.
+  A setting that is saved from outside meanwhile, as by dragging the tracker's corner, is left alone.
+- **After the last Undo, and after Discard, the bar stays for six seconds** (longer while the mouse is on an arrow, no longer once another module is clicked): "Title style is Line again / Nothing left to save", "Changes discarded / Undo brings them back". Its buttons keep
+  their places, dimmed, so that nothing moves under the mouse. A change that is put back by hand leaves nothing to undo, and the bar goes at once.
+- **Reset to default is one step. Reset all settings still asks, and says that it can't be undone;** `/cqt reset` opens the window at that question instead of resetting.
+- **Save and Use don't ask:** the bar has said what they do, and what was saved can be changed again.
+- "This is a preview of" became "Preview of": with the arrows there was no room for the longest one.
+This comes before what is said about Undo in the sections below: that it stands at the top right, takes back a save, a module or a command, or reaches back to before the window was opened.
+Shown and not picked: B, the words "Undo" and "Redo" on buttons (too wide for the longest line); C, a cross on the name of each change, much like the blue arrow on its line.
+
+## Zone maps on Background, and clicks behind names and quests (26 Dec 2026)
+Asked for: in the preview, "click on the actual zone background section and then the quest background section", which leads to the background effect or the zone maps; the maps "within like the background section
+as well", as "a new card below background picture, which specifies like zone maps and shows a preview of that on the zone header ... and then one with it for the quest section"; and to "highlight somehow more so to
+the user that zone maps ... are a thing that they can turn off and on". Five sheets of pictures; picked: "Build all three": card 1, the clicks, and note A.
+
+- **Zone maps is a card of its own on Background, in every module:** a real picture for each map with its slider and switch under it. The picture always has its map, as strong as it is set, also while that is off. A click
+  on it switches the map as the switch does; pointing at one that is off tries it in the preview.
+- **So Original has a Background page, with that card alone.** The two stay on Zone headings as well, as they were; they belong to Background (the blue dot is there, and the search finds them there).
+- **In the preview a zone's name leads to Zone headings, what is behind it to the maps' card, and what is behind an open zone's quests to the same card at the top of the page with Background effect under it.** An effect has a
+  place of its own only while quests aren't grouped by zone: it covered nearly all of the free space behind them. In Original the places of a border and a background, which it hasn't got, are gone: they led to Title bar.
+- **Players are told once:** a card at the top of General with Show me and a cross, gone for good after either, also after Reset all settings (`toldMaps`, saved at once). Everybody gets it, new players too, but not
+  while the module in use has one of the maps on. Both maps stay off until switched on.
+Shown and not picked: one choice of four pictures, the maps inside Background picture, Off and On side by side; words over the preview, "New" in the list of pages.
+
 ## One list of pages, on cards (26 Dec 2026)
 Asked for: "reevaluate the settings ... compare every setting. And I mean every setting." All 75 were compared in every module. Three ways to order the pages as pictures (cards,
 sections, tabs); picked: **B, cards** ("I like B"), and then "Yes, go off and build that".
 
 - **The same pages in the same places in every module,** under two headings: Look (Title bar, Colours, Sizes & spacing, Background, Border) and Quests (Zone headings, Quest text, Quest icons,
-  Progress bars, Party badge). Only Original lacks two, the last of Look. Before, a page more or less moved the others as you went from module to module. Background effect is on Background now.
+  Progress bars, Party badge). Only Original lacks one, Border (and of Background it has only the zone maps, above). Before, a page more or less moved the others as you went from module to module. Background effect is on Background now.
 - **Every module opens on Title bar.** (Tracker settings' pages: "Tracker settings comes first", below.)
 - **What belongs together stands on one card,** two short settings side by side in it; one that is left over keeps to the left half. What every module shares is the last card, in the blue of Tracker settings.
 - **Beside another there is room for a few words only** (`short`): what more there is to know is said over the tracker while the mouse is on it. What a setting waits for stands under its name as always, for a slider
@@ -240,18 +271,19 @@ https://claude.ai/artifact/KFhLzT2AuqjqJD6cxdruE3. The look is unchanged and no 
 - **Pages and tabs change softly:** the old words are gone before the new ones come. A link or a search result opens its page
   at the setting, instead of at the top and then scrolling to it.
 - **One Undo for the last change,** beside Done, on every page, until the window closes; it took the place of one on the Theme
-  page. A drag, or a run of steps with the wheel or the arrow keys, is one change; what else happened between two steps (the
+  page. A drag, or a run of steps with the arrow keys, is one change; what else happened between two steps (the
   tracker moved, a zone pinned) stays. `/cqt compact`, `comfortable` and `reset` count too while the window is open.
 
-Different from the Log: **the wheel turns a slider only right on its track, knob or number,** since these pages scroll and its don't;
-elsewhere on the row, and while the page is rolling past under a still mouse, it scrolls. **The real tracker changes at once,** without
+Different from the Log: **the wheel never turns a slider,** since these pages scroll and its don't: over one it scrolls the page, as
+everywhere else. Until 26 Dec 2026 it turned one right under the mouse, and the user kept changing settings by accident while scrolling. **The real tracker changes at once,** without
 blending: it is drawn from Blizzard's own parts, and drawing all of it each frame costs too much. Animation speed None (and combat)
 makes every movement instant.
 
 Changed with the fourteen pages (25 Dec 2026): **after a line opens or closes, or a page turns, nothing counts as clicked until the mouse has moved 6 units,**
 as something else may stand under it by then; only a second click on the same line closes it at once. The window's own tracker is always in view, and every
 setting is tried on it, not only looks. Undo reaches back to before the window was opened. **While the real tracker is moved the window steps aside.** With a
-controller the line under the tracker follows it, and a press does all that a click does.
+controller the line under the tracker follows it, and a press does all that a click does. Since 26 Dec 2026 the D-pad goes everywhere in the window, by where things are
+(`UI/OptionsGamepad.lua`): what takes a press is found by itself, so new settings need nothing for it.
 
 ## Six pages, and a Theme page with tabs (24 Dec 2026)
 Asked for: things to take away and tidy round the themes, "potentially even adding in like horizontal tabs". What the themes
@@ -302,6 +334,8 @@ together); the box in the top bar.
 Asked for: "the tracker first appears at the same coordinates as blizzards for people's on the first download ... with its same dimensions". It started at a
 fixed spot, on top of a larger minimap. Now its place, width and maximum height are read from Blizzard's own tracker (`UI/FramePlace.lua`), wherever the
 player has it in Edit Mode. The width counts the room its icons hang in, as the box round it in Edit Mode does (290, not 260).
+**The maximum height is 0.7 of Blizzard's** (the same day): "maybe about 30% smaller ... it seems kind of big, to be honest, compared to Blizzard's tracker". Blizzard's is the room set aside
+for its tracker, 800 as a rule, which it seldom fills; ours fills it with a long list. So 560 as a rule.
 **Reset all settings goes back to the same place.** Whoever has the add-on already keeps theirs; only the arrow beside Width and Maximum height now leads to Blizzard's.
 
 ## Tracker settings comes first (26 Dec 2026)

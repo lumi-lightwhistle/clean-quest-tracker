@@ -254,14 +254,29 @@ do
 		outline[point] = { x, y }
 	end
 	local ends = {}
-	for _, focused in ipairs({ false, true }) do
+	for index, focused in ipairs({ false, true }) do
 		quest.poiIsSuperTracked = focused
+		quest.offsetX = 4 * index
 		T.FitHover(quest)
-		ends[#ends + 1] = outline.TOPLEFT[1] == 1 and outline.TOPLEFT[2] == T.HoverReach() and outline.BOTTOMRIGHT[2] == -T.HoverReach()
+		ends[#ends + 1] = outline.TOPLEFT[1] == 1 - quest.offsetX and outline.TOPLEFT[2] == T.HoverReach() and outline.BOTTOMRIGHT[2] == -T.HoverReach()
 	end
 	check("S14h the outline goes as far as there is room, focused or not", ends[1] and ends[2], outline.TOPLEFT[2])
+	local calls = 0
+	local function Count() calls = calls + 1 end
+	quest.qcHover.SetPoint, quest.qcHover.ClearAllPoints, quest.qcHover.card.Paint = Count, Count, Count
+	T.ShowHover(quest)
+	T.FitHover(quest)
+	check("S14j the mouse on the same quest again, or from its name to its goals, draws nothing anew", calls == 0, calls)
+	Q.Set("questHover", "band")
+	T.ShowHover(quest)
+	Q.Set("questHover", "card")
+	T.ShowHover(quest)
+	check("S14k another look does, and back", calls > 0)
+	function quest.qcHover:SetPoint(point, _, _, x, y)
+		outline[point] = { x, y }
+	end
 	T.DropHover(quest)
-	outline.TOPLEFT = nil
+	outline.TOPLEFT, quest.offsetX = nil, 12
 	T.FitHover(quest)
 	check("S14i nothing is laid out for a quest the mouse isn't on", outline.TOPLEFT == nil)
 	Q.SetTheme(theme)

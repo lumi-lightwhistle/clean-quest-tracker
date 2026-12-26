@@ -250,6 +250,8 @@ function O.CreateSearch(side, changed)
 	local ground = D.Box(box, 4, C.field, C.buttonEdge)
 	edit = CreateFrame("EditBox", nil, box)
 	edit:SetAllPoints() -- all of it takes the click
+	M.Stop(edit)
+	edit.padTypes = true
 	edit:SetTextInsets(32, 28, 0, 0)
 	edit:SetAutoFocus(false)
 	edit:SetMaxLetters(40)

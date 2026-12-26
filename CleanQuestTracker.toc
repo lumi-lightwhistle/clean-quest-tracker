@@ -36,6 +36,7 @@ UI\Frame.lua
 UI\FramePlace.lua
 UI\FrameBorder.lua
 UI\FramedTitle.lua
+UI\FrameTimer.lua
 UI\FrameMap.lua
 UI\FrameTheme.lua
 UI\FrameLineMap.lua
@@ -56,4 +57,5 @@ UI\OptionsRows.lua
 UI\OptionsSearch.lua
 UI\OptionsShelf.lua
 UI\OptionsSave.lua
+UI\OptionsGamepad.lua
 UI\Options.lua

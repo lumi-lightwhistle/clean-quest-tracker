@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 22
+Q.SCHEMA = 23
 
 Q.defaults = {
 	enabled = true,
@@ -62,6 +62,7 @@ Q.defaults = {
 	locked = true,
 	autoHeight = true,
 	minimized = false,
+	timerFolded = false, -- the bar beside the tracker for a timed quest that is out of sight shows its time alone
 	scale = 1,
 	width = 320, -- this, maxHeight and the place below only until Blizzard's tracker can be read (UI/FramePlace.lua)
 	maxHeight = 520,
@@ -85,9 +86,9 @@ Q.defaults = {
 	backgroundStrength = 1, -- how strongly a picture shows
 	backgroundSpeed = 1, -- how fast it moves: 0 stands still, 2 is twice as fast
 	-- the zone's map (UI/FrameMap.lua), in every module: on its heading and behind its quests
-	headMap = 0.8, -- how strongly it shows on a heading, 0 to 1
+	headMap = 0.6, -- how strongly it shows on a heading, 0 to 1
 	showHeadMap = false, -- and whether it does (Q.MapStrength)
-	questMap = 0.65, -- the same behind the quests
+	questMap = 0.25, -- the same behind the quests
 	showQuestMap = false,
 	-- a theme's own (UI/FrameTheme.lua); the plain tracker has none of it
 	titlePicture = "none", -- behind the Quests title: "none", or in a theme its key, for its own picture, or one of F.TITLE_BARS
@@ -287,6 +288,11 @@ end
 
 function Motion.On()
 	return Motion.Duration() > 0
+end
+
+-- Whether a light may fade: in combat too, since that moves nothing.
+function Motion.Fades()
+	return Q.db ~= nil and Motion.SPEEDS[Q.db.animSpeed] ~= 0
 end
 
 local function EaseOut(t)
@@ -599,6 +605,9 @@ local function Migrate(saved)
 		end
 		if modules < 22 then
 			Q.SwapLevelAndMarker(saved)
+		end
+		if modules < 23 then
+			Q.MovePlainMaps(saved)
 		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end

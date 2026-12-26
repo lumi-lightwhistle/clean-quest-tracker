@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: the zones' maps on the tracker with nothing round it. Its headings have a line of their own there and no bands
--- (Tracker/TrackerZones.lua), so a map stands on that line: on the heading it thins out upwards and towards the name, and behind the quests
--- it hangs from the line and is gone at their foot. The line is the one edge there is to see; every other fades into the world.
+-- (Tracker/TrackerZones.lua), so a map stands on that line: on the heading it fills the room up to the closed zone's line above it, or ends softly below
+-- quests, and thins out towards the name; behind the quests it hangs from the line and is gone at their foot. Only lines are edges.
 --
 -- The map itself is FrameMap.lua's and how strong it is FrameTheme.lua's, as in a theme. This is another of that file's lists: a frame for
 -- each heading and one for each open zone's quests, which hang from the rows and fold and fade with them. Under each map lies a little
@@ -17,7 +17,7 @@ local max, min = math.max, math.min
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 
-local RISE = 10 -- how far a heading's map goes up over its row
+local RISE = 10 -- how far a heading's map goes up over its row at most, below a zone's quests
 local UNDER = 2 -- how much further down the row goes than its line
 local PAST = 6 -- how far the maps go past the line's end, on the right
 local FOOT = 8 -- and past the last quest
@@ -78,8 +78,9 @@ local function LayInk(frame)
 end
 
 local function Make(frame, list, behind)
-	local side = Mask(frame, behind and "LineMapSide" or "LineMapHead")
+	local side = Mask(frame, "LineMapSide")
 	side:SetAllPoints()
+	frame.side = side
 	frame.list, frame.stops, frame.inks = list, behind and F.QUEST_STOPS or F.HEAD_STOPS, {}
 	frame.map = F.NewZoneMap(frame, behind, { masks = { side, list.foot } })
 	for index = 1, #frame.stops - 1 do
@@ -93,6 +94,14 @@ local function Make(frame, list, behind)
 		frame.map:Fit()
 		LayInk(frame)
 	end)
+end
+
+-- Whether a heading's map ends softly at its top: with no line there.
+local function Soften(band, soft)
+	if band.soft ~= soft then
+		band.soft = soft
+		band.side:SetTexture(MEDIA .. (soft and "LineMapHead" or "LineMapSide"), "CLAMP", "CLAMP")
+	end
 end
 
 local function MakeHead(frame, list)
@@ -129,13 +138,18 @@ function Lines:Layout(zones, last, foot)
 			all[zone.name], open[zone.name] = true, zone.open
 		end
 	end
+	local gap = Q.Get("zoneGap") + UNDER -- from a zone's line to the next one's row
 	for index, zone in ipairs(zones) do
 		if zone.rule then -- not of a list that isn't grouped
-			local heading = zone.row:GetHeight() + RISE - UNDER -- the same behind the quests: there it goes on where this ends
+			local above = zones[index - 1]
+			local closed = above and not above.open or false
+			local rise = closed and gap or min(RISE, gap)
+			local heading = zone.row:GetHeight() + rise - UNDER -- the same behind the quests: there it goes on where this ends
 			heads = heads + 1
 			local band = self:Take(self.bands, heads, MakeHead, zone.name, all)
-			self.Hang(band, zone.row, "TOP", -RISE, zone.rule, "BOTTOM", 0)
+			self.Hang(band, zone.row, "TOP", -rise, zone.rule, "BOTTOM", 0)
 			band.zone, band.heading, band.wants = zone, heading, zone.row
+			Soften(band, not closed)
 			self:DrawHeadMap(band)
 			if zone.open then
 				beds = beds + 1
@@ -174,14 +188,15 @@ end
 local LEFT = 4 -- where the headings' lines begin, in from the side of the list's view (T.StyleZone); they end F.LIST_GAP before the other
 local ICON_LIGHT = 16 -- how much further out an effect on a quest may go, so that the light round its icon isn't cut off
 
-local host, scroll
+local host, scroll, listView
 local field, list
 local play -- what the effects on a quest are on
 local watched = false -- whether it was this list last time that anything was on
 local below = 0 -- how much more of the list there is below its view
 
-function F.CreateLineMaps(frame, view)
-	host, scroll = frame, view
+-- `view`: where the list shows, which `list` holds and may go past.
+function F.CreateLineMaps(frame, list, view)
+	host, scroll, listView = frame, list, view
 end
 
 -- Whether the headings stand on their own lines, and there are maps to put on those.
@@ -198,8 +213,8 @@ local function Field(left)
 	local frame = CreateFrame("Frame", nil, host)
 	frame:SetClipsChildren(true) -- where the list is cut off
 	frame:SetFrameLevel(host:GetFrameLevel() + 1)
-	frame:SetPoint("TOPLEFT", scroll, left, 0)
-	frame:SetPoint("BOTTOMRIGHT", scroll, PAST - F.LIST_GAP, -FOOT)
+	frame:SetPoint("TOPLEFT", listView, left, 0)
+	frame:SetPoint("BOTTOMRIGHT", listView, PAST - F.LIST_GAP, -FOOT)
 	return frame
 end
 
@@ -221,6 +236,7 @@ function F.LayoutLineMaps(zones, last, focused, quest)
 	watched = true
 	if not list then
 		field, play = Field(LEFT), Field(LEFT - ICON_LIGHT)
+		play.light = scroll
 		list = F.NewLineMaps(field)
 		list:Left(below)
 		F.FollowLineMaps()

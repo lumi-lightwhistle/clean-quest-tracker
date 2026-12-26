@@ -411,6 +411,15 @@ function Backdrop:Layout(x0, y0, width, height)
 	end
 end
 
+-- A small box in the border's metal, filling its owner from the top left corner: a timer's (FrameTimer.lua). It has the metal with no border on too.
+local BOX = { top = { 0.035, 0.035, 0.05 }, bottom = { 0.085, 0.08, 0.095 } }
+function Backdrop:Box(width, height, radius, weight)
+	LAYERS[weight] = LAYERS[weight] or Layers(weight)
+	local look = self.look
+	look.darkness, look.colors, look.radius, look.border, look.layers, look.stops = 0.92, BOX, radius, true, LAYERS[weight], F.BorderMetal()
+	self:Layout(0, 0, width, height)
+end
+
 -- For a sample: moves its background as fast as the settings have it, or stops it. The tracker's own moves by itself
 -- (FrameSky.lua).
 function Backdrop:Move()
@@ -657,18 +666,19 @@ end
 
 -- A box with rounded corners on `frame`, filling it: a fill and a 1-unit outline. Unlike the panel (PaintPanel), which is
 -- placed by number each time the frame changes size, every piece is anchored to the frame, so the box follows its size
--- by itself. box:Paint(radius, fill, edge) colours it ({ r, g, b, a } each); radius 0 draws it square.
+-- by itself. `lines`: another frame of the same size for the outline, to show it apart from the fill. box:Paint(radius, fill, edge) colours it ({ r, g, b, a } each); radius 0 draws it square.
 local CORNER_POINTS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
-function F.RoundedBox(frame)
+function F.RoundedBox(frame, lines)
 	local box = { fill = {}, edge = {} }
+	lines = lines or frame
 	for corner = 1, 4 do
 		box.fill[corner] = frame:CreateTexture(nil, "BACKGROUND")
-		box.edge[corner] = frame:CreateTexture(nil, "BORDER")
+		box.edge[corner] = lines:CreateTexture(nil, "BORDER")
 	end
 	box.middle, box.left, box.right = frame:CreateTexture(nil, "BACKGROUND"), frame:CreateTexture(nil, "BACKGROUND"),
 		frame:CreateTexture(nil, "BACKGROUND")
-	box.top, box.bottom = frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER")
-	box.sideL, box.sideR = frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER")
+	box.top, box.bottom = lines:CreateTexture(nil, "BORDER"), lines:CreateTexture(nil, "BORDER")
+	box.sideL, box.sideR = lines:CreateTexture(nil, "BORDER"), lines:CreateTexture(nil, "BORDER")
 
 	function box:Paint(radius, fill, edge)
 		local r = radius > 0 and math.max(1, radius) or 0

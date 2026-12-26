@@ -31,11 +31,13 @@
 -- Colours and Sizes & spacing (`overview`) have those of all the parts once more. What is the same in every module is only on the pages of the
 -- tracker. `pinned`: these stay in view at the foot, however far the page is rolled.
 --
--- The pages and their order are the same in every module, so nothing is somewhere else in the next one; only Original has no Background and no
--- Border, which are the last two. What is on a page stands in cards (`rows`):
+-- The pages and their order are the same in every module, so nothing is somewhere else in the next one; only Original has no Border, which is
+-- the last one, and of Background only the zone maps. What is on a page stands in cards (`rows`):
 --   "id"            a setting with a line to itself, or a block of pictures
 --   { "id", "id" }  two side by side: switches, sliders and colours. Only the second can be missing in a module; { "id" } is one alone in the left half
 --   CARD            the next card starts here; { block = words } the same with a heading
+--   { maps = words, line = words, "id", "id" }  two sliders with a switch, a picture over each, and a name over both
+--   { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS (O.IsNews)
 
 local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
@@ -544,7 +546,8 @@ O.PAGES = {
 	{ id = "spacing", group = MODULE, column = 1, name = "Sizes & spacing", overview = true, rows = {
 		"preset", { "fontSize", "zoneSize" }, { "poiSize", "barHeight" },
 		{ block = "Spacing" }, { "questGap", "spacing" }, { "zoneGap", "zonePad" }, { "barGap", "indent" }, { "padding" } } },
-	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background", CARD, "effect", "effectPlace",
+	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background", CARD,
+		{ maps = "Zone maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
 		"opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" },
 		pinned = { "opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" } },
 	{ id = "border", group = MODULE, column = 1, name = "Border", rows = { "borderFinish", CARD, "borderWeight", "cornerSize", "padding" } },
@@ -559,6 +562,7 @@ O.PAGES = {
 	{ id = "badge", group = MODULE, column = 2, name = "Party badge", rows = { "badgeStyle", "colorBadge", "partyStyle" } },
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
+		{ news = "New: zone maps", line = "Behind zone names and quests", part = "headMap" },
 		{ block = "Clean Quest Tracker" }, { "enabled", "hideBlizzard" }, { block = "Language" }, "zoneLanguage",
 		{ block = "Animation" }, "animSpeed", { block = "Defaults" }, "reset" } },
 	{ id = "size", group = TRACKER, column = 1, name = "Size & position", rows = {
@@ -579,7 +583,7 @@ for _, page in ipairs(O.PAGES) do
 	local block = ""
 	page.ids, page.under = {}, {}
 	for _, row in ipairs(page.rows) do
-		block = type(row) == "table" and (row.block or row == CARD and "") or block
+		block = type(row) == "table" and (row.block or row.maps or row == CARD and "") or block
 		for _, id in ipairs(type(row) == "table" and row or { row }) do
 			page.ids[#page.ids + 1], page.under[id] = id, block
 		end
@@ -587,11 +591,14 @@ for _, page in ipairs(O.PAGES) do
 end
 
 -- Where a click on a part of the tracker leads, by the setting whose place it is (OptionsSample.lua): the page, and what the part is
--- called. `colour`: the click is for that alone, and its colours open there. `bring`: it isn't at the top of that page.
+-- called. `colour`: the click is for that alone, and its colours open there. `bring`: it isn't at the top of that page; "top": it goes there,
+-- with what is under it in view as well.
 O.PARTS = {
 	effect = { page = "background", name = "Background effect", bring = true },
 	borderFinish = { page = "border", name = "Border" },
 	background = { page = "background", name = "Background" },
+	headMap = { page = "background", name = "Zone heading background", bring = true },
+	questMap = { page = "background", name = "Quest background", bring = "top" },
 	titlePicture = { page = "title", name = "Title bar" },
 	colorHead = { page = "title", name = "Title", colour = true },
 	colorZone = { page = "zones", name = "Zone heading" },

@@ -22,17 +22,22 @@ local glide -- the running glide: `left`, 1 to 0, and `rows`, each with its plac
 -- (shift), how much of that isn't the row above's doing (gap) and the goals it has gained (parts)
 local GLOW_COLOR = { r = 0.35, g = 1, b = 0.35 }
 
--- A row's top edge as it is on screen, counted from the top of the visible list, so scrolling is part of it.
-local function TopOf(block)
-	local top, listTop = block:GetTop(), T.module:GetTop()
-	return top and listTop and top - listTop + Q.Frame.ScrollOffset() or nil
+-- A row's top edge as it is on screen, counted from the top of the visible list, so scrolling is part of it. `list`: ListTop(), once for all rows.
+local function ListTop()
+	local top = T.module:GetTop()
+	return top and top - Q.Frame.ScrollOffset() or nil
+end
+
+local function TopOf(block, list)
+	local top = list and block:GetTop()
+	return top and top - list or nil
 end
 
 -- Where each visible row is and how tall, before a layout. In the middle of a glide that is where the glide has got to.
 function T.Snapshot()
-	local rows = {}
+	local rows, list = {}, ListTop()
 	T.module:EnumerateActiveBlocks(function(block)
-		local top = block:IsVisible() and TopOf(block)
+		local top = block:IsVisible() and TopOf(block, list)
 		if top then
 			rows[block.id] = { top = top, height = block.height or 0 }
 		end
@@ -143,8 +148,12 @@ local function EndGlide()
 			end
 		end
 	end
-	-- The item buttons were placed for where the rows were going; anything else that asked meanwhile saw them on the way.
-	T.PlaceItems()
+	T.SnapChips() -- they were put on whole pixels for where the rows were going
+end
+
+-- True while the list moves by itself, under a mouse that may be still.
+function T.ListMoving()
+	return Motion.Target(GLIDE) ~= nil or Q.Frame.Scrolling()
 end
 
 -- Ends a glide at once: a fight is starting, or something needs the rows in their places.
@@ -200,11 +209,11 @@ function T.Glide(before)
 		end)
 		return
 	end
-	local rows, moved = {}, false
+	local rows, moved, list = {}, false, ListTop()
 	local above = 0 -- how far the row above is from its place
 	local block = T.module.firstBlock
 	while block do
-		local top = block:IsVisible() and TopOf(block)
+		local top = block:IsVisible() and TopOf(block, list)
 		if top then
 			local old = before[block.id]
 			local shift = old and old.top - top or above
@@ -299,7 +308,7 @@ function T.FinishFold()
 end
 
 -- A short green flare behind the title when a quest becomes complete, using the block's own header glow texture.
-function T.Glow(block)
+function T.Glow(block, color)
 	local duration = Motion.Duration()
 	local glow = block.HeaderGlow
 	if duration <= 0 or not glow then
@@ -332,7 +341,8 @@ function T.Glow(block)
 		block.qcGlow = group
 	end
 	group:Stop()
-	glow:SetVertexColor(GLOW_COLOR.r, GLOW_COLOR.g, GLOW_COLOR.b)
+	color = color or GLOW_COLOR
+	glow:SetVertexColor(color.r, color.g, color.b)
 	group.rise:SetDuration(duration * 0.8)
 	group.fall:SetDuration(duration * 2.4)
 	group.text:SetDuration(duration * 1.6)

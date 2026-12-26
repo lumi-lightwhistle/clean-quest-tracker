@@ -404,9 +404,12 @@ function Make.zone(self, line, part)
 	rule:SetSize(right - left - 2, 1)
 	part.rule = rule
 	rule:SetPoint("TOPLEFT", name, "BOTTOMLEFT", -16, -4)
-	local spot = self:Spot("colorZone", left, -2, right - left - 18, 23)
+	-- Behind it its map, and behind its quests theirs (Sample:PlaceMaps): under the places of what stands on them.
+	part.behind, part.under = self:Spot("headMap", 0, 0, 1, 1, nil, 3), self:Spot("questMap", 0, 0, 1, 1, nil, 3)
+	local spot = self:Spot("colorZone", left, -2, 1, 23)
 	if spot then
 		spot.words = name
+		part.behind.around, part.under.around = part.behind, part.under
 	end
 	self:Spot("colorCount", right - 16, -2, 18, 20)
 	table.insert(self.paints, function(look)
@@ -415,6 +418,9 @@ function Make.zone(self, line, part)
 		Q.ZoneFont(name, name.size, Q.TextEdge(), GameFontHighlight)
 		name:SetText(Q.ZoneLabel("zone:" .. line[2]))
 		T.PaintZone(zone, color)
+		if spot then
+			spot:SetWidth(18 + math.ceil(name:GetStringWidth()) + 8)
+		end
 		count:SetText(part.count)
 		Tint(count, Q.Color("colorCount"))
 		rule:SetShown(not F.ThemeArt()) -- else a heading is a band (Sample:Dress)
@@ -833,11 +839,45 @@ function Sample:Around()
 	if self.painting then
 		return
 	end
+	self:PlaceMaps()
 	for _, panel in ipairs(self.panel) do
 		self:PlacePanel(panel)
 	end
 	self.dress:Again()
 	self:PlaceHover()
+end
+
+-- The places to click for the zones' maps: all of a heading, and from there to the next one, or to the list's end. Original has nothing round
+-- its list to click.
+function Sample:PlaceMaps()
+	if not self.open then
+		return
+	end
+	local plain, wide = Q.ThemeKey() == "original", self.right - self.left
+	local above, below = 0, 1
+	if not F.ThemeArt() then -- headings are no bands, and their words start at their very top
+		above, below = 5, 4
+	end
+	self.borderSpot:SetShown(not plain)
+	self.panelSpot:SetShown(not plain)
+	local open -- the zone whose quests these are
+	local function End(foot)
+		if open then
+			local top = open.top + open.tall + 1
+			At(open.under, open.over, self.left, top, wide, math.max(1, foot - open.y - top - below))
+			open = nil
+		end
+	end
+	for index, part in ipairs(self.shown) do
+		if part.kind == "zone" then
+			End(part.y + part.top)
+			At(part.behind, part.over, self.left, part.top + 1 - above, wide, part.tall - 2 + above)
+			local next = self.shown[index + 1]
+			open = part.open and next and next.kind == "quest" and part or nil
+			part.under:SetShown(open ~= nil)
+		end
+	end
+	End(self.start + self.tall)
 end
 
 -- The light behind a quest under the mouse, as Quest you point at has it: on one of them, while the mouse is on that setting.
@@ -1306,6 +1346,7 @@ function Sample:Paint(look, more)
 				self:PlacePanel(one)
 			end
 		end
+		self:In(look, self.PlaceMaps, self)
 		self:PlaceHover()
 	end
 	if lines or panel or art then
@@ -1322,7 +1363,7 @@ function Sample:Paint(look, more)
 end
 
 -- A thin white line round the part the mouse is on, and every other place of that setting (`pointed`); nil: none. A moving scene has none: it
--- goes its own way. A heading's goes round its words only, though all of its band can be clicked.
+-- goes its own way. A heading's goes round its words only: behind them is the place of its map.
 local ROUND = 4
 local function NewRing(spot)
 	local ring = CreateFrame("Frame", nil, spot.around or spot)

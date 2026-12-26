@@ -819,6 +819,9 @@ T.PlaceMarker = PlaceMarker
 
 -- Places the chips and party badges whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
 function T.SnapChips()
+	if not module then
+		return -- the frame is scrolled before there is a list
+	end
 	module:EnumerateActiveBlocks(function(block)
 		local chip = block.qcChip
 		if chip and chip:IsShown() and (chip.qcRight ~= block:GetRight() or chip.qcTop ~= block:GetTop()) then
@@ -1409,9 +1412,13 @@ local Enter = Q.InDrawnLook(function(block)
 	end
 	PaintLines(block)
 	T.ShowHover(block)
-	if block.qcOnGoals then
-		return
-	end
+end)
+function M:OnBlockHeaderEnter(block)
+	Enter(block)
+end
+
+-- The tooltip of a quest whose title the mouse rests on (T.ShowHover).
+function T.TitleTooltip(block)
 	-- Blizzard also fires an EventRegistry event here. It is left out on purpose: firing it from add-on code would run
 	-- other listeners tainted.
 	if IsInGroup() and GameTooltip.SetQuestPartyProgress then
@@ -1429,9 +1436,6 @@ local Enter = Q.InDrawnLook(function(block)
 		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end
-end)
-function M:OnBlockHeaderEnter(block)
-	Enter(block)
 end
 
 local Leave = Q.InDrawnLook(function(block)
@@ -1848,6 +1852,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 T._internal.LayoutContents = M.LayoutContents
 T._internal.QCQuest = M.QCQuest
+T._internal.HoverStart, T._internal.HoverEnd = M.OnBlockHeaderEnter, M.OnBlockHeaderLeave
 -- Where quest titles start. With quest icons off, the indent (indent) counts from the zone name, so 0 lines titles
 -- up under it; without zones it counts from a small margin. With icons on, the icon comes first and the title follows
 -- it: the indent (poiIndent, kept separately) is the space from the list's left edge to the icon.
@@ -1966,6 +1971,7 @@ function T.Update(size)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()
 	T.PlaceItems() -- by where the rows end up, so before they start gliding there
+	Q.Frame.ReachQuest()
 	T.Glide(before)
 	if T.HighlightActive() then
 		T.ApplyHighlight()
@@ -1985,14 +1991,13 @@ end
 function T.OnCombatEnded()
 	T.ApplyNativeVisibility()
 	T.WatchLateGoals()
+	T.PlaceItems() -- those out of view went as the fight started, and quests drawn in it had to wait for theirs
 	if T.waitingForCombat then
 		Queue(T.waitingForCombat)
 		T.waitingForCombat = nil
 		T.DimItems(false)
 	else
-		-- What changed in combat is drawn already; only the item buttons had to wait.
-		T.PlaceItems()
-		T.CheckQuests()
+		T.CheckQuests() -- what changed in combat is drawn already
 	end
 end
 

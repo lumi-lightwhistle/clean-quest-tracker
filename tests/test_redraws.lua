@@ -276,6 +276,8 @@ do
 		looks = looks + 1
 		return look()
 	end
+	local timers, checkTimers, active = 0, Q.Frame.CheckTimers, Q.Active
+	Q.Frame.CheckTimers = function() timers = timers + 1 end
 	WOW.objectives[2][1][1] = 5
 	Q.db.minimized = true
 	tick()
@@ -283,6 +285,14 @@ do
 	Q.db.minimized = false
 	tick()
 	check("R17d and sees what is new once it is open", looks == 1 and T.IsDirty())
+	WOW.combat = true
+	tick()
+	check("R17f timers are looked for each time, rolled up and in a fight too: one can start then", timers == 3, timers)
+	WOW.combat = false
+	Q.Active = function() return false end
+	tick()
+	check("R17g but not while the tracker is off", timers == 3)
+	Q.Frame.CheckTimers, Q.Active = checkTimers, active
 	T.SignatureChanged = look
 	Expect("R17e which is drawn", "1:2", T.CheckQuests)
 end
@@ -321,7 +331,7 @@ Expect("R20 a new width: every row", "1:123", resized, scroll, 300, 130)
 -- With a theme on the list is seen further to the left, as far as the bands go: its view would cut off the light round a focused icon.
 do
 	local F, at, wide = Q.Frame, {}, nil
-	function scroll:SetPoint(point, x) at.view = point == "TOPLEFT" and x or at.view end
+	function scroll:SetPoint(point, _, x) at.view = point == "TOPLEFT" and x or at.view end
 	function F.content:SetPoint(_, x) at.list = x end
 	function F.content:SetWidth(width) wide = width end
 	F.PlaceList(6)
@@ -336,8 +346,131 @@ do
 	check("R20f in a fight with a quest item on the list, not until it is over", at.view == -6 and at.list == 6 and F.pending)
 	WOW.combat, T.ItemsInUse, F.pending = nil, inUse, pending
 	F.PlaceList(0)
-	check("R20g the plain tracker's view ends where the list does", at.view == 0 and at.list == 0)
+	check("R20g and back", at.view == 0 and at.list == 0)
 	scroll.SetPoint, F.content.SetPoint, F.content.SetWidth = nil, nil, nil
+	resized(scroll, 300, 130)
+end
+
+-- With nothing round the tracker the light round a focused icon isn't cut off at any side of the list, whatever the icon's size, and no row is
+-- seen where the list isn't (F.PlaceList, PlaceView).
+do
+	local F, db, at, mouse, value, tall, instant = Q.Frame, Q.db, {}, {}, 0, 200, Q.Motion.Tween
+	local size, theme, backdrop, border, screen = db.poiSize, db.theme, db.backdrop, db.border, GetPhysicalScreenSize
+	GetPhysicalScreenSize = function() return 1920, 1080 end
+	function scroll:SetPoint(point, _, x, y) at[point] = { x, y } end
+	local cut -- the game cuts a scroll frame off at these too
+	function scroll:SetHitRectInsets(...) cut = { ... } end
+	local wheel
+	for number = made + 1, #WOW.frames do
+		local frame = WOW.frames[number]
+		if frame._kind == "Frame" and frame:GetScript("OnMouseWheel") then
+			wheel = frame
+		end
+	end
+	function wheel:SetPoint(point, _, x, y) mouse[point] = { x, y } end
+	function scroll:GetVerticalScroll() return value end
+	function scroll:SetVerticalScroll(to) value = to end
+	function F.content:SetPoint(_, x, y) at.list = { x, y } end
+	function F.host:GetHeight() return tall end
+	function F.host:SetHeight(height) tall = height end
+	local paintTitle = F.PaintTitle
+	F.PaintTitle = function() end
+	Q.Motion.Tween = function(_, _, to, _, step, done)
+		step(to)
+		if done then
+			done()
+		end
+	end
+	-- What Tracker/TrackerIcons.lua draws: a light 3.2 times as wide as the icon's ring, which is 20 of its 32 units; the outer 10 of its 64 are empty.
+	local function Short(least)
+		local bad = {}
+		for wide = 16, 40 do
+			db.poiSize = wide
+			local ring = T.PoiSize() * 20 / 32
+			local light = ring * 3.2 / 2 * 54 / 64
+			local middle = T.PoiRoom() - T.POI_GAP - ring / 2
+			-- The middle of a one-line quest in the smallest words is 4 under its top and over its foot; 6 are over it, and `least` under it.
+			if light - middle > -at.TOPLEFT[1] or light - 4 - 6 > at.TOPLEFT[2] or light - 4 - least > -at.BOTTOMRIGHT[2] then
+				bad[#bad + 1] = wide
+			end
+		end
+		db.poiSize = size
+		return table.concat(bad, " ")
+	end
+	local function Look(name, back, edge)
+		Q.SetTheme(name)
+		Q.SetAll({ backdrop = back, border = edge })
+		local look = F.ReadShape(F.BackdropLook())
+		if F.ThemeArt() then -- as F.LayoutTheme does, without its pictures
+			F.PlaceList(F.ThemeReach(look))
+		else
+			F.LayoutTheme(look)
+		end
+		value = 0
+		setContent(100, 3)
+	end
+	for _, name in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
+		Look(name, false, false)
+		local short, list = Short(8), at.list[1] == -at.TOPLEFT[1] and at.list[2] == -at.TOPLEFT[2]
+		check("R20i the light is whole at every side: " .. name, short == "", short)
+		check("R20j and the list where it was: " .. name, list)
+		check("R20k and the wheel turns it no further up or down: " .. name, mouse.TOPLEFT[2] == 0 and not mouse.BOTTOMRIGHT)
+	end
+	Look("original", false, false)
+	check("R20l nor beside the plain list", mouse.TOPLEFT[1] == 0 and at.TOPLEFT[1] < 0)
+	-- Longer than the frame: each end is closed while there is a row at it.
+	db.maxHeight, value = 160, 0
+	setContent(400, 9)
+	local ends = {}
+	for index, to in ipairs({ 0, 3, 6, 100, 266, 270, 274 }) do
+		F.PlaceList(to % 2) -- so that it is placed anew
+		value = to
+		F.Layout()
+		ends[index] = ("%g: %g %g"):format(value, at.TOPLEFT[2], -at.BOTTOMRIGHT[2])
+	end
+	check("R20m no row is seen over the list or under it", table.concat(ends, ", ") == "0: 26 0, 3: 13 0, 6: 0 0, 100: 0 0, 266: 0 0, 270: 0 13, 274: 0 26", table.concat(ends, ", "))
+	-- Dragged by its grip until it is shorter than its quests: none is seen under it meanwhile.
+	db.maxHeight, value = 800, 0
+	setContent(100, 3)
+	value = 0
+	local roomy, grip = -at.BOTTOMRIGHT[2], F.parts.grip
+	local tip, options, place, width, x, y, point = GameTooltip, Q.Options, F.SavePosition, db.width, db.x, db.y, db.point
+	GameTooltip, Q.Options, F.SavePosition = { Hide = function() end }, { Dragging = function() end, Refresh = function() end }, function() end
+	function F.host:StartSizing() end
+	function F.host:StopMovingOrSizing() end
+	grip:GetScript("OnMouseDown")(grip, "LeftButton")
+	tall = 60
+	resized(scroll, 300, 40)
+	check("R20p dragged shorter than its quests, none is seen under it", roomy == 26 and at.BOTTOMRIGHT[2] == 0, roomy .. " " .. -at.BOTTOMRIGHT[2])
+	grip:GetScript("OnMouseUp")(grip, "LeftButton")
+	GameTooltip, Q.Options, F.SavePosition, db.width, db.x, db.y, db.point = tip, options, place, width, x, y, point
+	F.host.StartSizing, F.host.StopMovingOrSizing = nil, nil
+	-- Nothing on the list and the tracker locked: it is hidden, but not while a quest runs out of time off the list.
+	local shown, timers, locked = nil, T.TimedQuests, db.locked
+	local show, hide = rawget(F.host, "Show"), rawget(F.host, "Hide")
+	F.host.Show, F.host.Hide, db.locked = function() shown = true end, function() shown = false end, true
+	setContent(0, 0)
+	F.Layout()
+	check("R20q nothing on the list: hidden", shown == false)
+	T.TimedQuests = function() return { { id = 1, ends = WOW.now + 60, total = 60 } } end
+	F.Layout()
+	check("R20r but not while there is a timer", shown == true)
+	T.TimedQuests = timers
+	F.Layout()
+	check("R20s and hidden again after it", shown == false)
+	F.host.Show, F.host.Hide, db.locked = show, hide, locked
+	setContent(100, 3)
+	Look("adventurer", true, true)
+	check("R20n inside a border the list ends where it did", at.TOPLEFT[2] == 0 and at.BOTTOMRIGHT[2] == 0 and mouse.TOPLEFT[1] == at.TOPLEFT[1], at.TOPLEFT[2] .. " " .. at.BOTTOMRIGHT[2])
+	check("R20o the scroll frame's own place for the mouse is left alone: the light would end there", cut == nil)
+	wheel.SetPoint = nil
+	Q.Motion.Tween = instant
+	db.maxHeight = Q.defaults.maxHeight
+	Q.SetAll({ backdrop = backdrop, border = border })
+	Q.SetTheme(theme)
+	GetPhysicalScreenSize, F.PaintTitle = screen, paintTitle
+	scroll.SetPoint, scroll.SetHitRectInsets, scroll.GetVerticalScroll, scroll.SetVerticalScroll, F.content.SetPoint, F.host.GetHeight, F.host.SetHeight = nil, nil, nil, nil, nil, nil, nil
+	F.PlaceList(0)
 	resized(scroll, 300, 130)
 end
 
@@ -393,3 +526,29 @@ WOW.combat = nil
 Q.Frame.OnCombatEnded()
 Ease(1)
 check("R22 the list is hidden when the fight is over", not scroll:IsShown())
+
+-- A fight that begins while the list glides after the wheel: it goes to the end of it, before the quest items out of view are taken away.
+do
+	local at, range, keep, seen = 0, scroll.GetVerticalScrollRange, T.KeepSeenItems, nil
+	scroll.GetVerticalScrollRange = function() return 500 end
+	scroll.GetVerticalScroll = function() return at end
+	scroll.SetVerticalScroll = function(_, value) at = value end
+	T.ItemsInUse = function() return WOW.combat end
+	T.KeepSeenItems = function() seen = at end
+	local before = at
+	Q.Frame.Scroll(-1)
+	Ease(0.05)
+	local halfway = at
+	for _, frame in ipairs(WOW.frames) do
+		if frame._events.PLAYER_REGEN_DISABLED and frame:GetScript("OnEvent") and frame ~= driver then
+			frame:GetScript("OnEvent")(frame, "PLAYER_REGEN_DISABLED")
+		end
+	end
+	check("R23 a fight puts a gliding list where it was going", before < halfway and halfway < 40 and at == 40, halfway .. " then " .. at)
+	check("R23b and the items it keeps are those in view there", seen == 40, tostring(seen))
+	WOW.combat = true
+	Ease(1)
+	check("R23c nothing scrolls it in the fight", at == 40, at)
+	WOW.combat = nil
+	scroll.GetVerticalScrollRange, scroll.GetVerticalScroll, scroll.SetVerticalScroll, T.KeepSeenItems = range, nil, nil, keep
+end

@@ -404,9 +404,7 @@ local function NewTab(shelf, module, name, index)
 	end
 	D.Pick(tab, function()
 		return shelf.choose(module)
-	end, press, function()
-		return O.ChangeInWords(O.MODULE)
-	end)
+	end, press)
 	tab.module, tab.index, tab.label, tab.status, tab.use, tab.open, tab.dot = module, index, label, status, use, open, dot
 
 	-- used: whether the real tracker uses it; opened: whether the panel is its. changed: whether the player changed any of its settings, and

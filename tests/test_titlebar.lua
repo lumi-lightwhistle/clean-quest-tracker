@@ -306,6 +306,6 @@ do
 	for _, id in ipairs({ "background", "opacity", "backgroundStrength", "borderFinish", "borderWeight", "cornerSize", "padding" }) do
 		wrong[#wrong + 1] = O.Applies(O.SETTINGS[id]) and id or nil
 	end
-	check("TB36 and Original no border and no background", #wrong == 0 and not O.items.background.button:IsVisible() and not O.items.border.button:IsVisible(),
+	check("TB36 and Original no border and no background, only the zone maps", #wrong == 0 and O.items.background.button:IsVisible() and not O.items.border.button:IsVisible(),
 		table.concat(wrong, " "))
 end

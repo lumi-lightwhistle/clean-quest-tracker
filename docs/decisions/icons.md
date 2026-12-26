@@ -35,6 +35,10 @@ of a pain". Don't offer new ones.
 - **Clean's dots and "?" stay as big as they became for the themes' icons** (25 Dec 2026): "the question mark icon is really small and hard to see". The "?" is 1.2 times what it was, the ring thinner inwards, the outline the same.
 - The pictures, their sources and how they were made are in the design library (`2026-12-25-theme-icons`) and in git (605e74d).
 
+## The light round a focused icon is whole (26 Dec 2026)
+"the background glow seems to get cut off on the left hand side". With no border and no background it ended in a straight line where the list does: at the left, and also over the first quest of a list
+without zones and under the last quest. Now it goes as far as it is drawn, at any icon size. Neither the light nor the icon changed. Inside a border or on a background it still ends at the edge, faint by then.
+
 ## An untracked quest you focus (24 Dec 2026)
 **All blue, with no small dot in the corner,** since the blue says it already: a lit blue centre, very dark dots, a blue
 glow. All of it follows the Untracked quests colour. It came to Clean with the soft gold (1.1.0), and right after to

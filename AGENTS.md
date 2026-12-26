@@ -55,7 +55,7 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   the themes) keeps its own of the ones that make up a look, sizes and spacing too, so read those with `Q.Get` and `Q.Color` and save them with `Q.Set` (`Core/Themes.lua`).
 - Settings window: `UI/Options.lua` draws it, with the modules along its top (`UI/OptionsShelf.lua`), the tracker at its left
   (`UI/OptionsSample.lua`), the pages' lines (`UI/OptionsRows.lua`) and small pictures (`UI/OptionsPictures.lua`); `UI/OptionsMotion.lua` is how it moves and answers the mouse
-  (springs, page turns, presses). `UI/OptionsPages.lua` lists what each page holds, and `UI/OptionsSearch.lua` finds settings from
+  (springs, page turns, presses), and `UI/OptionsGamepad.lua` goes through it with a controller, over all that takes a press there. `UI/OptionsPages.lua` lists what each page holds, and `UI/OptionsSearch.lua` finds settings from
   that list. What is changed there is a draft (`Core/Draft.lua`): only the window's own tracker shows it until the bar at its foot saves it
   (`UI/OptionsSave.lua`). All the window runs is run in the draft, so make its frames with `O.CreateFrame` and wrap other callbacks in
   `O.Own`. Add or move a setting in the pages file, with a name that reads on its own; a setting nothing reads fails `prereview.py`.

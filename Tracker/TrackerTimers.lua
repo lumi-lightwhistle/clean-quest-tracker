@@ -1,8 +1,7 @@
 -- Clean Quest Tracker: the time left on timed quests, under the quest (called from Tracker.lua).
 --
--- WoW Forever shows timers in a box on Blizzard's tracker, which goes away with it, so the list has its own: Blizzard's
--- timer bar, on frames of this add-on's (TrackerPools.lua). What is different from Blizzard's:
---   - Its bar is a fixed length, so a time with hours in it ran under the bar. Here the bar gives way to the time.
+-- WoW Forever shows timers in a box on Blizzard's tracker, which goes away with it, so the list has its own: a bar in the tracker's own
+-- metal (UI/FrameTimer.lua) on Blizzard's timer frame, whose own bar and time stay hidden. What is different from Blizzard's:
 --   - A quest that is only a delivery counts as finished from the start, and has no lines. It gets its timer too.
 --   - It belongs to the quest rather than to its last line, so it moves with the quest, and running out under a progress
 --     bar is no error.
@@ -10,10 +9,8 @@
 local _, Q = ...
 local T = Q.Tracker
 
-local FONT = "GameFontHighlightMedium" -- the template's
-local WIDTH, BAR_WIDTH, BAR_RIGHT = 192, 128, 4 -- the template's size, its bar's, and the bar's distance from the right
-local GAP = 8 -- at least this much between the time and its bar
-local BAR_MIN = 24 -- with less room than this the time stands alone
+local ABOVE, BELOW = 7, 3 -- the room over the bar and under it
+local SHORT = 8 -- how far it stops before the row's right side, as progress bars do
 local TICK = 0.1
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -43,68 +40,94 @@ local function TimeLeft(questID, isComplete)
 		return nil
 	end
 	local total, elapsed = C_QuestLog.GetTimeAllowed(questID)
-	if Q.Readable(total) and Q.Readable(elapsed) and total and elapsed and elapsed < total then
-		return total - elapsed, total
+	if not (Q.Readable(total) and Q.Readable(elapsed) and total and elapsed) then
+		total, elapsed = nil, nil
 	end
-	if listed and listed > 0 then
-		return listed, nil
+	-- The list goes first: it is what the game's own timer box shows.
+	local left = listed or total and total - elapsed
+	if left and left > 0 then
+		return left, total and total >= left and total or nil
 	end
 end
 
 -- When a quest's time runs out, and how long it has in all, as TimeLeft. The game counts in whole seconds, so the end
--- found before stands while it agrees: the time would skip about otherwise.
-local ends = {}
+-- found before stands while it agrees: the time would skip about otherwise. Without a total, the most there was left counts as one.
+local ends, most = {}, {}
 function T.TimerEnds(questID, isComplete)
 	local left, total = TimeLeft(questID, isComplete)
 	local at = left and GetTime() + left
 	if not at or not ends[questID] or math.abs(at - ends[questID]) > 1.5 then
+		if not at or not ends[questID] or at > ends[questID] then
+			most[questID] = left -- a new timer, or more time on this one
+		end
 		ends[questID] = at
 	end
-	return ends[questID], total
+	return ends[questID], at and (total or most[questID])
 end
 
-------------------------------------------------------------------------------------------------------------------------
--- The time and its bar
-------------------------------------------------------------------------------------------------------------------------
--- Gives the bar what the time leaves of the row. Measured in noughts, so it only changes when the time gets shorter.
-local function Fit(timer, text)
-	timer.Label:SetText((text:gsub("%d", "0")))
-	local room = timer:GetWidth() - BAR_RIGHT - GAP - (timer.Label:GetStringWidth() or 0)
-	timer.Bar:SetWidth(math.max(1, math.min(BAR_WIDTH, room)))
-	timer.Bar:SetShown(timer.duration ~= nil and room >= BAR_MIN)
-	timer.qcLength = #text
-end
-
-local function Show(timer)
-	local left = timer.qcEnds - GetTime()
-	timer.Bar:SetValue(math.max(0, left))
-	local second = math.max(0, math.floor(left))
-	if second ~= timer.qcSecond then
-		timer.qcSecond = second
-		local text = SecondsToClock(second)
-		if #text ~= timer.qcLength then
-			Fit(timer, text)
-		end
-		timer.Label:SetText(text)
-		if timer.duration then
-			timer.Label:SetTextColor(timer:GetTextColor(second)) -- white, then yellow, then red
-		else
-			timer.Label:SetTextColor(1, 1, 1)
+-- Every quest the game runs a timer for, on the list or not, the soonest first: { id, ends, total } each. The whole quest log is asked too,
+-- so that one either of the game's two sources knows of counts.
+local quests = {} -- used again each time: this runs every second
+function T.TimedQuests()
+	local list = {}
+	wipe(quests)
+	for questID in pairs(Running()) do
+		quests[questID] = true
+	end
+	for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local questID = C_QuestLog.GetQuestIDForLogIndex(logIndex)
+		if Q.Readable(questID) and questID and questID > 0 then
+			quests[questID] = true
 		end
 	end
-	return left
+	for questID in pairs(quests) do
+		local complete = C_QuestLog.IsComplete(questID)
+		local at, total = T.TimerEnds(questID, Q.Readable(complete) and complete or false)
+		if at then
+			list[#list + 1] = { id = questID, ends = at, total = total }
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.ends < b.ends or a.ends == b.ends and a.id < b.id
+	end)
+	return list
 end
 
+function T.TimedName(questID)
+	local title = C_QuestLog.GetTitleForQuestID(questID)
+	return Q.Readable(title) and title or ""
+end
+
+-- 12:34, with no nought in front.
+function T.Clock(seconds)
+	return (SecondsToClock(math.max(0, math.floor(seconds))):gsub("^0(%d:)", "%1"))
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Its bar
+------------------------------------------------------------------------------------------------------------------------
 local function OnUpdate(timer, elapsed)
 	timer.qcWait = timer.qcWait - elapsed
 	if timer.qcWait > 0 then
 		return
 	end
 	timer.qcWait = TICK
-	if Show(timer) < -1 then -- held at 0 for a moment, then the quest shows what became of it
+	local left = timer.qcEnds - GetTime()
+	timer.qcGauge:Set(math.max(0, left), timer.duration)
+	if left < -1 then -- held at 0 for a moment, then the quest shows what became of it
 		timer.qcWait = 1
 		T.CheckQuests()
 	end
+end
+
+-- Where a quest's goals start, past their dash.
+local function Indent(block)
+	for _, line in pairs(block.usedLines or {}) do
+		if line.Dash and line.Dash:IsShown() then
+			return (line.Dash:GetStringWidth() or 0) + 1
+		end
+	end
+	return 0
 end
 
 -- Adds the timer under what the quest has so far, when it has one.
@@ -113,25 +136,32 @@ function T.AddTimer(block, questID, isComplete)
 	if not at then
 		return
 	end
-	local module = block.parentModule
-	local timer = module:GetTimerBar(block)
-	if not timer.qcWait then
+	local timer = block.parentModule:GetTimerBar(block)
+	if not timer.qcGauge then
+		timer.Bar:Hide()
+		timer.Label:Hide()
+		timer.qcGauge = Q.Frame.NewGauge(timer)
 		timer:SetScript("OnUpdate", OnUpdate)
 	end
 	timer:SetParent(block)
-	local gap = module.lineSpacing
+	local indent, height = Indent(block), Q.Frame.GaugeHeight()
 	timer:ClearAllPoints() -- the template has one of its own
-	timer:SetPoint("TOPLEFT", block.lastRegion or block.HeaderText, "BOTTOMLEFT", 0, -gap)
-	local room = (block:GetWidth() or 0) + (block.rightEdgeOffset or 0)
-	timer:SetWidth(room > 0 and math.min(WIDTH, room) or WIDTH)
-	timer.duration = total
-	timer.Bar:SetMinMaxValues(0, total or 1)
-	timer.qcEnds = at
-	Q.PaintEdge(timer.Label, FONT)
-	timer.qcWait, timer.qcSecond, timer.qcLength = TICK, nil, nil
-	Show(timer)
-	block.height = block.height + timer.height + gap
+	timer:SetPoint("TOPLEFT", block.lastRegion or block.HeaderText, "BOTTOMLEFT", indent, -ABOVE)
+	local width = math.max(1, (block:GetWidth() or 0) + (block.rightEdgeOffset or 0) - indent - SHORT)
+	timer:SetSize(width, height)
+	timer.duration, timer.qcEnds, timer.qcWait = total, at, TICK
+	timer.qcGauge:Layout(width)
+	timer.qcGauge:Set(math.max(0, at - GetTime()), total)
+	block.height = block.height + ABOVE + height + BELOW
 	block.lastRegion = timer
 	block:OnAddedRegion(timer, true)
 	return timer
+end
+
+-- Whether a quest's timer is in sight on the list.
+function T.TimerSeen(questID)
+	local module = T.module
+	local block = module and not Q.db.minimized and module:GetExistingBlock(questID)
+	local timer = block and module.usedTimerBars and module.usedTimerBars[block]
+	return timer and timer:IsVisible() and Q.Frame.InView(timer) or false
 end

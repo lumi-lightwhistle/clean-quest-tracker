@@ -40,7 +40,7 @@ for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zon
 	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap",
 	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
-	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "animSpeed", "point", "x", "y" }) do
+	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "timerFolded", "animSpeed", "point", "x", "y" }) do
 	Q.NOT_ON_ROWS[key] = true
 end
 
@@ -106,6 +106,7 @@ local LOOKS = {
 			barStart = "1f9eff", -- a progress bar goes from this, through colorBar, to barTip
 			barTip = "1f9eff",
 			barTrack = "14202c",
+			timer = "c99730", -- a timed quest's bar (UI/FrameTimer.lua)
 			strip = "050506", -- the bar that shows while the tracker is unlocked
 			hoverLight = "ffd98a", -- behind the quest under the mouse (TrackerHover.lua), and the one your arrow points to
 			hoverBright = "ffffff",
@@ -170,6 +171,7 @@ local LOOKS = {
 			barStart = "1c7fd0",
 			barTip = "dcf98c",
 			barTrack = "06222c",
+			timer = "c29b36",
 			strip = "03161f",
 			hoverLight = "e4f79a",
 			hoverBright = "ffffff",
@@ -226,6 +228,7 @@ local LOOKS = {
 			barStart = "5428a4",
 			barTip = "a4fff2",
 			barTrack = "150c26",
+			timer = "26968e",
 			strip = "03161f",
 			hoverLight = "a4fff2",
 			hoverBright = "ffffff",
@@ -774,6 +777,15 @@ function Q.SwapLevelAndMarker(saved)
 	end
 end
 
+-- Until schema 23 Original's maps started at 80% and 65%.
+function Q.MovePlainMaps(saved)
+	for key, was in pairs({ headMap = 0.8, questMap = 0.65 }) do
+		if saved[key] == was then
+			saved[key] = nil
+		end
+	end
+end
+
 -- Every setting of the module in use as it comes.
 function Q.ResetModule()
 	if LOOKS[now.theme] then
@@ -820,8 +832,6 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Taking a change back (Undo in the settings window)
 ------------------------------------------------------------------------------------------------------------------------
-local WITH = { "collapsed", "collapsedBeforeFocus" } -- what Reset to defaults changes that isn't a setting: lists of zones
-
 local function Copy(values)
 	local copy = {}
 	for key, value in pairs(values or NOTHING) do
@@ -835,9 +845,6 @@ function Q.Snapshot()
 	local settings, themes = {}, {}
 	for key in pairs(Q.defaults) do
 		settings[key] = Q.db[key]
-	end
-	for _, key in ipairs(WITH) do
-		settings[key] = Q.db[key] and Copy(Q.db[key])
 	end
 	for theme, entry in pairs(Q.db.themes) do
 		themes[theme] = { changes = Copy(entry.changes) }
@@ -878,9 +885,6 @@ function Q.ChangedSince(snapshot)
 		end
 	end
 	for key in pairs(Q.defaults) do
-		Compare(key)
-	end
-	for _, key in ipairs(WITH) do
 		Compare(key)
 	end
 	for _, list in ipairs({ snapshot.themes, Q.db.themes }) do
@@ -933,20 +937,15 @@ function Q.PutBack(was)
 	Q.ReadLook()
 end
 
--- Puts every setting back as a snapshot has it.
-function Q.Restore(snapshot)
-	local was = Q.ChangedSince(snapshot)
-	if was then
-		Q.PutBack(was)
-	end
-end
-
 -- Runs act() with the settings as they were before a change (what Q.ChangedSince returned), for what is to be said about it.
 function Q.AsBefore(was, act)
 	local now = Q.Snapshot()
 	Q.PutBack(was)
 	local ok, problem = pcall(act)
-	Q.Restore(now)
+	now = Q.ChangedSince(now)
+	if now then
+		Q.PutBack(now)
+	end
 	if not ok then
 		error(problem, 0)
 	end

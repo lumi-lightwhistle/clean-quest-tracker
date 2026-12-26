@@ -132,11 +132,11 @@ for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
 		wrong[#wrong + 1] = not Same(Q.Color(name), hex) and name or nil
 	end
 	for _, name in ipairs({ "zoneShade", "zoneLine", "goalCount", "goalDone", "badgeNumber", "fold", "icon", "rule",
-		"barStart", "barTip", "barTrack", "strip", "hoverLight", "hoverBright", "difficulty0", "difficulty1", "difficulty2",
+		"barStart", "barTip", "barTrack", "timer", "strip", "hoverLight", "hoverBright", "difficulty0", "difficulty1", "difficulty2",
 		"difficulty3", "difficulty4" }) do
 		wrong[#wrong + 1] = not Q.HasThemeColor(name) and name or nil
 	end
-	check("M9 every colour a theme draws with is there and can be read, " .. theme, colours == 19 and #wrong == 0,
+	check("M9 every colour a theme draws with is there and can be read, " .. theme, colours == 20 and #wrong == 0,
 		colours .. " colours, wrong: " .. table.concat(wrong, ", "))
 	wrong = {}
 	for key, value in pairs(Q.Look().starts) do
@@ -412,7 +412,7 @@ do
 	for schema, saved in pairs({ [15] = { headMap = 0, showHeadMap = true, questMap = 0, showQuestMap = true,
 		themes = { framed = { changes = { headMap = 0, showQuestMap = true, fontSize = 15 } } } }, [12] = { headMap = 0, questMap = 0 }, [Q.SCHEMA] = {} }) do
 		local _, plain = Loaded(saved, schema)
-		for theme, strong in pairs({ original = { 0.8, 0.65 }, framed = { 0.6, 0.25 } }) do
+		for theme, strong in pairs({ original = { 0.6, 0.25 }, framed = { 0.6, 0.25 } }) do
 			plain.SetTheme(theme)
 			local before = plain.MapStrength("headMap") + plain.MapStrength("questMap")
 			plain.SetAll({ showHeadMap = true, showQuestMap = true })
@@ -1076,7 +1076,7 @@ do
 	Q.SetTheme("original")
 	db.backdrop, db.border = false, false
 	Q.ReadLook()
-	check("M21t how far left the light on a quest begins goes by the look it is asked for", math.abs(themed - 3.8) < 0.001 and F.ThemeReach(look) == 0, themed)
+	check("M21t how far left the light on a quest may go is up to the look it is asked for, and past any light with nothing round it", math.abs(themed - 3.8) < 0.001 and F.ThemeReach(look) == 14, themed)
 end
 -- With a border or a background its headings are bands too, from edge to edge, and the last one ends at the border; it has no picture, no
 -- map and no light of a theme's, and nothing is darkened between its lines.
@@ -1173,6 +1173,9 @@ do
 	local lines = rows[1].qcBand.list
 	check("M21w one on each heading, and one behind the quests of each open zone", #lines.bands == 3 and #lines.beds == 2 and rows[2].qcBand == lines.bands[2]
 		and lines.beds[1].hung[4] == rows[2] and lines.beds[2].hung[4] == rows[4])
+	local gap = Q.Get("zoneGap") + 2 -- and to the line above
+	check("M21zd a heading's map goes up to the line of a closed zone above it, and ends softly under quests", rows[3].qcBand.hung[3] == -gap and not rows[3].qcBand.soft
+		and rows[2].qcBand.hung[3] == -math.min(10, gap) and rows[2].qcBand.soft and rows[1].qcBand.soft, rows[3].qcBand.hung[3] .. " " .. rows[2].qcBand.hung[3])
 	local fades = {}
 	local bed = lines.beds[1]
 	function bed:SetAlpha(alpha) fades[#fades + 1] = alpha end
@@ -1336,32 +1339,42 @@ Q.SetTheme("thunder")
 kept[3], kept[4] = Q.Get("headMap"), Q.Get("colorHead")
 Q.SetTheme("original")
 kept[5], kept[6] = Q.Get("headMap"), Q.Get("colorHead")
-check("M29b each theme remembers its own maps and title, and so does the plain tracker", table.concat(kept, " ") == "1 0.25 0.6 fffbe6 0.8 ffd100",
+check("M29b each theme remembers its own maps and title, and so does the plain tracker", table.concat(kept, " ") == "1 0.25 0.6 fffbe6 0.6 ffd100",
 	table.concat(kept, " "))
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The zone's map (Core/ZoneArt.lua, UI/FrameMap.lua)
 ------------------------------------------------------------------------------------------------------------------------
-local odd, zones, paintings = {}, 0, 0
+local odd, zones, paintings, pictures = {}, 0, 0, 0
 local code = assert(io.open(ROOT .. "/Core/ZoneArt.lua", "rb"))
 local text = code:read("*a")
 code:close()
 for area in text:gmatch("\n\t%[(%d+)%] = {") do
 	local art = Q.ZoneArt("zone:" .. area)
 	local light = art and art.head > 0.1 and art.head < 0.8 and art.quests > 0.1 and art.quests < 0.8
-	local place = art and (art.painting and art.y >= 16 and art.y <= 229 and not art.map
+	local tall = art and (art.button and 86 or art.banner and 128 or art.cut and 254) -- of a picture (PICTURES in UI/FrameMap.lua)
+	local place = art and (tall and not art.map and art.y >= 16 and art.y <= tall - 16 or art.painting and art.y >= 16 and art.y <= 229 and not art.map
 		or art.map and art.x > -450 and art.x < 423 and art.y > 24 and art.y < 644 and (not art.from or art.from < 0.9))
 	odd[#odd + 1] = not (light and place) and area or nil
-	zones, paintings = zones + 1, paintings + (art and art.painting and 1 or 0)
+	zones, paintings, pictures = zones + 1, paintings + (art and art.painting and 1 or 0), pictures + (tall and 1 or 0)
 end
-check("M30 every zone and dungeon has a place on its map or painting", zones == 76 and paintings == 26 and #odd == 0,
-	zones .. " " .. paintings .. " " .. table.concat(odd, " "))
+check("M30 every zone and dungeon has a place on its map, painting or picture", zones == 91 and paintings == 26 and pictures == 15 and #odd == 0,
+	zones .. " " .. paintings .. " " .. pictures .. " " .. table.concat(odd, " "))
 local inside, astray = text:match("INSIDE = (%b{})"), {}
 for area, zone in inside:gmatch("%[(%d+)%] = (%d+)") do
 	local art = Q.ZoneArt("zone:" .. area)
 	astray[#astray + 1] = (not art or art ~= Q.ZoneArt("zone:" .. zone)) and area or nil
 end
 check("M30b a smaller place has the map of the zone it is in", #astray == 0, table.concat(astray, " "))
+do -- the quest log files quests under towns too (Booty Bay): the map of the zone each stands in, from our own list, whatever Questie knows
+	local lost = {}
+	for town, zone in pairs({ ["Booty Bay"] = 33, Everlook = 618, ["Theramore Isle"] = 15, Kargath = 3, Ratchet = 17, ["Light's Hope Chapel"] = 139,
+		["Chillwind Camp"] = 28, ["Cenarion Hold"] = 1377, ["Marshal's Refuge"] = 490, ["Grom'gol Base Camp"] = 33 }) do
+		local art = Q.ZoneArt(Q.LogZone(town))
+		lost[#lost + 1] = (not art or art ~= Q.ZoneArt("zone:" .. zone)) and town or nil
+	end
+	check("M30d a town's quests have the map of its zone", #lost == 0, table.concat(lost, ", "))
+end
 check("M30c a heading that is no place has none", Q.ZoneArt("zone:99999") == nil and Q.ZoneArt("Epic") == nil and Q.ZoneArt(nil) == nil)
 
 -- Seen in game on 24 Dec 2026: Blackmaw Hold, which is two areas of Azshara, had no map.
@@ -1563,6 +1576,24 @@ for _, picture in ipairs(canvas.pictures) do
 	fromRight = fromRight and picture.part and picture.part[1] > picture.part[2]
 end
 check("M34c and one that is turned is drawn from its right to its left", #canvas.pictures > 0 and fromRight)
+-- A battleground and a new place have a picture, which stands at the right and is no wider than it is there.
+do
+	local wrong = {}
+	for area, file in pairs({ [2597] = "AlteracValley", [3277] = "ZonePictures", [16611] = "ZonePictures", [2159] = "Onyxia", [16550] = "Default" }) do
+		for _, behind in ipairs({ false, true }) do
+			local own, left, right = MapCanvas(315.2, behind and 90 or 29), 1e9, 0
+			F.NewZoneMap(own, behind):Draw(Q.ZoneArt("zone:" .. area), 29, 0.8, 0.1, white, 0.46, false)
+			for _, picture in ipairs(own.pictures) do
+				if picture:IsShown() and picture.mode == "BLEND" and tostring(picture.file):find(file, 1, true) then
+					left, right = math.min(left, picture.x), math.max(right, picture.x + picture.width)
+				end
+			end
+			wrong[#wrong + 1] = not (left > 80 and Near(right, 315.2)) and area .. " " .. left .. " " .. right or nil
+		end
+	end
+	check("M34e a battleground and a new place have a picture, at the right", #wrong == 0, table.concat(wrong, ", "))
+	check("M34f the Ruins of Lordaeron have theirs whichever of the two places it is", Q.ZoneArt(Q.LogZone("Ruins of Lordaeron")) == Q.ZoneArt("zone:16611"))
+end
 C_MapExplorationInfo = savedExplored
 
 local speeds = {}
@@ -1603,6 +1634,19 @@ local art = block.qcHover
 local lit = art and art:IsShown()
 T.DropHover(block)
 check("M25 the others light the quest, and nothing is left when it goes", lit and not art:IsShown())
+do -- in a fight too: a light moves nothing
+	local tween, speed, times = Q.Motion.Tween, db.animSpeed, {}
+	function Q.Motion.Tween(key, _, _, seconds) times[#times + 1] = key == art and (seconds > 0 and "fades" or "at once") or nil end
+	WOW.combat = true
+	T.ShowHover(block)
+	T.HideHover(block)
+	db.animSpeed = "off"
+	T.ShowHover(block)
+	T.HideHover(block)
+	WOW.combat, db.animSpeed, Q.Motion.Tween = false, speed, tween
+	check("M25b it fades in a fight as well, and with animations off never", table.concat(times, ", ") == "fades, at once", table.concat(times, ", "))
+	T.DropHover(block)
+end
 Q.Set("questHover", Q.defaults.questHover)
 
 local seen = {}
@@ -1845,7 +1889,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 104 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 105 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

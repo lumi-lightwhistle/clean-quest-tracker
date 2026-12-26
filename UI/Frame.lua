@@ -27,11 +27,12 @@ local ICON_GAP = 5 -- space between neighbouring header icons
 F.BUTTON_STEP = ICON_SIZE + ICON_GAP -- from one to the next
 local GUARD_MARGIN = 6 -- how far the click guards reach past the outer icons
 
-local host, header, scroll, sheet, content, slider, strip, grip
+local host, header, view, wheel, scroll, sheet, content, slider, strip, grip -- view: where the list shows, wheel: where the mouse wheel turns it; scroll goes further out at times (PlaceView)
 local unlockEdges = {} -- the outline shown while unlocked
 local controls = {}
 local contentHeight, questCount = 0, 0
-local reach = 0 -- how far the view goes past the list's left side (F.PlaceList)
+local reach, beside = 0, 0 -- how far the list is seen past its left side, and how much of that isn't the list's for the mouse (F.PlaceList)
+local above = 0 -- how far it is seen over its first row (PlaceView)
 local sizing, moving, syncing = false, false, false
 local rolling = false -- minimising with motion: the list stays drawn while the frame rolls up
 
@@ -79,10 +80,10 @@ function F.IsExpanded()
 end
 
 function F.ViewBounds()
-	if not scroll then
+	if not view then
 		return nil, nil
 	end
-	return scroll:GetTop(), scroll:GetBottom()
+	return view:GetTop(), view:GetBottom()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -149,8 +150,8 @@ end
 -- list that is going to fit would flash its scrollbar, and one that isn't would jump.
 local function ScrollRange()
 	local height = Q.Motion.Target(HEIGHT_TWEEN)
-	local view = height and height - HEADER_HEIGHT or (scroll:GetHeight() or under) - under
-	return math.max(0, contentHeight + Foot() - view)
+	local tall = height and height - HEADER_HEIGHT or (view:GetHeight() or under) - under
+	return math.max(0, contentHeight + Foot() - tall)
 end
 
 -- The room under the list when it doesn't fill the frame.
@@ -164,13 +165,41 @@ function F.ScrollOffset()
 	return scroll and scroll:GetVerticalScroll() or 0
 end
 
--- `gliding`: a step of a wheel glide, which places the quest item buttons once at its end instead.
+-- The light round a focused icon goes further than the list, and would end in a straight line there. So the list is seen `reach` past its left
+-- side and, with nothing round the tracker, up to LIGHT over its first row and under its last: less as a row comes near that end of the
+-- view, scrolled or on a frame that is still growing, and nothing once it is there. The mouse wheel has a frame of its own: a scroll frame with
+-- SetHitRectInsets is cut off at those as well.
+local LIGHT = 26 -- the largest icon's light
+local OVER = 6 -- the room over the first row
+local placed = {}
+
+local function PlaceView()
+	local down = 0
+	above = 0
+	if F.ListLoose() then
+		local value, foot = scroll:GetVerticalScroll() or 0, Foot()
+		local room = host:GetHeight() - HEADER_HEIGHT - contentHeight + value -- under the last row
+		above = LIGHT * Clamp(1 - value / OVER, 0, 1)
+		down = LIGHT * Clamp(room / math.max(1, foot), 0, 1)
+	end
+	if not Q.Paint.Changed(placed, reach, beside, above, down) then
+		return
+	end
+	scroll:SetPoint("TOPLEFT", view, -reach, above)
+	scroll:SetPoint("BOTTOMRIGHT", view, 0, -down)
+	wheel:SetPoint("TOPLEFT", view, beside - reach, 0)
+	content:SetPoint("TOPLEFT", reach, -above)
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight() + above)
+end
+
+-- `gliding`: a step of a wheel glide, which puts the badges on whole pixels once at its end instead.
 local function ScrollTo(value, gliding)
 	if Locked() then
 		return
 	end
 	value = Clamp(value, 0, ScrollRange())
 	scroll:SetVerticalScroll(value)
+	PlaceView()
 	F.TitleScrolled(value)
 	F.LineMapsScrolled(ScrollRange() - value)
 	if math.abs((slider:GetValue() or 0) - value) > 0.5 then
@@ -179,13 +208,18 @@ local function ScrollTo(value, gliding)
 		syncing = false
 	end
 	if not gliding then
-		Q.Debounce("placeItems", 0.05, Q.Tracker.PlaceItems)
+		Q.Debounce("snapChips", 0.05, Q.Tracker.SnapChips)
 	end
 end
 
 -- Each wheel notch glides 40px; notches that come quickly add up, so the glide heads for their combined target. While
 -- the list can't move (combat with an item button showing) the wheel does nothing, as before.
 local SCROLL_TWEEN = "qc-list-scroll"
+
+-- The wheel's glide is on its way.
+function F.Scrolling()
+	return Q.Motion.Target(SCROLL_TWEEN) ~= nil
+end
 
 local function GlideStep(value)
 	ScrollTo(value, true)
@@ -200,7 +234,7 @@ function F.Scroll(delta)
 	-- A glide's target can lie past the end if the list got shorter meanwhile; start from inside the range.
 	local base = Clamp(Q.Motion.Target(SCROLL_TWEEN) or from, 0, range)
 	local target = Clamp(base - delta * 40, 0, range)
-	Q.Motion.Tween(SCROLL_TWEEN, from, target, Q.Motion.SCROLL, GlideStep, Q.Tracker.PlaceItems)
+	Q.Motion.Tween(SCROLL_TWEEN, from, target, Q.Motion.SCROLL, GlideStep, Q.Tracker.SnapChips)
 end
 
 -- A region inside the list, top and bottom in the list's own units.
@@ -219,7 +253,7 @@ function F.InView(region)
 		return false
 	end
 	local top, bottom = Span(region)
-	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	local viewTop, viewBottom = F.ViewBounds()
 	return top ~= nil and viewTop ~= nil and top <= viewTop + 0.5 and bottom >= viewBottom - 0.5
 end
 
@@ -233,7 +267,7 @@ function F.ScrollIntoView(region)
 	end
 	Q.Tracker.FinishGlide() -- go by where the region is going, not where it has got to
 	local top, bottom = Span(region)
-	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	local viewTop, viewBottom = F.ViewBounds()
 	if not (top and viewTop) then
 		return
 	end
@@ -252,13 +286,33 @@ function F.ScrollIntoView(region)
 	end
 end
 
+-- Glides a row of the list to near the top of the view, if it isn't all in sight, and calls `done` there. By its place in the layout: before the
+-- rows start gliding, and as tall as the view is going to be.
+local HEADROOM = 34 -- over it: its zone's name
+
+function F.GlideTo(row, done)
+	local top, bottom = Span(row)
+	local viewTop = F.ViewBounds()
+	if not (top and viewTop) or Locked() then
+		return
+	end
+	local range, current = ScrollRange(), scroll:GetVerticalScroll()
+	local from, to = viewTop - top, viewTop - bottom
+	local tall = contentHeight + Foot() - range
+	local target = (from < 0 or to > tall) and Clamp(current + from - HEADROOM, 0, range) or current
+	Q.Motion.Tween(SCROLL_TWEEN, current, target, Q.Motion.On() and Q.Motion.SCROLL * 1.75 or 0, GlideStep, function()
+		Q.Tracker.SnapChips()
+		done()
+	end)
+end
+
 local function UpdateScroll()
 	content:SetHeight(math.max(contentHeight, 1))
-	sheet:SetSize(content:GetWidth() + reach, content:GetHeight())
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight() + above)
 	local range = ScrollRange()
 	slider:SetMinMaxValues(0, range)
 	slider:SetShown(range > 1 and not Q.db.minimized)
-	scroll:EnableMouseWheel(range > 1)
+	wheel:EnableMouseWheel(range > 1)
 	ScrollTo(scroll:GetVerticalScroll())
 end
 
@@ -273,6 +327,7 @@ end
 
 local function ShowList(shown)
 	scroll:SetShown(shown)
+	wheel:SetShown(shown)
 	F.FollowList()
 end
 
@@ -290,7 +345,8 @@ end
 -- The list's view ends at the frame's foot, or `under` below it. A minimised frame is less tall than its bar (F.BarHeight), and a view
 -- can't be less than nothing.
 local function PlaceFoot(height)
-	scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -math.max(under, HEADER_HEIGHT + 1 - height))
+	view:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -math.max(under, HEADER_HEIGHT + 1 - height))
+	PlaceView()
 end
 
 -- Brings the frame to its new height: at once, or on its way there over a moment (`animate`).
@@ -314,8 +370,7 @@ local function SetHostHeight(height, animate)
 			return
 		end
 		UpdateScroll()
-		-- Item buttons are only placed inside the visible area, which has just changed.
-		Q.Tracker.PlaceItems()
+		Q.Tracker.PlaceItems() -- a minimised list has none
 		FinishRoll()
 	end)
 end
@@ -330,8 +385,9 @@ function F.Layout(instant)
 		return
 	end
 	local db = Q.db
-	-- An open search keeps the frame up even when nothing matches, so the box stays reachable.
-	local empty = not Q.Active() or (questCount == 0 and not F.SearchOpen())
+	-- An open search keeps the frame up even when nothing matches, so the box stays reachable; so does a timed quest that isn't on the list,
+	-- whose bar stands beside it.
+	local empty = not Q.Active() or (questCount == 0 and not F.SearchOpen() and #Q.Tracker.TimedQuests() == 0)
 	if empty and db.locked then
 		Q.Motion.Finish(HEIGHT_TWEEN)
 		Q.Motion.Stop(SCROLL_TWEEN)
@@ -359,6 +415,7 @@ function F.Layout(instant)
 	UpdateScroll()
 	F.UpdateReadout()
 	F.PaintTitle()
+	F.CheckTimers(true)
 end
 
 -- folded: the list ends with a zone's heading. instant: as for F.Layout.
@@ -1304,19 +1361,18 @@ local function PlaceUnlocked(unlocked)
 end
 
 -- Lets the list be seen `past` units further to the left, where its view would cut off the light round a focused icon. The list itself stays
--- where it is.
-function F.PlaceList(past)
-	if math.abs(past - reach) < 0.01 then
+-- where it is. `apart`: how much of that the mouse isn't on the list in.
+function F.PlaceList(past, apart)
+	apart = apart or 0
+	if not scroll or math.abs(past - reach) < 0.01 and apart == beside then
 		return
 	end
 	if Locked() then
 		F.pending = true
 		return
 	end
-	reach = past
-	scroll:SetPoint("TOPLEFT", -reach, -HEADER_HEIGHT)
-	content:SetPoint("TOPLEFT", reach, 0)
-	sheet:SetSize(content:GetWidth() + reach, content:GetHeight())
+	reach, beside = past, apart
+	PlaceView()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -1340,12 +1396,16 @@ function F.Create()
 
 	CreateHeader()
 
+	view = CreateFrame("Frame", nil, host)
+	view:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT)
+	view:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0) -- it ends at the scrollbar; the list itself stops the gap before it
 	scroll = CreateFrame("ScrollFrame", nil, host)
-	scroll:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT)
-	scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0) -- it clips at the scrollbar; the list itself stops the gap before it
+	scroll:SetAllPoints(view)
 	scroll:SetClipsChildren(true)
 	scroll:SetFrameLevel(host:GetFrameLevel() + 2) -- over a theme's bands
-	scroll:SetScript("OnMouseWheel", function(_, delta)
+	wheel = CreateFrame("Frame", nil, host)
+	wheel:SetAllPoints(view)
+	wheel:SetScript("OnMouseWheel", function(_, delta)
 		F.Scroll(delta)
 	end)
 	sheet = CreateFrame("Frame", nil, scroll)
@@ -1355,16 +1415,19 @@ function F.Create()
 	sheet:SetSize(content:GetSize())
 	scroll:SetScrollChild(sheet)
 	-- Quests only flow again at a new width. The height changes on every frame while the list grows or shrinks, and then
-	-- only the scroll bar and the item buttons have to follow.
+	-- only the scroll bar has to follow.
 	local listWidth
 	scroll:SetScript("OnSizeChanged", function(_, width)
+		if sizing then
+			PlaceView() -- no row under the list as the grip makes it shorter
+		end
 		width = width and width - reach
 		if width and width > F.LIST_GAP and (not listWidth or math.abs(width - listWidth) > 0.01) then
 			listWidth = width
 			content:SetWidth(width - F.LIST_GAP)
 			Q.Tracker.MarkDirty(true)
 		elseif sizing then
-			Q.Debounce("placeItems", 0.05, Q.Tracker.PlaceItems) -- the rest follows once the grip is let go
+			Q.Debounce("snapChips", 0.05, Q.Tracker.SnapChips) -- the rest follows once the grip is let go
 		elseif slider and not Locked() then
 			UpdateScroll()
 		end
@@ -1402,7 +1465,7 @@ function F.Create()
 
 	CreateUnlockControls()
 	F.CreateTheme(host, header, scroll, HEADER_HEIGHT)
-	F.CreateLineMaps(host, scroll)
+	F.CreateLineMaps(host, scroll, view)
 	-- For the controller set-up (FrameGamepad.lua), which says which of these the gamepad cursor can reach.
 	F.parts = { header = header, strip = strip, grip = grip }
 	host:SetScript("OnSizeChanged", function()
@@ -1418,6 +1481,8 @@ function F.Create()
 		-- The frame can't be resized in the fight either: half way it would cut the list short, or leave it half minimised.
 		Q.Motion.Finish(scroll)
 		Q.Motion.Finish(HEIGHT_TWEEN)
+		Q.Motion.Finish(SCROLL_TWEEN) -- nor can the list be scrolled on
+		Q.Tracker.KeepSeenItems() -- by what is in view now that all of it stands still
 	end)
 
 	if Q.db.legacyPosition then

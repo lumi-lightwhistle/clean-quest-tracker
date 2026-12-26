@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: what of each zone's map a theme shows on its heading and behind its quests (UI/FrameMap.lua draws it). The
--- maps are the client's own, by map ID, and a dungeon's or raid's painting is the one from the game's Adventure Guide: nothing here is a
--- copy of either. A zone that isn't here has a plain band.
+-- maps are the client's own, by map ID, and a dungeon's or raid's painting is the one from the game's Adventure Guide. A battleground, and a
+-- new place with no painting there, has a picture (PICTURES in UI/FrameMap.lua). A zone that isn't here has a plain band.
 
 local _, Q = ...
 
@@ -96,16 +96,37 @@ local ART = {
 	[3429] = { painting = "RuinsofAhnQiraj", y = 114, head = 0.21, quests = 0.24, turned = true }, -- Ruins of Ahn'Qiraj: a qiraji
 	[3428] = { painting = "TempleofAhnQiraj", y = 74, head = 0.28, quests = 0.31, turned = true }, -- Ahn'Qiraj: the prophet
 	[3456] = { painting = "Naxxramas", y = 122, head = 0.22, quests = 0.29, turned = true }, -- Naxxramas: a spider
+	[2159] = { button = "Onyxia", y = 26, head = 0.32, quests = 0.30 }, -- Onyxia's Lair: herself
+	-- Battlegrounds
+	[2597] = { banner = "AlteracValley", y = 28, head = 0.22, quests = 0.17 }, -- Alterac Valley: the orc
+	[3277] = { cut = 1, y = 95, head = 0.43, quests = 0.50 }, -- Warsong Gulch: an orc makes off with the flag
+	[3358] = { cut = 2, y = 49, head = 0.30, quests = 0.25 }, -- Arathi Basin: the farm on its hill
+	[16606] = { cut = 3, y = 51, head = 0.39, quests = 0.49 }, -- Darkspear Islands: a zeppelin over the gate
+	[16653] = { banner = "Gilneas", y = 28, head = 0.35, quests = 0.18 }, -- Battle for Gilneas: the lighthouse
+	-- WoW Forever's own dungeons, from their loading screens
+	[16544] = { cut = 4, y = 36, head = 0.54, quests = 0.55 }, -- City of Dalaran: the Violet Citadel
+	[16611] = { cut = 5, y = 94, head = 0.27, quests = 0.38 }, -- Ruins of Lordaeron: the gate
+	[16919] = { cut = 6, y = 77, head = 0.41, quests = 0.38 }, -- The Hall of Thanes: a lantern
+	[16732] = { cut = 7, y = 99, head = 0.34, quests = 0.25 }, -- Excavation Site: Wetlands: a barrel on its cart
+	-- Not open yet, and their loading screens still locked (26 Dec 2026): the Adventure Guide's picture for a dungeon with none
+	[16550] = { button = "Default", y = 32, head = 0.17, quests = 0.17 }, -- The Drowned City
+	[16667] = { button = "Default", y = 32, head = 0.17, quests = 0.17 }, -- The Shaper's Terrace
+	[16842] = { button = "Default", y = 32, head = 0.17, quests = 0.17 }, -- Krol'dok Stronghold
+	[16870] = { button = "Default", y = 32, head = 0.17, quests = 0.17 }, -- Archimonde's Fall
+	[16871] = { button = "Default", y = 32, head = 0.17, quests = 0.17 }, -- The Barrow Deeps
 }
 
 -- Smaller places that the quest log has a heading for: the zone they are in. The game's own parent areas, for two names of one place
 -- the other, and at the end places that stand in a zone without being part of it.
 local INSIDE = {
-	[9] = 12, [24] = 12, [25] = 46, [77] = 1, [131] = 1, [132] = 1, [146] = 38, [153] = 85, [154] = 85, [188] = 141, [220] = 215,
+	[9] = 12, [24] = 12, [25] = 46, [77] = 1, [131] = 1, [132] = 1, [146] = 38, [154] = 85, [188] = 141, [220] = 215,
 	[221] = 215, [279] = 36, [348] = 47, [363] = 14, [702] = 141, [976] = 440, [987] = 440, [1116] = 357, [1216] = 16, [1417] = 1477,
 	[1857] = 45, [2079] = 15, [2317] = 440, [2361] = 493, [3217] = 357, [16076] = 3428, [16848] = 616,
-	[35] = 33, [2159] = 15, [15475] = 331, [15531] = 4, [15828] = 28, [15938] = 618, [16295] = 1377, [16362] = 361, [16554] = 16,
-	[16597] = 616, [16620] = 15, [16732] = 11,
+	[35] = 33, [15475] = 331, [15531] = 4, [15828] = 28, [15938] = 618, [16295] = 1377, [16362] = 361, [16554] = 16,
+	[16597] = 616, [16620] = 15, [153] = 16611,
+	[42] = 10, [69] = 44, [87] = 12, [108] = 40, [117] = 33, [144] = 38, [150] = 11, [159] = 85, [186] = 141, [222] = 215,
+	[228] = 130, [271] = 267, [272] = 267, [340] = 3, [362] = 14, [380] = 17, [392] = 17, [415] = 331, [442] = 148, [513] = 15,
+	[541] = 490, [1438] = 4, [1769] = 361, [2255] = 618, [2268] = 139, [2408] = 405, [3197] = 28, [3425] = 1377,
 }
 
 -- The entry above for a zone's key (Q.ZoneKey), or nil. A name that several places share has one if it is the same for all.

@@ -46,16 +46,17 @@ local function Parts()
 	return F.parts or {}
 end
 
--- Whether the gamepad UI's frame manager holds the tracker (handed over and not given back yet). Read only: reading
--- Blizzard's tables from here taints nothing of theirs.
-local function Holds()
-	local manager, host = Manager(), F.host
+-- Whether the gamepad UI's frame manager holds `frame`, the tracker without one (handed over and not given back yet).
+-- Read only: reading Blizzard's tables from here taints nothing of theirs.
+local function Holds(frame)
+	frame = frame or F.host
+	local manager = Manager()
 	local frames = manager and rawget(manager, "shownFrames")
-	if not host or type(frames) ~= "table" then
+	if not frame or type(frames) ~= "table" then
 		return false
 	end
-	for _, frame in ipairs(frames) do
-		if frame == host then
+	for _, one in ipairs(frames) do
+		if one == frame then
 			return true
 		end
 	end
@@ -274,10 +275,17 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Gives the tracker back to the gamepad UI's frame manager (B, X, A on a title, an empty list, combat, the frame
 -- hiding). Release does nothing while the combat restriction is on (the game refuses the call then); GiveBack is for
--- the moment just before it starts (OnCombat).
-local function GiveBack()
-	if Holds() then
-		Manager():FrameHidden(F.host)
+-- the moment just before it starts (Fights). The settings window gives itself back with it too (`frame`).
+-- The gamepad UI's cursor must forget the frame as well: it looks over every frame it remembers each time one is made in
+-- it, and in combat that is refused, with "Interface action failed because of an AddOn" in chat.
+local function GiveBack(frame)
+	frame = frame or F.host
+	if Holds(frame) then
+		Manager():FrameHidden(frame)
+		local nav = Nav()
+		if nav and nav.RemovePanelInfo then
+			nav:RemovePanelInfo(frame)
+		end
 	end
 end
 
@@ -355,7 +363,7 @@ local function Retarget()
 	end
 end
 
--- T.PlaceItems, which ends every layout and every scroll, asks for this through F.GamepadRefresh.
+-- T.PlaceItems, which ends every layout, asks for this through F.GamepadRefresh.
 local function Refresh()
 	if not set or Restricted() or not Holds() then
 		return
@@ -589,7 +597,7 @@ end
 -- The frame's answers to the gamepad UI (the same callbacks Blizzard's tracker frame has)
 ------------------------------------------------------------------------------------------------------------------------
 -- Notes where the cursor is (for Resume), and keeps that quest wholly in view (the gamepad UI only scrolls while
--- searching for a neighbour), so its item button is placed too.
+-- searching for a neighbour).
 function Remember(button)
 	local row = button and rowOf[button]
 	if row then
@@ -739,34 +747,41 @@ local function HookShortcuts()
 	end
 end
 
--- Combat starting gives the tracker back while the gamepad UI still takes the call: as the game announces its combat
--- restriction (it isn't enforced until that event is done, so GiveBack goes through), and on PLAYER_REGEN_DISABLED
--- (before the lockdown) should that event not come. Combat ending (the lockdown and the restriction end in either
--- order, so on both) catches up on what it put off: the pad left on for a frame given back meanwhile, or a kept
--- press's pass-on.
+-- Calls start() while the gamepad UI still takes calls, just before a fight: as the game announces its combat restriction
+-- (it isn't enforced until that event is done, so GiveBack goes through), and on PLAYER_REGEN_DISABLED (before the
+-- lockdown) should that event not come. And over() once it ends: the lockdown and the restriction end in either order, so
+-- on both, and it looks whether it is `Restricted` still.
+local function Fights(start, over)
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+	pcall(frame.RegisterEvent, frame, "ADDON_RESTRICTION_STATE_CHANGED")
+	frame:SetScript("OnEvent", function(_, event, kind, state)
+		if event == "ADDON_RESTRICTION_STATE_CHANGED" then
+			local kinds, states = Enum and Enum.AddOnRestrictionType, Enum and Enum.AddOnRestrictionState
+			if not (kinds and states and kind == kinds.Combat) then
+				return
+			end
+			if state == states.Activating then
+				start()
+			elseif state == states.Inactive then
+				over()
+			end
+		elseif event == "PLAYER_REGEN_ENABLED" then
+			over()
+		elseif not Restricted() then
+			start()
+		end
+	end)
+	return frame
+end
+
+-- What a fight put off: the pad left on for a frame given back meanwhile, or a kept press's pass-on.
 local function CatchUp()
 	if not focused then
 		EnablePad(false)
 	end
 	PassPressesOn()
-end
-
-local function OnCombat(_, event, kind, state)
-	if event == "ADDON_RESTRICTION_STATE_CHANGED" then
-		local kinds, states = Enum and Enum.AddOnRestrictionType, Enum and Enum.AddOnRestrictionState
-		if not (kinds and states and kind == kinds.Combat) then
-			return
-		end
-		if state == states.Activating then
-			GiveBack()
-		elseif state == states.Inactive then
-			CatchUp()
-		end
-	elseif event == "PLAYER_REGEN_ENABLED" then
-		CatchUp()
-	else
-		Release()
-	end
 end
 
 -- At login and after each loading screen: the gamepad action bars may load after this add-on, so the hook is tried
@@ -788,12 +803,11 @@ function F.SetUpGamepad()
 	host.UnfocusGamepad = UnfocusGamepad
 	host:SetScript("OnGamePadButtonDown", OnPadButton)
 	host:HookScript("OnHide", OnHide)
-	combat = CreateFrame("Frame")
-	combat:RegisterEvent("PLAYER_REGEN_DISABLED")
-	combat:RegisterEvent("PLAYER_REGEN_ENABLED")
-	pcall(combat.RegisterEvent, combat, "ADDON_RESTRICTION_STATE_CHANGED")
-	combat:SetScript("OnEvent", OnCombat)
+	combat = Fights(GiveBack, CatchUp)
 end
+
+-- What the settings window needs to be handed over the same way (UI/OptionsGamepad.lua).
+F.Pad = { Restricted = Restricted, Holds = Holds, GiveBack = GiveBack, Fights = Fights }
 
 -- For the offline tests (tests/test_controller.lua).
 F._gamepad = {

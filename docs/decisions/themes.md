@@ -112,9 +112,9 @@ bottom. It's all one coherent piece whenever it's got its border and background.
 ### The zones' maps in Original and Framed (26 Dec 2026)
 Picked from nine pictures ("go for one and 6"), and to be tried in the game from there. Both maps are off until switched on, as in the themes.
 
-- **Original, "On the line":** headings have only their line there, so the map stands on it, thinner upwards and towards the name, and behind the quests it hangs
+- **Original, "On the line":** headings have only their line there, so the map stands on it, thinner towards the name, and behind the quests it hangs
   from it and is gone at their foot. No edge but the line. A little darkness under it keeps the text clear on snow and sand (`UI/FrameLineMap.lua`).
-- **How strong:** 80% on headings and 65% behind quests, "and then let me test that in game". Stronger than elsewhere, since nothing else is behind this list.
+- **How strong:** 80% on headings and 65% behind quests at first, "and then let me test that in game"; 60% and 25% since the evening of the same day, as in the other modules.
 - **Framed, "As in the themes":** the same map in the same place as there, 60% and 25%.
 - **One picture behind the quests, never two:** the quest map waits while Framed has a moving background. The heading map lies on a dark band then.
 - **Both on the Zone headings page in every module.** The themes and Framed have them on Background too, which Original has no page for ("consistency",
@@ -201,7 +201,7 @@ the text colors anymore", and "better ways to have the background being a backgr
 take a hit." Picked from pictures: **click a part of a small tracker to change it, with the backgrounds beside it.**
 
 - **A theme is a starting point.** Everything in it can be changed, each theme remembers its own changes, and all of them or any
-  one can be put back; Undo (the settings window's own) brings them back until the next change. A theme's picture shows it as
+  one can be put back; Undo (the settings window's own) brings them back until they are saved. A theme's picture shows it as
   the player has it. How the page is laid out: `settings.md`.
 - **The first time a theme is chosen it takes over from Original** what it has no say in: the Background and the Border being
   on or off, the sizes round them, and the colours of finished and untracked quests and of the search. From then on neither
@@ -299,7 +299,7 @@ so the file doesn't tell who picked it from who never looked. Nobody's own track
 - who comes from 1.1.1 with brighter text keeps it on the tracker they have (Original, or Framed when theirs had a border or a background), and has
   Card in the other modules. So does who comes from before 1.0.0, where there was no choice;
 - Lit edge, Soft band or Card can only have been picked: it is so in every module;
-- Reset this module gives the card, and Undo what was there before.
+- Reset this module gives the card, and Undo what was there before, until it is saved.
 
 Turned down: moving everybody to the card (it would change it for those who did pick brighter text), and brighter text in every module of everybody
 from 1.1.1 (they would never see the card, and each module would say they had changed it).
@@ -312,5 +312,39 @@ Spoken's button the quest stays lit; they keep their own clicks and tooltips. Th
 In a theme the light went one unit past the last words, and its lower line ran through the tails of their letters. It goes two now unless the quest
 below is focused, whose larger icon needs the room (`T.HoverBelow`).
 
+**No flicker down the list (26 Dec 2026).** The user: "whenever we're like scrolling or like we're hovering over and we're kind of going down a list of quests quite
+quickly. It's very flickery", wanted "much smoother and more pleasant". The cause is the card's outline: it changes the picture some twenty times as much as the fill does, so a
+run down the list was thin bright lines popping on and off in boxes of all heights. No timing helps that.
+- The soft light and the brighter words are there at once, whole, on every quest the mouse passes. It goes in 0.12 seconds.
+- The bright lines (the card's outline, the bar of Lit edge) come where the mouse has rested for 0.08 seconds and the list stands still.
+- Without a background a card's fill is stronger than it was (0.18, not 0.112), to be seen without its outline.
+- A quest's tooltip waits until the mouse has rested on its title for 0.15 seconds.
+- It fades in a fight too, since nothing moves. Animation speed Off turns the waits and fades off, so there is no setting for it.
+
+Seen in the game: "it feels much better"; the outline that waits: "Keep it".
+
+Tried in the game and turned down: soft fades (in 0.14 seconds, slow at first, out in 0.28): "things are constantly just like not getting a full shot". Tried by hand on
+a page with the outline on every quest: at once, at once with a short fade behind, one light that slides; all still "jittering around ... flickering".
+
 Shown and not picked: an underline, a glow behind the title, a ring or glow on the quest's icon, a flash on clicking,
 fading the other quests.
+
+## Towns have their zone's map (26 Dec 2026)
+The user, of Clean Quest Log's Booty Bay fix: "see whether we need to kind of take any inspiration from it", then "Add and copy in". Booty Bay had its map already,
+from our own list (`INSIDE` in `Core/ZoneArt.lua`), not Questie's. The log's list had 28 towns more (Everlook, Theramore Isle, Kargath ...): added, with their names in
+every language (`tools/zone_names.py`), so 5 KB of Lua more. The game's own data has each in the same zone.
+
+## Battlegrounds and new dungeons have a picture (26 Dec 2026)
+"Do you have like Alterac Valley and all the PvP battleground art ... that the clean quest log uses", then "Add them". On headings and behind quests, with the zone maps' switches and strengths.
+
+- **Every one that the game has a picture of:** Alterac Valley, Warsong Gulch, Arathi Basin, Darkspear Islands, Battle for Gilneas, City of Dalaran, Ruins of Lordaeron, The Hall of Thanes and
+  Excavation Site: Wetlands. Onyxia's Lair has herself in the place of Dustwallow's map.
+- **Seven are copies of ours** (`Media/ZonePictures.blp`, a quarter of a megabyte, so the limit on pictures went to 15.7 MB): the game has them as whole loading screens only, which are rough drawn this small.
+- **Dungeons that aren't open yet** (The Drowned City, The Shaper's Terrace, Krol'dok Stronghold, Archimonde's Fall, The Barrow Deeps) have the Adventure Guide's picture for a dungeon with none:
+  Blizzard keeps their loading screens locked. Give each its own once they open.
+- **Ruins of Lordaeron** is two places, one of them in Tirisfal Glades: both have the picture.
+
+## Original's maps reach up to the line above (26 Dec 2026)
+"Why is it that our zone maps don't reach the top here ... for the original theme? But yet they do for ... framed and all the other themes." There a map fills a heading's band; in Original it went 10 units over
+the name at any spacing and thinned out over more than half of its height, so between two closed zones a dark strip was left. It fills that room now, from line to line. Below a zone's quests there is no line:
+there it goes 10 units up, as before, with a shorter soft end. **60% and 25%** once switched on, as in every other module (it was 80% and 65%); schema 23 moves those who still had the old start.

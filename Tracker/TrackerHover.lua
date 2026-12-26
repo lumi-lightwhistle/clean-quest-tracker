@@ -1,10 +1,11 @@
 -- Clean Quest Tracker: what lights up behind a quest while the mouse is on it (the Hover style setting), and where that is: all that
 -- lights up, its margins and its icon, badge and item too, though those keep their own clicks and tooltips. Zone headings and the Quests bar
--- keep their own hover. The words always brighten too (M:OnBlockHeaderEnter in Tracker.lua); "words" is that alone. Nothing here moves the list.
+-- keep their own hover. The words always brighten too; "words" is that alone. Nothing here moves the list.
 
 local _, Q = ...
 local T = Q.Tracker
 local Motion = Q.Motion
+local Changed = Q.Paint.Changed
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 
@@ -18,16 +19,20 @@ T.HOVER_STYLES = {
 
 -- The plain tracker's colours; a theme has its own.
 local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
-local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
+local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, bare = 0.18, line = 0.515, dark = 0.6 } -- bare: a card's fill over that dark
 local LEAST, MOST = 2, 6 -- units above and below the quest
 local ZONE_CLEAR = 2 -- and clear of the zone's name above it, and of the next one's below
 local BAR = 8 -- the bright edge's width, and the height of each of its ends
 local CARD = { inset = 1, radius = 5 } -- its sides stand this far inside the space the others fill
-local FADE_IN, FADE_OUT = 0.09, 0.16 -- seconds
+-- Seconds. The soft light is there at once, and goes quickly. The bright lines, an outline or an edge, come where the mouse rests: as it goes
+-- down the list they would flash, being all that the eye sees of it.
+local FADE_OUT = 0.12
+local LINES_REST, LINES_IN = 0.08, 0.12
+local TIP_REST = 0.15 -- how long the mouse is on a title before the tooltip comes
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The art: a frame behind one quest's words. art:Draw(style, open) paints it; `open` is a tracker with no background,
--- where the light needs some dark of its own under it to be seen on bright ground. art:Cover places it.
+-- where the light needs some dark of its own under it to be seen on bright ground. art:Cover places it. Both remember what they did last.
 ------------------------------------------------------------------------------------------------------------------------
 -- A picture stretched over the frame, or its left `width` units, with its top and bottom ends, `cap` units each, kept in
 -- shape.
@@ -79,6 +84,9 @@ local Art = {}
 function Art.Draw(art, style, open)
 	local themed = Q.HasThemeColor("hoverLight")
 	local light, bright = themed and Q.Color("hoverLight") or GOLD.light, themed and Q.Color("hoverBright") or GOLD.bright
+	if not Changed(art.drawn, style, open, light.r, light.g, light.b, bright.r, bright.g, bright.b) then
+		return
+	end
 	art.dark.Paint(open and BLACK or nil, ALPHA.dark)
 	art.band.Paint(style == "band" and light or nil, ALPHA.light)
 	art.edge.Paint(style == "edge" and bright or nil, ALPHA.edge)
@@ -87,7 +95,7 @@ function Art.Draw(art, style, open)
 	art.across:SetAlpha(ALPHA.light)
 	art.card:SetShown(style == "card")
 	if style == "card" then
-		art.card:Paint(CARD.radius, { light.r, light.g, light.b, ALPHA.fill }, { light.r, light.g, light.b, ALPHA.line })
+		art.card:Paint(CARD.radius, { light.r, light.g, light.b, open and ALPHA.bare or ALPHA.fill }, { light.r, light.g, light.b, ALPHA.line })
 	end
 end
 
@@ -102,27 +110,32 @@ function Art.Cover(art, region, left, right, style)
 	local out = T.HoverReach()
 	local above, below
 	left, right, above, below = Sides(style, out, left, right)
-	art:ClearAllPoints()
-	art:SetPoint("TOPLEFT", region, "TOPLEFT", -left, above)
-	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right, -below)
+	if Changed(art.placed, region, left, right, above, below) then
+		art:ClearAllPoints()
+		art:SetPoint("TOPLEFT", region, "TOPLEFT", -left, above)
+		art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right, -below)
+	end
 	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
 		local cap = math.min(BAR, region:GetHeight() / 2 + out)
-		art.edge[1]:SetHeight(cap)
-		art.edge[3]:SetHeight(cap)
+		Q.Paint.Size(art.edge[1], BAR, cap)
+		Q.Paint.Size(art.edge[3], BAR, cap)
 	end
 end
 
 -- Makes the art on `parent`, under the parent's own words and everything above them.
 function T.NewHover(parent)
 	local art = CreateFrame("Frame", nil, parent)
+	art.lines = CreateFrame("Frame", nil, art)
+	art.lines:SetAllPoints()
 	art.dark = Slices(art, "HoverDark", -8, 3)
 	art.band = Slices(art, "HoverBand", -7, 3)
 	art.across = art:CreateTexture(nil, "BACKGROUND", nil, -7)
 	art.across:SetTexture(MEDIA .. "HoverEdge")
 	art.across:SetAllPoints()
-	art.edge = Slices(art, "HoverBar", -6, BAR, BAR)
-	art.card = Q.Frame.RoundedBox(art)
+	art.edge = Slices(art.lines, "HoverBar", -6, BAR, BAR)
+	art.card = Q.Frame.RoundedBox(art, art.lines)
 	art.Draw, art.Cover = Art.Draw, Art.Cover
+	art.drawn, art.placed = {}, {}
 	return art
 end
 
@@ -217,12 +230,6 @@ function T.HoverStyle()
 	return Q.defaults.questHover
 end
 
-local function Fade(art, to, seconds, done)
-	Motion.Tween(art, art:GetAlpha(), to, Motion.On() and seconds or 0, function(alpha)
-		art:SetAlpha(alpha)
-	end, done)
-end
-
 -- The room a quest on the list has beside it: `left` and `right` for Sides.
 local function Room(block)
 	return block.offsetX or 0, Q.Frame.LIST_GAP -- from the list's left edge, where the icon is
@@ -289,41 +296,104 @@ function T.FitHover(block)
 	end
 end
 
+local waits = { lines = {}, tip = {} } -- what comes once the mouse has rested on a quest: each its `block`
+
+local function Stop(wait, block)
+	if wait.block == block then
+		wait.block = nil
+		Motion.Stop(wait)
+	end
+end
+
+local function Nothing() end
+
+-- Runs show(block) once the mouse has been on it for `seconds` and the list stands still.
+local function Await(wait, block, seconds, show)
+	wait.block = block
+	Motion.Tween(wait, 0, 1, seconds, Nothing, function()
+		if T.ListMoving() then
+			Await(wait, block, seconds, show)
+		else
+			wait.block = nil
+			show(block)
+		end
+	end)
+end
+
+local function SetLines(art, alpha)
+	art.linesAt = alpha
+	art.lines:SetAlpha(alpha)
+end
+
+local function ShowLines(block)
+	local art = block.qcHover
+	Motion.Tween(art.lines, art.linesAt, 1, Motion.Fades() and LINES_IN or 0, function(alpha)
+		SetLines(art, alpha)
+	end)
+end
+
+local TipLater = Q.InDrawnLook(function(block)
+	T.TitleTooltip(block)
+end)
+
 function T.ShowHover(block)
+	if not block.qcOnGoals then
+		Await(waits.tip, block, TIP_REST, TipLater)
+	end
 	local style = T.HoverStyle()
 	local art = block.qcHover
 	if style == "words" then
-		T.DropHover(block)
+		if art then
+			Motion.Stop(art)
+			art:Hide()
+		end
 		return
 	end
 	if not art then
 		art = T.NewHover(block)
-		art:SetAlpha(0)
+		SetLines(art, 0)
 		block.qcHover = art
 	end
 	-- Below the block, so under the quest's words, icon and lines.
-	art:SetFrameLevel(math.max(0, block:GetFrameLevel() - 1))
+	local level = math.max(0, block:GetFrameLevel() - 1)
+	art:SetFrameLevel(level)
+	art.lines:SetFrameLevel(level)
 	Fit(block, art, style)
 	art:Draw(style, not Q.Get("backdrop"))
+	Motion.Stop(art)
+	art:SetAlpha(1)
 	art:Show()
-	Fade(art, 1, FADE_IN)
+	if not Motion.Fades() then
+		ShowLines(block)
+	elseif style ~= "band" and art.linesAt < 1 then
+		Await(waits.lines, block, LINES_REST, ShowLines)
+	end
 end
 
 function T.HideHover(block)
+	Stop(waits.lines, block)
+	Stop(waits.tip, block)
 	local art = block.qcHover
 	if art and art:IsShown() then
-		Fade(art, 0, FADE_OUT, function()
+		Motion.Stop(art.lines)
+		Motion.Tween(art, art:GetAlpha(), 0, Motion.Fades() and FADE_OUT or 0, function(alpha)
+			art:SetAlpha(alpha)
+		end, function()
 			art:Hide()
+			SetLines(art, 0)
 		end)
 	end
 end
 
 -- At once, for a block that leaves the list.
 function T.DropHover(block)
+	Stop(waits.lines, block)
+	Stop(waits.tip, block)
 	local art = block.qcHover
 	if art then
 		Motion.Stop(art)
-		art:SetAlpha(0)
+		Motion.Stop(art.lines)
 		art:Hide()
+		SetLines(art, 0)
 	end
 end

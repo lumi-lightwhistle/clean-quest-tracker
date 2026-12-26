@@ -110,7 +110,7 @@ local function EachLine(W, visit)
 			W.Page(page.id)
 		end
 		for _, entry in ipairs(on and page.ids or {}) do
-			local spec = O.SETTINGS[entry]
+			local spec, saved = O.SETTINGS[entry], W.real.Snapshot()
 			if spec and spec.id:find("^effect.") then
 				for _, one in ipairs(client.EFFECTS) do -- one that has it
 					if not O.Applies(spec) and client.HasEffect(client.EFFECTS, one) then
@@ -141,6 +141,11 @@ local function EachLine(W, visit)
 			end
 			while W.CanUndo() do
 				W.Undo()
+			end
+			saved = W.real.ChangedSince(saved)
+			if saved then
+				W.real.PutBack(saved)
+				O.Refresh()
 			end
 		end
 	end
@@ -291,33 +296,41 @@ for _, info in ipairs(TEST.Q.THEMES) do
 			Wrong("real", spec, applied)
 		end
 
-		-- Saved, the real tracker has just that, and Undo takes the save back.
-		applied = 0
 		chosen = O.Get(spec)
 		if O.bar.title.text ~= "1 change is not on your tracker yet" and O.bar.title.text ~= "1 change is not saved yet"
 			or not O.bar.line.text:find(spec.long, 1, true) then
 			Wrong("bar", spec, O.bar.title.text .. " / " .. O.bar.line.text)
 		end
-		W.Click(O.bar.save)
-		if Saved() ~= chosen or applied ~= 1 or O.AnyUnsaved() or client.ChangedSince(changed) and spec.id ~= "completeOrder" or row.back:IsVisible() then
-			Wrong("save", spec, tostring(Saved()) .. " for " .. tostring(chosen) .. ", drawn " .. applied)
-		end
-		applied = 0
-		W.Undo()
-		if Saved() ~= was or O.Get(spec) ~= chosen or applied == 0 or not O.IsUnsaved(spec) then
-			Wrong("save", spec, "not taken back")
-		end
 
+		-- Undo takes it back, and Redo makes it again.
+		local made = client.Snapshot()
 		applied = 0
 		W.Undo()
 		W.Off()
 		W.Settle()
-		if client.ChangedSince(before) or W.real.ChangedSince(real) or O.Get(spec) ~= was or (applied > 0) ~= (LIVE[spec.id] or false) then
+		if client.ChangedSince(before) or W.real.ChangedSince(real) or O.Get(spec) ~= was or (applied > 0) ~= (LIVE[spec.id] or false) or O.AnyUnsaved() then
 			Wrong("undo", spec, O.Get(spec))
 		end
 		if Differs(picture, Picture(W), moving) then
 			Wrong("back", spec)
 		end
+		if not W.CanRedo() then
+			Wrong("redo", spec, "can't")
+		end
+		W.Redo()
+		if client.ChangedSince(made) or O.Get(spec) ~= chosen or W.CanRedo() or not W.CanUndo() then
+			Wrong("redo", spec, O.Get(spec))
+		end
+
+		-- Saved, the real tracker has just that, and it can't be taken back.
+		applied = 0
+		W.Click(O.bar.save)
+		if Saved() ~= chosen or applied ~= 1 or O.AnyUnsaved() or client.ChangedSince(made) or row.back:IsVisible() or W.CanUndo() or W.CanRedo() then
+			Wrong("save", spec, tostring(Saved()) .. " for " .. tostring(chosen) .. ", drawn " .. applied)
+		end
+		W.real.PutBack(W.real.ChangedSince(real) or NOTHING)
+		O.Refresh()
+		W.Settle()
 
 		-- The arrow after its name: there while the setting isn't saved, with what is.
 		do
@@ -332,10 +345,9 @@ for _, info in ipairs(TEST.Q.THEMES) do
 				if row.back:IsVisible() or O.Get(spec) ~= was or O.AnyUnsaved() then
 					Wrong("arrow", spec, "goes back to " .. tostring(O.Get(spec)))
 				end
-				if W.Last() ~= O.ChangeInWords(spec) then
+				if W.Last() then
 					Wrong("arrow", spec, W.Last())
 				end
-				W.Undo()
 			end
 			client.PutBack(client.ChangedSince(before) or NOTHING)
 			W.In(O.Draw.Changed)
@@ -344,8 +356,8 @@ for _, info in ipairs(TEST.Q.THEMES) do
 	end)
 	for _, kind in ipairs({ { "saved", "what is chosen is what is saved" }, { "more", "and nothing else is" }, { "words", "Undo says what it was" },
 		{ "seen", "the tracker in the window shows it" }, { "real", "and the real one doesn't, but for its size" },
-		{ "bar", "the bar names it" }, { "save", "saved, the real one has it, and Undo takes that back" }, { "undo", "Undo puts all of it back" },
-		{ "back", "and that one is as it was" }, { "arrow", "the arrow after its name goes back to what is saved" } }) do
+		{ "bar", "the bar names it" }, { "save", "saved, the real one has it, for good" }, { "undo", "Undo puts all of it back" },
+		{ "back", "and that one is as it was" }, { "redo", "Redo makes it again" }, { "arrow", "the arrow after its name goes back to what is saved" } }) do
 		check(("E1 %s: %s"):format(info.name, kind[2]), wrong[kind[1]] == nil, table.concat(wrong[kind[1]] or {}, ", "))
 	end
 	check("E1 " .. info.name .. ": nothing was left out", #lines >= 55, #lines)
@@ -459,7 +471,7 @@ do
 		if O.Get(spec) ~= chosen then
 			wrong[#wrong + 1] = spec.id .. " is " .. tostring(O.Get(spec)) .. " for " .. tostring(chosen)
 		end
-		W.Tap(O.undo)
+		W.Tap(O.bar.undo)
 		if W.client.ChangedSince(before) then
 			wrong[#wrong + 1] = spec.id .. " isn't back"
 		end

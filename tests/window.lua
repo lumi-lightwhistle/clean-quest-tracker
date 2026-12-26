@@ -35,6 +35,52 @@ local function Tell(frame, name)
 	end
 end
 
+-- Where a frame is on the screen: left, bottom, width, height, up from its lower left corner, as its points and those of what it hangs on have it.
+-- All else in here takes everything to be in one place; this is for what goes by where things are (a controller's cursor).
+local SCREEN = { 0, 0, 1920, 1080 }
+local ACROSS, DOWN = { LEFT = 0, RIGHT = 1 }, { TOP = 1, BOTTOM = 0 }
+local function Along(point) -- how far along it that point is, across and up
+	return ACROSS[point:match("LEFT") or point:match("RIGHT")] or 0.5, DOWN[point:match("TOP") or point:match("BOTTOM")] or 0.5
+end
+local function Scale(frame)
+	local scale = 1
+	while type(frame) == "table" and rawget(frame, "points") do
+		scale, frame = scale * (rawget(frame, "scaled") or 1), rawget(frame, "parent")
+	end
+	return scale
+end
+local function Rect(frame)
+	if type(frame) ~= "table" or not rawget(frame, "points") then
+		return unpack(SCREEN)
+	end
+	if rawget(frame, "all") then
+		return Rect(frame.all)
+	end
+	local scale, xs, ys = Scale(frame), {}, {}
+	for point, at in pairs(frame.points) do
+		local other, to, x, y = at[2], at[3], at[4], at[5]
+		if type(other) ~= "table" then -- the two that say only how far
+			other, to, x, y = frame.parent, point, other, to
+		elseif type(to) ~= "string" then
+			to, x, y = point, to, x
+		end
+		local left, bottom, wide, tall = Rect(other)
+		local across, up = Along(to)
+		local own, high = Along(point)
+		xs[own], ys[high] = left + across * wide + (x or 0) * scale, bottom + up * tall + (y or 0) * scale
+	end
+	local function Stretch(places, long)
+		if places[0] and places[1] then
+			return places[0], places[1] - places[0]
+		end
+		local share, at = next(places)
+		return (at or 0) - (share or 0) * long, long
+	end
+	local left, wide = Stretch(xs, frame:GetWidth() * scale)
+	local bottom, tall = Stretch(ys, frame:GetHeight() * scale)
+	return left, bottom, wide, tall
+end
+
 local FRAMES = { Frame = true, Button = true, EditBox = true, ScrollFrame = true, PlayerModel = true, Slider = true }
 
 local Stub
@@ -132,11 +178,27 @@ local methods = {
 	SetTextColor = function(self, r, g, b, a) self.color = { r, g, b, a or 1 } end,
 	GetTextColor = function(self) return unpack(self.color) end,
 	SetGradient = function(self, way, from, to) self.shades = { way, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a } self.tinted = nil end,
+	SetAllPoints = function(self, other) self.all = type(other) == "table" and other or self.parent end,
+	GetScaledRect = Rect,
+	-- A controller's cursor: it comes and goes as the mouse does, without being where that is, and presses with no button down.
+	FocusEnter = function(self) Run(self, "OnEnter") end,
+	FocusExit = function(self) Run(self, "OnLeave") end,
+	MouseDown = function(self) Run(self, "OnMouseDown", "LeftButton") end,
+	Click = function(self)
+		if self:IsEnabled() then
+			Run(self, "OnClick", "LeftButton")
+		end
+	end,
+	EnableGamePadButton = function(self, on) self.padOn = on end,
+	RegisterEvent = function(self, event)
+		self.events = self.events or {}
+		self.events[event] = true
+	end,
 	SetPoint = function(self, point, ...)
-		self.at = { point, ... }
+		self.at, self.all = { point, ... }, nil
 		self.points[point] = self.at
 	end,
-	ClearAllPoints = function(self) self.points = {} end,
+	ClearAllPoints = function(self) self.points, self.all = {}, nil end,
 	SetWidth = function(self, width) self.wide = width end,
 	SetHeight = function(self, height) self.tall = height end,
 	SetSize = function(self, width, height) self.wide, self.tall = width, height end,
@@ -339,6 +401,19 @@ return function(saved)
 		W.Up()
 		W.Settle()
 	end
+	-- The wheel over something on the page: the game gives it to what is nearest there that takes it.
+	function W.Wheel(button, delta)
+		W.On(button)
+		local at, x = button, hand.x
+		while at and not (rawget(at, "scripts") and at.scripts.OnMouseWheel) do
+			at = rawget(at, "parent")
+		end
+		hand.x = 5000 -- not over the tracker at the window's left
+		if at then
+			Run(at, "OnMouseWheel", delta)
+		end
+		hand.x = x
+	end
 	-- A controller's: no mouse button goes down.
 	function W.Tap(button)
 		assert(button and button:IsVisible(), "what is clicked isn't there")
@@ -364,13 +439,19 @@ return function(saved)
 		return O.hint.text
 	end
 	function W.CanUndo()
-		return O.undo:IsEnabled()
+		return O.bar.undo:IsVisible() and O.bar.undo.offered
 	end
 	function W.Undo()
-		W.Click(O.undo)
+		W.Click(O.bar.undo)
+	end
+	function W.CanRedo()
+		return O.bar.redo:IsVisible() and O.bar.redo.offered
+	end
+	function W.Redo()
+		W.Click(O.bar.redo)
 	end
 	function W.Last() -- "Border style, Silver"
-		local last = O.Draw.LastChange()
+		local last = W.In(O.Draw.LastChange)
 		return last and last.words
 	end
 
@@ -460,6 +541,99 @@ return function(saved)
 		env.InputUtil, env.GamepadMode = { IsGamepadUIEnabled = function() return true end }, { FrameControlsManager = {} }
 		O.Refresh()
 	end
-	W.Run, W.Visible = Run, Visible
+	-- The same with the game's frame manager and its cursor, as far as the window needs them, before the window is opened. W.held: what the
+	-- manager has, the last one with the D-pad; W.refused: what was asked of it in a fight, which the game refuses.
+	function W.Manager()
+		W.held, W.refused, W.known = {}, {}, {}
+		local manager = { shownFrames = W.held }
+		local function Refuse(what)
+			if W.fighting then
+				W.refused[#W.refused + 1] = what
+			end
+			return W.fighting
+		end
+		local function Focus(on)
+			local frame = W.held[#W.held]
+			if frame then
+				frame[on and "FocusGamepad" or "UnfocusGamepad"](frame)
+			end
+		end
+		function manager:HandlePopupShown(frame)
+			if not Refuse("shown") then
+				Focus(false)
+				W.held[#W.held + 1], W.known[frame] = frame, true
+				Focus(true)
+			end
+		end
+		function manager:FrameHidden(frame)
+			if not Refuse("hidden") then
+				local last = W.held[#W.held] == frame
+				for index = #W.held, 1, -1 do
+					if W.held[index] == frame then
+						table.remove(W.held, index)
+						frame:UnfocusGamepad()
+					end
+				end
+				if last then
+					Focus(true)
+				end
+			end
+		end
+		manager.HandlePopupHide = manager.FrameHidden
+		env.InputUtil, env.GamepadMode = { IsGamepadUIEnabled = function() return true end }, { FrameControlsManager = manager }
+		env.SmartNavigation = { SetTargetButtonForFrame = function(_, _, button)
+			if not Refuse("target") then
+				W.target = button
+			end
+		end, RemovePanelInfo = function(_, frame)
+			if not Refuse("forgotten") then
+				W.known[frame] = nil
+			end
+		end }
+		env.InCombatLockdown = function() return W.fighting or false end
+		env.UIParent.GetWidth, env.UIParent.GetHeight = function() return SCREEN[3] end, function() return SCREEN[4] end
+		-- As the game does: a frame made in one that it knows has it look all of that over again.
+		W.looked = 0
+		local Make = env.CreateFrame
+		env.CreateFrame = function(kind, name, parent)
+			local at = parent
+			while type(at) == "table" and rawget(at, "points") do
+				if W.known[at] then
+					W.looked = W.looked + 1
+					Refuse("looked over")
+				end
+				at = rawget(at, "parent")
+			end
+			return Make(kind, name, parent)
+		end
+	end
+	function W.Fight(on)
+		local event = on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED"
+		W.fighting = false
+		env.WOW.Fire(event)
+		for index = 1, #mine do
+			local events = rawget(mine[index], "events")
+			if events and events[event] then
+				Run(mine[index], "OnEvent", event)
+			end
+		end
+		W.fighting = on
+		W.Settle()
+	end
+	-- A button of the controller, held for so long. Returns whether the game gets it too.
+	function W.Pad(key, seconds)
+		local frame = O.pad
+		local passed = true
+		if frame.padOn then
+			Run(frame, "OnGamePadButtonDown", key)
+			passed = frame.passes
+		end
+		W.Settle(seconds or 0.1)
+		if frame.padOn then
+			Run(frame, "OnGamePadButtonUp", key)
+		end
+		return passed
+	end
+	W.Run, W.Visible, W.Rect = Run, Visible, Rect
 	return W
 end

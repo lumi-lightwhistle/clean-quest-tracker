@@ -20,7 +20,7 @@ for a tracker 306 wide (315.2 units inside its border) and stretch with it.
   ThemeSunkSide.tga 64x8, white: and what the left side throws, 22 units across; the right one is turned round.
   ThemeMapFoot.tga 8x64, white: a mask for the zone's map behind the quests, gone at its foot (UI/FrameMap.lua).
   ThemeCount.tga   128x4, white: the shade behind the number of quests at the title's right, growing as gently as it can from nothing to half.
-  LineMapHead.tga  128x64, white: a mask for that map where a heading only has a line: soft to the right and upwards (UI/FrameLineMap.lua).
+  LineMapHead.tga  128x64, white: a mask for that map where a heading only has a line: soft to the right, and at its top (UI/FrameLineMap.lua).
   LineMapSide.tga  128x8, white: the same behind the quests, soft only to the right.
 """
 import os
@@ -183,7 +183,7 @@ def count_shade():
 def line_map(rows):
     x, y = grid(128, rows, 1, 1)
     side = smooth((1 - x) / .12)
-    return white(side * smooth(y / .58) if rows > 8 else side)
+    return white(side * smooth(y / .2) if rows > 8 else side)
 
 
 def main():

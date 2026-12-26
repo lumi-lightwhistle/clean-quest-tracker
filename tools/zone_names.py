@@ -25,10 +25,12 @@ INSTANCES = {
     16667, 16732, 16842, 16870, 16871, 16919, 17191,
 }
 # Additional quest headers, including starting areas and towns. Cross-checked against the zoneOrSort
-# IDs in QuestieDB's Forever data (1.1.15). All names come from Blizzard's DB2s.
+# IDs in QuestieDB's Forever data (1.1.15), with more towns that it could miss. All names come from Blizzard's DB2s.
 QUEST_AREAS = {
-    9, 19, 24, 25, 35, 77, 131, 132, 133, 146, 153, 154, 188, 220, 221, 279, 348, 363, 702, 976, 978,
-    987, 1116, 1216, 1517, 1717, 1857, 2079, 2317, 2361, 3217, 16560, 16848, 16941,
+    9, 19, 24, 25, 35, 42, 69, 77, 87, 108, 117, 131, 132, 133, 144, 146, 150, 153, 154, 159, 186, 188,
+    220, 221, 222, 228, 271, 272, 279, 340, 348, 362, 363, 380, 392, 415, 442, 513, 541, 702, 976, 978,
+    987, 1116, 1216, 1438, 1517, 1717, 1769, 1857, 2079, 2255, 2268, 2317, 2361, 2408, 3197, 3217, 3425,
+    16560, 16848, 16941,
 }
 
 

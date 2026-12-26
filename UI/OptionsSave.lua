@@ -1,7 +1,8 @@
 -- Clean Quest Tracker: what isn't saved yet, in the settings window. A change is only on the window's own tracker (Core/Draft.lua). With the
 -- first one a bar comes out at the foot of the window, which says what isn't saved yet and saves it, and it goes again once there is nothing
 -- to save. Saving and using are two things: another module, which a click only shows, can be saved and is not on the tracker for it, and only
--- "Use" there puts it on. Closing the window with something unsaved asks first.
+-- "Use" there puts it on. Its arrows, Undo and Redo, go through what isn't saved. Closing the window with
+-- something unsaved asks first.
 
 local _, Q = ...
 local O = Q.Options
@@ -11,6 +12,7 @@ local C, At, Solid, Say = D.C, D.At, D.Solid, D.Say
 
 O.BAR = 66 -- how much taller the window is with it
 local THANKS = 4 -- seconds that it says it is saved
+local STAYS = 6 -- and once the last change was undone or dropped, to take that back
 local NAMES = 3 -- how many settings it names, and one less beside three buttons: the longest would reach under them
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -72,6 +74,24 @@ local function Whole(all, every)
 	return all.parts > 1 and every or all.names[1] or O.TRACKER
 end
 
+-- What Undo, or with `again` Redo, does with that change. Without a setting it is Reset to default.
+local function Step(one, again)
+	local spec, name = one.spec, O.ModuleName()
+	if one.changes then
+		return "Undo brings them back"
+	elseif not spec then
+		return again and "Redo resets " .. name .. " to default" or "Undo brings your " .. name .. " settings back"
+	elseif one.from == one.to then -- one colour for another
+		return again and "Redo changes " .. spec.long .. " again" or "Undo puts " .. spec.long .. " back as it was"
+	end
+	return again and "Redo sets " .. spec.long .. " to " .. one.to or "Undo puts " .. spec.long .. " back to " .. one.from
+end
+
+-- "2 changes in other modules are still not saved": what is left in those that aren't open.
+local function Remains(left)
+	return Changes(left.count) .. " in " .. Whole(left, "other modules") .. (left.count == 1 and " is" or " are") .. " still not saved"
+end
+
 -- What saving all of it does to the real tracker.
 local function Keeps(all)
 	return "Your tracker still uses " .. O.ModuleName(Q.SavedTheme()) .. ". " .. (all.now > 0 and "Saving updates it too" or "Saving won't change it")
@@ -91,7 +111,7 @@ local function State()
 	local there = other > 0 and Changes(other) .. " in " .. (all.parts == 1 and all.names[1] or "other modules") .. (other == 1 and " is" or " are")
 		.. " not saved yet"
 	if module ~= used then
-		local title = "This is a preview of " .. O.ModuleName()
+		local title = "Preview of " .. O.ModuleName()
 		if count > 0 then
 			title = title .. ", with " .. Changes(count) .. (#lists[1] == 0 and " in " .. O.TRACKER or "")
 		elseif there then
@@ -121,11 +141,12 @@ function O.NewBar(window, width, height, grow)
 	local frame = At(CreateFrame("Frame", nil, clip), clip, 0, 0, width, O.BAR)
 	local dot = D.Dot(frame, 32, 22)
 	local title, line = Say(frame, 16, 50, 15, 1, nil, C.title), Say(frame, 13, 50, 36, 1, nil, C.soft)
-	local thanks -- what was just saved, in words
+	local thanks -- what was just done with nothing left to save, in words. `turned`: it was undone or dropped, and that can be taken back
+	local pointed -- the arrow that the mouse is on
 
 	-- A click does what the button said as the mouse went down on it, or nothing. That press first finishes a number that is typed or the
 	-- colour wheel, and with it the button can say something else or be on its way out, as after the first of a double click.
-	local function Offer(width, words, act, ground)
+	local function Offer(width, words, act, ground, icon)
 		local button
 		button = D.Button(frame, 0, 0, width, 38, words, function()
 			D.Settle()
@@ -134,11 +155,37 @@ function O.NewBar(window, width, height, grow)
 			if button.offered and button.since < pressed then
 				act()
 			end
-		end, nil, nil, ground)
+		end, icon, icon and 0, ground)
+		button.fits = width
 		button:HookScript("OnMouseDown", function()
 			button.wentDown = GetTime() -- the same all through one picture
 		end)
 		return button
+	end
+	-- Undo, and the same the other way round for Redo. While the mouse is on one, the bar says what that does.
+	local function Arrow(act, x, again)
+		local arrow = Offer(38, "", act, nil, function(button)
+			local sign = D.Back(button, x, 8.7, 18, C.ink, 1)
+			if again then
+				sign:SetTexCoord(1, 0, 0, 1)
+			end
+			return function(ink)
+				sign:SetVertexColor(ink[1], ink[2], ink[3])
+			end
+		end)
+		arrow:HookScript("OnEnter", function()
+			pointed = arrow
+			bar:Refresh()
+		end)
+		for _, script in ipairs({ "OnLeave", "OnHide" }) do
+			arrow:HookScript(script, function()
+				if pointed == arrow then
+					pointed = nil
+					bar:Refresh()
+				end
+			end)
+		end
+		return arrow
 	end
 	local save = Offer(150, "", function()
 		if bar.rest then
@@ -151,11 +198,24 @@ function O.NewBar(window, width, height, grow)
 		O.SaveAll()
 	end)
 	local discard = Offer(86, "Discard", function()
-		D.Change(function()
-			Q.DropDraft(Q.ThemeKey())
-			D.Changed()
-		end, "Changes discarded")
+		O.Quietly(D.Discard)
+		bar:Thank("Changes discarded", "Undo brings them back", false, true)
 	end)
+	local undo
+	undo = Arrow(function()
+		if not undo.done then -- the press itself took something back: the colour wheel's
+			O.Undo()
+		end
+	end, 10.8)
+	undo:HookScript("OnMouseDown", function()
+		undo.done = D.TookBack()
+	end)
+	undo:HookScript("OnClick", function()
+		undo.done = nil
+	end)
+	local redo = Arrow(function()
+		O.Undo(true)
+	end, 9.6, true)
 	local seen = M.Spring(function(share)
 		grow(share)
 		clip:SetHeight(math.max(1, O.BAR * share))
@@ -164,7 +224,7 @@ function O.NewBar(window, width, height, grow)
 	end, 0.004)
 	seen:Go(0)
 	local offers = {} -- the buttons, which come and go by themselves too
-	for _, button in ipairs({ save, keep, discard }) do
+	for _, button in ipairs({ save, keep, discard, redo, undo }) do
 		offers[button] = M.Spring(function(alpha)
 			button:SetAlpha(alpha)
 			button:SetShown(alpha > 0)
@@ -172,12 +232,15 @@ function O.NewBar(window, width, height, grow)
 	end
 
 	-- The buttons stand from the right: `on` puts one there, as wide as its words, and returns where the next one ends. One that goes stays
-	-- where it is and as it is.
-	local function Stand(button, on, right, words)
-		if button.offered ~= on or on and button.says ~= words then
-			button.offered, button.since = on, GetTime()
+	-- where it is and as it is. `idle`: it is there, dimmed, and does nothing.
+	local function Stand(button, on, right, words, idle)
+		local offered = on and not idle
+		if button.offered ~= offered or on and words and button.says ~= words then
+			button.offered, button.since = offered, GetTime()
 		end
-		offers[button]:Go(on and 1 or 0)
+		button.on = on
+		offers[button]:Go(on and (idle and D.DIM or 1) or 0)
+		button:SetEnabled(not (on and idle))
 		if not on then
 			return right
 		end
@@ -186,22 +249,26 @@ function O.NewBar(window, width, height, grow)
 			button:Say(words)
 			button.fits = math.max(150, 44 + math.ceil(button.label:GetStringWidth()))
 		end
-		local wide = button.fits or 86
-		At(button, frame, right - wide, 14, wide, 38)
-		return right - wide - 10
+		At(button, frame, right - button.fits, 14, button.fits, 38)
+		return right - button.fits - 10
 	end
 
-	-- What was saved is said until something else is so: another module is open, there is more or less to save, or it isn't the last thing done.
+	-- What was done is said until another module is open, there is more or less to save, or it isn't the last thing done. What can be taken
+	-- back stays while something is only pressed: slid off, that changes nothing.
 	local function Over(state)
-		return thanks.module ~= Q.ThemeKey() or thanks.left ~= (state and state.all or 0) or thanks.save ~= D.LastChange()
+		return thanks.module ~= Q.ThemeKey() or not thanks.turned and thanks.left ~= (state and state.all or 0)
+			or thanks.save ~= D.LastChange() or thanks.redo ~= D.LastUndone()
 	end
 
 	function bar:Refresh()
-		if bar.saving then
+		if bar.waits then
 			return
 		end
 		local state = State()
 		if thanks and Over(state) then
+			if thanks.turned and thanks.module ~= Q.ThemeKey() then
+				D.Lapse(thanks.module)
+			end
 			thanks = nil
 			M.Drop(bar)
 		end
@@ -213,14 +280,31 @@ function O.NewBar(window, width, height, grow)
 			line:SetText(state.line)
 		end
 		if state or thanks then -- as it goes, it stays as it is
-			local marked = not thanks and state.all > 0
+			local marked, turned = not thanks and state.all > 0, thanks and thanks.turned
+			local last, following = D.LastChange(), D.LastUndone()
+			if pointed == undo and last then
+				line:SetText(Step(last))
+			elseif pointed == redo and following then
+				line:SetText(Step(following, true))
+			end
 			dot:SetShown(marked)
 			At(title, frame, marked and 50 or 32, 15)
 			At(line, frame, marked and 50 or 32, 36)
-			-- What is left is offered in the same place as what was just clicked, so not before that is over.
-			local right = Stand(save, state ~= nil and not (thanks and state.rest), 1048, state and state.gold)
-			right = Stand(keep, state ~= nil and state.keep ~= nil, right, state and state.keep)
-			Stand(discard, state ~= nil and state.count > 0, right)
+			-- What is left is offered where the click just was, so not before that is over. With all of it undone or dropped nothing moves.
+			local gold, other = state and state.gold, state and state.keep
+			local right
+			if turned then
+				right = Stand(save, true, 1048, nil, gold ~= save.says)
+				right = Stand(keep, keep.on, right, nil, other ~= keep.says)
+				right = Stand(discard, true, right, nil, true)
+			else
+				right = Stand(save, state ~= nil and not (thanks and state.rest), 1048, gold)
+				right = Stand(keep, other ~= nil, right, other)
+				right = Stand(discard, state ~= nil and state.count > 0, right)
+			end
+			local steps = turned or state ~= nil and state.count > 0
+			right = Stand(redo, steps, right, nil, not following)
+			Stand(undo, steps, right + 6, nil, not last)
 		else
 			for button in pairs(offers) do
 				button.offered = false
@@ -229,50 +313,68 @@ function O.NewBar(window, width, height, grow)
 		seen:Go((state or thanks) and 1 or 0)
 		bar.on, bar.rest = state ~= nil, state ~= nil and state.rest
 	end
-	-- For a moment it says that it is saved. `shown`: whether that is anything the real tracker shows.
-	function bar:Thank(head, under, shown)
+	-- For a moment it says that it is saved. `shown`: whether that is anything the real tracker shows. Or, `turned`, that nothing is left to
+	-- save, with the arrows to take that back.
+	function bar:Thank(head, under, shown, turned)
 		local state = State()
-		thanks = { title = head, line = under, shown = shown, module = Q.ThemeKey(), left = state and state.all or 0, save = D.LastChange() }
-		M.After(bar, THANKS, function()
+		thanks = { title = head, line = under, shown = shown, turned = turned, module = Q.ThemeKey(), left = state and state.all or 0, save = D.LastChange(),
+			redo = D.LastUndone() }
+		local function Done()
+			if turned and pointed then
+				return M.After(bar, STAYS, Done)
+			elseif turned then
+				D.Lapse(thanks.module)
+			end
 			thanks = nil
 			bar:Refresh()
-		end)
+		end
+		M.After(bar, turned and STAYS or THANKS, Done)
 		bar:Refresh()
 	end
+	-- After Undo, or with `again` Redo.
+	function bar:Turned(one, again)
+		if D.Unsaved() > 0 then
+			return bar:Refresh()
+		end
+		local spec, left = one.spec, All()
+		bar:Thank(spec and one.from ~= one.to and spec.long .. " is " .. (again and one.to or one.from) .. " again" or (spec and spec.long or O.ModuleName()) .. " is as it was",
+			left.count > 0 and Remains(left) or "Nothing left to save", false, true)
+	end
 	function bar:Forget()
-		thanks = nil
+		thanks, pointed = nil, nil
 		M.Drop(bar)
 	end
-	bar.frame, bar.title, bar.line, bar.save, bar.keep, bar.discard, bar.dot, bar.seen = frame, title, line, save, keep, discard, dot, seen
+	bar.frame, bar.title, bar.line, bar.save, bar.keep, bar.discard, bar.undo, bar.redo, bar.dot, bar.seen
+		= frame, title, line, save, keep, discard, undo, redo, dot, seen
 	O.bar = bar
 	return bar
 end
 
--- Saves, without the bar saying what is left before it has said that it is saved. The caller brings it up to date.
-local function Save(modules, use, words)
-	O.bar.saving = true
-	local ok, problem = pcall(D.Save, modules, use, words)
-	O.bar.saving = nil
+-- Runs act(...) and returns what it does. The bar says nothing meanwhile: the caller has it say what was done.
+function O.Quietly(act, ...)
+	O.bar.waits = true
+	local ok, result = pcall(act, ...)
+	O.bar.waits = nil
 	if not ok then
-		error(problem, 0)
+		error(result, 0)
 	end
+	return result
 end
 
 -- What the gold button does: the open module, with what is changed in it, is on the real tracker from now on.
 function O.Save()
 	local module = Q.ThemeKey()
 	local whole = module ~= Q.SavedTheme() or Q.IsDrafted(module)
-	Save({ [module] = true }, module, "Saved " .. (whole and O.ModuleName() or O.TRACKER))
+	O.Quietly(D.Save, { [module] = true }, module)
 	local left = All()
 	O.bar:Thank(whole and "Saved. " .. O.ModuleName() .. " is on your tracker" or "Saved to your tracker",
-		left.count > 0 and Changes(left.count) .. " in " .. Whole(left, "other modules") .. (left.count == 1 and " is" or " are") .. " still not saved"
-		or "Undo takes the save back too", true)
+		left.count > 0 and Remains(left) or "Your tracker is up to date", true)
 end
 
 -- Saves all there is, and the real tracker keeps the module it uses. Returns what it was.
 local function KeepAll()
 	local all = All()
-	Save(all.keys, Q.SavedTheme(), "Saved " .. Whole(all, "all changes"))
+	O.Quietly(D.Save, all.keys, Q.SavedTheme())
 	return all
 end
 

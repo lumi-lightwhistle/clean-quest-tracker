@@ -451,7 +451,9 @@ M.taken = function() end
 function M.Hold(watch, up)
 	M.LetGo()
 	held = { watch = watch, up = up, seen = IsMouseButtonDown("LeftButton") }
-	M.taken()
+	if not M.padded then
+		M.taken()
+	end
 	clock:Show()
 end
 
@@ -503,6 +505,24 @@ local function Over(region)
 end
 M.Over = Over
 
+-- What a controller can stop at (OptionsGamepad.lua): all that takes a press (M.Watch), and what is given here. M.padded: what is held is held by
+-- a controller, which has no hand to go astray.
+M.stops, M.padded = {}, false
+function M.Stop(frame)
+	M.stops[#M.stops + 1] = frame
+end
+
+-- `cover` takes the mouse from what is on `frame` while it shows, and lies under some of it.
+function M.Cover(frame, cover)
+	frame.padCovers = frame.padCovers or {}
+	table.insert(frame.padCovers, cover)
+end
+
+-- `frame` cuts off what is on it at its edges; `page`: it can be rolled.
+function M.Area(frame, page)
+	frame.padHolds = { frame = frame, page = page }
+end
+
 -- When a line opens or closes, other things come under a mouse that lies still. So no press counts until the mouse has moved a little, but
 -- for one on `but`: a second click on the line that was opened closes it.
 local MOVED = 6 -- units
@@ -512,7 +532,10 @@ function M.Wait(but)
 	lay = { x = x, y = y, but = but }
 end
 
-function M.Waiting(button)
+local function Waiting(button)
+	if M.padded then
+		return false
+	end
 	if lay then
 		local x, y = GetCursorPosition()
 		local scale = UIParent:GetEffectiveScale()
@@ -520,7 +543,7 @@ function M.Waiting(button)
 			lay = nil
 		end
 	end
-	return lay ~= nil and (button == nil or lay.but ~= button)
+	return lay ~= nil and lay.but ~= button
 end
 
 -- Whether the click that comes now is a press that didn't count.
@@ -538,7 +561,7 @@ function M.Counts(button, which)
 	if (which or "LeftButton") ~= "LeftButton" or button.IsEnabled and button:IsEnabled() == false then
 		return false
 	end
-	button.dead = M.Waiting(button) or nil
+	button.dead = Waiting(button) or nil
 	if not button.dead then
 		M.pressed()
 	end
@@ -549,7 +572,11 @@ end
 -- it) with the mouse still down, down() again when it is back, and up() once it is let go. `among` is a list of buttons it
 -- can go along: then down(one) is told which it is on.
 function M.Watch(button, down, off, up, area, among)
+	M.Stop(button)
 	local function At()
+		if M.padded then
+			return button
+		end
 		for _, one in ipairs(among or {}) do
 			if Over(one) then
 				return one

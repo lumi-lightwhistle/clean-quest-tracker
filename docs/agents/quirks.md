@@ -13,6 +13,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Quest item buttons are secure.** No layout moves while they are on screen in combat; catch up on
   `PLAYER_REGEN_ENABLED`. They must be registered for both `AnyUp` and `AnyDown`: the client fires a secure action
   on whichever half the `ActionButtonUseKeyDown` CVar picks (down by default), so `AnyUp` alone does nothing.
+  Each quest keeps its button for as long as it is on the list, cut off by the list's view like its words. Placed only once a
+  scroll had ended, and only when wholly in view, they popped in up to half a second late. As a fight starts those less than
+  half in view are let go (`T.KeepSeenItems`), or an item nobody sees would hold the list still.
 - **Scale animations stretch on a moving row.** Blizzard's check-mark flash on an objective line scales the check and
   a glow; if the row moves while it plays, the game draws them stretched and oversized. So a quest that moves as it
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
@@ -39,7 +42,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `C_QuestLog.GetQuestTimers` lists what is running, and is what WoW Forever's own Quest Timers box shows. That box sits
   on Blizzard's tracker and is hidden with it (Blizzard's timer bars are off in Forever). A quest that is only a
   delivery counts as finished the moment it is accepted, so "not for finished quests" hides its timer
-  (`Tracker/TrackerTimers.lua`).
+  (`Tracker/TrackerTimers.lua`). There is no event for a timer: Blizzard's box rereads the list on QUEST_LOG_UPDATE and PLAYER_ENTERING_WORLD.
+  We reread both sources each second, whatever the list is doing (`F.CheckTimers`), and the list's time goes before the quest's own.
+- **Colouring a texture undoes its `SetAlpha`** (seen in game 2026-12-26): a gradient or a colour carries its own alpha, so one set before is gone
+  at the next painting. Put it in the colour, or hide the texture (`PaintFill`, `UI/FrameTimer.lua`). The offline renderer doesn't show this.
 - **New watches go to the front of the watch list** (checked in game 2026-11-20): `C_QuestLog.AddQuestWatch` puts the
   quest at index 1, so the newest tracked quest is first, and re-adding a list in its old order reverses it (re-add
   from last to first to restore it). The game can drop a quest and re-add it, so `Rank` in `Tracker/Tracker.lua` keeps
@@ -105,6 +111,18 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `OnSmartNavFocus`; `FocusGamepad` comes last. So note the cursor only while focused, and place it in `OnSmartNavFocus`
   yourself. The gamepad UI only scrolls a list while searching for a neighbour, so the D-pad jumps are set row to row
   (and left to right along the Quests bar) and the list scrolls to the selected quest itself (`F.ScrollIntoView`).
+- **"Interface action failed because of an AddOn" in chat as a fight starts or goes on:** the cursor (`SmartNavigation`) hooks
+  `CreateFrame`, and for each frame made inside a panel it remembers it looks the whole panel over again
+  (`RefreshButtonGroups`), which is refused for add-on code in combat. `FrameHidden` doesn't make it forget the panel:
+  call the wrapped `SmartNavigation:RemovePanelInfo(frame)` right after it (`GiveBack` in `UI/FrameGamepad.lua`). It also
+  hooks a panel's `OnHide` for good with a call that is refused in combat, so hiding the tracker itself in a fight, after it
+  was reached with the D-pad once, can still print the line.
+- **The settings window (`UI/OptionsGamepad.lua`)** is never handed over itself: that looking over would hold the game up for every
+  row a page makes, and the game would hook scripts on frames made with `O.CreateFrame`, whose `SetScript` and `HookScript` are the
+  add-on's. The manager gets a plain frame (`pad`) that is never hidden, with one plain button that lies on whatever the
+  cursor is on; the D-pad and A come through `pad`'s own `OnGamePadButtonDown`. What it can stop at is all that goes through `M.Watch`
+  (so `M.Press`, `D.Pick`, `D.Button`), so new settings are reached by themselves. Something else gets `M.Stop(frame)`; a cover that
+  takes the mouse gets `M.Cover(frame, cover)`, a part that cuts off what is on it `M.Area(frame)`.
 - **The Shortcuts bar** shows while both *target* modifiers are held (`GAMEPADLEFTTARGETMODIFIER` and
   `GAMEPADRIGHTTARGETMODIFIER`, in binding context `GamepadModeInGameCore`). On this client's defaults those are the
   shoulder buttons, LB and RB; the triggers (LT and RT) are the other modifiers and bring up the crossbar. Only while
@@ -191,8 +209,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   can be sliced, so the panel's rounded pictures are seven pieces with a circle on each corner.
 - **A colour table's `reverse` needs a `reverse` of its own.** Blizzard's lines swap to `reverse` when the mouse arrives
   and again when it leaves (`Q.Color` links the two).
-- **The list clips at its own left edge and at the scrollbar** (`F.Create`'s scroll frame), so light round a quest icon is
-  cut there. Keep a glow faint by then. In a theme the view goes out to the border on the left (`F.PlaceList`). On the right the list stops
+- **The list's scroll frame cuts off what goes past it,** and the light round a focused icon goes further than the list. So the scroll frame does
+  too: at the left out to the border, or 14 units with nothing round the tracker (`F.PlaceList`), and there also over the first row and under the
+  last while no row is at that end (`PlaceView`). Where the list itself shows is `view`: go by that (`F.ViewBounds`), not by the scroll frame. **Never give that scroll frame `SetHitRectInsets`:** in the game the light then ended just there
+  (26 Dec 2026; gone once it was taken away), however far out the frame went. The mouse wheel has a frame of its own (`wheel`). On the right the list stops
   `F.LIST_GAP` before the clip, which is all the room there is behind a quest (`Tracker/TrackerHover.lua`).
 - **Quest icon art.** Blizzard's style (`game`) is the game's own icon (atlas names read from the POI button template in game:
   disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
