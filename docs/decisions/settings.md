@@ -45,7 +45,8 @@ it is". Three ways as pictures; picked: "Build the one with names at the left".
 - **What two sliders are about stands at their left, with a line that says what it is,** from the outside in: Zone headings, Quests in a zone, Each quest, Progress bars; then Border, which goes round all of
   it (not in Original). All of it is in view without rolling the page. In `O.PAGES`: `{ side = words, line = words, "id", "id" }`.
 - **Padding is called Border padding,** and Border thickness is beside it here as well as on Border.
-- **Original has Quest area padding too** (schema 24, `F.PlainSpacing`). 7 and 5 are what Comfortable and Compact had there already. Who had Quest spacing at something else gets the padding that leaves
+- **Original has Quest area padding too** (schema 24, `F.PlainSpacing`). 7 and 5 are what Comfortable and Compact had there already; it starts at 8 since schema 25 (`themes.md`), and who still had the 7 moves with it. With the headings' maps on, the padding under a zone's last quest ends where the next heading's map starts, 10 over
+  that heading's row (`F.PlainRise`): until 26 Dec 2026 the map lay over it and 1 was left ("so close to the zone header below"). A list is 7 taller for each open zone then; without the maps nothing moves. Who had Quest spacing at something else gets the padding that leaves
   their quests where they were. Its least is 3 there: closer, and an icon is on the heading's line.
 - Search gives the size of quests before that of headings, and a border's style before its thickness, whatever page comes first (`leads`).
 Shown and not picked: A, a card for each with a heading over it (the page had to be rolled); C, each group stepped in under the one it is in (the sliders no longer lined up).
@@ -93,7 +94,7 @@ lines, Undo and "Requires ..." stand.
 - **What the tracker does and where it stands is behind Tracker settings,** at the top right: the same in every module. A second click goes back.
 - **At the left the tracker at its real size, under it the pages in two columns;** at the right the open page. Pointing at a part of that tracker puts a thin white line round it, for picking; it goes
   with the click, and a setting puts none there (26 Dec 2026: "distracting me trying to choose something ... whenever the preview frame is not 100% reflective of what I'm looking at").
-  A click on a part leads to its page.
+  A click on a part leads to its page. It opens nothing there, no colours either (26 Dec 2026: "just bring me to like that page, or like that section").
 - **Pictures are always open, four in a row.** Only colours open under their line, with what each colours shown beside it.
 - **Gold is only for what is chosen.** The ground is nearly neutral, so that the module's own colours are the only others.
 - **Reset this module:** at once, since Undo brings it back. Reset all settings still asks.

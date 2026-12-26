@@ -113,7 +113,7 @@ local BAND, HAIR, SIDE = 0.45, 0.8, 0.12 -- how dark a band, the hairline at its
 local SIDE_WIDTH = 22
 local STRIP, BED = 0.86, 0.95 -- with nothing round the list: how solid the ground is under headings, and under quests
 local EDGE = 0.2 -- the bands stop this much short of the border, which has a soft inside
-local FOOT = 8 -- how far the frame goes past the last row, at the usual zonePad
+local FOOT = 8 -- how far the frame goes past the last row, at a zonePad of 7 (PAD)
 local LOOSE_FOOT = 8 -- with nothing round the list, how far below the frame its ground may go
 local LOOSE_REACH = 14 -- and how far it goes past the list's sides; the light round the largest icon goes 10 past it
 local SOFT = { width = 48, height = 24, corner = 13 } -- its picture, in units
@@ -1091,13 +1091,13 @@ function F.ThemeUnder(look)
 end
 
 -- The room over a zone's first quest and under its last: as set, and clear of the shadow over sunken quests and of the edge under them.
-local PAD, SHADE = 7, 3 -- PAD: as it comes
+local PAD, SHADE = 7, 3 -- PAD: what FOOT and the headings' own room are drawn for, and the room where quests aren't by zone
 local function Pad()
 	return Q.db.grouping and Q.Get("zonePad") + (F.Sunken() and SHADE or 0) or PAD
 end
 
 -- The same in the plain list (Original), whose headings stand on a line of their own: over the first it is counted from that line, and under
--- the last one Zone spacing is there already. So there it is what is more than usual that comes on top, or more than the quests are apart:
+-- the last one Zone spacing is there already. So there it is what is more than PAD that comes on top, or more than the quests are apart:
 -- those of who had them further apart from before there was a padding stay where they were (Q.PadOriginal).
 F.UNDER_LINE = 3 -- from the top of that line to where the heading's row ends
 local function PlainMore()
@@ -1131,10 +1131,19 @@ function F.ThemeSpacing()
 		folded = 0, quest = Q.Get("questGap") }
 end
 
--- And those of the plain list. All of a heading's room is over it.
+-- How far a heading's map goes up over its row in the plain list, below a zone's quests (FrameLineMap.lua).
+function F.PlainRise()
+	return math.min(10, Q.Get("zoneGap") + 2)
+end
+
+-- And those of the plain list. All of a heading's room is over it, and with its map on that shows where it starts: the padding ends there.
 function F.PlainSpacing()
 	local gap = Q.Get("zoneGap")
-	return { zone = math.max(0, Q.Get("zonePad") - F.UNDER_LINE), after = gap + PlainMore(), folded = gap, quest = Q.Get("questGap") }
+	local after = gap + PlainMore()
+	if Q.MapStrength("headMap") > 0 then
+		after = math.max(after, F.PlainRise() + Q.Get("zonePad"))
+	end
+	return { zone = math.max(0, Q.Get("zonePad") - F.UNDER_LINE), after = after, folded = gap, quest = Q.Get("questGap") }
 end
 
 function F.Spacing()

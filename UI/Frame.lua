@@ -1102,7 +1102,7 @@ end
 function F.PaintTitle()
 	local title, color = header.title, Q.Color("colorHead")
 	local alpha = title:GetAlpha() -- 0 while the search box is open
-	Q.PaintEdge(title, TITLE_FONT)
+	Q.PaintEdge(title, TITLE_FONT, "titleEdge")
 	title:SetJustifyH("CENTER")
 	title:SetTextColor(color.r, color.g, color.b)
 	title:SetAlpha(alpha)

@@ -464,14 +464,14 @@ do
 			wrong[#wrong + 1] = name .. " " .. reach
 		end
 	end
-	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 5 }, { 20, 4, 2 }, { 20, 0, 2 } }) do
+	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 6 }, { 20, 4, 2 }, { 20, 0, 2 } }) do
 		Expect("Original " .. case[1] .. "/" .. case[2], Reach("original", case[1], case[2]), case[3])
 	end
 	local grouping = Q.db.grouping
 	Q.db.grouping = false
 	Expect("Original, not by zone", Reach("original", 20, 4), 6)
 	Q.db.grouping = grouping
-	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 5 }, { 20, 0, 5 } }) do
+	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 6 }, { 20, 0, 6 } }) do
 		Expect("Framed " .. case[1] .. "/" .. case[2], Reach("framed", case[1], case[2]), case[3])
 	end
 	check("H1 the light goes halfway to the next quest, 2 to 6 units, and stays off the zones' names", #wrong == 0, table.concat(wrong, ", "))
@@ -529,9 +529,9 @@ do
 		Q.Set("zoneStyle", style)
 		Q.Set("showHeadMap", map)
 	end
-	check("H3 every module has the same room round its headings and quests", rooms[1] == "7 7 7 8, 13 7 7 8, 16 10 14 8, 7 10 10 8, 13 10 10 8, 16 13 17 8"
+	check("H3 every module has the same room round its headings and quests", rooms[1] == "7 8 8 8, 13 8 8 8, 16 11 15 8, 7 11 11 8, 13 11 11 8, 16 14 18 8"
 		and rooms[2] == rooms[1] and rooms[3] == rooms[1] and rooms[4] == rooms[1], table.concat(rooms, "; "))
-	check("H4 Framed's list is as close as the plain tracker's while nothing shows where a heading starts", snug == "7 3 0", snug)
+	check("H4 Framed's list is as close as the plain tracker's while nothing shows where a heading starts", snug == "8 4 0", snug)
 	-- Quest area padding: as much over a zone's first quest as under its last, and at the foot of the list.
 	local pads, look = {}, { shown = true, border = true, inside = 1, pad = 6, radius = 10 }
 	for _, theme in ipairs({ "framed", "darnassus" }) do
@@ -575,7 +575,7 @@ do
 		with[#with + 1] = table.concat(says, ", ")
 		Q.Set("zoneStyle", style)
 	end
-	local all = "custom, compact 5, custom, comfortable 7, custom, compact 5, custom, comfortable 7"
+	local all = "custom, compact 5, custom, comfortable 8, custom, compact 5, custom, comfortable 8"
 	check("H9 a preset has the same sizes in every module, Quest area padding with them, and says Custom once that is moved", #same == 0
 		and table.concat(with, "; ") == table.concat({ all, all, all, all, all }, "; "), table.concat(same, ", ") .. table.concat(with, "; "))
 	Q.SetTheme("original")
@@ -594,6 +594,20 @@ do
 	end
 	check("H6 Original has it too: as today at the usual, and more goes over the first quest and under the last alike", table.concat(plain, ", ")
 		== "4 10 10 0, 2 10 10 0, 0 10 10 0, 11 17 10 7, 11 17 10 7, 10 10 10 0, 17 17 10 7, 8", table.concat(plain, ", "))
+	-- With the headings' maps on it is seen where a heading starts, over its row: the padding ends there.
+	local clear = {}
+	for _, case in ipairs({ { 8, 10 }, { 0, 10 }, { 20, 10 }, { 5, 6 }, { 8, 0 }, { 8, 20 } }) do
+		Q.SetAll({ zonePad = case[1], zoneGap = case[2], questGap = 4, showHeadMap = false })
+		local off = Q.Frame.Spacing()
+		Q.Set("showHeadMap", true)
+		local on = Q.Frame.Spacing()
+		clear[#clear + 1] = ("%g %g%s"):format(on.after - Q.Frame.PlainRise(), on.after - off.after, (on.zone ~= off.zone or on.folded ~= off.folded) and " moved" or "")
+	end
+	for _, key in ipairs({ "zonePad", "questGap", "zoneGap", "showHeadMap" }) do
+		Q.Set(key, Q.Own(key))
+	end
+	check("H6b and it ends where the next heading's map starts, with nothing else moved for it", table.concat(clear, ", ") == "8 7, 0 0, 20 7, 5 7, 8 9, 11 0",
+		table.concat(clear, ", "))
 	-- With the mouse on it, the room over a zone's first quest is shaded, and that under its last one, also at the end of the list.
 	local module, container, shaded, wrong = T.module, T.container, {}, {}
 	local function Row(id, zone, anchor, gap)

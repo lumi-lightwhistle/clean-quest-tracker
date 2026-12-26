@@ -420,6 +420,7 @@ ObjectiveTrackerLineFont = {}
 function ObjectiveTrackerLineFont:GetFont()
 	return "Fonts\\FRIZQT__.TTF", 12, ""
 end
+ObjectiveTrackerHeaderFont, GameFontDisableSmall = ObjectiveTrackerLineFont, ObjectiveTrackerLineFont
 function hooksecurefunc() end
 function RegisterStateDriver() end
 function UnregisterStateDriver() end

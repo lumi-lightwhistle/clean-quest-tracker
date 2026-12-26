@@ -16,7 +16,7 @@ quest log". Eight rounds of pictures.
 - **The Zone spacing slider goes from snug to roomy.** Under its usual 10 it takes room off the headings; over it, it opens up all round them.
 - **Quest area padding** (the same day, asked for as "the overall padding for that container for top and bottom only"): the room above a zone's first quest and below its last, 0 to 20, on Spacing
   and Zone headings, since schema 24 in Original too (`settings.md`). The last zone has it down to the border.
-- **It is one of a Layout preset's sizes: 7 in Comfortable, 5 in Compact** (schema 21, 26 Dec 2026). Before, it was no part of a preset and went with Zone style, 10 with Sunken and 7 with Flat, so
+- **It is one of a Layout preset's sizes: 8 in Comfortable, which every module starts with (7 until schema 25, the user's wish on 26 Dec 2026), 5 in Compact** (schema 21, 26 Dec 2026). Before, it was no part of a preset and went with Zone style, 10 with Sunken and 7 with Flat, so
   Comfortable in Darnassus and in Thunder Bluff could be two different spacings: "some of them seem to be using different settings overall". The 3 more that sunken quests need for the shadow over them
   are added as the list is drawn (`SHADE`, `UI/FrameTheme.lua`), and no part of the number: 7 is 7 in every module. A padding from before is as much as it was.
 - Shown and not picked: raised headings, a deep hollow with round corners round each zone's quests, other mixes of the two, and a third style named Simple (Flat took its line).
@@ -276,6 +276,10 @@ Solid party badge, which is dark on light, and the "untracked" chip's, which has
 - **Deep shadow** is the game's own, half as far out again. At twice as far the letters looked doubled over bright ground.
 - **Bold zone headings** (Original only) are made with a shadow in the heading's colour, so they win over a deep shadow
   and wait while there is an outline.
+- **The title bar and the zone headings have their own** (26 Dec 2026): "the same kind of text shadow options ... as we do have for quest text for all
+  themes". The same three, on the page of each, in every module. Both start with a **deep shadow** everywhere ("make the default for both ... deep shadow"); an outline chosen
+  for all of it before stays on all of it (schema 27). It is in the card of the title's style and colour, not one of its own. **Its pictures are only the words, on
+  a plain grey** ("a neutral background, which best shows it"): what stands behind them is in the preview already. The game's own is called Light shadow, no longer Default.
 
 ## Hovering a quest (22 Dec 2026)
 Asked for: to see which quest the mouse is on. Four styles to choose from, on the Quest style page since it isn't part of a

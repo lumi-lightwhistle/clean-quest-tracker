@@ -211,8 +211,8 @@ function Sample:Words(size, x, y, stop, justify)
 	return text
 end
 
-local function Tint(text, color)
-	Q.Font(text, text.size, Q.TextEdge())
+local function Tint(text, color, edge)
+	Q.Font(text, text.size, Q.TextEdge(edge))
 	text:SetTextColor(color.r, color.g, color.b, 1)
 end
 
@@ -359,7 +359,7 @@ function Make.head(self, line)
 	end
 	local PaintButtons = self.open and HeadButtons(self, list) or nil
 	table.insert(self.paints, function(look)
-		Tint(title, Q.Color("colorHead"))
+		Tint(title, Q.Color("colorHead"), "titleEdge")
 		if word then
 			local wide = math.ceil(title:GetStringWidth()) + 12
 			At(word, over, (left + self.right - wide) / 2, -9, wide, 18)
@@ -415,14 +415,14 @@ function Make.zone(self, line, part)
 	table.insert(self.paints, function(look)
 		local color = T.ZoneColor(zone)
 		name.size = self.sizes.zone
-		Q.ZoneFont(name, name.size, Q.TextEdge(), GameFontHighlight)
+		Q.ZoneFont(name, name.size, Q.TextEdge("zoneEdge"), GameFontHighlight)
 		name:SetText(Q.ZoneLabel("zone:" .. line[2]))
 		T.PaintZone(zone, color)
 		if spot then
 			spot:SetWidth(18 + math.ceil(name:GetStringWidth()) + 8)
 		end
 		count:SetText(part.count)
-		Tint(count, Q.Color("colorCount"))
+		Tint(count, Q.Color("colorCount"), "zoneEdge")
 		rule:SetShown(not F.ThemeArt()) -- else a heading is a band (Sample:Dress)
 		rule:SetColorTexture(color.r, color.g, color.b, T.RULE_ALPHA)
 	end)

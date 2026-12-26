@@ -422,13 +422,13 @@ do
 	db.maxHeight, value = 160, 0
 	setContent(400, 9)
 	local ends = {}
-	for index, to in ipairs({ 0, 3, 6, 100, 266, 270, 274 }) do
+	for index, to in ipairs({ 0, 3, 6, 100, 266, 270.5, 275 }) do
 		F.PlaceList(to % 2) -- so that it is placed anew
 		value = to
 		F.Layout()
 		ends[index] = ("%g: %g %g"):format(value, at.TOPLEFT[2], -at.BOTTOMRIGHT[2])
 	end
-	check("R20m no row is seen over the list or under it", table.concat(ends, ", ") == "0: 26 0, 3: 13 0, 6: 0 0, 100: 0 0, 266: 0 0, 270: 0 13, 274: 0 26", table.concat(ends, ", "))
+	check("R20m no row is seen over the list or under it", table.concat(ends, ", ") == "0: 26 0, 3: 13 0, 6: 0 0, 100: 0 0, 266: 0 0, 270.5: 0 13, 275: 0 26", table.concat(ends, ", "))
 	-- Dragged by its grip until it is shorter than its quests: none is seen under it meanwhile.
 	db.maxHeight, value = 800, 0
 	setContent(100, 3)

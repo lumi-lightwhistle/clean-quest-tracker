@@ -17,7 +17,6 @@ local max, min = math.max, math.min
 
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 
-local RISE = 10 -- how far a heading's map goes up over its row at most, below a zone's quests
 local UNDER = 2 -- how much further down the row goes than its line
 local PAST = 6 -- how far the maps go past the line's end, on the right
 local FOOT = 8 -- and past the last quest
@@ -143,7 +142,7 @@ function Lines:Layout(zones, last, foot)
 		if zone.rule then -- not of a list that isn't grouped
 			local above = zones[index - 1]
 			local closed = above and not above.open or false
-			local rise = closed and gap or min(RISE, gap)
+			local rise = closed and gap or F.PlainRise()
 			local heading = zone.row:GetHeight() + rise - UNDER -- the same behind the quests: there it goes on where this ends
 			heads = heads + 1
 			local band = self:Take(self.bands, heads, MakeHead, zone.name, all)

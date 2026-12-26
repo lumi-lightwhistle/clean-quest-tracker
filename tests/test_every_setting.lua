@@ -376,7 +376,7 @@ check("E2 every setting was tried", #left == 0, table.concat(left, " "))
 -- theme only (test_theme.lua, test_effects.lua, test_styles.lua).
 do
 	local CHOICES = {
-		borderFinish = "none polished silver aged dark", titleIcons = "polished soft run", framedFill = "stone slate faction", zoneStyle = "sunken flat", textEdge = "game shadow outline",
+		borderFinish = "none polished silver aged dark", titleIcons = "polished soft run", framedFill = "stone slate faction", zoneStyle = "sunken flat", textEdge = "game shadow outline", titleEdge = "game shadow outline", zoneEdge = "game shadow outline",
 		levels = "none level type", questHover = "words edge band card", poiStyle = "game button glyph",
 		titleStyle = "line short band scroll pressed",
 		titleColor = "natural dark light brown bronze charcoal slate night teal moss wine plum faction",
@@ -509,7 +509,7 @@ do -- the real one's size
 	end
 	seen[6] = Is()
 	check("E5 the real tracker is as wide, as tall and as large as it says, and back with Undo", table.concat(seen, ", ")
-		== "320 520 1, 321 520 1, 321 521 1, 321 521 1.01, 321 234 1.01, 320 520 1", table.concat(seen, ", "))
+		== "320 520 1, 321 520 1, 321 521 1, 321 521 1.01, 321 235 1.01, 320 520 1", table.concat(seen, ", "))
 
 	-- The background in the window goes with the hand while a slider is held, between the steps too.
 	W.Module("framed")

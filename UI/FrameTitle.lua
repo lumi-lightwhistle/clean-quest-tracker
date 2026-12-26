@@ -530,7 +530,7 @@ end
 
 -- Writes it in the look in use, on a theme in the colour of the title: `most` is how many fit.
 function F.PaintLogCount(count, number, most)
-	Q.Font(count, COUNT.size, Q.TextEdge())
+	Q.Font(count, COUNT.size, Q.TextEdge("titleEdge"))
 	count:SetFormattedText("%d/%d", number, most)
 	local left = most - number
 	local color = left <= 0 and Q.HexColor(FULL) or left <= COUNT.last and Q.HexColor(AMBER) or Q.Color(Q.Look() and "colorHead" or "colorCount")

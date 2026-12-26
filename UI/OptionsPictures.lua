@@ -141,6 +141,7 @@ function PICTURES.titleStyle(tile, choice, width, height)
 		plate:Paint(style, F.TitleColor(style))
 		F.DrawTitleIcon(minus, "minus")
 		local color = Q.Color("colorHead")
+		Q.Font(word, 14, Q.TextEdge("titleEdge"))
 		word:SetTextColor(color.r, color.g, color.b)
 	end
 end
@@ -226,14 +227,6 @@ function PICTURES.questHover(tile, choice, width, height)
 	pointer:SetTexture("Interface\\CURSOR\\Point")
 end
 
--- What keeps the words readable, so with nothing behind them but the game's world.
-local ONE = { ZONE, { "quest", 5537, 57, rate = 2 } }
-function PICTURES.textEdge(tile, choice, width, height)
-	Quests(tile, choice, ONE, 8, -5, width, height, function()
-		return { textEdge = choice, backdrop = false }
-	end)
-end
-
 -- An untracked quest with its marker, on a tracker that lists those.
 local LOOSE = { ZONE, { "quest", 211, 60, rate = 3, untracked = true, letter = "+" } }
 function PICTURES.marker(tile, choice, width, height)
@@ -308,6 +301,7 @@ local LEFT, SIZE = 12, 14 -- where it starts, and how large the words are
 local function Coloured(color, words)
 	return T.Hex(color) .. words .. "|r"
 end
+local EDGES = { colorHead = "titleEdge", colorZone = "zoneEdge", colorCount = "zoneEdge" }
 local WORDS = {
 	colorHead = function()
 		return Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests"))
@@ -339,6 +333,23 @@ local WORDS = {
 		return Coloured(Q.Color("colorSearch"), first) .. Coloured(Q.Color("colorObjective"), rest)
 	end,
 }
+
+-- Text shadow: only the words, on a ground a dark edge shows on.
+local PALE = { 0.345, 0.335, 0.315 }
+for id, size in pairs({ colorHead = 17, colorZone = 17, colorTitle = 15 }) do
+	local quest = id == "colorTitle"
+	PICTURES[id] = function(tile, choice)
+		Solid(tile.face, "BACKGROUND", PALE):SetAllPoints()
+		local text = D.Text(tile.face, "GameFontHighlight", size)
+		text:SetPoint("CENTER")
+		function tile.paint()
+			Q.Font(text, size, Q.WithLook({ textEdge = choice }, Q.TextEdge))
+			local color = quest and Q.Get("difficulty") and D.DifficultyColor(2) or Q.Color(id)
+			text:SetText(quest and "[57] " .. D.PreviewQuest(5537) or WORDS[id]())
+			text:SetTextColor(color.r, color.g, color.b)
+		end
+	end
+end
 
 -- The others draw on `frame`, and return what draws that again.
 local THINGS = {
@@ -400,7 +411,7 @@ function O.ColorSample(parent, spec, width, height, on)
 		ground:ShowStyle(Q.Get("backdrop") and Q.Background().key or "plain")
 		if text then
 			local color = Q.Color(spec.id == "colorSearch" and "colorObjective" or spec.id)
-			Q.Font(text, SIZE, Q.TextEdge())
+			Q.Font(text, SIZE, Q.TextEdge(EDGES[spec.id]))
 			text:SetText(WORDS[spec.id]())
 			text:SetTextColor(color.r, color.g, color.b, 1)
 		else

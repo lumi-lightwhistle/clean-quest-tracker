@@ -19,7 +19,7 @@ local _, Q = ...
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge" }
-local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "backdrop", "background",
+local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "titleEdge", "zoneEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
@@ -36,7 +36,7 @@ Q.SIZE_KEYS = SIZES
 -- Every setting that no quest's own row is drawn from: with one of these changed the list is only laid out again, a quarter of the work
 -- (Q.RowsChanged; tests/test_rows.lua has them all looked for). Any other counts as one the rows are drawn from.
 Q.NOT_ON_ROWS = {}
-for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "boldZones", "zoneSize", "zoneGap", "questHover", "titleStyle", "bandColor", "scrollColor", "pressedColor",
+for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "titleEdge", "zoneEdge", "boldZones", "zoneSize", "zoneGap", "questHover", "titleStyle", "bandColor", "scrollColor", "pressedColor",
 	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap",
 	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
@@ -262,10 +262,10 @@ Q.THEMES = {
 	{ key = "darnassus", name = "Darnassus" },
 }
 
--- The edge of the tracker's text, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the
--- first leaves each font as the game made it.
+-- The edges text can have, in the order the settings show them. `flags` is what Q.Font and Q.ZoneFont take; the
+-- first leaves each font as it is.
 Q.TEXT_EDGES = {
-	{ key = "game", name = "Default" }, -- Blizzard's own thin shadow
+	{ key = "game", name = "Light shadow" },
 	{ key = "shadow", name = "Deep shadow", flags = "SHADOW" },
 	{ key = "outline", name = "Outline", flags = "OUTLINE" },
 }
@@ -273,6 +273,7 @@ local EDGES = {}
 for _, edge in ipairs(Q.TEXT_EDGES) do
 	EDGES[edge.key] = edge
 end
+local EDGE_KEYS = { "textEdge", "titleEdge", "zoneEdge" }
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Making a look
@@ -321,7 +322,7 @@ local function Followed(look, key)
 end
 
 -- The look of `theme`, ready to draw with: every setting above by its key, `theme` (its key), `own` (its entry in LOOKS;
--- nil for the plain tracker, and for Framed), `flags` (the text edge's) and `colors`, tables as Q.Color hands them out. `trial` is a table of
+-- nil for the plain tracker, and for Framed), and `colors`, tables as Q.Color hands them out. `trial` is a table of
 -- settings to try in it.
 function Q.Resolve(theme, trial)
 	local own = LOOKS[theme or ""]
@@ -343,8 +344,9 @@ function Q.Resolve(theme, trial)
 		end
 		look[key] = value
 	end
-	local edge = EDGES[look.textEdge] or EDGES[Start(theme, "textEdge")] or EDGES.game
-	look.textEdge, look.flags = edge.key, edge.flags
+	for _, key in ipairs(EDGE_KEYS) do
+		look[key] = EDGES[look[key]] and look[key] or Start(theme, key)
+	end
 	for _, key in ipairs(COLORS) do
 		colors[key] = Q.HexColor(look[key]) or Q.HexColor(Start(theme, key)) or Q.HexColor(Q.defaults[key])
 	end
@@ -428,9 +430,9 @@ function Q.IsFollowing(key)
 	return Followed(now, key) ~= nil
 end
 
--- The edge of the tracker's text: what Q.Font and Q.ZoneFont take as `flags`.
-function Q.TextEdge()
-	return now.flags
+-- The edge of the tracker's text: what Q.Font and Q.ZoneFont take as `flags`. The quests' without a `key`.
+function Q.TextEdge(key)
+	return EDGES[now[key or "textEdge"]].flags
 end
 
 -- Runs `draw` as if `look` (Q.Resolve) were in use: the settings window's samples are drawn with the tracker's own code.
@@ -785,6 +787,22 @@ function Q.MovePlainMaps(saved)
 	end
 end
 
+-- Until schema 27 the quests' text shadow was the others' too: who had chosen one keeps it there.
+function Q.SplitEdge(saved)
+	local function Split(values, usual)
+		for _, key in ipairs({ "titleEdge", "zoneEdge" }) do
+			local edge = values[key] or values.textEdge
+			values[key] = edge ~= usual and edge ~= Q.defaults[key] and edge or nil
+		end
+	end
+	Split(saved, Q.defaults.textEdge)
+	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		if type(entry) == "table" and type(entry.changes) == "table" then
+			Split(entry.changes)
+		end
+	end
+end
+
 -- Until schema 24 Original had no Quest area padding: its zones' first quests stood as far under the heading as Quest spacing is. They stay
 -- there, however far that is (F.PlainSpacing).
 function Q.PadOriginal(saved)
@@ -962,8 +980,8 @@ end
 -- chosen edge or, after one, its font back. `font` names that font. The title's can change size while playing (Edit Mode's
 -- text size for the game's tracker), and the edge follows. A font brings its colour along, so set the colour after this.
 ------------------------------------------------------------------------------------------------------------------------
-function Q.PaintEdge(text, font)
-	local edge = now.flags
+function Q.PaintEdge(text, font, key)
+	local edge = Q.TextEdge(key)
 	if not edge and not text.qcEdge then
 		return -- never had one: as the game made it
 	end

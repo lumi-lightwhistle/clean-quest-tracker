@@ -145,6 +145,11 @@ local function TextSize(size)
 	return { fontSize = size, zoneSize = together.zone }
 end
 
+local function Edge(shows, long, words, needs)
+	return { kind = "pictures", name = "Text shadow", long = long, line = "A shadow or outline that keeps text readable", picture = shows, columns = 3, tall = 34,
+		needs = needs, options = Listed(Q.TEXT_EDGES), words = "edge drop font letters dark " .. words }
+end
+
 O.SETTINGS = {
 	-- Background
 	background = { kind = "pictures", name = "Background picture", shown = NotPlain, keys = { "background", "backdrop" },
@@ -317,6 +322,7 @@ O.SETTINGS = {
 	framedFill = { kind = "pictures", name = "Title bar background", long = "Framed title bar background", shown = FramedTitle, line = "Faction is dark blue, or dark red for the Horde",
 		options = { { "stone", "Stone" }, { "slate", "Slate" }, { "faction", "Faction" } }, picture = "framedFill", columns = 3, tall = 44, bare = true,
 		words = "top bar header heading background colour color alliance horde blue red grey gray" },
+	titleEdge = Edge("colorHead", "Title bar text shadow", "top bar header quest count"),
 	titleIcons = { kind = "pictures", name = "Title bar icons", line = "Design of the buttons in the title bar", show = { buttons = true },
 		options = Listed(F.TITLE_ICONS), picture = "titleIcons", columns = 3,
 		get = function()
@@ -343,12 +349,13 @@ O.SETTINGS = {
 		line = "The tracker's search also finds quests by their zone", needs = "grouping", words = "find filter match" },
 
 	-- Zone headings
-	boldZones = { kind = "switch", name = "Bold headings", short = "Heavier letters", long = "Bold zone headings", line = "Heavier letters for zone names",
+	zoneEdge = Edge("colorZone", "Zone heading text shadow", "zone names headings", "grouping"),
+	boldZones = { kind = "switch", name = "Bold headings", short = "Heavier letters", long = "Bold zone headings", line = "Heavier letters, in place of a deep shadow",
 		needs = function()
 			if not Q.db.grouping then
 				return O.TurnOn("grouping")
 			end
-			return Q.TextEdge() == "OUTLINE" and "Not available with outlined text (Quest text page)" or nil
+			return Q.TextEdge("zoneEdge") == "OUTLINE" and "Not available with outlined text (Text shadow)" or nil
 		end, words = "zone names font text thick" },
 	grouping = { kind = "switch", name = "Group quests by zone", short = "A heading for each zone", hl = "group", line = "Lists quests under a heading for each zone",
 		words = "category names" },
@@ -367,8 +374,7 @@ O.SETTINGS = {
 		end, words = "zone names locale translate translation" },
 
 	-- Quest text
-	textEdge = { kind = "pictures", name = "Text shadow", line = "A shadow or outline that keeps text readable", picture = "textEdge", columns = 3, tall = 28,
-		options = Listed(Q.TEXT_EDGES), words = "edge outline drop font words letters dark readable" },
+	textEdge = Edge("colorTitle", "Quest text shadow", "quests"),
 	fontSize = { kind = "slider", name = "Text size", leads = true, hl = "fs", line = "Font size of quests, taking the zone headings along",
 		min = 10, max = 20,
 		values = TextSize, words = "font bigger smaller letters quests" },
@@ -545,7 +551,7 @@ end
 local MODULE, TRACKER = "module", "tracker"
 O.PAGES = {
 	{ id = "title", group = MODULE, column = 1, name = "Title bar", rows = { "titleStyle", "titleColor", "titlePicture", "framedTitle", "framedFill",
-		"colorHead", CARD, "titleIcons" } },
+		"colorHead", "titleEdge", CARD, "titleIcons" } },
 	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background",
 		{ block = "Zones" }, "zoneStyle", { maps = "Maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
 		"opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" }, called = { zoneStyle = "Style" },
@@ -563,7 +569,7 @@ O.PAGES = {
 		{ side = "Each quest", line = "Icon, title and objectives", "fontSize", "poiSize" }, { side = true, "spacing", "indent" },
 		{ side = "Progress bars", line = "Under an objective", "barHeight", "barGap" },
 		{ side = "Border", line = "Round the whole tracker", "borderWeight", "padding" } } },
-	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { { side = "Text", line = "The name of each zone", "zoneSize", "boldZones" },
+	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { "zoneEdge", { side = "Text", line = "The name of each zone", "zoneSize", "boldZones" },
 		{ side = "Colours", line = "Name and number", "colorZone", "colorCount" }, { side = "Zone maps", line = "Behind name and quests", "headMap", "questMap" },
 		{ side = "Spacing", line = "Around the heading", "zoneGap", "zonePad" } } },
 	{ id = "text", group = MODULE, column = 2, name = "Quest text", rows = { "textEdge", CARD, "questHover",
@@ -604,8 +610,7 @@ for _, page in ipairs(O.PAGES) do
 end
 
 -- Where a click on a part of the tracker leads, by the setting whose place it is (OptionsSample.lua): the page, and what the part is
--- called. `colour`: the click is for that alone, and its colours open there. `bring`: it isn't at the top of that page; "top": it goes there,
--- with what is under it in view as well.
+-- called. `bring`: it isn't at the top of that page; "top": it goes there, with what is under it in view as well.
 O.PARTS = {
 	effect = { page = "background", name = "Background effect", bring = true },
 	borderFinish = { page = "border", name = "Border" },
@@ -613,14 +618,14 @@ O.PARTS = {
 	headMap = { page = "background", name = "Zone heading background", bring = true },
 	questMap = { page = "background", name = "Quest background", bring = "top" },
 	titlePicture = { page = "title", name = "Title bar" },
-	colorHead = { page = "title", name = "Title", colour = true },
+	colorHead = { page = "title", name = "Title", bring = true },
 	colorZone = { page = "zones", name = "Zone heading" },
-	colorCount = { page = "zones", name = "Quest numbers", colour = true },
+	colorCount = { page = "zones", name = "Quest numbers", bring = true },
 	colorTitle = { page = "text", name = "Quest text" },
-	colorObjective = { page = "text", name = "Objectives", colour = true },
-	colorDone = { page = "text", name = "Completed quest", colour = true },
+	colorObjective = { page = "text", name = "Objectives", bring = true },
+	colorDone = { page = "text", name = "Completed quest", bring = true },
 	colorBar = { page = "bars", name = "Progress bar" },
-	colorUntracked = { page = "icons", name = "Untracked quest", colour = true },
+	colorUntracked = { page = "icons", name = "Untracked quest", bring = true },
 	colorBadge = { page = "badge", name = "Party badge" },
 	poiStyle = { page = "icons", name = "Quest icon" },
 }

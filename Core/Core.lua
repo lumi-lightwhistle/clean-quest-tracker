@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 24
+Q.SCHEMA = 27
 
 Q.defaults = {
 	enabled = true,
@@ -49,7 +49,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
-	zonePad = 7, -- above a zone's first quest and under its last (F.Spacing)
+	zonePad = 8, -- above a zone's first quest and under its last (F.Spacing)
 	poiSize = 24, -- width of the quest icon left of each title
 	-- bars
 	bars = true,
@@ -102,7 +102,9 @@ Q.defaults = {
 	borderWeight = 1.5, -- how thick it is, in pixels
 	cornerSize = 10, -- the corners' radius, 0 for square
 	padding = 6, -- extra room between the list and the edge of the background or border (only while one shows)
-	textEdge = "game", -- the edge of the tracker's text: "game", "shadow" or "outline" (Q.TEXT_EDGES)
+	textEdge = "game", -- the edge of the quests' text: "game", "shadow" or "outline" (Q.TEXT_EDGES)
+	titleEdge = "shadow", -- the title bar's
+	zoneEdge = "shadow", -- the zone headings'
 	-- colours (hex, without #); the defaults are the game's own tracker colours
 	colorHead = "ffd100", -- the Quests title
 	colorZone = "d9b04a",
@@ -130,7 +132,7 @@ Q.defaults = {
 -- hand it is "custom" (Q.PresetName). They are the same numbers in every module: what one draws differently (the shadow of sunken quests,
 -- F.ThemeSpacing) is added there. Width, height, scale and background are never part of a preset, so picking one doesn't move or resize the frame.
 Q.PRESETS = {
-	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, zonePad = 7, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
+	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, zonePad = 8, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
 	compact = { fontSize = 12, zoneSize = 14, spacing = 1, questGap = 2, zoneGap = 6, zonePad = 5, indent = 2, poiIndent = 0, barGap = 2, poiSize = 20 },
 }
 -- The values a preset decides, in a fixed order.
@@ -611,6 +613,13 @@ local function Migrate(saved)
 		end
 		if modules < 24 then
 			Q.PadOriginal(saved)
+		end
+		-- Until schema 25 Quest area padding started at 7. Original's is saved also where nobody touched it; one that was set to something else stays.
+		if modules < 25 and saved.zonePad == 7 then
+			saved.zonePad = nil
+		end
+		if modules < 27 then
+			Q.SplitEdge(saved)
 		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end

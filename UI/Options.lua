@@ -347,7 +347,7 @@ function O.OpenPart(key)
 	local part = O.PARTS[key]
 	sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
 	O.CloseSearch()
-	Show(part.page, part.colour and key or nil)
+	Show(part.page)
 	if part.bring then
 		showing:Bring(key, part.bring == "top")
 	end

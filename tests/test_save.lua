@@ -753,7 +753,7 @@ do
 	W.In(function() W.client.ApplyPreset("compact") W.O.ReadUnsaved() end)
 	local compact = #W.O.Unsaved("framed")
 	W.In(function() W.client.Set("zonePad", 12) W.O.ReadUnsaved() end)
-	check("D15 choosing Sunken is one change and leaves the padding, Compact is another, and moving the padding too a third", count == 1 and padding == 7
+	check("D15 choosing Sunken is one change and leaves the padding, Compact is another, and moving the padding too a third", count == 1 and padding == 8
 		and compact == 2 and #W.O.Unsaved("framed") == 3, count .. " " .. padding .. " " .. compact .. " " .. #W.O.Unsaved("framed"))
 	W.Close()
 	W = Window({ schema = 21, theme = "framed", themes = { framed = { changes = { zoneStyle = "sunken", zonePad = 10 } } } })
@@ -780,7 +780,7 @@ do
 	end
 	local pads = Pads({ adventurer = { changes = { zoneStyle = "flat", zonePad = 10, questGap = 3 } }, thunder = { changes = { zonePad = 10 } },
 		darnassus = { changes = { questGap = 3 } }, framed = { changes = { zonePad = 10, questGap = 3 } } }, { zonePad = 7 })
-	check("D15c padding from before is as much as it was", pads == "7 comfortable, 10! custom, 10! custom, 7 comfortable, 7 custom", pads)
+	check("D15c padding from before is as much as it was", pads == "8 comfortable, 10! custom, 10! custom, 7! custom, 8 custom", pads)
 	local function Tight(more)
 		local values = { fontSize = 12, zoneSize = 14, spacing = 1, questGap = 2, zoneGap = 6, indent = 2, barGap = 2, poiSize = 20 }
 		for key, value in pairs(more or {}) do
@@ -790,7 +790,23 @@ do
 	end
 	pads = Pads({ framed = { changes = Tight() }, adventurer = { changes = Tight({ zonePad = 13 }) }, thunder = { changes = Tight({ zonePad = 1 }) },
 		darnassus = { changes = Tight({ backdrop = false, zonePad = 8 }) } }, Tight())
-	check("D15d who was on Compact still is, but where the padding was moved", pads == "5 compact, 5! compact, 10! custom, 0! custom, 8! custom", pads)
+	check("D15d who was on Compact still is, but where the padding was moved", pads == "5 compact, 5! compact, 10! custom, 0! custom, 8 custom", pads)
+
+	-- Until schema 27 one text shadow was for quests, zone names and the title. The two others start with a deep one now, but for who chose.
+	local function Edges(plain, title)
+		local split = Window({ schema = 25, modulesSchema = 25, textEdge = plain, titleEdge = title,
+			themes = { thunder = { changes = { textEdge = "game" } }, framed = { changes = {} } } })
+		local edges = {}
+		for _, theme in ipairs(split.client.THEMES) do
+			split.client.SetTheme(theme.key)
+			edges[#edges + 1] = split.client.Get("textEdge") .. " " .. split.client.Get("titleEdge") .. " " .. split.client.Get("zoneEdge")
+		end
+		return table.concat(edges, ", ")
+	end
+	local REST = ", game shadow shadow, shadow shadow shadow, game game game, shadow shadow shadow"
+	local chose, never, before = Edges("outline"), Edges("game"), Edges("game", "game")
+	check("D15h the title and the zone names have a deep shadow, or the edge the player chose for all of it", chose == "outline outline outline" .. REST
+		and never == "game shadow shadow" .. REST and before == never, chose .. " / " .. never .. " / " .. before)
 
 	-- Until schema 21 each module had a colour for what the search finds: the one there is now is that of the module in use.
 	local function Found(theme, themes, plain)
@@ -847,7 +863,8 @@ do
 	local chosen = Window({ schema = 22, modulesSchema = 22, theme = "original", headMap = 0.7, questMap = 0.5 })
 	check("D17 Original's maps start at 60% and 25% now, and what a player had set stays", moved.client.MapStrength("headMap") == 0.6 and moved.client.Get("questMap") == 0.25
 		and chosen.client.Get("headMap") == 0.7 and chosen.client.Get("questMap") == 0.5)
-	-- Until schema 24 Original had no padding: a zone's first quest was as far under the heading as the quests are apart, and it stays there.
+	-- Until schema 24 Original had no padding: a zone's first quest was as far under the heading as the quests are apart, and it stays there, but
+	-- for who had the 7 it started with until schema 25: that is 8 now.
 	local stays = {}
 	for _, case in ipairs({ { 8 }, { 23 }, { 23, 4, 12 }, { 8, 2 }, { 23, 0 }, { 8, 12 }, { 23, 17, 3 }, { 23, 20 }, { 8, 2, nil, Tight() } }) do
 		local saved = { schema = case[1], modulesSchema = case[1] > 8 and case[1] or nil, zonePad = case[3] }
@@ -859,8 +876,19 @@ do
 		local own = opened.client.Frame.Spacing()
 		stays[#stays + 1] = own.zone - own.quest .. (own.after ~= own.folded and " more under" or "") .. " " .. opened.client.Get("zonePad") .. " " .. opened.client.PresetName()
 	end
-	check("D15g from before Original had padding, all of it stays where it was", table.concat(stays, ", ") == "0 7 comfortable, 0 7 comfortable, 0 7 comfortable, "
+	check("D15g from before Original had padding, all of it stays where it was, or gets the 1 more it starts with now", table.concat(stays, ", ") == "1 more under 8 comfortable, 1 more under 8 comfortable, 1 more under 8 comfortable, "
 		.. "0 5 custom, 0 3 custom, 0 15 custom, 0 20 custom, -3 20 custom, 0 5 compact", table.concat(stays, ", "))
+	local seven = {}
+	for _, case in ipairs({ { 24, 7 }, { 24, 6 }, { 25, 7 } }) do
+		seven[#seven + 1] = Window({ schema = case[1], modulesSchema = case[1], zonePad = case[2] }).client.Get("zonePad")
+	end
+	for _, theme in ipairs({ "framed", "adventurer", "thunder", "darnassus" }) do
+		local set = Window({ schema = 25, modulesSchema = 25, theme = theme, themes = { [theme] = { changes = { zonePad = 7 } } } })
+		local new = Window({ schema = 25, modulesSchema = 25, theme = theme })
+		seven[#seven + 1] = set.client.Get("zonePad") .. new.client.Get("zonePad")
+	end
+	check("D15j the 7 it started with is 8 now, once: what a player sets it to stays, in every module", table.concat(seven, " ") == "8 6 7 78 78 78 78",
+		table.concat(seven, " "))
 	local plain = Window({ theme = "original" })
 	plain.Show()
 	local own = plain.In(function()

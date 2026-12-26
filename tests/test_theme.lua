@@ -58,7 +58,7 @@ check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == 
 	.. "barGap barHeight barStyle bars boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorTitle "
 	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect fontSize framedFill framedTitle headMap "
 	.. "indent markerStyle opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle pressedColor questGap questHover questMap scrollColor showFocusIcons showHeadMap showQuestMap spacing "
-	.. "textEdge titleIcons titlePicture titleStyle untrackedMarker zoneGap zonePad zoneSize zoneStyle", table.concat(LOOK, " "))
+	.. "textEdge titleEdge titleIcons titlePicture titleStyle untrackedMarker zoneEdge zoneGap zonePad zoneSize zoneStyle", table.concat(LOOK, " "))
 local wrong = {}
 for _, key in ipairs(LOOK) do
 	wrong[#wrong + 1] = Q.defaults[key] == nil and key or nil
@@ -299,17 +299,27 @@ local zone, gold, bold = { HeaderText = line, qcChevron = arrow }, { r = 0.5, g 
 Q.SetTheme("original")
 Q.Set("boldZones", true)
 for index, edge in ipairs({ "game", "shadow", "outline", "game" }) do
-	Q.Set("textEdge", edge)
-	Q.Font(line, 15, Q.TextEdge())
+	Q.Set("zoneEdge", edge)
+	Q.Font(line, 15, Q.TextEdge("zoneEdge"))
 	T.PaintZone(zone, gold)
 	bold[index] = Drawn()
 end
 check("M10m bold headings with each edge", table.concat(bold, "; ")
 	== "plain 1,0 0.5; plain 1,0 0.5; OUTLINE 1,-1 0; plain 1,0 0.5", table.concat(bold, "; "))
-Q.SetAll({ boldZones = false, textEdge = "shadow" })
-Q.Font(line, 15, Q.TextEdge())
+Q.SetAll({ boldZones = false, zoneEdge = "shadow", textEdge = "outline", titleEdge = "game" })
+Q.Font(line, 15, Q.TextEdge("zoneEdge"))
 T.PaintZone(zone, gold)
-check("M10n without bold they have the edge of the rest", Drawn() == "plain 1.5,-1.5 0", Drawn())
+check("M10n without bold they have their own edge, whatever the quests and the title have", Drawn() == "plain 1.5,-1.5 0", Drawn())
+made = nil
+font.size = 14
+local other = CreateFrame("Frame")
+other.SetFontObject, other.SetFont, other.GetFont = text.SetFontObject, text.SetFont, text.GetFont
+Q.PaintEdge(other, "CQT_TEST_FONT", "titleEdge")
+local plain = made
+Q.Set("titleEdge", "outline")
+Q.PaintEdge(other, "CQT_TEST_FONT", "titleEdge")
+check("M10o and so has the title", plain == nil and made == "14OUTLINE", tostring(plain) .. " " .. tostring(made))
+Q.SetAll({ textEdge = "game", titleEdge = "game", zoneEdge = "game" })
 
 Fresh()
 Q.Set("colorZone", "abcdef")
@@ -1725,7 +1735,7 @@ do
 		local border = look.pad - (look.border and look.inside or 0)
 		local gap = border + F.ListFoot(look, true) -- the band goes this much less far below the frame than the border's inside
 		local open = F.ListFoot(look, false)
-		if border > 0.5 and (gap < 0 or gap > 0.5) or border <= 0 and F.ListFoot(look, true) ~= 8 or open ~= 11 then
+		if border > 0.5 and (gap < 0 or gap > 0.5) or border <= 0 and F.ListFoot(look, true) ~= 8 or open ~= 12 then
 			feet[#feet + 1] = ("pad %d: %.1f %.1f"):format(look.pad, gap, open)
 		end
 	end

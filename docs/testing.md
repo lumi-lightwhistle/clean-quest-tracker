@@ -222,17 +222,17 @@ Walk the lines that match the change. Note in the PR which ones you did.
       beside it put back the one before; closing the settings closes it. It stands in the middle of the screen again when
       something else opens it. With the gamepad interface on, that square isn't there. Close the window, change something with `/cqt`, and open it
       again: everything on it is up to date.
-- [ ] **Text shadow** (Quest text page). With no theme and in each choose all three: every word of
-      the tracker follows at once (Quests title, zone names and counts, quests, goals, a timer, party badges), and the game's own
-      without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Bold
-      headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
+- [ ] **Text shadow** (Title bar, Zone headings and Quest text pages). With no theme and in each choose all three on each page: only its own
+      words follow, at once (the Quests title and the quest count; zone names and their numbers; quests, goals and party badges), and the
+      game's own without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Who had chosen an outline
+      before the update has it on all three. Bold headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
       script (Heading language, Zone headings page) shows letters, not boxes, in all three.
 - [ ] **Zone style** (Background page, in the card Zones, in Framed and in each theme). Sunken: the quests lie lower than the headings, the shadow has no hard edge or seam, and the edge of the next heading
       is as strong under each zone, at any UI scale. The last open zone runs into the border. Fold and open zones: the shadow goes with the quests, and the line under the heading comes back. With
       zone maps on and off, very round corners, scrolled, minimised and back, a zone of one quest. No background: the setting waits, and it looks Flat. Flat in Framed has
-      one gold line under each heading. Then go through the modules: the list hardly moves. Zone spacing from one end to the other: snug to roomy. Quest area padding (Sizes & spacing and Zone headings pages) moves only the room above and below each zone's quests, the last zone's too. Its number is 7 with Comfortable and 5 with Compact in every module, whichever Zone style is on, and stays as that changes.
-- [ ] **Quest area padding in Original** (Sizes & spacing page). After updating, nothing in the list has moved. From 3 to 20: the first quest goes down from the heading's line and, over 7, the next heading
-      goes as far from the last quest; folded zones stay as close as they were. With the mouse on the slider the room over the first quest and under the last is yellow, in every module. With both zone maps on, the last zone's map ends below its last quest.
+      one gold line under each heading. Then go through the modules: the list hardly moves. Zone spacing from one end to the other: snug to roomy. Quest area padding (Sizes & spacing and Zone headings pages) moves only the room above and below each zone's quests, the last zone's too. Its number is 8 with Comfortable and 5 with Compact in every module, whichever Zone style is on, and stays as that changes.
+- [ ] **Quest area padding in Original** (Sizes & spacing page). After updating, the first quests are 1 lower, and nothing else has moved; with your own Quest spacing nothing has. From 3 to 20: the first quest goes down from the heading's line and, over 7, the next heading
+      goes as far from the last quest; folded zones stay as close as they were. With the mouse on the slider the room over the first quest and under the last is yellow, in every module. With both zone maps on, the last zone's map ends below its last quest. With Zone headings' maps on, a zone's last quest is as far from the next heading's map as the first is from its heading's line; switched on or off, the list moves at once.
 - [ ] **Sizes & spacing.** The names at the left stay clear of the sliders, also in another language's font; under the mouse only that slider's part is lit. With grouping, bars and the border off, each says what it needs.
 - [ ] **The other settings pages.** Change every setting on Colours, Zone headings, Quest text and Title bar & search: what it was stands between its name and its control, and on neither. On Background in Framed
       switch on a moving picture, then an effect: the foot grows smoothly to two lines and gives the room back without them, also while the page is at its end; no name is on a number.

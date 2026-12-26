@@ -565,7 +565,7 @@ for _, theme in ipairs({ "adventurer", "original" }) do
 	Q.SetTheme(theme)
 	T.Update()
 	local own, block = Q.Frame.ThemeSpacing(), module.firstBlock
-	local usual = theme == "original" and { Q.Get("zoneGap"), Q.Get("questGap") } or { own.after, own.zone }
+	local usual = theme == "original" and { Q.Frame.PlainSpacing().after, Q.Frame.PlainSpacing().zone } or { own.after, own.zone }
 	while block do
 		local heading = tostring(block.id):find("^qczone:") ~= nil
 		if block ~= module.firstBlock and (heading or before) then
@@ -574,7 +574,7 @@ for _, theme in ipairs({ "adventurer", "original" }) do
 		before, block = heading, block.nextBlock
 	end
 	before = nil
-	gaps[#gaps + 1] = own.zone == (theme == "adventurer" and 10 or 7) and own.after == (theme == "adventurer" and 10 or 3) and "yes" or "room"
+	gaps[#gaps + 1] = own.zone == (theme == "adventurer" and 11 or 8) and own.after == (theme == "adventurer" and 11 or 4) and "yes" or "room"
 end
 check("K20 the gaps round a zone's quests, with a theme and without", table.concat(gaps, " ") == "yes yes yes yes yes yes yes yes", table.concat(gaps, " "))
 WOW.log = log

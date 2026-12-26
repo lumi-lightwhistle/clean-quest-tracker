@@ -76,7 +76,7 @@ end
 -- across, which thickens the letters; the game font has no bold. Under an outline it would only show as a coloured rim,
 -- so there it waits. Without bold, the heading keeps the dark shadow of the text's edge.
 function T.PaintZone(block, color)
-	local text, edge = block.HeaderText, Q.TextEdge()
+	local text, edge = block.HeaderText, Q.TextEdge("zoneEdge")
 	text:SetTextColor(color.r, color.g, color.b)
 	if Q.Get("boldZones") and edge ~= "OUTLINE" then
 		Q.Shadow(text, "bold", color)
@@ -104,7 +104,7 @@ function T.StyleZone(block, group, here)
 	block:AdjustRightEdgeOffset(-ZONE_COUNT_WIDTH - (searching and 16 or 0))
 	block:SetHeader(db.searchZones and T.MarkSearch(group.label) or group.label)
 	-- Changing scripts can switch the font and reset its height. Size the new text, then measure it.
-	Q.ZoneFont(block.HeaderText, math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1), Q.TextEdge())
+	Q.ZoneFont(block.HeaderText, math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1), Q.TextEdge("zoneEdge"))
 	local height = block.HeaderText:GetHeight()
 	T.RowDrawn(block.id, height > 0)
 	local zoneColor = T.ZoneColor(block)
@@ -124,7 +124,7 @@ function T.StyleZone(block, group, here)
 	block.qcChevronZone = group.name
 	T.PaintZone(block, color)
 
-	Q.PaintEdge(block.qcCount, COUNT_FONT)
+	Q.PaintEdge(block.qcCount, COUNT_FONT, "zoneEdge")
 	block.qcCount:ClearAllPoints()
 	block.qcCount:SetPoint("RIGHT", block, "TOPRIGHT", -2, -middle)
 	if searching and group.total then

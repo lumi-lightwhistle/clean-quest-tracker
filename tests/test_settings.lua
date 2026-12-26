@@ -106,7 +106,7 @@ do
 
 	wrong = {}
 	for key, part in pairs(O.PARTS) do
-		wrong[#wrong + 1] = (O.PAGE[part.page].group ~= "module" or part.colour and O.HOME[key].id ~= part.page) and key .. " isn't on " .. part.page or nil
+		wrong[#wrong + 1] = (O.PAGE[part.page].group ~= "module" or part.bring == true and O.HOME[key].id ~= part.page) and key .. " isn't on " .. part.page or nil
 	end
 	check("S1d a part of the tracker leads to a page of the module, one of a colour to that", #wrong == 0, table.concat(wrong, ", "))
 end
@@ -154,7 +154,7 @@ do
 	local bigger, three = Find("bigger letters")
 	check("S2b what the player wants, in their words", bigger == "Quest text: Text size; Zone headings: Heading size; Size & position: Scale" and three == 3, bigger)
 	local wrong = {}
-	for text, id in pairs({ opacity = "opacity", outline = "textEdge", dungeon = "levels", ["hide finished"] = "foldComplete", ["ZONE size"] = "zoneSize",
+	for text, id in pairs({ opacity = "opacity", outline = "titleEdge", ["quest text shadow"] = "textEdge", ["zone heading shadow"] = "zoneEdge", dungeon = "levels", ["hide finished"] = "foldComplete", ["ZONE size"] = "zoneSize",
 		["size zone"] = "zoneSize", silver = "borderFinish", ["quest icons"] = "showFocusIcons", lock = "place", glyph = "poiStyle",
 		["layout preset"] = "preset", ["how dark"] = "opacity", ["fold the rest"] = "superFocus", roomy = "preset", reset = "reset", ground = "background", xyzzy = false, ["  "] = false, ["%(|"] = false }) do
 		if (First(text) or false) ~= id then
@@ -1062,7 +1062,7 @@ do
 			end
 			W.Click(spot)
 			local _, page = O.Showing()
-			if hint ~= part.name .. ": click to change" or page ~= part.page or O.open ~= (part.colour and spot.key or nil) then
+			if hint ~= part.name .. ": click to change" or page ~= part.page or O.open then
 				wrong[#wrong + 1] = ("%s: %q, %s %s"):format(spot.key, hint, page, tostring(O.open))
 			end
 		end
@@ -1077,7 +1077,7 @@ do
 		leads[#leads + 1] = O.PARTS[key].page ~= page and key or nil
 	end
 	check("S8a a part with a page of its own leads there", #leads == 0, table.concat(leads, " "))
-	check("S8 every part of the tracker says what a click is for, and opens it", #wrong == 0 and #missing == 0,
+	check("S8 every part of the tracker says what a click is for, and goes to its page, where nothing opens by itself", #wrong == 0 and #missing == 0,
 		table.concat(wrong, "; ") .. " / " .. table.concat(missing, " "))
 	W.Off()
 	W.Settle(0.5)
@@ -1302,7 +1302,7 @@ do
 		local first, last, above = lines[2], lines[at], lines[over]
 		local height = first.text:GetStringHeight()
 		local tall = theme.plain and height + 7 or math.max(height, gaps.band)
-		local quest = theme.plain and tall + client.Get("questGap") or tall - (tall - height) / 2 + gaps.zone
+		local quest = theme.plain and tall + W.In(client.Frame.PlainSpacing).zone or tall - (tall - height) / 2 + gaps.zone
 		-- A closed zone under an open one's quests leaves the line there its room.
 		local foot = rows[over] + above.text:GetStringHeight() + (above.bar and sample.sizes.barGap + sample.sizes.bar or 0)
 		wrong[#wrong + 1] = not (first.tall == tall and last.tall == tall and rows[3] - rows[2] == quest
@@ -1421,12 +1421,12 @@ do
 		client.SetAll({ effect = "none", opacity = 0.93 })
 	end
 	check("S11c a theme with all of it off", Is(Why("adventurer", { showUntracked = true, showFocusIcons = false, bars = false, grouping = false, questCount = false,
-		party = false, animSpeed = "off" }, { textEdge = "outline" }), { poiStyle = ICONS, poiSize = ICONS, focusEffect = ICONS, colorBar = BARS,
+		party = false, animSpeed = "off" }, { zoneEdge = "outline" }), { poiStyle = ICONS, poiSize = ICONS, focusEffect = ICONS, colorBar = BARS,
 		barHeight = BARS, barStyle = BARS, barGap = BARS, colorZone = ZONES, colorCount = ZONES, zoneStyle = ZONES, zonePad = ZONES, zoneSize = ZONES, zoneLanguage = ZONES, zoneGap = ZONES,
-		searchZones = ZONES, currentFirst = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, effect = MOVES, colorBadge = PARTY,
+		searchZones = ZONES, currentFirst = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, zoneEdge = ZONES, effect = MOVES, colorBadge = PARTY,
 		partyShare = PARTY, partyStyle = PARTY, badgeStyle = PARTY, countShade = "Requires Quest count (Tracker settings)" }))
 	check("S11d bold letters with an outline", Why("adventurer", {}, {}).boldZones
-		== "Not available with outlined text (Quest text page)", tostring(Why("adventurer", {}, {}).boldZones))
+		== "Not available with outlined text (Text shadow)", tostring(Why("adventurer", {}, {}).boldZones))
 
 	-- One that waits can't be changed, says why, and can still be put back.
 	client.SetTheme("original")
