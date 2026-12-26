@@ -833,13 +833,14 @@ end
 -- The settings window's marker samples use the same code, on a frame standing in for a quest.
 T.PlaceMarker = PlaceMarker
 
--- Places the chips whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
+-- Places the chips and party badges whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
 function T.SnapChips()
 	module:EnumerateActiveBlocks(function(block)
 		local chip = block.qcChip
 		if chip and chip:IsShown() and (chip.qcRight ~= block:GetRight() or chip.qcTop ~= block:GetTop()) then
 			PlaceChip(block, chip.qcOffset, Q.Color("colorUntracked"))
 		end
+		Q.Party.Place(block)
 	end)
 end
 

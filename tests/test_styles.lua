@@ -463,7 +463,8 @@ do
 		and T.PoiOutline(quest) == select(2, T.PoiOutline(quest)), usually)
 	Q.Set("poiStyle", "button")
 	T.FitHover(quest)
-	check("S14h and is as it was round the others", outline.TOPLEFT[1] == 1 and outline.TOPLEFT[2] == 2, outline.TOPLEFT[2])
+	check("S14h and round the others goes as far as there is room", outline.TOPLEFT[1] == 1 and outline.TOPLEFT[2] == T.HoverReach()
+		and outline.BOTTOMRIGHT[2] == -T.HoverReach(), outline.TOPLEFT[2])
 	T.DropHover(quest)
 	outline.TOPLEFT = nil
 	T.FitHover(quest)
@@ -582,4 +583,112 @@ do
 	end
 	check("P1 each style has the person or the word, the number, and no shadow under dark letters", #wrong == 0, table.concat(wrong, ", "))
 	check("P2 going from one style to another never moves a quest's name", kinds == 4 and widths.text > widths.icon, kinds)
+
+	-- Its size is a share of the quest's name.
+	local text, off, last = db.fontSize, {}, 0
+	for _, kind in ipairs({ "icon", "text" }) do
+		W.client.Set("partyStyle", kind)
+		last = 0
+		for size = 10, 20 do
+			W.client.Set("fontSize", size)
+			badge:ShowStyle("pill")
+			local tall = P.BadgeHeight()
+			if tall <= last or tall < badge.label.font[2] + (kind == "text" and 2.5 or 1) or tall > 1.3 * size or badge.label.font[2] < 9
+				or math.abs(badge:GetHeight() - tall) > 0.51 or badge:GetWidth() < tall then
+				off[#off + 1] = kind .. size
+			end
+			last = tall
+		end
+	end
+	check("P3 the badge grows with the quest's name, holds its number and stays about as tall as the name", #off == 0, table.concat(off, ", "))
+	W.client.Set("fontSize", 13)
+	W.client.Set("questGap", 6)
+	check("P4 and makes no row of one line much taller", P.MinRow() < 13 and P.MinRow() + 6 >= P.BadgeHeight() + 3, P.MinRow())
+
+	-- On the middle of the name, on whole pixels, also after its quest has moved.
+	local top, places = 500.3, 0
+	local block = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+	block.id, block.HeaderText = 7, { GetStringHeight = function() return 26 end, GetNumLines = function() return 2 end }
+	function block:GetRight() return 300.2 end
+	function block:GetTop() return top end
+	P.Attach(block, { {} }, 2, -4)
+	local x, y
+	function block.qcBadge:SetPoint(_, _, _, across, up)
+		x, y, places = across, up, places + 1
+	end
+	P.Place(block)
+	local still = places
+	top = 480.8
+	P.Place(block)
+	local pixel = W.client.Tracker.PixelsPerUnit(block.qcBadge)
+	local function Whole(value)
+		return math.abs(value * pixel - math.floor(value * pixel + 0.5)) < 0.001
+	end
+	local middle = block.qcBadge:GetHeight() / 2 - y -- under the top of the quest
+	check("P5 a badge is level with the first line of the name, on whole pixels, and placed again only once its quest has moved",
+		still == 0 and places == 1 and Whole(300.2 + x) and Whole(top + y) and math.abs(middle - P.Middle(block.HeaderText)) <= 0.51 / pixel and middle < 6.5,
+		still .. " " .. places .. " " .. middle)
+	-- Another scale moves no quest and draws none again.
+	local scale = 0.7
+	block.qcBadge.GetEffectiveScale = function() return scale end
+	P.Place(block)
+	pixel = W.client.Tracker.PixelsPerUnit(block.qcBadge)
+	check("P6 and after another scale its size is whole pixels again too", places == 2 and Whole(block.qcBadge:GetHeight()) and Whole(block.qcBadge:GetWidth())
+		and Whole(top + y), places .. " " .. block.qcBadge:GetHeight() * pixel)
+	P.Detach(block)
+	W.client.Set("fontSize", text)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- How far the light under the mouse goes past a quest
+------------------------------------------------------------------------------------------------------------------------
+do
+	local on, usual, wrong = Q.ThemeKey(), {}, {}
+	local KEYS = { "questGap", "zoneGap", "fontSize", "poiSize", "poiStyle" }
+	local function Reach(look, quests, zones, size)
+		Q.SetTheme(look)
+		usual[look or "none"] = usual[look or "none"] or { Q.Get(KEYS[1]), Q.Get(KEYS[2]), Q.Get(KEYS[3]), Q.Get(KEYS[4]), Q.Get(KEYS[5]) }
+		Q.Set("questGap", quests)
+		Q.Set("zoneGap", zones)
+		Q.Set("fontSize", 13)
+		Q.Set("poiSize", size or 24)
+		return T.HoverReach()
+	end
+	local function Expect(name, reach, wanted)
+		if math.abs(reach - wanted) > 0.01 then
+			wrong[#wrong + 1] = name .. " " .. reach
+		end
+	end
+	for _, case in ipairs({ { 0, 10, 2 }, { 2, 6, 2 }, { 4, 10, 2 }, { 6, 10, 3 }, { 20, 10, 6 }, { 20, 4, 2 }, { 20, 0, 2 } }) do
+		Expect("Original " .. case[1] .. "/" .. case[2], Reach("original", case[1], case[2]), case[3])
+	end
+	local grouping = Q.db.grouping
+	Q.db.grouping = false
+	Expect("Original, not by zone", Reach("original", 20, 4), 6)
+	Q.db.grouping = grouping
+	for _, case in ipairs({ { 0, 10, 3 }, { 2, 6, 4 }, { 4, 10, 5 }, { 6, 10, 6 }, { 20, 10, 6 }, { 20, 0, 2 } }) do
+		Expect("Framed " .. case[1] .. "/" .. case[2], Reach("framed", case[1], case[2]), case[3])
+	end
+	check("H1 the light goes halfway to the next quest, 2 to 6 units, and stays off the zones' names", #wrong == 0, table.concat(wrong, ", "))
+	wrong = {}
+	for look, style in pairs({ adventurer = "compass", thunder = "stones", darnassus = "wispmoon" }) do
+		for _, quests in ipairs({ 0, 2, 4, 6, 12, 20 }) do
+			for _, size in ipairs({ 16, 20, 24, 32 }) do
+				Reach(look, quests, 10, size)
+				Q.Set("poiStyle", style)
+				local reach = T.HoverReach()
+				if reach < 2 or reach > 6 or reach + T.PoiPast(7, 14) > Q.Frame.ThemeSpacing().quest + 0.01 then
+					wrong[#wrong + 1] = look .. " " .. quests .. " " .. size .. ": " .. reach
+				end
+			end
+		end
+	end
+	check("H2 and off a theme's own icon beside the next quest while that is focused", #wrong == 0, table.concat(wrong, ", "))
+	for look, values in pairs(usual) do
+		Q.SetTheme(look ~= "none" and look or nil)
+		for index, key in ipairs(KEYS) do
+			Q.Set(key, values[index])
+		end
+	end
+	Q.SetTheme(on)
 end

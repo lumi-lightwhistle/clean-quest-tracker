@@ -132,13 +132,13 @@ function PICTURES.icon(tile, choice, width)
 	end
 end
 
-local BADGE = 1.6 -- times the size it has on the tracker: its shape is what there is to see
+local BADGE = 29 -- how tall it is there, larger than on the tracker: its shape is what there is to see
 function PICTURES.badge(tile, choice)
 	Solid(tile.face, "BACKGROUND", C.black, 0.35):SetAllPoints()
 	local badge = Q.Party.CreatePreview(tile.face)
 	badge:SetPoint("CENTER")
-	badge:SetScale(BADGE)
 	function tile.paint()
+		badge:SetScale(BADGE / Q.Party.BadgeHeight())
 		badge:ShowStyle(choice)
 	end
 end

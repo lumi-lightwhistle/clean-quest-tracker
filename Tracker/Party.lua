@@ -5,7 +5,6 @@ local P = {}
 Q.Party = P
 
 local ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\PartyIcon"
-local ICON_SIZE = 13
 local FULL = { r = 1, g = 0.82, b = 0 }
 local GREY = { r = 0.55, g = 0.55, b = 0.55 }
 local measure
@@ -329,13 +328,54 @@ local function Missing(members)
 	return missing
 end
 
-local function LabelSize()
-	return math.max(10, Q.Get("fontSize") - 1)
-end
-
 -- The word that stands in the little person's place ("Party", in the game's language), or nil for the person.
 local function Word()
 	return Q.Get("partyStyle") == "text" and Q.Text("PARTY", "Party") or nil
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Sizes. All of the badge is a share of its quest's name, so it is as big beside small text as beside large
+-- (docs/decisions/party-badge.md).
+------------------------------------------------------------------------------------------------------------------------
+local SHARES = {
+	height = 1.15,
+	icon = 0.85, -- the little person's picture, which fills most of it
+	pad = 0.31, -- clear space at each end, beside the person and the number
+	gap = 0.15, -- between the person and the number
+	wordPad = 0.42, -- the same beside a word, and between it and the number
+	wordGap = 0.31,
+}
+local LABEL, LABEL_WORD = 0.92, 0.85 -- the number; with the word, both a little smaller
+local LEAST_LABEL, LEAST_ICON = 9, 8 -- as small as they can be read
+local HIGH = 0.035 -- the game sets letters this share of their size above the middle of their line
+
+-- How big a quest's name is written (Tracker.lua, QCQuest): a theme's stands out more.
+local function TitleSize()
+	return Q.Get("fontSize") + (Q.Look() and 1 or 0)
+end
+
+local sizes = {}
+local function Sizes()
+	local title, written = TitleSize(), Word() ~= nil
+	if sizes.title ~= title or sizes.written ~= written then
+		sizes.title, sizes.written = title, written
+		for key, share in pairs(SHARES) do
+			sizes[key] = share * title
+		end
+		sizes.label = math.max(LEAST_LABEL, math.floor((written and LABEL_WORD or LABEL) * title + 0.5))
+		sizes.height = math.max(sizes.height, sizes.label + (written and 2.5 or 1)) -- a word has letters that hang down
+		sizes.icon = math.max(LEAST_ICON, sizes.icon)
+	end
+	return sizes
+end
+
+-- How far under the top of a quest its badge has its middle: on the capitals of the first line of its name.
+function P.Middle(name)
+	return Q.Tracker.FirstLineHeight(name) / 2 - HIGH * TitleSize()
+end
+
+function P.BadgeHeight()
+	return Sizes().height
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -345,9 +385,6 @@ end
 -- the number, or the word Party in its place and its colour (partyStyle).
 ------------------------------------------------------------------------------------------------------------------------
 local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
-local HEIGHT = 18
-local PAD_LEFT, PAD_RIGHT, ICON_GAP, SPLIT_ICON = 5, 6, 3, 18
-local WORD_PAD, WORD_GAP = 7, 5 -- the same round a word, which has no space of its own at its sides
 local BADGE_GAP = 3 -- clear space kept between badges on neighbouring rows
 local SHAPES = {
 	round = { file = MEDIA .. "BadgeRound", edge = MEDIA .. "BadgeRoundEdge", margin = 6 },
@@ -402,7 +439,7 @@ local function TextWidth(text)
 		frame:Hide()
 		measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	end
-	Q.Font(measure, LabelSize(), Q.TextEdge())
+	Q.Font(measure, Sizes().label, Q.TextEdge())
 	measure:SetText(text)
 	return math.ceil(measure:GetStringWidth() or 0)
 end
@@ -413,7 +450,7 @@ end
 -- most four other members, so only 1 to 4 are measured. A zero (the font not ready yet) is never kept.
 local slotKey, slotWidth
 local function SlotWidth()
-	local key = LabelSize() .. (Q.TextEdge() or "")
+	local key = Sizes().label .. (Q.TextEdge() or "")
 	if key ~= slotKey then
 		local widest = 0
 		for count = 1, 4 do
@@ -431,7 +468,7 @@ end
 local wordKey, wordWidth
 local function WordWidth()
 	local word = Word()
-	local key = word and LabelSize() .. word .. (Q.TextEdge() or "")
+	local key = word and Sizes().label .. word .. (Q.TextEdge() or "")
 	if key and key ~= wordKey then
 		local width = TextWidth(word)
 		if width <= 0 then
@@ -451,14 +488,17 @@ end
 -- row of one line (a finished quest, or any quest folded by focus mode) is shorter than the badge, so stacked badges
 -- would otherwise touch or overlap. The distance between two badges' tops is a row's height plus the gap below it.
 function P.MinRow()
-	return HEIGHT + BADGE_GAP - (Q.Get("questGap") or 0)
+	return Sizes().height + BADGE_GAP - (Q.Get("questGap") or 0)
 end
 
 -- How wide the badge is. Every style and every count uses the Pill's width, so switching styles never moves the
 -- titles or the badge. The tracker reserves this much room so titles wrap clear of it.
 function P.BadgeWidth()
-	local before = Word() and WORD_PAD + WordWidth() + WORD_GAP or PAD_LEFT + ICON_SIZE + ICON_GAP
-	return before + SlotWidth() + PAD_RIGHT
+	local size = Sizes()
+	if Word() then
+		return size.wordPad + WordWidth() + size.wordGap + SlotWidth() + size.wordPad - 0.5
+	end
+	return size.pad + size.icon + size.gap + SlotWidth() + size.pad
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -645,22 +685,18 @@ end
 
 -- The layers every style draws from; each style shows the ones it needs.
 local function Build(badge)
-	badge:SetHeight(HEIGHT)
 	badge.fill = badge:CreateTexture(nil, "BACKGROUND")
 	badge.fill:SetAllPoints()
-	badge.edge = badge:CreateTexture(nil, "BORDER")
+	badge.edge = badge:CreateTexture(nil, "OVERLAY", nil, 6) -- over the letters, or the tail of a "y" breaks it
 	badge.edge:SetAllPoints()
 	badge.block = badge:CreateTexture(nil, "BORDER", nil, 1) -- Split: the icon's own block
 	badge.block:SetPoint("TOPLEFT")
 	badge.block:SetPoint("BOTTOMLEFT")
-	badge.block:SetWidth(SPLIT_ICON)
-	badge.rim = badge:CreateTexture(nil, "ARTWORK") -- Forever rim: the teal line along the bottom
-	badge.rim:SetHeight(1)
-	badge.rim:SetPoint("BOTTOMLEFT", 4, 1)
-	badge.rim:SetPoint("BOTTOMRIGHT", -4, 1)
+	badge.rim = badge:CreateTexture(nil, "OVERLAY", nil, 7) -- Forever rim: the teal line along the bottom
+	badge.rim:SetPoint("BOTTOMLEFT", 4, 0)
+	badge.rim:SetPoint("BOTTOMRIGHT", -4, 0)
 	badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 2)
 	badge.icon:SetTexture(ICON)
-	badge.icon:SetSize(ICON_SIZE - 1, ICON_SIZE - 1)
 	badge.word = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	badge.label = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 end
@@ -669,22 +705,22 @@ end
 local function Paint(badge, count, style)
 	local written = Word()
 	local tint = Q.Color("colorBadge")
+	local size, Snap = Sizes(), Q.Tracker.SnapToPixels
 	local fill, edge, block, rim, label = badge.fill, badge.edge, badge.block, badge.rim, badge.label
 	local icon, word = badge.icon, badge.word
 
 	-- Dark letters on a light fill take no edge: a black outline would fill them in, and a shadow smudge them.
-	Q.Font(label, LabelSize(), style == "solid" and "FLAT" or Q.TextEdge())
+	Q.Font(label, size.label, style == "solid" and "FLAT" or Q.TextEdge())
 	label:SetText(count)
 	word:SetShown(written ~= nil)
 	if written then
-		Q.Font(word, LabelSize(), (style == "solid" or style == "split") and "FLAT" or Q.TextEdge())
+		Q.Font(word, size.label, (style == "solid" or style == "split") and "FLAT" or Q.TextEdge())
 		word:SetText(written)
 		word:ClearAllPoints()
 	end
-	local width = P.BadgeWidth()
-	badge:SetWidth(width)
-	-- Centres this count's label in the shared width (a narrow "1" sits in the middle, not against the icon).
-	local nudge = math.floor((SlotWidth() - TextWidth(count)) / 2)
+	local width = Snap(badge, P.BadgeWidth())
+	badge:SetSize(width, Snap(badge, size.height))
+	badge.perUnit = Q.Tracker.PixelsPerUnit(badge) -- what its sizes were made whole pixels for
 	fill:Hide()
 	edge:Hide()
 	block:Hide()
@@ -719,6 +755,7 @@ local function Paint(badge, count, style)
 		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.35)
 		edge:Show()
 		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, 0.75)
+		rim:SetHeight(Snap(badge, 0.8, true))
 		rim:Show()
 	elseif style == "split" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.85)
@@ -727,7 +764,6 @@ local function Paint(badge, count, style)
 		edge:Show()
 		SetShape(block, "round")
 		block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
-		block:SetWidth(written and WordWidth() + 2 * (WORD_PAD - 2) or SPLIT_ICON)
 		block:Show()
 		iconColor = INK
 	end
@@ -735,30 +771,32 @@ local function Paint(badge, count, style)
 	icon:SetVertexColor(iconColor.r, iconColor.g, iconColor.b)
 	word:SetTextColor(iconColor.r, iconColor.g, iconColor.b)
 	label:SetTextColor(textColor.r, textColor.g, textColor.b)
-	-- Plain places its icon and number where the Pill does, just without the container.
+	icon:SetSize(size.icon, size.icon)
+	-- Letters sit high in their line and the person low in its picture; these bring both to the badge's middle.
+	local drop, lift = -HIGH * size.label, 0.02 * size.icon
+	local slot -- where the number's place starts; Plain has all of it where the Pill does, just without the container
 	if style == "split" then
-		icon:SetPoint("CENTER", block, "CENTER", 0, 0)
-		word:SetPoint("LEFT", WORD_PAD - 2, -1)
-		-- The number is centred in what the icon block leaves, on the word's line. The game font's digits sit about a pixel high in their
-		-- line (the line leaves room for letters that hang below), and its "1" has its ink to the right of its cell,
-		-- so both are pulled back to the box's centre.
-		local left = block:GetWidth()
-		local inkX = count == 1 and -1 or 0
-		label:SetPoint("LEFT", left + math.floor((width - left - SlotWidth()) / 2) + nudge + inkX, -1)
+		local shut = Snap(badge, written and WordWidth() + 2 * (size.wordPad - 1.5) or size.icon + 4)
+		block:SetWidth(shut)
+		icon:SetPoint("CENTER", block, "CENTER", 0, lift)
+		word:SetPoint("CENTER", block, "CENTER", 0, drop)
+		slot = shut + (width - shut - SlotWidth()) / 2
 	elseif written then
-		local lift = style == "rim" and 1 or 0 -- clear of its line, for letters that hang down
-		word:SetPoint("LEFT", WORD_PAD, lift)
-		label:SetPoint("LEFT", WORD_PAD + WordWidth() + WORD_GAP + nudge, lift)
+		word:SetPoint("LEFT", size.wordPad - 0.3, drop)
+		slot = size.wordPad + WordWidth() + size.wordGap
 	else
-		icon:SetPoint("LEFT", PAD_LEFT, 0)
-		label:SetPoint("LEFT", icon, "RIGHT", ICON_GAP + nudge, 0)
+		icon:SetPoint("LEFT", size.pad + 0.8 - 0.1 * size.icon, lift) -- its picture has clear space of its own at the sides
+		slot = size.pad + size.icon + size.gap
 	end
+	-- In the middle of the place that fits every count; the game font's "1" stands a touch left in its own.
+	label:SetPoint("CENTER", badge, "LEFT", slot + SlotWidth() / 2 + (count == 1 and 0.02 * size.label or 0), drop)
 end
 
 local hovered -- the badge under the mouse
 local function Create(block)
 	local badge = CreateFrame("Button", nil, block)
 	badge:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	badge:SetHitRectInsets(-2, 0, -BADGE_GAP / 2, -BADGE_GAP / 2) -- easier to hit than it is big: up to the name, and halfway to the next one
 	Build(badge)
 	local highlight = badge:CreateTexture(nil, "HIGHLIGHT")
 	highlight:SetAllPoints()
@@ -786,6 +824,30 @@ function P.CreatePreview(parent)
 	return preview
 end
 
+-- Level with the first line of its quest's name, and on whole screen pixels, so its outline is equally sharp all round. Again whenever its
+-- quest has moved or the tracker has another scale (T.SnapChips), which don't draw the quest again.
+function P.Place(block)
+	local badge, snap = block.qcBadge, Q.Tracker.SnapToPixels
+	if not badge or not badge:IsShown() then
+		return
+	end
+	if badge.perUnit ~= Q.Tracker.PixelsPerUnit(badge) then
+		Paint(badge, #badge.members, CurrentStyle())
+		badge.right = nil
+	end
+	local right, top = block:GetRight(), block:GetTop()
+	if right and badge.right == right and badge.top == top then
+		return
+	end
+	badge.right, badge.top = right, top
+	local x, y = badge.offsetX, badge:GetHeight() / 2 - P.Middle(block.HeaderText)
+	if right and top then
+		x, y = snap(badge, right + x) - right, snap(badge, top + y) - top
+	end
+	badge:ClearAllPoints()
+	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", x, y)
+end
+
 function P.Attach(block, members, size, offsetX)
 	if not members then
 		P.Detach(block)
@@ -796,9 +858,9 @@ function P.Attach(block, members, size, offsetX)
 	badge.questID, badge.members, badge.size = block.id, members, size
 	Paint(badge, count, CurrentStyle())
 	badge:SetFrameLevel(block:GetFrameLevel() + 3)
-	badge:ClearAllPoints()
-	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX, 2)
+	badge.offsetX, badge.right = offsetX, nil
 	badge:Show()
+	P.Place(block)
 end
 
 -- A quest event that changes nothing on the list can still be a member's progress, which an open tooltip lists.

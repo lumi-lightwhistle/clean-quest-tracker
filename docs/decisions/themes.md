@@ -202,5 +202,10 @@ This goes for every style, and so do clicks: left opens the quest, right its men
 with the title. The price: the goals no longer let those two buttons through to the world behind them, as the title never
 did (turning the camera has to start beside the list). The mouse's other buttons still go through.
 
+**More room round the quest (26 Dec 2026).** Asked for: a highlight with "a bit of padding like above and below it", with no layout shift and
+without the mouse's own area growing. The light goes as far as there is room (`T.HoverReach`): halfway to the next quest, 6 units at most and
+the old 2 at least, clear of the zones' names and of a theme's own icon beside a focused quest. A fixed 6 was drawn too: in tight lists it ran
+through the neighbours' words. Original on its Comfortable and Compact spacing has no more room than before, so there it looks the same.
+
 Shown and not picked: an underline, a glow behind the title, a ring or glow on the quest's icon, a flash on clicking,
 fading the other quests.

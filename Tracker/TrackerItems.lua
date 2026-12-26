@@ -214,11 +214,11 @@ end
 
 -- Gives each quest that has an item, and is fully inside the visible area, the next button. Anything scrolled out of
 -- view is hidden, never just clipped, so it cannot take a click. The buttons only out of combat; the untracked chips
--- (T.SnapChips) always.
+-- and party badges (T.SnapChips) always.
 function T.PlaceItems()
 	local module = T.module
 	if module then
-		T.SnapChips() -- this runs whenever quests have moved, and the untracked chips follow that too
+		T.SnapChips() -- this runs whenever quests have moved, and the untracked chips and party badges follow that too
 	end
 	if InCombatLockdown() or not module then
 		return

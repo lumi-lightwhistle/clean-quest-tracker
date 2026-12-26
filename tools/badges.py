@@ -2,7 +2,7 @@
 nine-sliced: the corners keep their shape at any badge width.
 
   BadgeRound / BadgeRoundEdge   corner radius 5  (slice margin 6)  - chips
-  BadgePill / BadgePillEdge     corner radius 8.5 (slice margin 9) - fully rounded ends at 18px tall
+  BadgePill / BadgePillEdge     corner radius 8.5 (slice margin 9) - fully rounded ends up to 17 units tall
 """
 import math
 import sys

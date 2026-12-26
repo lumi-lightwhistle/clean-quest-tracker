@@ -19,7 +19,8 @@ T.HOVER_STYLES = {
 -- The plain tracker's colours; a theme has its own.
 local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
 local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
-local OUT = 2 -- units above and below the quest
+local LEAST, MOST = 2, 6 -- units above and below the quest
+local ZONE_CLEAR = 2 -- and clear of the zone's name above it, and of the next one's below
 local BAR = 8 -- the bright edge's width, and the height of each of its ends
 local CARD = { inset = 1, radius = 5 } -- its sides stand this far inside the space the others fill
 local FADE_IN, FADE_OUT = 0.09, 0.16 -- seconds
@@ -62,6 +63,18 @@ local function Slices(frame, file, sublevel, cap, width)
 	return slices
 end
 
+-- How far the light goes past a quest, above and below: as far as there is room, and LEAST where there is none. Halfway to the next quest,
+-- so that two of them don't cross as the mouse goes from one to the other, and not onto a theme's own icon beside it, which stands out over its quest while
+-- focused. Only the light: the quests stand where they stood, and the mouse is on a quest where it was.
+function T.HoverReach()
+	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
+	local quests = spacing and spacing.quest or Q.Get("questGap")
+	local zones = spacing and spacing.zone or Q.db.grouping and Q.Get("zoneGap") or math.huge -- the plain list has no zones when not by zone
+	local line = Q.Get("fontSize") + 1
+	local room = math.min(quests / 2, quests - T.PoiPast(line / 2, line), zones - ZONE_CLEAR)
+	return math.max(LEAST, math.min(MOST, room))
+end
+
 local BLACK = { r = 0, g = 0, b = 0 }
 
 local Art = {}
@@ -83,12 +96,12 @@ end
 
 -- Lays it behind `region`, reaching `left` and `right` units past its sides, and `above` and `below` it where its icon needs more than usual.
 function Art.Cover(art, region, left, right, style, above, below)
-	local inset = style == "card" and CARD.inset or 0
+	local inset, out = style == "card" and CARD.inset or 0, T.HoverReach()
 	art:ClearAllPoints()
-	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(OUT, above or 0))
-	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(OUT, below or 0))
+	art:SetPoint("TOPLEFT", region, "TOPLEFT", inset - left, math.max(out, above or 0))
+	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right - inset, -math.max(out, below or 0))
 	if style == "edge" then -- a one-line quest in small text is shorter than the bar's two ends
-		local cap = math.min(BAR, region:GetHeight() / 2 + OUT)
+		local cap = math.min(BAR, region:GetHeight() / 2 + out)
 		art.edge[1]:SetHeight(cap)
 		art.edge[3]:SetHeight(cap)
 	end

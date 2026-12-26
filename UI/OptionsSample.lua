@@ -422,9 +422,6 @@ function Make.quest(self, line, part)
 	function part.DrawIcon(art, focused, size)
 		art:Draw(T.PoiStyle(), { complete = line.complete, untracked = line.untracked, focused = focused }, size)
 	end
-	if badge then
-		badge:SetPoint("RIGHT", list, "TOPLEFT", right - 1, -7)
-	end
 	-- What stands in for the quest where its untracked marker is put.
 	local quest = line.untracked and At(CreateFrame("Frame", nil, list), list, left + 28, 0, right - left - 28, 14)
 	local markerSpot = quest and self:Spot("colorUntracked", right, -2.5, 10, 17.5)
@@ -443,10 +440,6 @@ function Make.quest(self, line, part)
 			badge:ShowStyle(Q.Get("badgeStyle") or Q.defaults.badgeStyle)
 			local width = db.party and badge:GetWidth() + 5 or 0
 			title.stop = right - width
-			if badgeSpot then
-				badgeSpot:SetShown(db.party)
-				At(badgeSpot, over, right - width + 2, -4, math.max(1, width - 1), 21)
-			end
 		end
 		if quest then
 			local style = T.MarkerStyle()
@@ -468,6 +461,14 @@ function Make.quest(self, line, part)
 		end
 		local level = Q.Get("levels") and ("[%d%s] "):format(line[3], Q.Get("questType") and line.letter or "") or ""
 		local width = self:Write(title, line.pointed and self.hover and Lighter(color) or color, level, name)
+		if badge then -- level with the name, as on the tracker (P.Place)
+			local middle, tall, room = Q.Party.Middle(title), badge:GetHeight(), right - title.stop
+			badge:SetPoint("RIGHT", list, "TOPLEFT", right - 1, -middle)
+			if badgeSpot then
+				badgeSpot:SetShown(db.party)
+				At(badgeSpot, over, right - room + 2, middle - tall / 2 - 2, math.max(1, room - 1), tall + 4)
+			end
+		end
 		if spot then
 			At(spot, over, title.x - 3, -2.5, width + 5, title.size + 4.5)
 		end

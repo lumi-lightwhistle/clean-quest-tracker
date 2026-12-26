@@ -244,7 +244,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       moves with the quest as zones fold. A timed delivery (Iverron's Antidote in Teldrassil) shows its time as soon as
       it is accepted. Handing it in, or letting it run out, removes the time with no Lua error.
 - [ ] **Hovering a quest** (Hover style, Quest text page), each style, with themes off and on, with a background and none: the light is behind
-      the words and covers the whole quest, icon and party badge included, in the first and last quest in view too.
+      the words and covers the whole quest, icon and party badge included, in the first and last quest in view too. It goes further past the quest
+      the more space there is between quests, and never over the words, icon or badge of another, also on Compact; no quest moves.
       The title, the goals, the bars and the gaps between them all light it, without a flicker from one to the next,
       and a click anywhere on them does what the title does: left opens the quest, right its menu, Shift-click links
       it. A drag that starts on a quest and ends elsewhere opens nothing. It goes when the mouse leaves, and when the
@@ -317,7 +318,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       the list holds still and catches up when combat ends; the item button works in combat. Minimise just as the fight
       begins: the list is gone at once. Open a zone just as one begins: every quest is there, and the frame has its full
       height.
-- [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge keeps the
+- [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge is level with
+      the first line of its quest's name at text sizes 10, 13 and 20, its outline equally sharp on all sides, also after scrolling. It keeps the
       same colour whether one member or the whole party has the quest, in every badge style. With Badge label on
       Text too: the word and the number stand level in every style, and a quest's name keeps clear of them.
 - [ ] **No flicker while settings change.** With a long list on screen, look at the real tracker, not the window's: turn Collapse to
