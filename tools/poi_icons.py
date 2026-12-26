@@ -15,16 +15,9 @@ averaged down, so edges are smooth and every piece is centred on the same point 
   Glyph only draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
   The others are coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's
   own art.
-- PoiMarks: the same dots and "?" for the icons with something round them, Clean's and the themes' own: bigger, the dots closer
-  together (the cell of the ring is empty). A cell here is the 40 units a theme's own picture has; Clean draws it a little smaller.
+- PoiMarks: the same dots and "?" for Clean: bigger, the dots closer together (the cell of the ring is empty).
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
   centre (its theme's fill, or blue, when focused), shaded by the add-on.
-- PoiCompass (Adventurer's), PoiStones (Thunder Bluff's) and PoiWispMoon (Darnassus's): what those themes' icons have round the dots and the "?", from the
-  lossless pictures in tools/art-src/icons. Four 64x64 cells, each 40 units: in progress, focused, ready, ready and focused;
-  under them the same four in white to grey, for the add-on to colour: an untracked quest's, without what lights up.
-  Then both rows once more: how they are under the mouse, part of the way to focused.
-- PoiLights: that light on its own, in its colours: the Compass's, the stones' and the wisp, focused, and under them the same three under
-  the mouse.
 - PoiDot: the untracked dot (the Dot marker): a ring with a dot in its centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
 - PoiEye: the eye marker's crossed-out eye, white with a dark outline.
@@ -182,60 +175,12 @@ def question(scale=Q_SCALE, line=Q_LINE):
     return compose([((d <= line).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
 
 
-# The marks with something round them: the "?" 1.35 times Glyph only's cell's, the dots as much bigger but closer together. In the texels of a
-# theme's cells, which are 1.25 times as wide.
+# Clean's marks: the "?" 1.35 times Glyph only's cell's, the dots as much bigger but closer together, in cells 1.25 times as wide.
 MARK_DOTS, MARK_Q, MARK_Q_LINE = (4.6 / 1.25, 1.5 / 1.25, 11.6 / 1.25), Q_SCALE * 1.35 / 1.25, 1.8 / 1.25
 
 
 def marks():
     return np.concatenate([np.zeros((CELL, CELL, 4)), dots(False, *MARK_DOTS), dots(True, *MARK_DOTS), question(MARK_Q, MARK_Q_LINE)], axis=1)
-
-
-# What a theme's icons have round those marks. Drawn as solid things with light on them, at four times this size.
-HOUSINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "art-src", "icons")
-UNDER_LIGHT = 0.8
-
-
-def drawn(name):
-    from PIL import Image
-    a = np.asarray(Image.open(os.path.join(HOUSINGS, name + ".webp")).convert("RGBA")) / 255
-    a = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]])  # as colours are made smaller in
-    size = (4 * CELL, 4 * CELL * a.shape[0] // a.shape[1])
-    a = np.dstack([np.asarray(Image.fromarray(a[..., i].astype("float32"), "F").resize(size, Image.LANCZOS)) for i in range(4)])
-    alpha = np.clip(a[..., 3:], 0, 1)
-    return np.clip(a[..., :3] / np.maximum(alpha, 1e-4), 0, 1), alpha
-
-
-def lights():
-    """What lights up in each theme's icon, focused or under the mouse, on its own: an untracked quest's has it in these colours, over the blue."""
-    return np.dstack(drawn("lights"))
-
-
-def housing(name, middle):
-    """Its picture has the four states, and under them the same without what lights up (that is in `lights`); then both again
-    as they are under the mouse. `middle`: how far out the ground under the marks goes, where 1.25 is the edge of its cell."""
-    rgb, alpha = drawn(name)
-    rows = []
-    for top in range(0, len(rgb), 2 * CELL):
-        rows.append(np.dstack([rgb[top:top + CELL], alpha[top:top + CELL]]))
-        rows.append(untracked(rgb[top + CELL:top + 2 * CELL], alpha[top + CELL:top + 2 * CELL], middle))
-    return np.concatenate(rows)
-
-
-def untracked(rgb, alpha, middle):
-    """An untracked quest's: how light it is, a little lifted, as the blue it is given takes some of that away."""
-    light = np.clip(0.117 + 0.728 * np.clip((rgb @ [0.30, 0.59, 0.11]) ** 0.9 * 1.12, 0, 1), 0, 1)[..., None]
-    for cell in (1, 3):  # focused: a little darker, for the light to stand out from
-        light[:, cell * CELL:(cell + 1) * CELL] *= UNDER_LIGHT
-    # But the ground under its marks stays as dark as a tracked quest's, focused too, or the blue marks sink into it.
-    v = (np.arange(CELL) + 0.5 - C) / (0.4 * CELL)
-    dark = np.clip((middle + 0.05 - np.hypot(*np.meshgrid(v, v))) / 0.10, 0, 1)
-    for cell in range(4):
-        lit = np.clip(light[:, cell * CELL:(cell + 1) * CELL, 0] - 0.117, 0, 1)
-        ground = 0.055 + 0.20 * lit if cell % 2 else 0.050 + 0.55 * lit
-        shown = light[:, cell * CELL:(cell + 1) * CELL, 0]
-        light[:, cell * CELL:(cell + 1) * CELL, 0] = shown * (1 - dark) + ground * dark
-    return np.dstack([light, light, light, alpha])
 
 
 def white_disc(r, n=CELL):
@@ -306,10 +251,6 @@ def textures():
         "PoiIcons": np.concatenate([ring(), dots(False), dots(True), question()], axis=1),
         "PoiMarks": marks(),
         "PoiDiscFill": white_disc(FILL_R),
-        "PoiCompass": housing("compass", 0.67),
-        "PoiStones": housing("stones", 0.60),
-        "PoiWispMoon": housing("wispmoon", 0.60),
-        "PoiLights": lights(),
         "PoiDot": ring_dot(),
         "PoiPill": pill(),
         "PoiPillHole": pill_hole(),

@@ -398,7 +398,8 @@ check("K16 a timer let go is no longer its old quest's", gone.addedRegions[bar] 
 ------------------------------------------------------------------------------------------------------------------------
 do
 	local db = Q.db
-	db.foldComplete = true
+	local place = db.completeOrder
+	db.foldComplete, db.completeOrder = true, "none" -- where it is, not at the bottom
 	WOW.objectives[1] = { { 9, 9, true } }
 	WOW.complete[1] = true
 	local glow = T.Glow
@@ -417,7 +418,7 @@ do
 	check("K17c a quest's last goal plays its end, then goes", plays and gone, tostring(plays) .. " " .. tostring(gone))
 	check("K17d the setting brings goals back and takes them away at once, in the same row", there and row.usedLines[1] == nil
 		and module:GetExistingBlock(1) == row, tostring(there))
-	T.Glow, WOW.complete[1], db.foldComplete = glow, nil, Q.defaults.foldComplete
+	T.Glow, WOW.complete[1], db.foldComplete, db.completeOrder = glow, nil, Q.defaults.foldComplete, place
 	T.Update()
 end
 
@@ -502,28 +503,33 @@ check("K18c when all is to be drawn anyway while such a slider is dragged, all o
 Q.Set("zoneSize", Q.Own("zoneSize"))
 Q.Set("spacing", Q.Own("spacing"))
 
--- Under a quest that is only its title, the next one stands far enough down for both icons of a theme (T.PoiSpace); under a longer one,
--- the usual gap is enough. No row is stretched for it.
+-- The quests stand where they do in Framed, whatever the icons are and whichever is focused, also under one that is only its title.
 local goals = WOW.objectives[1]
 WOW.objectives[1] = {}
 local off, kept = {}, true
-for style, theme in pairs({ compass = "adventurer", stones = "thunder", wispmoon = "darnassus" }) do
-	Q.SetTheme(theme)
-	Q.Set("poiStyle", style)
-	for _, focused in ipairs({ 1, 2 }) do
-		env.C_SuperTrack.GetSuperTrackedQuestID = function() return focused end
-		T.Update()
-		drawn = ""
-		T.Update(2) -- laid out again, every row kept: they stay where they are
-		kept = kept and drawn == ""
-		local gaps, first = Q.Frame.ThemeSpacing(), module:GetExistingBlock(1)
-		local under, usual = -module:GetExistingBlock(2).qcAnchorY, -module:GetExistingBlock(3).qcAnchorY
-		if first.height ~= 13 or first.height + under < gaps.apart or under < gaps.quest or usual ~= gaps.quest then
-			off[#off + 1] = ("%s %d: %s high, %s and %s apart"):format(style, focused, first.height, under, usual)
+Q.SetTheme("framed")
+local framed = Q.Get("poiStyle")
+for _, theme in ipairs({ "framed", "adventurer", "thunder", "darnassus" }) do
+	for _, style in ipairs({ "game", "button" }) do
+		Q.SetTheme(theme)
+		Q.Set("poiStyle", style)
+		for _, focused in ipairs({ 1, 2 }) do
+			env.C_SuperTrack.GetSuperTrackedQuestID = function() return focused end
+			T.Update()
+			drawn = ""
+			T.Update(2) -- laid out again, every row kept: they stay where they are
+			kept = kept and drawn == ""
+			local first = module:GetExistingBlock(1)
+			local under, usual = -module:GetExistingBlock(2).qcAnchorY, -module:GetExistingBlock(3).qcAnchorY
+			if first.height ~= math.max(13, T.PoiMinRow()) or under ~= Q.Get("questGap") or usual ~= under then
+				off[#off + 1] = ("%s %s %d: %s high, %s and %s apart"):format(theme, style, focused, first.height, under, usual)
+			end
 		end
 	end
 end
-check("K19 a quest of one line leaves room for a theme's icons, whichever is focused", #off == 0, table.concat(off, "; "))
+Q.SetTheme("framed")
+Q.Set("poiStyle", framed)
+check("K19 in a theme the quests stand as far apart as in Framed, with any icons", #off == 0, table.concat(off, "; "))
 check("K19c also when its row is kept as it was", kept)
 Q.SetTheme("original")
 T.Update()

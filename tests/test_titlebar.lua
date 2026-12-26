@@ -130,8 +130,8 @@ do
 	check("TB10 it is there from the start, and counts quests, not headings", Seen() and count.text == "23/40", tostring(count.text))
 	local said = { Color(37), Color(38), Color(39), Color(40), Color(41) }
 	local own = client.Color("colorCount")
-	check("TB11 amber with two places left, red when full", said[1] == ("37/40 %.2f %.2f %.2f"):format(own.r, own.g, own.b) and said[2] == "38/40 1.00 0.69 0.25"
-		and said[3] == "39/40 1.00 0.69 0.25" and said[4] == "40/40 1.00 0.42 0.30" and said[5] == "41/40 1.00 0.42 0.30", table.concat(said, ", "))
+	check("TB11 amber with two places left, red when full", said[1] == ("37/40 %.2f %.2f %.2f"):format(own.r, own.g, own.b) and said[2] == "38/40 1.00 0.59 0.20"
+		and said[3] == "39/40 1.00 0.59 0.20" and said[4] == "40/40 1.00 0.42 0.30" and said[5] == "41/40 1.00 0.42 0.30", table.concat(said, ", "))
 	F.TitleHover(true)
 	local over = Seen()
 	F.TitleHover(false)
@@ -187,6 +187,61 @@ do
 	W.env.C_QuestLog.GetMaxNumQuestsCanAccept = function() return 40 end
 	W.Draw()
 	check("TB16 every module has it", Seen())
+end
+
+-- The gentle shadow it has on a theme's picture: a shade behind it, and a soft edge round the figures.
+do
+	local W, client, header = Tracker({})
+	local F, db, count = client.Frame, client.db, header.logCount
+	local asked
+	local Shade = F.ShadeCount
+	function F.ShadeCount(buttons)
+		asked = buttons
+		Shade(buttons)
+	end
+	-- "2 edge": beside so many buttons, and whether the figures have their edge.
+	local function Now()
+		W.Draw()
+		W.Settle(1)
+		local seen = 0
+		for _, copy in ipairs(count.halo) do
+			seen = seen + (copy:GetAlpha() > 0 and copy.text == count.text and 1 or 0)
+		end
+		return tostring(asked) .. (seen == 0 and "" or seen == #count.halo and " edge" or " some")
+	end
+	local plain = Now()
+	client.SetTheme("framed")
+	local framed = Now()
+	check("TB17 Original and Framed have no shadow behind the number, nor anything made for it", plain == "nil" and framed == "nil" and #count.halo == 0,
+		plain .. ", " .. framed)
+	local wrong = {}
+	for _, theme in ipairs({ "adventurer", "thunder", "darnassus" }) do
+		client.SetTheme(theme)
+		local now, own = Now(), client.Color("colorHead")
+		if now ~= "0 edge" or count.color[1] ~= own.r or count.color[2] ~= own.g or count.color[3] ~= own.b then
+			wrong[#wrong + 1] = theme .. " " .. now
+		end
+	end
+	check("TB18 the themes have it, and the number in the colour of the title", #wrong == 0, table.concat(wrong, ", "))
+	db.alwaysShowIcons = true
+	local beside = Now()
+	db.alwaysShowIcons = false
+	F.TitleHover(true)
+	W.Settle(1)
+	local under = tostring(asked) .. " " .. count.halo[1]:GetAlpha()
+	F.TitleHover(false)
+	check("TB19 it goes along beside buttons that stay; under the mouse the shade stays and the edge goes with the number", beside == "2 edge" and under == "0 0",
+		beside .. ", " .. under)
+	db.countShade = false
+	local off = Now()
+	db.countShade, db.questCount = true, false
+	local without = Now()
+	db.questCount = true
+	client.Set("titlePicture", "none")
+	local bare = Now()
+	client.Set("titlePicture", "glass")
+	check("TB19b not with its switch off, no number or no background, and on every other background", off == "nil" and without == "nil" and bare == "nil"
+		and Now() == "0 edge", table.concat({ off, without, bare, Now() }, ", "))
 end
 
 ------------------------------------------------------------------------------------------------------------------------

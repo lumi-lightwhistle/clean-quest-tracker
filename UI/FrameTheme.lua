@@ -284,6 +284,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local Title = {}
 Title.__index = Title
+local COUNT_REACH = 75 -- from where the shade behind the number of quests begins to the number's right end, where it is whole
 
 -- How far it goes past the list on every side (to the inside of the border, or the panel's edge), whether nothing is round the list,
 -- whether it has no background, and the radius of its corners. `look` is what a panel's shape was read into (FrameBorder.lua, F.ReadShape).
@@ -297,7 +298,7 @@ end
 
 -- `owner` carries it; its line is drawn over everything else of the owner's background.
 function F.NewThemeTitle(owner)
-	local title = setmetatable({ owner = owner, pieces = {}, masks = {}, laid = {}, dim = 0 }, Title)
+	local title = setmetatable({ owner = owner, pieces = {}, masks = {}, laid = {}, dim = 0, shades = {}, shaded = {} }, Title)
 	title.line = owner:CreateTexture(nil, "BORDER")
 	title.line:SetTexture(MEDIA .. "ThemeLines")
 	Crisp(title.line)
@@ -335,6 +336,7 @@ function Title:Place(art, look, x, y, width, tall, more, folded, line)
 	end
 	local reach, loose, _, radius = F.ThemeStand(look)
 	local edge = loose and 0 or reach
+	self.side = reach
 	self:Layout(art, x - reach, y - edge, width + 2 * reach, TITLE_FOOT + edge + (more or 0), radius, folded, line or 1, loose)
 end
 
@@ -453,6 +455,8 @@ function Title:Layout(art, x, y, width, height, radius, folded, line, loose)
 	self.used = used
 	self:Rim(bar and bar.rim and not loose, x, y, width, height, r, folded)
 	self:Dim(self.dim)
+	self.at = { art = art, x = x, y = y, width = width, cuts = cuts, ends = ends }
+	self:DrawCountShade()
 	self.line:SetShown(line > 0)
 	if line > 0 then
 		DrawLine(self.line, art, "title", nil, line)
@@ -476,7 +480,7 @@ function Title:Rim(shown, x, y, width, height, radius, folded)
 	if not rim then
 		rim = {}
 		for index = 1, 9 do
-			rim[index] = Flat(owner, -2)
+			rim[index] = Flat(owner, -1)
 			rim[index]:SetBlendMode("ADD")
 		end
 		self.rim = rim
@@ -506,6 +510,44 @@ function Title:Rim(shown, x, y, width, height, radius, folded)
 	local from, to = math.max(upper, thick), math.max(lower, thick)
 	Lay(8, RIM.left, x, y + from, thick, height - from - to)
 	Lay(9, RIM.right, right - thick, y + from, thick, height - from - to)
+end
+
+-- A gentle shade behind the number of quests in your log, which stands beside `buttons` of the buttons at the right; nil for none.
+function Title:ShadeCount(buttons)
+	self.buttons = buttons
+	self:DrawCountShade()
+end
+
+-- It has the title's own round corners and soft ends, so it is in as many pieces.
+function Title:DrawCountShade()
+	local at, buttons, shades = self.at, self.buttons, self.shades
+	if not Paint.Changed(self.shaded, at, buttons) then
+		return
+	end
+	local used = 0
+	if at and buttons then
+		local whole = at.width - self.side - F.COUNT_RIGHT - buttons * F.BUTTON_STEP
+		local first = whole - COUNT_REACH
+		local function Lay(cut, from, to, left, right)
+			from, to = math.max(cut[1], from), math.min(cut[1] + cut[3], to)
+			if to - from > 0.01 and cut[4] > 0.01 then
+				used = used + 1
+				local piece = shades[used] or Picture(self.owner, -2, "ThemeCount")
+				shades[used] = piece
+				Cut(piece, cut[5] or at.ends)
+				Place(piece, at.x + from, at.y + cut[2], to - from, cut[4], self.owner)
+				piece:SetTexCoord(left or (from - first) / COUNT_REACH, right or (to - first) / COUNT_REACH, 0, 1)
+				piece:SetVertexColor(at.art.dark[1], at.art.dark[2], at.art.dark[3])
+			end
+		end
+		for _, cut in ipairs(at.cuts) do
+			Lay(cut, first, whole)
+			Lay(cut, whole, at.width, 1, 1)
+		end
+	end
+	for index = used + 1, #shades do
+		Paint.Hide(shades[index])
+	end
 end
 
 function Title:LineEnds()
@@ -549,6 +591,8 @@ function Title:Bare()
 	self:Rim(false)
 	self.line:Hide()
 	wipe(self.laid)
+	self.at = nil
+	self:DrawCountShade()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -973,9 +1017,8 @@ function List:Fold(zones, left)
 	end
 end
 
--- Lights the quest your arrow points to, from edge to edge; nil for none. `above` and `below` are how far it has to go past the quest for
--- its icon, where that is further than usual (T.PoiPast).
-function List:Follow(art, row, loose, above, below)
+-- Lights the quest your arrow points to, from edge to edge; nil for none.
+function List:Follow(art, row, loose)
 	local glow = self.glow
 	if not (row and art.follow) then
 		if glow then
@@ -996,7 +1039,7 @@ function List:Follow(art, row, loose, above, below)
 	local color, inset = Q.Color("hoverLight"), 0.5 / 32
 	Paint.Crop(glow.light, 0, 1, (loose and 0.5 or 0) + inset, (loose and 1 or 0.5) - inset)
 	Paint.Tint(glow.light, color.r, color.g, color.b, art.follow)
-	Hang(glow, row, "TOP", -math.max(FOLLOW, above or 0), row, "BOTTOM", math.max(FOLLOW, below or 0))
+	Hang(glow, row, "TOP", -FOLLOW, row, "BOTTOM", FOLLOW)
 	Belong(glow, row)
 	glow:Show()
 end
@@ -1042,10 +1085,10 @@ function F.ThemeUnder(look)
 	return F.ThemeArt() and not loose and math.max(0, reach - EDGE) or 0
 end
 
--- The room over a zone's first quest and under its last, as set; a theme's icons can take more.
-local PAD = 7 -- as it comes
-local function Pad(size)
-	return math.max(Q.db.grouping and Q.Get("zonePad") or PAD, (Q.Tracker.PoiSpace(Q.Get("fontSize"), size)))
+-- The room over a zone's first quest and under its last: as set, and clear of the shadow over sunken quests and of the edge under them.
+local PAD, SHADE = 7, 3 -- PAD: as it comes
+local function Pad()
+	return Q.db.grouping and Q.Get("zonePad") + (F.Sunken() and SHADE or 0) or PAD
 end
 
 -- How far the frame goes past the last quest: the last zone's room under it.
@@ -1060,26 +1103,19 @@ function F.ListFoot(look, folded)
 end
 
 -- The list's heights and gaps where its headings are bands, from the settings: a heading's band, the space above a zone's first quest (`zone`)
--- and under its last (`after`), between quests, and from one quest's title to the next at least (`apart`). `size` is how wide the quest
--- icons are, if not as the setting has it.
+-- and under its last (`after`), and between quests.
 --
--- They are the same in every module, and at the usual Zone spacing nearly what the plain tracker has, so that the list hardly moves as another
+-- They are the same in every module and with any quest icons, and at the usual Zone spacing nearly what the plain tracker has, so that the list hardly moves as another
 -- one is put on (docs/decisions/themes.md). Less than the usual comes off the headings; what is more goes all round them.
 local GAP = { usual = 10, band = 3, bare = 4 } -- bare: how much less `after` is where nothing shows where the heading's band starts
 local MORE = { band = 0.3, zone = 0.3, after = 0.7 } -- how much of what is more than the usual goes where
-function F.ThemeSpacing(size)
+function F.ThemeSpacing()
 	local gap = math.max(4, Q.Get("zoneGap"))
 	local more = math.max(0, gap - GAP.usual)
-	local quest, apart = Q.Tracker.PoiSpace(Q.Get("fontSize"), size) -- so the light on the quest you focus stays off its neighbours
-	local seen, pad = Q.Look() or F.Sunken() or Q.MapStrength("headMap") > 0, Pad(size)
+	local seen, pad = Q.Look() or F.Sunken() or Q.MapStrength("headMap") > 0, Pad()
 	return { band = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1) + math.min(gap, GAP.usual) + GAP.band + MORE.band * more,
 		zone = pad + MORE.zone * more, after = (seen and pad or math.max(0, pad - GAP.bare)) + MORE.after * more,
-		quest = math.max(Q.Get("questGap"), quest), apart = apart }
-end
-
--- The least that Quest spacing and Quest area padding can still make smaller: a theme's icons take that much.
-function F.LeastGap()
-	return math.floor((Q.Tracker.PoiSpace(Q.Get("fontSize"))))
+		quest = Q.Get("questGap") }
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -1090,6 +1126,7 @@ local ROLL = 24 -- the bar becomes one that stands by itself over the last so ma
 local host, header, scroll, headerHeight
 local field, title, list -- the frame the bands are on, which cuts them off where the list is cut off; and the two kits
 local on = false -- there is something to draw, and it is drawn
+local countBeside -- Title:ShadeCount's, from before there is a title
 local folding = 0 -- how far the bar is one that stands by itself: 0 to 1
 
 -- `tall`: how tall the bar is.
@@ -1155,6 +1192,7 @@ function F.LayoutTheme(look)
 		field:SetClipsChildren(true)
 		field:SetFrameLevel(host:GetFrameLevel() + 1)
 		title, list = F.NewThemeTitle(header), F.NewThemeList(field)
+		title:ShadeCount(countBeside)
 		F.FollowList()
 	end
 	on = true
@@ -1163,6 +1201,14 @@ function F.LayoutTheme(look)
 	F.PlaceList(F.ThemeReach(look))
 	LayoutTitle(art, look)
 	F.SetEffect(host, field, loose, radius)
+end
+
+-- The number of quests was placed (FrameTitle.lua).
+function F.ShadeCount(buttons)
+	countBeside = buttons
+	if title then
+		title:ShadeCount(buttons)
+	end
 end
 
 -- The title picture steps back for the search box as that opens (FrameSearch.lua, by way of F.SetSearchStrip).
@@ -1218,11 +1264,7 @@ function F.LayoutThemeList(zones, last, focused, quest)
 	end
 	local room = F.SpareRoom()
 	list:Layout(art, zones, { last, "BOTTOM", (zones[#zones].open and Foot() or FOOT) + room + (loose and 6 or F.ThemeUnder(look)), flush = F.ThemeUnder(look) > 0 and room < 1 }, loose, bare)
-	local above, below
-	if focused then
-		above, below = Q.Tracker.PoiPastBlock(focused)
-	end
-	list:Follow(art, focused, loose, above, below)
+	list:Follow(art, focused, loose)
 	F.TieEffect(list)
 	F.NoteFocus(host, field, list, quest, focused, loose, radius)
 end

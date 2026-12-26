@@ -21,7 +21,8 @@ rebuilt: how a quest is read (stage 2), what a setting does (stage 3), and what 
    calls for a goal, not the 1,296 it still takes with every zone open. Before the first change here: a player that makes the
    same random moves (quests coming, moving on and going, folds, searches, fights) on the old copy and the new, and compares all
    that is on the list after each. The quest log's rework has one to start from.
-3. **The settings window.** The Look page's samples share what they are painted with, and are made a few a frame. Aim: no first opening
+3. **The settings window.** (The Look and Theme pages this names were drawn anew on 25 and 26 Dec: modules along the top, one tracker at the
+   left, `UI/OptionsShelf.lua` to `UI/OptionsSample.lua`. The times below are the old pages'; the new ones aren't timed in the game.) The Look page's samples share what they are painted with, and are made a few a frame. Aim: no first opening
    over 30 ms, and the 2.4 MB back. **The sliders are done** (25 Dec, in the game with Darnassus, not timed there). Of the 19, seven on the Look page already drew only
    the frame while dragged; Maximum height, Zone heading size and Zone spacing now only lay the list out again (`light` in
    `UI/OptionsPages.lua`); Quest icon size no longer makes every row anew first, left over from before icons took their size at each
@@ -35,16 +36,16 @@ rebuilt: how a quest is read (stage 2), what a setting does (stage 3), and what 
    saved through `tools/pictures.py`.
    **What Darnassus touched besides** (25 Dec):
    - Where the colours change along its border (`OWN_STOPS`, `FrameBorder.lua`); whether the game's gold pictures are greyed before they are
-     tinted (`GREYED`, `FrameFocus.lua`); its own icon, with its light and how far that goes (`POI_STYLES`, `HOUSED`, `TrackerIcons.lua`).
+     tinted (`GREYED`, `FrameFocus.lua`).
    - Its row in the list of themes (`Core/Themes.lua`), apart from its settings.
    - Its set of backgrounds, which shifts the numbers of every later one (`Core/Backgrounds.lua`): find them by name instead.
-   - The Themes and Title & maps tabs (`OptionsTheme.lua`), laid out for two tiles, now three: a fourth needs a look.
+   - Its tile on the shelf of modules (`OptionsShelf.lua`), laid out for five: a sixth needs a look.
    - The tools that draw and measure: `theme_art.py`, `effects_art.py`, `poi_icons.py`, `calls.lua` and `game.lua`.
    - Tests that count themes, effects or backgrounds (`test_theme.lua`, `test_effects.lua`, `test_settings.lua`, `test_styles.lua`,
      `test_rows.lua`): they should go through the list, so a new theme is tested without touching them.
 5. **Fights and motion.** One gate for what must wait until a fight is over; one clock for what moves.
-6. **Make it last.** Limits that only go down, checked in `tools/prereview.py`: the calls of `tools/measure`, the size of `Media`,
-   the Lua. Long files with several jobs split where the stages before have not done so.
+6. **Make it last.** Limits that only go down, checked in `tools/prereview.py`: the size of `Media`, the Lua and the longest file are
+   (`LIMITS`, 26 Dec); still to do: the calls of `tools/measure`. Long files with several jobs split where the stages before have not done so.
 
 ## Causes still to fix
 Take a row out in the change that fixes it; add one when you find a cause you can't fix there and then.
@@ -56,7 +57,7 @@ Take a row out in the change that fixes it; add one when you find a cause you ca
 | One quest event comes in by three routes, each with waits of its own (0.4 to 3 s): the order and the zone were once read too early (#38) | `TrackerWatch.lua`, `Tracker.lua`, `TrackerZones.lua` | A second look after 0.4 s, a look each second, 3 s of grace for a late zone | One place that hears events and says what they may have changed | 2 |
 | The right-hand column is worked out by each thing in it. Badge and item button overlapped, moved or were cut off five times (#27, #32, #47, #53, #55) | `M:QCQuest`, `Party.lua`, `TrackerItems.lua`, `TrackerSpoken.lua` | Each time in the one that showed it | One list of what stands there and its width, laid from the edge inward | 2 |
 | A setting draws every quest unless it says otherwise (`light`): right for a slider that is dragged, more than a single click needs | `Changed` (`Options.lua`), `Q.Apply` | At most once a frame | Nothing more: one click is one frame. Mark a new slider `light` when no row reads it (`tests/test_rows.lua`) | |
-| The settings window has its own copy of the tracker's rows, so a change to a row has to be made twice | `Sample` (`OptionsTheme.lua`) | Shares the border, bands, effects | Draws them with the tracker's own parts | 3 |
+| The settings window has its own copy of the tracker's rows, so a change to a row has to be made twice | `O.NewSample` (`OptionsSample.lua`) | Shares the border, bands, effects | Draws them with the tracker's own parts | 3 |
 | The frame's shape was known in several places (the search strip outside the border, #43; lines of different thickness, #72) | `FrameBorder.lua` (`F.ReadShape`), `FrameTheme.lua`, `Progress.lua`, `TrackerZones.lua` | One shape for the frame | Whole pixels from one helper, not `PixelsPerUnit` worked out again in each file | 3 |
 | Saved settings that went away stay in the player's file (moonMist, lookZones, themeOpacity and more) | `Core/Core.lua` | | A list of what is known; the rest goes at the next schema | 3 |
 | A theme is spread over 12 places in 8 files (more for Darnassus: stage 4 above) and five tests, an effect over 3 and a test. A focus effect without its own quest marks gets Adventurer's, silently | `Themes.lua`, `Backgrounds.lua`, `Effects.lua`, `ZoneArt.lua`, `FrameBorder.lua`, `FrameTheme.lua`, `FrameEffects.lua`, `FrameFocus.lua` (`PINGS`, `LEVELS`) | | One file per theme | 4 |
@@ -155,7 +156,7 @@ it can't be wrong by what else is running, but it says nothing about time (Measu
 
 **Size**
 
-| | Released 1.1.1 | 76d8463 | Now | |
+| | Released 1.1.1 | 76d8463 | 25 Dec | |
 |---|---|---|---|---|
 | Pictures | 18.1 MB | 42.6 MB (102 files) | 10.9 MB (101) | the 54 replaced ones and an unused one are out; `tools/prereview.py` keeps it so |
 | Lua | | 872 KB | 878 KB | `Core/Paint.lua` is new; stages 2 to 4 are what makes it smaller |
@@ -166,6 +167,24 @@ A picture is in the graphics card's memory only while something shows it: as a T
 
 Not measured: a login by itself (the longest frame of ours since the game started was 118 ms, most likely that one); a fight;
 the graphics memory in use.
+
+**Against 1.1.1, offline** (26 Dec, `feat/settings-cards`, all that is new since: five modules, the settings window drawn anew). Two versions
+on one machine in turns, so compare the columns; the game's own times are others.
+
+| | 1.1.1 | 26 Dec |
+|---|---|---|
+| Download, installed | 2.8, 18.7 MB | 2.6, 16.5 MB |
+| Lua, lines | 15,179 | 27,593 |
+| Loading the Lua | 26 ms | 48 ms |
+| Memory once 35 quests are listed | 2.4 MB | 3.7 MB |
+| 35 quests, all open: a look; laid out; everything drawn | 0.51, 1.96, 9.7 ms | 0.52, 1.99, 7.0 ms |
+| The same with 140 quests | 2.26, 7.6, 38 ms | 2.28, 7.1, 27 ms |
+| A goal of a folded zone moved on | 1.35 ms | 0.21 ms |
+| The settings window, first time | 17 ms | 21 ms, 26 in Darnassus |
+
+Of the 2.0 MB the compiled Lua takes, the settings window is 0.6 and the themes and effects 0.4, for everybody: loading those when first asked
+for (stage 4) is the most there is to win. Once 1.1.1 players have a version with modules, the steps for schemas 9 to 20 in `Core/Core.lua` and
+`Core/Themes.lua`, which no release ever saved, can become one.
 
 ## Measuring again
 - **Offline:** `python tools/measure/run.py calls`, and with a folder for an older version (`git archive COMMIT | tar -x -C FOLDER`);

@@ -1,7 +1,6 @@
--- Clean Quest Tracker: the settings window. Along the top are the modules (OptionsShelf.lua): a click on one shows it and its settings. In the
--- panel under them the left side has a tracker with the settings in use, where every part can be clicked to come to its settings, and the
--- list of pages; the open page is at the right, with the search box over it. What every module keeps for itself is on its own pages. What is the same in all of them is
--- behind Tracker settings, at the top right.
+-- Clean Quest Tracker: the settings window. Along the top are Tracker settings, what is the same in every module, and then the modules
+-- (OptionsShelf.lua): a click on one shows it and its settings. In the panel under them the left side has a tracker with the settings in use,
+-- where every part can be clicked to come to its settings, and the list of pages; the open page is at the right, with the search box over it.
 --
 -- What is on the pages is in OptionsPages.lua, how they are drawn in OptionsRows.lua, the tracker in OptionsSample.lua, making and undoing
 -- a change in OptionsDraw.lua. Here is what holds them together: which page and line are open, what the mouse is on, and what is tried.
@@ -27,13 +26,14 @@ local panel, sample, box, shelf, bar, card
 local head -- what stands over the pages (O.NewHead)
 local pages = {} -- by id, and what was found, by whose settings those are
 local showing, shown -- the page on show, and which it is
-local group = "module" -- whose pages are listed: the module's, or "tracker"
-local last = { tracker = "place" } -- the page of each that was open last; `module`: nil until one was
+local group = "tracker" -- whose pages are listed: those of Tracker settings, or "module"
+local last = { tracker = "general", module = "title" } -- the page of each that was open last
 local on = D.on -- on.control: what the mouse is on
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The two names at the left: whose settings these are, and what to know
 ------------------------------------------------------------------------------------------------------------------------
+local HINT = 354 -- how wide it can be: beside it is the page's own line
 local BACK = 0.14 -- seconds before it goes back to what it says by itself: between two things there can be a gap
 local name, hint
 local pointed -- what is said of what the mouse is on: { words, live }
@@ -94,8 +94,9 @@ function O.PaintSample()
 	end
 	local spec = showing.looked
 	local show = spec and spec.show
-	sample:Paint(Q.Resolve(Q.ThemeKey(), values), { other = other,
-		searched = O.open == "colorSearch" or spec and spec.id == "colorSearch" or nil, hover = show and show.hover and T.HoverStyle() or nil,
+	local look = Q.Resolve(Q.ThemeKey(), values)
+	sample:Paint(look, { other = other,
+		searched = O.open == "colorSearch" or spec and spec.id == "colorSearch" or nil, hover = show and show.hover and Q.WithLook(look, T.HoverStyle) or nil,
 		buttons = show and show.buttons })
 end
 
@@ -151,9 +152,15 @@ function O.PointAt(control, words)
 	local spec = control.spec
 	D.Point(control, spec.hl)
 	local more = not words and not control.waits and spec.more or nil
-	if control.cell and not words then -- beside others there is no room under its name
+	if control.brief and not words then -- beside others there is no room for it under its name
 		Hint(nil, function()
-			return control.waits or O.Line(spec)
+			local says = type(spec.more) == "function" and spec.more() or type(spec.more) == "string" and spec.more or nil
+			if control.waits then
+				return control.waits
+			elseif control.cell then -- nothing stands under its name
+				return O.Line(spec) .. (says and ". " .. says or "")
+			end
+			return says or O.Line(spec)
 		end)
 	elseif spec.live then
 		Hint(words, more)
@@ -223,23 +230,28 @@ local function Ready(key)
 	return pages[id]
 end
 
--- Whether a page has anything on it now: Effects is only a theme's.
+-- Whether a page has anything on it now: Original has no background and no border.
 local function Useful(info)
-	for _, id in ipairs(info.rows) do
-		if type(id) == "string" and O.Applies(O.SETTINGS[id], info) then
+	for _, id in ipairs(info.ids) do
+		if O.Applies(O.SETTINGS[id]) then
 			return true
 		end
 	end
 	return false
 end
 
--- The page a module opens on: its first that has anything on it, or for Original the one with its title, which is what there is to choose.
+-- The page every module opens on.
 local function FirstPage()
-	return O.PAGE[Useful(O.PAGE.background) and "background" or "title"]
+	return O.PAGE.title
 end
+
+-- And the one the window opens on, every time: what is the same in every module comes first.
+local HOME = "general"
 
 local mark, marked -- where the mark of the open page is in the list, and how much of it shows
 local lines -- the names in the list (M.Rows)
+local columns = {} -- what stands over them, by whose pages those are: a spring each
+local OVER = 36 -- how far down the first of them is
 
 -- The list has the pages of the module or those of the tracker, in two columns, and the mark is on the open one.
 local function Arrange()
@@ -247,11 +259,14 @@ local function Arrange()
 	for _, info in ipairs(O.PAGES) do
 		if info.group == group and Useful(info) then
 			local column = info.column
-			places[info] = 12 + (down[column] or 0) * ITEM
+			places[info] = OVER + (down[column] or 0) * ITEM
 			down[column] = (down[column] or 0) + 1
 		end
 	end
 	lines:Go(places)
+	for whose, seen in pairs(columns) do
+		seen:Go(whose == group and 1 or 0)
+	end
 	local info = O.PAGE[shown]
 	if info then
 		mark:Go({ (info.column - 1) * COLUMN / 2, places[info] }, marked.x == 0)
@@ -259,8 +274,8 @@ local function Arrange()
 	marked:Go(info and 1 or 0)
 end
 
--- Whose settings these are: over the tracker, in the search box, on the shelf, and on the button of Tracker settings.
-local tracker, reset -- the buttons
+-- Whose settings these are: over the tracker, in the search box, and on the shelf.
+local reset -- the button
 local function MarkPages() -- the pages with something on them that isn't saved
 	local marks = {}
 	for _, whose in ipairs({ Q.ThemeKey(), "tracker" }) do
@@ -271,7 +286,6 @@ local function MarkPages() -- the pages with something on them that isn't saved
 	for id, item in pairs(items) do
 		item.dot:SetShown(marks[id] or false)
 	end
-	tracker.dot:SetShown(#O.Unsaved("tracker") > 0)
 end
 
 local function Refer()
@@ -279,7 +293,6 @@ local function Refer()
 	local whose = module and O.ModuleName() or O.TRACKER
 	name:SetText(whose)
 	O.box:Name(whose)
-	tracker:Choose(not module)
 	shelf:Refresh(module and Q.ThemeKey() or nil, showing.none and O.CountFound() or nil)
 	local changed = shelf.changed
 	MarkPages()
@@ -329,38 +342,29 @@ local function Open(key)
 end
 O.Open = Open
 
--- A click on a module: shows it, with its settings, on the page that was open; the real tracker goes on with the one it has. What is searched for is searched for in it, with no line
--- open; on the one that is open already the search ends. Returns what shows again what was open before: a press that slides off is taken back,
--- all of it.
-local function UseModule(module)
+-- A click on a tab, `key`: "tracker" for Tracker settings, or a module's. It shows those settings, on the page of theirs that was open last; the
+-- real tracker goes on with the module it has. What is searched for is searched for there, with no line open; on the one that is open already
+-- the search ends. Returns what shows again what was open before: a press that slides off is taken back, all of it.
+local function UseTab(key)
 	local was, line, side, to, Type = shown, O.open, group, showing.to, nil
-	if O.Typed() == "" or side == "module" and module == Q.ThemeKey() then
+	local next = key == "tracker" and key or "module"
+	if O.Typed() == "" or side == next and (next == "tracker" or key == Q.ThemeKey()) then
 		Type = O.CloseSearch()
 	end
-	if module ~= Q.ThemeKey() then
+	if next == "module" and key ~= Q.ThemeKey() then
 		LetBe()
-		Q.SetTheme(module)
+		Q.SetTheme(key)
 	end
 	if Type then
-		Show(last.module)
+		Show(last[next])
 	else
-		Show("found", nil, "module", side == "module" and to or 0)
+		Show("found", nil, next, side == next and to or 0)
 	end
 	return function()
 		if Type then
 			Type()
 		end
 		Show(was, line, side, to)
-	end
-end
-
--- To the settings that are the same in every module, and with a second click back. The search goes along.
-local function TurnTracker()
-	local side = group == "tracker" and "module" or "tracker"
-	if O.Typed() ~= "" then
-		Show("found", nil, side, 0)
-	else
-		Show(last[side])
 	end
 end
 
@@ -389,7 +393,7 @@ local function Searched()
 		end
 	elseif shown == "found" then
 		local page = last[group]
-		Show(page, page == before[1] and before[2] or nil)
+		Show(page, before and page == before[1] and before[2] or nil)
 	end
 end
 
@@ -445,6 +449,17 @@ end
 
 -- Takes the last change back, says so, and shows where it is: the page it is on, with its line lit for a moment.
 local SAID, FLASH = 5, 1.2 -- seconds
+local flashing -- the line that is lit for a moment, since what it sets was changed back
+
+local function Flash(row)
+	local last = flashing
+	flashing = row
+	for _, one in ipairs({ last or row, row }) do
+		one.flashes = one == row or nil
+		one.Light()
+	end
+end
+
 local function Undo()
 	undone = D.Undo()
 	if not undone then
@@ -465,11 +480,9 @@ local function Undo()
 		showing:Bring(spec.id)
 		M.After("flash", 0.15, function() -- by then it is made
 			local row = showing.foot and showing.foot.rows[spec.id] or showing.rows[spec.id]
-			if row and row.there ~= false and row.hot then
-				row.hot:Go(1)
-				M.After("flash", FLASH, function()
-					row.hot:Go(on.control == row and 1 or 0)
-				end)
+			if row and row.there ~= false and row.Light then
+				Flash(row)
+				M.After("flash", FLASH, Flash)
 			end
 		end)
 	end
@@ -749,15 +762,7 @@ end
 local function CreateTop()
 	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
 	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Use puts it on your tracker", C.soft)
-	tracker = D.Button(panel, 873, 12, 143, 32, O.TRACKER, TurnTracker, function(button)
-		local sign = At(button:CreateTexture(nil, "OVERLAY"), button, 12, 8, 16, 16)
-		sign:SetTexture(D.MEDIA .. "Sliders")
-		return function(ink)
-			sign:SetVertexColor(ink[1], ink[2], ink[3])
-		end
-	end, 36, C.tracker)
-	tracker.dot = D.Dot(tracker, 137, -2)
-	undo = D.Button(panel, 786, 12, 79, 32, "Undo", function()
+	undo = D.Button(panel, 937, 12, 79, 32, "Undo", function()
 		if not undo.done then
 			Undo()
 		end
@@ -774,12 +779,12 @@ local function CreateTop()
 	undo:HookScript("OnMouseDown", function()
 		undo.done = D.TookBack()
 	end)
-	undo.what, undo.under = D.SayRight(panel, 14.5, 772, 12.7, 1, nil, C.ink), D.SayRight(panel, 13, 772, 31.5, 1, nil, C.soft)
+	undo.what, undo.under = D.SayRight(panel, 14.5, 923, 12.7, 1, nil, C.ink), D.SayRight(panel, 13, 923, 31.5, 1, nil, C.soft)
 	undo.words = M.Spring(function(share)
 		undo.what:SetAlpha(share)
 		undo.under:SetAlpha(share)
 	end, 0.01)
-	O.tracker, O.undo = tracker, undo
+	O.undo = undo
 
 	local close = At(CreateFrame("Button", nil, panel), panel, 1024, 12, 32, 32)
 	local strokes = D.Cross(close, 14, 1)
@@ -808,6 +813,7 @@ local function CreateStage()
 	inside:SetFrameLevel(level)
 	name = Say(inside, 24, 32, TOP + 14, 1, nil, C.title)
 	hint = Say(inside, 13, 32, TOP + 41.5, 1, nil, C.soft)
+	hint:SetWidth(HINT)
 	O.name, O.hint = name, hint
 	reset = D.Button(inside, LEFT + COLUMN - 22 - 118, TOP + 8, 118, 28, "Reset to default", O.ResetModule)
 	reset.seen = M.Spring(function(alpha)
@@ -832,6 +838,9 @@ local function CreateStage()
 		sample:Ring(nil) -- it is picked: from here on this is just what the tracker will be
 		O.CloseSearch()
 		Show(part.page, part.colour and key or nil)
+		if part.bring then
+			showing:Bring(key)
+		end
 	end)
 	O.sample = sample
 end
@@ -877,6 +886,18 @@ local function CreateList()
 		M.Press(button, function()
 			Open(info.id)
 		end)
+	end
+	for whose, names in pairs(O.COLUMNS) do
+		local texts = {}
+		for index, words in ipairs(names) do
+			texts[index] = Say(list, 13, (index - 1) * wide + 22, 15, 1, words, C.soft)
+		end
+		columns[whose] = M.Spring(function(share)
+			for _, text in ipairs(texts) do
+				text:SetAlpha(M.Seen(share)) -- one is gone before the other comes
+				text:SetShown(share > 0)
+			end
+		end, 0.01)
 	end
 	mark, marked = M.Springs(PaintList, 0.15), M.Spring(PaintList, 0.01, 0)
 	lines = M.Rows(O.PAGES, function(info, y, alpha)
@@ -939,7 +960,7 @@ local function Create()
 	end)
 	D.Box(panel, 10, C.window, C.rim)
 	tinsert(UISpecialFrames, "CleanQuestTrackerOptions")
-	shelf = O.NewShelf(panel, UseModule)
+	shelf = O.NewShelf(panel, UseTab)
 	O.shelf = shelf
 	CreateTop()
 	CreateStage()
@@ -997,7 +1018,6 @@ local function Create()
 		showing:Stay()
 	end
 	M.Awake(false) -- until it shows
-	Show(FirstPage().id)
 end
 
 function O.Toggle()
@@ -1013,6 +1033,7 @@ function O.Toggle()
 		if not panel then
 			Create()
 		end
+		Show(HOME)
 		panel:Show()
 	end)
 end

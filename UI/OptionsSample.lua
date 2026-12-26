@@ -91,16 +91,18 @@ end
 -- Of those, what the lines stand by: they go to the border, and the last heading ends at it; and a heading with a map has more room over it.
 local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true, framedTitle = true, showHeadMap = true }
 -- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
-local LINE_KEYS = { "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "untrackedMarker", "markerStyle",
-	"party", "zoneLanguage", "searchStyle", "questCount", "alwaysShowIcons", "superFocus" }
+local LINE_KEYS = { "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "levels", "questType",
+	"party", "zoneLanguage", "searchStyle", "colorSearch", "questCount", "countShade", "alwaysShowIcons", "superFocus" }
 -- The small pictures are of the usual tracker: they show a look, and not the sizes and gaps the player gave theirs.
 local USUAL = {}
 for _, key in ipairs(LINE_KEYS) do
 	USUAL[key] = Q.defaults[key]
 end
 function O.UsualLook(values)
-	for _, key in ipairs(Q.SIZE_KEYS) do
-		values[key] = Q.defaults[key]
+	for _, list in ipairs({ Q.SIZE_KEYS, Q.PRESET_KEYS }) do
+		for _, key in ipairs(list) do
+			values[key] = Q.defaults[key]
+		end
 	end
 	return Q.Resolve(Q.ThemeKey(), values)
 end
@@ -286,6 +288,11 @@ end
 -- line's own frame, which goes where the tracker would have it (Sample:Rows). Returns the words, and what else makes the line taller.
 local Make = {}
 
+-- How many of those at the right are there without the mouse; the number of quests stands beside them.
+local function ButtonsKept()
+	return Q.db.alwaysShowIcons and (Q.db.superFocus and 3 or 2) or 0
+end
+
 -- The Quests bar's buttons, on both sides of its word: they show while the setting has them always there, or while the mouse is on a
 -- setting for them.
 local LEFT_BUTTONS, RIGHT_BUTTONS = { "pin", "expand", "search" }, { "lock", "cog", "focus" }
@@ -344,7 +351,7 @@ function Make.head(self, line)
 	if self.open then
 		count = F.NewLogCount(list)
 		counted = M.Spring(function(alpha)
-			count:SetAlpha(alpha)
+			F.FadeLogCount(count, alpha)
 		end, 0.01)
 		run = M.Spring(function(share)
 			plate:To("grown", share)
@@ -368,10 +375,8 @@ function Make.head(self, line)
 		if count then
 			local number, most = F.LogCount()
 			F.PaintLogCount(count, number or 23, most or 40)
-			local always = Q.db.alwaysShowIcons
-			local beside = always and (Q.db.superFocus and 3 or 2) or 0
-			count:SetPoint("RIGHT", list, "TOPLEFT", self.right - F.COUNT_RIGHT - F.TitleInset() - beside * F.BUTTON_STEP, 0)
-			counted:Go(Q.db.questCount and (always or not self.buttons) and 1 or 0)
+			count:SetPoint("RIGHT", list, "TOPLEFT", self.right - F.COUNT_RIGHT - F.TitleInset() - ButtonsKept() * F.BUTTON_STEP, 0)
+			counted:Go(Q.db.questCount and (Q.db.alwaysShowIcons or not self.buttons) and 1 or 0)
 			run:Go(self.buttons and 1 or 0)
 		end
 		local style = F.TitleStyle()
@@ -471,7 +476,7 @@ function Make.quest(self, line, part)
 		if line.complete then
 			name = ("%s (%s)"):format(name, Q.ReadText(COMPLETE) or "Complete")
 		end
-		local level = Q.Get("levels") and ("[%d%s] "):format(line[3], Q.Get("questType") and line.letter or "") or ""
+		local level = db.levels and ("[%d%s] "):format(line[3], db.questType and line.letter or "") or ""
 		local width = self:Write(title, line.pointed and self.hover and Lighter(color) or color, level, name)
 		if badge then -- level with the name, as on the tracker (P.Place)
 			local middle, tall, room = Q.Party.Middle(title), badge:GetHeight(), right - title.stop
@@ -732,11 +737,11 @@ function Sample:Rows()
 	local ys, y = {}, head[2]
 	local open, first = nil, true -- the zone above shows its quests; this quest is the first under it
 	local zones = 0
-	local start, before -- where the quest being laid out starts, and the one before it
+	local start -- where the quest being laid out starts
 	local function EndQuest()
 		if start then
 			y = math.max(y, start + sizes.least)
-			start, before = nil, start
+			start = nil
 		end
 	end
 	self.shape = F.ReadShape(self.shape or {})
@@ -760,9 +765,6 @@ function Sample:Rows()
 				y = y + gaps.zone
 			elseif not first or zones > 0 then
 				y = y + gaps.quest
-			end
-			if theme and before and not first then
-				y = math.max(y, before + gaps.apart)
 			end
 			start, first = y, false
 			ys[index] = y
@@ -855,26 +857,9 @@ function Sample:PlaceHover()
 	if style and self.look then
 		self:In(self.look, function()
 			local light, row, offset = self.light, self.lightRow, self.sizes.offset
-			local left, above, below = offset, nil, nil
 			At(row, self.list, self.left + offset, part.y, self.right - self.left - offset, part.ends - part.y)
-			if T.PoiReach() then
-				left = left + math.max(0, F.ThemeReach(self.shape) - 1)
-				local function Icon(one, focused) -- how far its icon stands over and under it
-					return (focused and T.PoiPastBlock or T.PoiOutline)({ HeaderText = one.text, GetHeight = function()
-						return one.ends - one.y
-					end })
-				end
-				above, below = Icon(part)
-				local after
-				for _, one in ipairs(self.shown) do
-					if one.ends and one.y > part.y and (not after or one.y < after.y) then
-						after = one
-					end
-				end
-				below = math.max(below, T.HoverBelow(after and after.y - part.ends or math.huge, after and Icon(after, after == self.quest) or 0))
-			end
 			light:SetFrameLevel(self.list:GetFrameLevel()) -- under the lines, over a theme's bands
-			light:Cover(row, left, F.LIST_GAP, style, above, below)
+			light:Cover(row, offset, F.LIST_GAP, style)
 			light:Draw(style, not Q.Get("backdrop"))
 		end)
 	end
@@ -913,13 +898,17 @@ function Sample:DrawDress(one)
 		else
 			one.title:Place(art, self.shape, self.left, self.start, self.right - self.left, self.tall)
 		end
+		one.title:ShadeCount(self.open and F.CountShaded() and ButtonsKept() or nil)
 		F.PlaceThemeField(one.field, self.box, self.shape)
 		one.bands:Layout(art, self.zones, { self.box, "BOTTOM", under, flush = under > 0 }, loose, bare)
-		one.bands:Follow(art, self.focused, loose, self:Past())
+		one.bands:Follow(art, self.focused, loose)
 		self.loose, self.radius = loose, radius
-	elseif one.title then
-		one.title:Hide()
-		one.bands:Hide()
+	else
+		self.loose, self.radius = true, 0
+		if one.title then
+			one.title:Hide()
+			one.bands:Hide()
+		end
 	end
 	self:DrawLineMaps(one)
 	self:DrawEffects(one)
@@ -928,9 +917,10 @@ function Sample:DrawDress(one)
 	end
 end
 
--- The zones' maps where the headings only have their line (FrameLineMap.lua).
+-- The zones' maps where the headings only have their line (FrameLineMap.lua), and what an effect on a quest wants of them.
 function Sample:DrawLineMaps(one)
-	if not F.HasLineMaps() or self.folded then
+	local wanted = F.HasLineMaps() or (self.open or self.shows == "focusEffect") and F.HasPlainList()
+	if not wanted or self.folded then
 		if one.maps then
 			one.maps:Hide()
 		end
@@ -957,7 +947,7 @@ end
 
 -- The place to click for what moves behind the list: where it shows (OptionsPictures.lua), and never past the list.
 function Sample:PlaceEffectSpot()
-	local effect = Q.Effect()
+	local effect = F.EffectOn()
 	local x, y, width, height = 0, 0, 0, 0
 	if effect then
 		x, y, width, height = O.PlaceOf(effect.key, self.tall)
@@ -971,7 +961,7 @@ function Sample:PlaceEffectSpot()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- A theme's effects on it, drawn by the tracker's own code (FrameEffects.lua, FrameFocus.lua). On the page's own sample they move while
+-- The effects on it, drawn by the tracker's own code (FrameEffects.lua, FrameFocus.lua). On the page's own sample they move while
 -- it shows. One in a picture is still, and the one on the list moves while the mouse is on it. sample.shows says what a picture is of:
 -- "effect" or "focusEffect"; the pictures on the other tabs have neither.
 ------------------------------------------------------------------------------------------------------------------------
@@ -1003,7 +993,7 @@ end
 
 -- The effect on the list. one.share is how much of it shows.
 function Sample:DrawEffect(one)
-	local effect, strength, front = Q.Effect()
+	local effect, strength, front = F.EffectOn()
 	local stage = one.stage
 	if not stage then
 		if not (effect and one.field) then
@@ -1096,13 +1086,6 @@ function Sample:Hover(on)
 	end
 end
 
--- How far the light on the quest that is focused goes past it, where its icon needs more than usual.
-function Sample:Past()
-	if self.focused then
-		return T.PoiPast(self.sizes.quest / 2, self.focused:GetHeight(), self.sizes.icon)
-	end
-end
-
 -- The quest that is focused, as an effect on it wants to know it (F.NewFocus).
 function Sample:Target()
 	local quest = self.quest
@@ -1123,15 +1106,13 @@ function Sample:Target()
 		quest.slot:SetAlpha(hidden and 0 or 1)
 	end
 	function target.Ground()
-		return F.GroundUnder(self.dress.top.bands, self.focused)
+		local one = self.dress.top
+		return F.GroundUnder(F.ThemeArt() and one.bands or one.maps, self.focused)
 	end
 	function target.Beside()
 		if quest.badge then
 			return quest.badge
 		end
-	end
-	function target.Past()
-		return self:Past()
 	end
 	return target
 end

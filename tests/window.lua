@@ -397,7 +397,11 @@ return function(saved)
 	-- Pages and lines.
 	function W.Page(id)
 		if not O.items[id].button:IsVisible() then -- one of the module's while those of the tracker are listed, or the other way round
-			W.Click(O.tracker)
+			if O.PAGE[id].group == "tracker" then
+				W.Tracker()
+			else
+				W.Module(W.client.ThemeKey())
+			end
 		end
 		W.Click(O.items[id].button)
 		return O.Showing()
@@ -405,12 +409,16 @@ return function(saved)
 	function W.Row(id) -- the line of a setting; the page is rolled to where it is in view, since until then it isn't made
 		local page = O.Showing()
 		local row = page.foot and page.foot.rows[id] or page.rows[id]
-		if row and not row.there and row.on then
+		local line = row and row.pair or row -- two can share one
+		if line and not line.there and line.on then
 			Within(client, O.Motion.Still)(page.Bring, page, id)
 		end
 		return row
 	end
-	-- A module's tab.
+	-- A tab: a module's, or that of Tracker settings.
+	function W.Tracker()
+		W.Click(O.shelf.tracker)
+	end
 	function W.Module(key)
 		W.Click(O.shelf.tabs[key])
 	end
@@ -441,6 +449,8 @@ return function(saved)
 		if not (O.close and O.close:IsVisible()) then
 			O.Toggle()
 			W.Settle()
+			W.first = select(2, O.Showing()) -- the page it opened on: of Tracker settings, and most suites are about a module's
+			W.Module(W.client.ThemeKey())
 		end
 		for _, frame in ipairs(mine) do
 			W.keys = frame.scripts.OnKeyDown and frame.kind == "Frame" and frame or W.keys

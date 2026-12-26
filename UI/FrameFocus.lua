@@ -567,7 +567,6 @@ end }
 --   DrawIcon(art, focused, size): draws the icon on T.NewPoiArt's; HideIcon(hidden): the real one
 --   Ground()  the ground of its zone: the frame, the map on it (Q.ZoneArt) and how tall the zone's heading is
 --   Beside()  the frames on its row, some of them maybe buttons beside the words: ours, or another add-on's
---   Past()    how far the row's light goes past it, up and down, where its icon needs more than usual (T.PoiPast)
 ------------------------------------------------------------------------------------------------------------------------
 local Focus = {}
 Focus.__index = Focus
@@ -679,8 +678,7 @@ function Focus:Look()
 		return false
 	end
 	at.width, at.height = field:GetSize()
-	local above, below = target.Past()
-	at.top, at.bottom, at.seed = top - high - max(ROW_ROOM, above or 0), top - low + max(ROW_ROOM, below or 0), target.seed
+	at.top, at.bottom, at.seed = top - high - ROW_ROOM, top - low + ROW_ROOM, target.seed
 	local from, head, to, foot = self:Edges(target.title)
 	if not from or at.width < 1 then
 		return false
@@ -745,7 +743,7 @@ function Focus:Icon(focused, up, wide, high)
 	local face = self.faces[focused]
 	if not face then
 		face = T.NewPoiArt(self.icons)
-		face.regions = { face.glow, face.base, face.shine, face.ring, face.glyph, face.hover }
+		face.regions = { face.glow, face.base, face.ring, face.glyph, face.hover }
 		self.faces[focused] = face
 	end
 	if not face.drawn then
@@ -817,9 +815,9 @@ function Focus:Faction()
 	return UnitFactionGroup("player")
 end
 
--- A target's Ground, on a theme's list (FrameTheme.lua): the one that `row` is on.
+-- A target's Ground, on a list (FrameTheme.lua, FrameLineMap.lua; nil for one that has no ground): the one that `row` is on.
 function F.GroundUnder(list, row)
-	for _, bed in ipairs(list.beds) do
+	for _, bed in ipairs(list and list.beds or {}) do
 		local top, foot = bed:GetTop(), bed:GetBottom()
 		if bed:IsShown() and bed.heading and top and foot and top >= row:GetTop() - 1 and foot <= row:GetBottom() + 1 then
 			local art = Q.ZoneArt(bed.zone.name)
@@ -834,11 +832,12 @@ end
 local OVER_WORDS = 15 -- levels over the frame: over an effect in front of the words, under the lock strip and the grip
 local QUIET = 3 -- seconds after a loading screen in which the quest you had focused may only come back
 
-local focus, clock
+local players = {} -- by the field of their list: { focus, clock }. Original's list has another than the rest (FrameLineMap.lua)
+local focus, clock -- the one that played last
 local known -- the quest that is focused (0 for none); nil until that is known
-local quiet = 0
+local quiet = 0 -- until when
 
--- A quest's row on the tracker, as a target. list: the theme's (FrameTheme.lua), for the ground it is on.
+-- A quest's row on the tracker, as a target. list: what it is on (F.GroundUnder).
 local function Target(block, list)
 	local id, text, button = block.id, block.HeaderText, block.poiButton
 	local target = { row = block, title = text, icon = button, seed = type(id) == "number" and id or 0 }
@@ -869,9 +868,6 @@ local function Target(block, list)
 	function target.Beside()
 		return block:GetChildren()
 	end
-	function target.Past()
-		return T.PoiPastBlock(block)
-	end
 	return target
 end
 
@@ -888,10 +884,6 @@ function F.NoteFocus(host, field, list, id, row, loose, radius)
 	if not id then
 		return
 	end
-	local now = GetTime()
-	if known == nil then
-		quiet = max(quiet, now + QUIET)
-	end
 	local other = known ~= nil and known ~= id
 	known = id
 	if not other then
@@ -899,14 +891,18 @@ function F.NoteFocus(host, field, list, id, row, loose, radius)
 	end
 	Stop()
 	local effect = Q.FocusEffect()
-	if not effect or not row or id == 0 or now < quiet or Q.db.animSpeed == "off" or InCombatLockdown() or not field:IsVisible() then
+	if not effect or not row or id == 0 or GetTime() < quiet or Q.db.animSpeed == "off" or InCombatLockdown() or not field:IsVisible() then
 		return
 	end
-	if not focus then
+	local player = players[field]
+	if player then
+		focus, clock = player.focus, player.clock
+	else
 		focus = F.NewFocus(field, host, host:GetFrameLevel() + OVER_WORDS)
 		clock = CreateFrame("Frame", nil, field)
+		players[field] = { focus = focus, clock = clock }
 		clock:SetScript("OnUpdate", function(_, elapsed)
-			focus:Step(min(elapsed, 0.1))
+			focus:Step(min(elapsed, 0.1)) -- only the one that played last has its clock shown
 			clock:SetShown(focus:Playing())
 		end)
 		clock:SetScript("OnHide", Stop) -- with the list
@@ -918,7 +914,8 @@ function F.NoteFocus(host, field, list, id, row, loose, radius)
 	clock:SetShown(focus:Playing())
 end
 
--- No theme is on any more: whatever is focused when one is again was not focused just then.
+-- Another module is on, or no list that is watched for it: whatever is focused once one is was not focused just then. The next
+-- quest you click is, however soon.
 function F.ForgetFocus()
 	Stop()
 	known = nil
@@ -926,9 +923,10 @@ end
 
 -- As the list fades and folds with the frame: what is over the words isn't on its field.
 function F.FollowFocus(field)
-	if focus then
-		focus.above:SetAlpha(field:GetAlpha())
-		focus.above:SetShown(field:IsShown())
+	local player = players[field]
+	if player then
+		player.focus.above:SetAlpha(field:GetAlpha())
+		player.focus.above:SetShown(field:IsShown())
 	end
 end
 

@@ -19,7 +19,7 @@ T.HOVER_STYLES = {
 -- The plain tracker's colours; a theme has its own.
 local GOLD = { light = { r = 1, g = 0.784, b = 0.235 }, bright = { r = 1, g = 0.878, b = 0.541 } }
 local ALPHA = { light = 0.225, edge = 0.66, fill = 0.112, line = 0.515, dark = 0.6 }
-local LEAST, LEAST_OWN, MOST = 2, 1, 6 -- units above and below the quest; LEAST_OWN beside a theme's own icons
+local LEAST, MOST = 2, 6 -- units above and below the quest
 local ZONE_CLEAR = 2 -- and clear of the zone's name above it, and of the next one's below
 local BAR = 8 -- the bright edge's width, and the height of each of its ends
 local CARD = { inset = 1, radius = 5 } -- its sides stand this far inside the space the others fill
@@ -63,22 +63,13 @@ local function Slices(frame, file, sublevel, cap, width)
 	return slices
 end
 
--- How far the light goes past a quest, above and below: as far as there is room, and LEAST (LEAST_OWN) where there is none. Halfway to the next quest,
--- so that two of them don't cross as the mouse goes from one to the other, and not onto a theme's own icon beside it, which stands out over its quest while
--- focused. The quests stand where they stood.
+-- How far the light goes past a quest, above and below: as far as there is room, and LEAST where there is none. Halfway to the next quest,
+-- so that two of them don't cross as the mouse goes from one to the other. The quests stand where they stood.
 function T.HoverReach()
 	local spacing = Q.Frame.ThemeArt() and Q.Frame.ThemeSpacing()
 	local quests = spacing and spacing.quest or Q.Get("questGap")
 	local zones = spacing and spacing.zone or Q.db.grouping and Q.Get("zoneGap") or math.huge -- the plain list has no zones when not by zone
-	local line = Q.Get("fontSize")
-	local past = T.PoiPast(line / 2, line)
-	return math.max(past > 0 and LEAST_OWN or LEAST, math.min(MOST, quests / 2, quests - past, zones - ZONE_CLEAR))
-end
-
--- That is for beside a focused quest. Below a quest with a theme's own icons it goes on to LEAST where the icon there leaves room for it: `gap`
--- units on is the next quest, whose icon stands `past` over it. So the line is clear of the last words.
-function T.HoverBelow(gap, past)
-	return math.min(LEAST, gap - past)
+	return math.max(LEAST, math.min(MOST, quests / 2, zones - ZONE_CLEAR))
 end
 
 local BLACK = { r = 0, g = 0, b = 0 }
@@ -100,17 +91,17 @@ function Art.Draw(art, style, open)
 	end
 end
 
--- How far it goes past the four sides of what it is behind, where the list has `left` and `right` units beside that, and its icon needs `above`
--- and `below` if that is more than usual. `out` is T.HoverReach().
-local function Sides(style, out, left, right, above, below)
+-- How far it goes past the four sides of what it is behind, where the list has `left` and `right` units beside that. `out` is T.HoverReach().
+local function Sides(style, out, left, right)
 	local inset = style == "card" and CARD.inset or 0
-	return left - inset, right - inset, math.max(out, above or 0), math.max(out, below or 0)
+	return left - inset, right - inset, out, out
 end
 
 -- Lays it behind `region`.
-function Art.Cover(art, region, left, right, style, above, below)
+function Art.Cover(art, region, left, right, style)
 	local out = T.HoverReach()
-	left, right, above, below = Sides(style, out, left, right, above, below)
+	local above, below
+	left, right, above, below = Sides(style, out, left, right)
 	art:ClearAllPoints()
 	art:SetPoint("TOPLEFT", region, "TOPLEFT", -left, above)
 	art:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", right, -below)
@@ -232,28 +223,14 @@ local function Fade(art, to, seconds, done)
 	end, done)
 end
 
--- The room a quest on the list has for it: `left`, `right`, `above` and `below` for Sides.
+-- The room a quest on the list has beside it: `left` and `right` for Sides.
 local function Room(block)
-	local left, above, below = block.offsetX or 0, nil, nil -- from the list's left edge, where the icon is
-	if T.PoiReach() then -- icons that need room made for them
-		left = left + math.max(0, Q.Frame.ListReach() - 1)
-		if block.poiIsSuperTracked then -- as far as the theme's light
-			above, below = T.PoiPastBlock(block)
-		else
-			above, below = T.PoiOutline(block)
-		end
-		local after, past = block.nextBlock, 0
-		if after and after.qcWatched then
-			past = (after.poiIsSuperTracked and T.PoiPastBlock or T.PoiOutline)(after)
-		end
-		below = math.max(below, T.HoverBelow(after and -(after.qcAnchorY or 0) or math.huge, past))
-	end
-	return left, Q.Frame.LIST_GAP, above, below
+	return block.offsetX or 0, Q.Frame.LIST_GAP -- from the list's left edge, where the icon is
 end
 
 local function Fit(block, art, style)
-	local left, right, above, below = Room(block)
-	art:Cover(block, left, right, style, above, below)
+	local left, right = Room(block)
+	art:Cover(block, left, right, style)
 end
 
 -- How far past its four sides the mouse is on a quest.

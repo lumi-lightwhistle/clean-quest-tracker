@@ -18,7 +18,7 @@ do
 	local on, wrong, longs = {}, {}, {}
 	for _, page in ipairs(O.PAGES) do
 		local here = {}
-		for _, entry in ipairs(page.rows or {}) do
+		for _, entry in ipairs(page.ids) do
 			local id = IdOf(entry)
 			if id then
 				on[id] = true
@@ -152,7 +152,7 @@ do
 	Q.SetTheme("framed")
 
 	local bigger, three = Find("bigger letters")
-	check("S2b what the player wants, in their words", bigger == "Zone headings: Heading size; Quest text: Text size; Size & position: Scale" and three == 3, bigger)
+	check("S2b what the player wants, in their words", bigger == "Quest text: Text size; Zone headings: Heading size; Size & position: Scale" and three == 3, bigger)
 	local wrong = {}
 	for text, id in pairs({ opacity = "opacity", outline = "textEdge", dungeon = "levels", ["hide finished"] = "foldComplete", ["ZONE size"] = "zoneSize",
 		["size zone"] = "zoneSize", silver = "borderFinish", ["quest icons"] = "showFocusIcons", lock = "place", glyph = "poiStyle",
@@ -170,16 +170,17 @@ do
 	check("S2i a page by its name", #wrong == 0, table.concat(wrong, ", "))
 	wrong = {}
 	for text, id in pairs({ opactiy = "opacity", boarder = "borderFinish", anmations = "animSpeed" }) do
-		wrong[#wrong + 1] = First(text) ~= id and text .. " gives " .. tostring(First(text)) or nil
+		wrong[#wrong + 1] = First(text, SIDE[id]) ~= id and text .. " gives " .. tostring(First(text)) or nil
 	end
 	check("S2d with a slip or two in the typing", #wrong == 0, table.concat(wrong, ", "))
 	local american, british = select(2, Find("color")), select(2, Find("colour"))
 	check("S2e every colour by either spelling, and the icons in Running colours", american == 10 and british == 11, american .. " " .. british)
+	Q.SetTheme("original")
 	local without = Find("background effect")
 	Q.SetTheme("adventurer")
 	local with = Find("background effect")
 	Q.SetTheme("original")
-	check("S2f what comes with a theme is found while one is on", not without:find("Background effect", 1, true) and with:find("Background effect", 1, true) ~= nil,
+	check("S2f what a module hasn't got isn't found in it", not without:find("Background effect", 1, true) and with:find("Background effect", 1, true) ~= nil,
 		without .. " / " .. with)
 	check("S2h a typed | is shown, never a colour code", Q.Frame.TypedText({ GetText = function() return " |cffff0000red " end }) == "||cffff0000red"
 		and Q.Frame.TypedText({ GetText = function() return "a||b" end }) == "a||b")
@@ -200,13 +201,13 @@ do
 	local function Shown()
 		return select(2, O.Showing())
 	end
-	check("S3 the window opens at the first page of the module in use, and builds only that", Shown() == "title"
-		and table.concat(built, " ") == "title" and O.name.text == "Original" and W.Text("Only changes Original, except under Tracker settings") ~= nil,
+	check("S3 the window opens on Tracker settings, and builds only what is opened; from there it is the first page of the module in use", W.first == "general"
+		and Shown() == "title" and table.concat(built, " ") == "general title" and O.name.text == "Original" and W.Text("Changes here stay in Original") ~= nil,
 		table.concat(built, " "))
 	W.Page("title")
 	W.Page("general")
 	W.Page("title")
-	check("S3b each is built once, when it is first wanted", Shown() == "title" and table.concat(built, " ") == "title place general",
+	check("S3b each is built once, when it is first wanted", Shown() == "title" and table.concat(built, " ") == "general title",
 		table.concat(built, " "))
 	W.Page("colours")
 	W.Click(W.Row("colorDone").frame)
@@ -231,7 +232,7 @@ do
 	-- All of the lines, on every page.
 	local lost = {}
 	for _, page in ipairs(O.PAGES) do
-		for _, entry in ipairs(page.rows or {}) do
+		for _, entry in ipairs(page.ids) do
 			local id = IdOf(entry)
 			if id and O.Applies(O.SETTINGS[id], page) then
 				if Shown() ~= page.id then
@@ -371,27 +372,26 @@ do
 	local says = { O.box.empty:GetText() }
 	W.Module("darnassus")
 	says[2] = O.box.empty:GetText()
-	W.Click(O.tracker)
+	W.Tracker()
 	says[3] = O.box.empty:GetText()
-	W.Click(O.tracker)
 	check("S24 the box says what it searches", table.concat(says, ", ") == "Search Original, Search Darnassus, Search Tracker settings", table.concat(says, ", "))
 	W.Module("original")
 
 	-- What the module hasn't got, others can have.
-	Type("effect")
-	local none = "Default settings, Default settings, 3 found, 3 found, 3 found"
-	check("S24b a module without it: the others say how many they have", Now() == "found, effect, Original, No settings found in Original" and Tabs() == none,
+	Type("background effect")
+	local none = "Default, 1 found, 2 found, 2 found, 2 found"
+	check("S24b a module without it: the others say how many they have", Now() == "found, background effect, Original, No settings found in Original" and Tabs() == none,
 		Now() .. " / " .. Tabs())
 	W.Module("thunder")
-	check("S24c a click there searches for the same in it", Now() == "found, effect, Thunder Bluff, 3 in Thunder Bluff" and client.ThemeKey() == "thunder"
+	check("S24c a click there searches for the same in it", Now() == "found, background effect, Thunder Bluff, 2 in Thunder Bluff" and client.ThemeKey() == "thunder"
 		and O.Showing().rows.effect.frame:IsVisible() and not Tabs():find("found"), Now() .. " / " .. Tabs())
 	W.Click(O.undo)
-	check("S24d Undo goes back, still searching", client.ThemeKey() == "original" and Now() == "found, effect, Original, No settings found in Original"
+	check("S24d Undo goes back, still searching", client.ThemeKey() == "original" and Now() == "found, background effect, Original, No settings found in Original"
 		and Tabs() == none, Now() .. " / " .. Tabs())
 
 	-- Tracker settings, and back.
 	Type("size")
-	W.Click(O.tracker)
+	W.Tracker()
 	local there = Now()
 	check("S24e in Tracker settings only those are found", there == "found, size, Tracker settings, 5 in Tracker settings" and not W.Text("Heading size")
 		and W.Text("Scale") ~= nil, there)
@@ -439,9 +439,9 @@ do
 	W.Settle(1)
 	check("S24n the same with no line open", at > 0 and at < page.range and page.to == at and page.offset == at, at .. " " .. page.to .. " of " .. page.range)
 	W.Open("colorBadge")
-	W.Click(O.tracker)
+	W.Tracker()
 	local shut = O.open
-	W.Click(O.tracker)
+	W.Module("original")
 	W.Open("colorBadge")
 	at = page.to
 	W.Module("framed")
@@ -451,14 +451,14 @@ do
 	W.Module("original")
 	check("S24i a click on it ends the search, on the page of before", Now():find("^icons, , Original") ~= nil, Now())
 	Type("size")
-	W.Click(O.tracker)
+	W.Tracker()
 	Type("")
-	check("S24j emptied in Tracker settings, a page of those shows", select(2, O.Showing()) == "place" and O.name:GetText() == "Tracker settings", Now())
+	check("S24j emptied in Tracker settings, a page of those shows", select(2, O.Showing()) == "general" and O.name:GetText() == "Tracker settings", Now())
 	W.Module("original")
 
 	Type("size")
 	local seen = O.reset:IsVisible()
-	W.Click(O.tracker)
+	W.Tracker()
 	check("S24k Reset this module stays while its settings are searched, and isn't there in Tracker settings", seen and not O.reset:IsVisible())
 end
 
@@ -469,19 +469,18 @@ do
 	local W = Window({ schema = Q.SCHEMA, theme = "thunder", party = true, animSpeed = "snappy" })
 	local O, client, db = W.O, W.client, W.client.db
 	W.Show()
-	W.Page("badge")
-	local page = O.Showing()
-	check("S25 what every module shares says so on the page of its part", W.Text("Only changes Thunder Bluff, except under Tracker settings")
-		and W.Text("The same in every module") and page.ground:IsVisible() and true or false)
+	W.Page("share")
+	check("S25 a page of Tracker settings says that it is for every module", W.Text("Changes here are the same in every module") ~= nil)
 	W.Click(W.Row("party").pill)
-	check("S25b the switch there is the tracker's own, and what waits for it names no other page", db.party == false
-		and W.Row("party").under.text ~= "" and W.Row("colorBadge").under.text == "Requires Show party badge", W.Row("colorBadge").under.text)
-	W.Page("bars")
-	check("S25c a page without any says what it said", W.Text("Changes here stay in Thunder Bluff") ~= nil and not O.Showing().ground:IsVisible())
+	W.Page("badge")
+	check("S25b the module's page is only its own, and what waits for the tracker's switch says where that is", db.party == false
+		and W.Text("Changes here stay in Thunder Bluff") ~= nil and not O.Showing().rows.party
+		and W.Row("colorBadge").under.text == "Requires Show party badge (Tracker settings)", W.Row("colorBadge").under.text)
+	local page
 
 	-- A setting on two pages is one setting.
+	W.Undo()
 	W.Page("badge")
-	W.Click(W.Row("party").pill)
 	local before = #O.Unsaved("thunder")
 	W.Open("colorBadge")
 	W.Click(W.Choice("colorBadge", "1f9eff"))
@@ -526,7 +525,6 @@ do
 	W.Step("headMap", 1)
 	W.Click(row.back)
 	check("S26i the arrow puts it back as the theme has it: off, and 60%", client.MapStrength("headMap") == 0 and client.Get("headMap") == strength)
-	W.Page("background")
 	W.Click(W.Row("questMap").pill)
 	check("S26e the one behind the quests has its own", client.MapStrength("questMap") == 0.25 and client.MapStrength("headMap") == 0)
 
@@ -536,33 +534,50 @@ do
 		local before = client.MapStrength("headMap") + client.MapStrength("questMap")
 		W.Click(W.Row("headMap").pill)
 		W.Click(W.Row("questMap").pill)
-		check("S26j both are on one page in " .. module[1] .. ", off, and as strong as asked for once switched on", before == 0
-			and client.MapStrength("headMap") == module[2] and client.MapStrength("questMap") == module[3] and O.HOME.questMap.id == "zones"
-			and O.Applies(O.SETTINGS.questMap, O.PAGE.background) == (module[1] == "framed"), client.MapStrength("headMap") .. " " .. client.MapStrength("questMap"))
+		check("S26j both are side by side in " .. module[1] .. ", off, and as strong as asked for once switched on", before == 0
+			and client.MapStrength("headMap") == module[2] and client.MapStrength("questMap") == module[3]
+			and W.Row("headMap").pair == W.Row("questMap").pair, client.MapStrength("headMap") .. " " .. client.MapStrength("questMap"))
 	end
 	W.Page("background")
-	-- A module has a setting on all of the pages it is on, as the others do.
-	local hides = {}
+	-- What stands on a card, and what is side by side, is right for every module.
+	local wrong = {}
 	for _, module in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
 		W.Module(module)
 		for _, info in ipairs(O.PAGES) do
-			local has, lacks = false, {}
-			for _, id in ipairs(info.rows) do
-				local spec = O.SETTINGS[id]
-				has = has or spec and O.Applies(spec, info) or false
-				lacks[#lacks + 1] = spec and O.Applies(spec) and not O.Applies(spec, info) and id or nil
+			local shared = info.group == "tracker"
+			for _, entry in ipairs(info.rows) do
+				local pair = type(entry) == "table" and entry[1] and entry or { type(entry) == "string" and entry or nil }
+				for _, id in ipairs(pair) do
+					wrong[#wrong + 1] = (O.HOME[id].group == "tracker") ~= shared and id .. " is on the wrong side, on " .. info.id or nil
+				end
+				wrong[#wrong + 1] = pair[2] and O.Applies(O.SETTINGS[pair[2]]) and not O.Applies(O.SETTINGS[pair[1]])
+					and pair[2] .. " would be left out with " .. pair[1] .. " in " .. module or nil
 			end
-			hides[#hides + 1] = has and lacks[1] and module .. " " .. info.id .. " " .. table.concat(lacks, " ") or nil
 		end
 	end
-	check("S26k no module leaves a setting it has off a page", #hides == 0, table.concat(hides, ", "))
+	check("S26k what every module shares is only in Tracker settings, and of two side by side the first is there whenever the second is", #wrong == 0,
+		table.concat(wrong, ", "))
+	W.Module("framed")
+	W.Page("background")
+
+	-- The colour of what the search finds is Tracker settings': a draft like all else, and the same whichever module is open.
+	W.Page("top")
+	W.Open("colorSearch")
+	W.Click(W.Choice("colorSearch", "1f9eff"))
+	local drafted = W.real.Get("colorSearch") .. " " .. client.Get("colorSearch")
+	W.Module("darnassus")
+	check("S25h the search highlight is one colour for every module, tried in the window first", drafted == "4fd1b5 1f9eff"
+		and client.Get("colorSearch") == "1f9eff" and W.In(function() return client.Color("colorSearch") == client.HexColor("1f9eff") end)
+		and #O.Unsaved("darnassus") == 0 and O.Unsaved("tracker").colorSearch, drafted)
+	W.Module("framed")
+	W.Page("background")
 
 	-- What stays in view under a page.
 	W.Module("framed")
 	page = O.Showing()
 	local foot = page.foot
-	check("S27 Opacity is under the pictures and the maps, and all of it is in view at once", foot.rows.opacity.frame:IsVisible() and not foot.rows.backgroundSpeed
-		and page.range == 0 and not page.rows.opacity)
+	check("S27 Opacity is under the pictures, in view however far down they go", foot.rows.opacity.frame:IsVisible() and not foot.rows.backgroundSpeed
+		and page.range > 0 and page.rows.effect and not page.rows.opacity)
 	W.Step("opacity", -1)
 	check("S27b and is changed there", client.Get("opacity") == 0.92, client.Get("opacity"))
 	W.Click(W.Choice("background", "moonwell"))
@@ -610,12 +625,12 @@ do
 		page.foot.frame:GetFrameLevel() .. " " .. highest)
 
 	-- What a line opens stands clear of the fade.
-	W.Page("colours")
-	W.Open("colorBadge")
+	W.Page("text")
+	W.Open("colorTitle")
 	W.Settle(1)
 	page = O.Showing()
-	row = W.Row("colorBadge")
-	local foot = -page.rows.colorSearch.frame.at[5] - page.offset -- where the next line starts, in what is in view
+	row = W.Row("colorTitle")
+	local foot = -page.rows.colorDone.pair.frame.at[5] - page.offset -- where the next line starts, in what is in view
 	check("S28c the colours of a line that opened aren't under the fade", row.body.frame:IsVisible() and foot <= page.room - 40 + 1 -- to a whole pixel
 		and page.fades[2].texture:IsShown(), foot .. " of " .. page.room)
 
@@ -624,7 +639,11 @@ do
 		O.box.edit:SetText("")
 		W.Settle()
 		if (O.PAGE[select(2, O.Showing())].group == "tracker") ~= (side == "tracker") then
-			W.Click(O.tracker)
+			if side == "tracker" then
+				W.Tracker()
+			else
+				W.Module(client.ThemeKey())
+			end
 		end
 		O.box.edit:SetText("quest")
 		W.Settle(0.5)
@@ -650,6 +669,191 @@ do
 	W.Click(row.less)
 	check("S26g which go again once it is on", client.Get("showHeadMap") and client.Get("headMap") < strength, client.Get("headMap"))
 	W.env.InputUtil, W.env.GamepadMode = nil, nil
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Cards, and two settings side by side
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W = Window({ schema = Q.SCHEMA, theme = "framed", party = true })
+	local O, client = W.O, W.client
+	W.Show()
+	-- What stands on a card ends with it, at every moment: also what comes or goes last on it, which is cut to the room there is.
+	local out, frames, cut = {}, 0, false
+	local function Follow(what)
+		for _ = 1, 45 do
+			W.Settle(1 / 60)
+			frames = frames + 1
+			local page, card = O.Showing(), nil
+			for _, item in ipairs(page.items) do
+				if item.card then
+					card = item.frame and item.frame:IsShown() and item or nil
+				elseif card and item.there and not item.apart then
+					local foot = -item.frame.at[5] + item.frame:GetHeight()
+					local ends = -card.frame.at[5] + card.frame:GetHeight()
+					cut = cut or item.clipping and not item.clips
+					if foot > ends + 0.01 or item.frame:GetHeight() < item.full - 1 and not item.clipping then
+						out[what] = (out[what] or 0) + 1
+						out[#out + 1] = what .. " " .. foot .. " past " .. ends
+					end
+				end
+			end
+		end
+	end
+	W.Page("spacing")
+	for _, module in ipairs({ "original", "framed", "darnassus", "original" }) do
+		W.Down(O.shelf.tabs[module])
+		W.Up()
+		Follow(module)
+	end
+	W.Module("framed")
+	W.Page("colours")
+	for _, id in ipairs({ "colorBadge", "colorBar", "colorHead" }) do
+		W.Down(W.Row(id).frame)
+		W.Up()
+		Follow(id)
+	end
+	check("S29 nothing ever stands past the end of its card", #out == 0 and frames == 315 and cut, (out[1] or "") .. " " .. #out .. " " .. tostring(cut))
+
+	-- Of two side by side, the one whose colours are open stays lit, wherever the mouse is.
+	W.Page("colours")
+	W.Open("colorBadge")
+	W.Off()
+	W.Settle(1)
+	local lit = W.Row("colorBadge").hot.x == 1 and W.Row("colorBar").hot.x == 0
+	W.Click(W.Row("colorBadge").frame)
+	W.Off()
+	W.Settle(1)
+	check("S29b the one whose colours are open is lit until they close", lit and W.Row("colorBadge").hot.x == 0)
+
+	-- Also after Undo, which lights a line for a moment; two in a row leave none lit. And Reset all settings goes dark when its question closes.
+	W.Open("colorBar")
+	W.Click(W.Choice("colorBar", "8ec9f0"))
+	W.Undo()
+	W.Off()
+	W.Settle(3)
+	lit = O.open == "colorBar" and W.Row("colorBar").hot.x == 1
+	W.Click(W.Row("colorBar").frame)
+	W.Click(W.Row("colorBadge").frame)
+	W.Click(W.Choice("colorBadge", "8ec9f0"))
+	W.Click(W.Row("colorHead").frame)
+	W.Click(W.Choice("colorHead", "8ec9f0"))
+	W.Click(W.Row("colorHead").frame)
+	W.Down(O.undo)
+	W.Up()
+	W.Settle(0.5)
+	W.Down(O.undo)
+	W.Up()
+	W.Off()
+	W.Settle(3)
+	check("S29f Undo leaves lit what is open, and nothing else", lit and W.Row("colorHead").hot.x == 0
+		and W.Row("colorBadge").hot.x == (O.open == "colorBadge" and 1 or 0), tostring(lit) .. " " .. W.Row("colorHead").hot.x)
+	W.Page("general")
+	W.Click(W.Row("reset").buttons[1])
+	W.Settle(0.5)
+	W.Click(W.Row("reset").body.keep)
+	W.Off()
+	W.Settle(1)
+	check("S29g the line of Reset all settings goes dark with its question", O.open == nil and W.Row("reset").hot.x == 0, W.Row("reset").hot.x)
+
+	-- The mark of what isn't saved ends before the control, with what it was in it, and with a controller's signs too.
+	local wrong = {}
+	local function Marks(what)
+		for _, id in ipairs({ "headMap", "questMap", "boldZones", "zoneSize", "zoneGap", "zonePad" }) do
+			local row = W.Row(id)
+			local ends = row.back.at[4] + 25 + row.was:GetWidth()
+			local saved = O.SavedInWords(O.SETTINGS[id]) -- all of it is said, with "was" where there is room
+			wrong[#wrong + 1] = (not row.changed or not row.was.text:find(saved, 1, true) or row.was:GetWidth() < row.was:GetStringWidth() or ends > row.Free()) and what .. " " .. id .. " " .. tostring(ends) or nil
+		end
+	end
+	W.Page("zones")
+	W.Row("headMap").value.GetStringWidth = function(self) return #(self.text or "") * 14 end -- wide figures: 100% leaves no room for "was"
+	W.In(function()
+		client.SetAll({ showHeadMap = true, headMap = 0.8, showQuestMap = true, questMap = 1, boldZones = true, zoneSize = 19, zoneGap = 14, zonePad = 12 })
+		O.ReadUnsaved()
+		O.Refresh()
+	end)
+	W.Settle()
+	Marks("mouse")
+	-- And in the same moment as the number gets longer.
+	W.In(function()
+		client.Set("headMap", 1)
+		O.ReadUnsaved()
+		O.Refresh()
+	end)
+	Marks("longer")
+	local wide = W.Row("headMap").slider:GetWidth()
+	W.Gamepad()
+	O.Refresh()
+	W.Settle()
+	Marks("controller")
+	local row = W.Row("headMap")
+	check("S29c the mark of what isn't saved stands clear of the control", #wrong == 0, table.concat(wrong, ", "))
+	check("S29d a controller's signs are at the ends of the slider, clear of its number", row.slider:GetWidth() < wide and row.less:IsVisible()
+		and row.less.at[5] == row.more.at[5] and -row.less.at[5] > row.valueY - 1, row.slider:GetWidth() .. " " .. wide)
+	W.env.InputUtil, W.env.GamepadMode = nil, nil
+
+	-- A slider beside others says what it waits for in its own place.
+	W.Click(O.bar.discard or O.bar.drop)
+	W.Page("spacing")
+	W.In(function()
+		client.Set("showFocusIcons", false)
+		O.Refresh()
+	end)
+	W.Settle(1)
+	row = W.Row("poiSize")
+	local waits = row.under.text == "Requires Show quest icons" and row.under:GetAlpha() == 1 and row.bed:GetAlpha() == 0
+	W.In(function()
+		client.Set("showFocusIcons", true)
+		O.Refresh()
+	end)
+	W.Settle(1)
+	check("S29e a slider that waits says for what in the place of its bar", waits and row.under:GetAlpha() == 0 and row.bed:GetAlpha() == 1, row.under.text)
+	W.Close("discard")
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Pictures of a choice
+------------------------------------------------------------------------------------------------------------------------
+do
+	-- What a choice looks like, whatever the tracker itself has: a marker with no untracked quests listed, a hover with none under the mouse.
+	local W = Window({ schema = Q.SCHEMA, theme = "framed", showUntracked = false })
+	local drawn, make = {}, W.O.NewSample
+	W.O.NewSample = function(...)
+		drawn[#drawn + 1] = make(...)
+		return drawn[#drawn]
+	end
+	W.Show()
+	drawn = {}
+	W.Page("text")
+	W.Row("questHover")
+	W.Settle(1)
+	local lit = {}
+	for _, small in ipairs(drawn) do
+		lit[#lit + 1] = small.hover
+	end
+	check("S25i each hover style is a picture of a quest lit that way", table.concat(lit, " ") == "words edge band card", table.concat(lit, " "))
+	local pointed = {}
+	for _, style in ipairs({ "words", "edge", "band" }) do
+		W.On(W.Choice("questHover", style))
+		W.Settle(0.5)
+		pointed[#pointed + 1] = W.O.sample.hover
+	end
+	W.Off()
+	W.Settle(0.5)
+	check("S25k pointing at one shows it on the window's tracker too", table.concat(pointed, " ") == "words edge band", table.concat(pointed, " "))
+	drawn = {}
+	W.Page("icons")
+	W.Row("untrackedMarker")
+	W.Settle(1)
+	local marks = {}
+	for _, small in ipairs(drawn) do
+		if small.other.showUntracked then
+			marks[#marks + 1] = tostring(small.other.untrackedMarker) .. "/" .. tostring(small.other.markerStyle) .. (#small.shown == 2 and "" or "!")
+		end
+	end
+	check("S25j each marker is a picture of an untracked quest with it, also while none are listed", #marks == 5 and not table.concat(marks):find("!"),
+		table.concat(marks, " "))
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -690,7 +894,7 @@ do
 		missing[#missing + 1] = not seen[key] and key or nil
 	end
 	local leads = {}
-	for key, page in pairs({ background = "background", effect = "effects", borderFinish = "border", titlePicture = "title", colorHead = "title",
+	for key, page in pairs({ background = "background", effect = "background", borderFinish = "border", titlePicture = "title", colorHead = "title",
 		colorZone = "zones", colorCount = "zones", colorObjective = "text", colorDone = "text", colorUntracked = "icons", colorTitle = "text", poiStyle = "icons", colorBar = "bars", colorBadge = "badge" }) do
 		leads[#leads + 1] = O.PARTS[key].page ~= page and key or nil
 	end
@@ -748,6 +952,20 @@ do
 	W.On(W.Row("barStyle").frame)
 	W.Settle(0.3)
 	check("S8e the few that need more say it over the tracker", W.Hint() == O.SETTINGS.barStyle.more, W.Hint())
+	-- What Custom is, only while the sizes are, also when they change under the mouse.
+	W.Page("spacing")
+	W.On(W.Row("preset").frame)
+	W.Settle(0.3)
+	local said = { W.Hint() }
+	for _, size in ipairs({ client.Get("fontSize") + 1, client.Get("fontSize") }) do
+		W.In(function()
+			client.Set("fontSize", size)
+			O.Refresh()
+		end)
+		said[#said + 1] = W.Hint()
+	end
+	check("S8f the preset says what Custom is only while it is that", said[1] == IDLE and said[2]:find("^Custom: ") and said[3] == IDLE,
+		table.concat(said, " / "))
 	W.Page("background")
 	check("S8d a picture has its name under it", W.Choice("background", "none").name.text == "None")
 
@@ -783,12 +1001,11 @@ do
 	looks = {}
 	W.Settle(0.5)
 	check("S9d the mouse leaving a choice after the window closed draws nothing", #looks == 0, #looks)
-	O.Toggle()
-	W.Settle()
+	W.Show()
 
 	-- The real tracker: unlocked, off, and in a fight.
 	local SHARED = "A preview, shown with Thunder Bluff"
-	W.Page("place")
+	W.Page("size")
 	W.Off()
 	local place = W.Row("place")
 	W.Click(place.buttons[1])
@@ -951,7 +1168,6 @@ do
 	client.SetAll({ border = true })
 	check("S9k zone spacing starts where it does something", bare == nil and least == 0 and zones.min() == 4, tostring(least))
 	client.SetAll({ border = false, backdrop = false })
-	client.Frame.ApplyPanel = function() end
 
 	-- Dragged up from no background: nothing of it reaches the real tracker.
 	W.Module("framed")
@@ -1019,14 +1235,20 @@ do
 		border = true }), { colorUntracked = "Requires Show untracked quests (Tracker settings)", untrackedMarker = "Requires Show untracked quests (Tracker settings)",
 		questMap = "Requires the Plain dark background" }))
 	check("S11b no border and no picture", Is(Why("framed", { showUntracked = true }, { backdrop = false, border = false }), {
-		framedTitle = "Requires a border or a background", zoneStyle = "Requires a background", zonePad = "Requires a border or a background", borderWeight = "Requires a border", cornerSize = "Requires a border or a background", padding = "Requires a border or a background" }))
+		framedTitle = "Requires a border or a background", effect = "Requires a border or a background", zoneStyle = "Requires a background", zonePad = "Requires a border or a background", borderWeight = "Requires a border", cornerSize = "Requires a border or a background", padding = "Requires a border or a background" }))
+	do
+		local clear = Why("framed", { showUntracked = true }, { backdrop = true, background = "plain", opacity = 0, border = false, effect = "kite" })
+		check("S11d a background of 0% is none for an effect either, and it has no line but its own then", clear.effect == "Requires a border or a background"
+			and not O.Applies(O.SETTINGS.effectStrength), tostring(clear.effect))
+		client.SetAll({ effect = "none", opacity = 0.93 })
+	end
 	check("S11c a theme with all of it off", Is(Why("adventurer", { showUntracked = true, showFocusIcons = false, bars = false, grouping = false, questCount = false,
 		party = false, animSpeed = "off" }, { textEdge = "outline" }), { poiStyle = ICONS, poiSize = ICONS, focusEffect = ICONS, colorBar = BARS,
 		barHeight = BARS, barStyle = BARS, barGap = BARS, colorZone = ZONES, colorCount = ZONES, zoneStyle = ZONES, zonePad = ZONES, zoneSize = ZONES, zoneLanguage = ZONES, zoneGap = ZONES,
 		searchZones = ZONES, currentFirst = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, effect = MOVES, colorBadge = PARTY,
-		partyShare = PARTY, partyStyle = PARTY, badgeStyle = PARTY }))
+		partyShare = PARTY, partyStyle = PARTY, badgeStyle = PARTY, countShade = "Requires Quest count (Tracker settings)" }))
 	check("S11d bold letters with an outline", Why("adventurer", {}, {}).boldZones
-		== "Not available with the Outline text shadow (Quest text page)", tostring(Why("adventurer", {}, {}).boldZones))
+		== "Not available with outlined text (Quest text page)", tostring(Why("adventurer", {}, {}).boldZones))
 
 	-- One that waits can't be changed, says why, and can still be put back.
 	client.SetTheme("original")
@@ -1102,7 +1324,7 @@ do
 	local all = {}
 	for index, theme in ipairs(Q.THEMES) do
 		local tab = O.shelf.tabs[index]
-		all[#all + 1] = not (tab and tab.module == theme.key and tab.label.text == theme.name and Says(theme.key) == "Default settings") and theme.key or nil
+		all[#all + 1] = not (tab and tab.module == theme.key and tab.label.text == theme.name and Says(theme.key) == "Default") and theme.key or nil
 	end
 	check("S20 every module has its tab, and nothing is changed in it at first", #all == 0 and InUse() == "original", table.concat(all, " "))
 	W.Page("text")
@@ -1117,44 +1339,55 @@ do
 	W.Page("text")
 	W.Step("fontSize", 1)
 	check("S20c what is changed there is counted on its tab, and on no other", Says("darnassus") == "3 not saved"
-		and Says("original") == "Default settings" and Says("thunder") == "Default settings", Says("darnassus") .. " / " .. Says("original"))
+		and Says("original") == "Default" and Says("thunder") == "Default", Says("darnassus") .. " / " .. Says("original"))
 	local size = client.Get("fontSize")
 	W.Module("thunder")
 	check("S20d another module has its own text, border and the rest", client.Get("fontSize") == client.defaults.fontSize and size == client.defaults.fontSize + 1
 		and client.Get("borderFinish") ~= "silver" and W.Row("fontSize").value.text == tostring(client.defaults.fontSize))
 	W.Step("fontSize", 1)
 	check("S20e one change is one", Says("thunder") == "1 not saved" and Says("darnassus") == "3 not saved")
-	W.Page("list")
+	W.Page("sorting")
 	check("S20f what is the same in every module is behind Tracker settings", O.name.text == "Tracker settings" and W.Hint() == "A preview, shown with Thunder Bluff"
 		and W.Text("Changes here are the same in every module") ~= nil and not O.reset:IsVisible() and not O.items.border.button:IsVisible()
 		and O.items.general.button:IsVisible() and InUse() == "original")
 	W.Click(W.Row("questSort").signs[2])
-	check("S20g and counts for none of them", Says("thunder") == "1 not saved" and Says("original") == "Default settings")
+	check("S20g and counts for none of them", Says("thunder") == "1 not saved" and Says("original") == "Default")
 	W.Module("darnassus")
 	check("S20h and stays as it is with another module, which opens on the page that was open", client.db.questSort == "easy" and size == client.Get("fontSize")
 		and select(2, O.Showing()) == "text")
-	W.Click(O.tracker)
+	W.Tracker()
 	local there = select(2, O.Showing())
-	W.Click(O.tracker)
-	check("S20i a second click on Tracker settings goes back to the module", there == "list" and select(2, O.Showing()) == "text" and O.name.text == "Darnassus")
+	W.Tracker()
+	check("S20i a second click on Tracker settings stays there", there == "sorting" and select(2, O.Showing()) == "sorting" and O.name.text == "Tracker settings")
+	W.Module("darnassus")
+	check("S20i2 and a click on the module goes back to its page", select(2, O.Showing()) == "text" and O.name.text == "Darnassus")
+	W.Down(O.shelf.tracker)
+	W.Settle(0.1)
+	local pressed = select(2, O.Showing())
+	W.Off()
+	W.Settle(0.1)
+	W.Up()
+	W.Settle()
+	check("S20i3 a press on Tracker settings that is slid off changes nothing", pressed == "sorting" and select(2, O.Showing()) == "text" and O.name.text == "Darnassus",
+		tostring(pressed))
 	W.Click(O.reset)
-	check("S20j Reset this module resets only that one", Says("darnassus") == "Default settings" and Says("thunder") == "1 not saved"
+	check("S20j Reset this module resets only that one", Says("darnassus") == "Default" and Says("thunder") == "1 not saved"
 		and client.db.questSort == "easy" and client.ThemeKey() == "darnassus" and client.Get("borderFinish") ~= "silver" and not O.reset:IsEnabled()
 		and W.Last() == "Darnassus, reset to default", W.Last())
 	W.Undo()
 	check("S20k and Undo brings all of it back at once", Says("darnassus") == "3 not saved" and client.Get("borderFinish") == "silver"
 		and client.Get("fontSize") == size and O.reset:IsEnabled(), Says("darnassus") .. client.Get("borderFinish") .. client.Get("fontSize") .. tostring(O.reset:IsEnabled()))
-	-- Effects are only a theme's.
-	W.Page("effects")
-	W.Module("framed")
-	check("S20l a module without the page that was open opens on its first", select(2, O.Showing()) == "background" and not O.items.effects.button:IsVisible())
+	-- The plain tracker has no background.
+	W.Page("background")
+	W.Module("original")
+	check("S20l a module without the page that was open opens on its first", select(2, O.Showing()) == "title" and not O.items.background.button:IsVisible())
 	W.Undo()
 	W.Settle()
-	check("S20m Undo puts the one before on again", client.ThemeKey() == "darnassus" and O.items.effects.button:IsVisible())
-	W.Page("effects")
+	check("S20m Undo puts the one before on again", client.ThemeKey() == "darnassus" and O.items.background.button:IsVisible())
+	W.Page("background")
 	W.Module("original")
 	W.Module("darnassus")
-	W.Page("effects")
+	W.Page("background")
 	client.SetTheme("original")
 	O.Refresh()
 	W.Settle()
@@ -1177,7 +1410,7 @@ do
 	O.Refresh()
 	-- The module goes back while something is searched for.
 	W.Module("thunder")
-	W.Page("effects")
+	W.Page("background")
 	O.box.edit:SetText("effect")
 	W.Settle()
 	local with = O.Showing().rows.effect.frame:IsVisible()
@@ -1249,8 +1482,7 @@ do
 	W.Page("bars")
 	W.Click(W.Row("bars").pill)
 	W.Close("save")
-	O.Toggle()
-	W.Settle()
+	W.Show()
 	said = O.undo.what.text
 	W.Undo()
 	local still = client.Get("bars") == false and W.real.Get("bars") == true
@@ -1258,8 +1490,7 @@ do
 		and #O.Unsaved("original") == 1, said)
 	W.Click(O.bar.discard)
 	W.Close()
-	O.Toggle()
-	W.Settle()
+	W.Show()
 
 	-- What counts as changed: Comfortable and Compact are measured from the nearer of the two, and zone names from the text's size.
 	local function Mine()
@@ -1321,7 +1552,7 @@ do
 	local compact = client.Get("fontSize")
 	check("S17 a command can be undone too", compact == client.PRESETS.compact.fontSize and W.Last() == "Layout preset, Compact", W.Last())
 	W.Undo()
-	W.Page("list")
+	W.Page("general")
 	local picked
 	client.Frame.OpenMenu = function(_, build)
 		build(nil, { CreateTitle = function() end, CreateButton = function(_, label, act)
@@ -1435,7 +1666,7 @@ do
 	W.Show()
 
 	-- A switch.
-	W.Page("list")
+	W.Page("sorting")
 	local row = W.Row("currentFirst")
 	W.Down(row.frame)
 	local pressed = db.currentFirst
@@ -1572,7 +1803,7 @@ do
 		W.Undo()
 	end
 	do -- one with steps finer than the catch: 520 is the usual height, 521 a hair from it
-		W.Page("place")
+		W.Page("size")
 		local fine, out = W.Row("maxHeight").slider, {}
 		for _, value in ipairs({ 519, 521 }) do
 			db.maxHeight = value
@@ -1589,7 +1820,7 @@ do
 	end
 	do -- what a slider changes goes with the hand between two steps, and what is saved in the end is one
 		client.SetTheme("adventurer")
-		W.Page("background")
+		W.Page("zones")
 		W.Settle(1)
 		local maps = W.Row("headMap")
 		W.Click(maps.pill)
@@ -1615,8 +1846,7 @@ do
 	W.Settle()
 	check("H5 closing the window lets go of what is held", not O.Motion.Holding() and not O.Motion.Busy())
 	hand.down = false
-	O.Toggle()
-	W.Settle()
+	W.Show()
 
 	-- A number that is typed.
 	local function Typed(text, script)
@@ -1737,7 +1967,7 @@ do
 		index = option[1] == O.Get(O.SETTINGS.titleStyle) and at or index
 	end
 	check("H8l among pictures the arrows go where they point", index == 4, index)
-	W.Page("list")
+	W.Page("sorting")
 	W.On(W.Row("questSort").frame)
 	Key("RIGHT")
 	Key("RIGHT")
@@ -1819,7 +2049,7 @@ do
 	check("Z4 Undo takes a module back in one step", client.ThemeKey() == "framed" and client.Get("fontSize") == size, client.ThemeKey())
 
 	-- From the tracker's own settings, pressing the module in use goes back to it; sliding off it stays.
-	W.Click(O.tracker)
+	W.Tracker()
 	local before = O.page
 	W.Down(O.shelf.tabs.framed)
 	W.Settle(0.1)
@@ -1894,8 +2124,8 @@ do
 		pool.owner, pool.shown, opened = owner, true, (opened or 0) + 1
 		return pool
 	end
-	W.Page("text")
-	local one, other = W.Row("textEdge").list, W.Row("questHover").list
+	W.Page("sorting")
+	local one, other = W.Row("questSort").list, W.Row("completeOrder").list
 	W.Click(one)
 	W.Click(one)
 	check("Z11 a second click closes a list", not pool.shown and opened == 1)

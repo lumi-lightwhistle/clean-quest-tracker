@@ -19,7 +19,7 @@ local function Small(tile, choice, scale, margin, look, lines, x, y, width, heig
 	local small = O.NewSample(view, lines, scale, margin)
 	small.stale = true
 	function tile.paint()
-		small:Paint(look(choice))
+		small:Paint(look(choice), small.more)
 	end
 	return small
 end
@@ -178,6 +178,57 @@ function PICTURES.zoneStyle(tile, choice, width, height)
 	end, ZONES, 0, 0, width, height)
 end
 
+-- Quests of the list, in look(choice), the first of them `top` units from the picture's top edge: the title and the zone's heading are over it.
+-- How far down the list a quest stands goes by the module, so it is put there once it is drawn.
+local OVER = 90 -- more than there is over a quest in any of them
+local function Quests(tile, choice, lines, top, margin, width, height, look)
+	local small
+	small = Small(tile, choice, 1, margin, function()
+		At(small.window, tile.face, 0, 0, width, height + OVER)
+		small.room = height + OVER
+		local values = look and look(choice) or {}
+		values.border, values.zoneStyle, values.showHeadMap, values.showQuestMap = false, "flat", false, false
+		return O.UsualLook(values)
+	end, lines, 0, 0, width, height)
+	local Draw = tile.paint
+	function tile.paint()
+		Draw()
+		small.window:SetPoint("TOPLEFT", 0, T.SnapToPixels(tile.face, small.lines[2].y - top, true))
+	end
+	return small
+end
+local ZONE = { "zone", 28, here = true, count = 2 }
+
+-- How a quest lights up: two of them, with the game's own mouse pointer on the second.
+local HOVERED = { ZONE, { "quest", 5537, 57, rate = 2 }, { "quest", 211, 60, rate = 3, letter = "+", pointed = true }, { "goal", 17114, 0, 1, pointed = true } }
+function PICTURES.questHover(tile, choice, width, height)
+	Quests(tile, choice, HOVERED, 6, 0, width, height).more = { hover = choice }
+	local over = CreateFrame("Frame", nil, tile.face)
+	over:SetAllPoints()
+	over:SetFrameLevel(tile:GetFrameLevel() + 40) -- over the small tracker
+	local pointer = At(over:CreateTexture(nil, "OVERLAY"), over, 226, 28, 26, 26)
+	pointer:SetTexture("Interface\\CURSOR\\Point")
+end
+
+-- What keeps the words readable, so with nothing behind them but the game's world.
+local ONE = { ZONE, { "quest", 5537, 57, rate = 2 } }
+function PICTURES.textEdge(tile, choice, width, height)
+	Quests(tile, choice, ONE, 8, -5, width, height, function()
+		return { textEdge = choice, backdrop = false }
+	end)
+end
+
+-- An untracked quest with its marker, on a tracker that lists those.
+local LOOSE = { ZONE, { "quest", 211, 60, rate = 3, untracked = true, letter = "+" } }
+function PICTURES.marker(tile, choice, width, height)
+	local small = Quests(tile, choice, LOOSE, 8, -5, width, height, function()
+		return O.Values(O.SETTINGS.untrackedMarker, choice)
+	end)
+	local other = Q.CopyValue(small.other)
+	other.showUntracked = true
+	small.other = other
+end
+
 -- Icons stand on a plain dark ground, with nothing else to look at.
 local GROUND = { 0.03, 0.045, 0.085 }
 
@@ -288,12 +339,17 @@ local THINGS = {
 		slot:SetSize(20, 20)
 		slot:SetPoint("LEFT", LEFT, 0)
 		local icon = T.NewPoiArt(slot)
-		local row = At(CreateFrame("Frame", nil, frame), frame, LEFT + 28, 8, 40, 16)
+		local row = CreateFrame("Frame", nil, frame)
+		row:SetSize(40, 16)
+		row:SetPoint("LEFT", LEFT + 26, 0)
 		return function()
 			icon:Draw(T.PoiStyle(), { untracked = true }, 20)
 			icon:Show()
 			local style = T.MarkerStyle()
 			T.PlaceMarker(row, style and style ~= "dim" and 0 or nil, style)
+			if row.qcMarker then -- it ends where its row does: as wide as itself, or it would lie over the icon
+				row:SetWidth(row.qcMarker:GetWidth())
+			end
 		end
 	end,
 	colorBadge = function(frame)
@@ -305,15 +361,15 @@ local THINGS = {
 	end,
 }
 
--- For the colour setting `spec`: a frame for the caller to place, with a Paint() that draws it as the settings are now.
-function O.ColorSample(parent, spec, width, height)
+-- For the colour setting `spec`: a frame for the caller to place, with a Paint() that draws it as the settings are now. `on`: the colour it lies on.
+function O.ColorSample(parent, spec, width, height, on)
 	local shows = CreateFrame("Frame", nil, parent)
 	shows:SetSize(width, height)
 	local ground = At(F.BackgroundSample(shows, width, height), shows, 0, 0)
 	local front = CreateFrame("Frame", nil, shows) -- over the ground and what moves on it
 	front:SetAllPoints()
 	front:SetFrameLevel(shows:GetFrameLevel() + 12)
-	shows.Ground = D.RoundOff(front, 4, C.panel)
+	shows.Ground = D.RoundOff(front, 4, on)
 	D.Ring(front, 4, 1):Color(C.black)
 	local text, Draw
 	if WORDS[spec.id] then

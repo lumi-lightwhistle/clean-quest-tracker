@@ -1,4 +1,4 @@
--- A theme's effects: which is on (Core/Effects.lua), what draws them (UI/FrameEffects.lua) and what plays on a quest you focus
+-- The effects: which is on (Core/Effects.lua), what draws them (UI/FrameEffects.lua) and what plays on a quest you focus
 -- (UI/FrameFocus.lua). How they look is for the eye; here: they run at any moment, use their pictures again, and leave nothing behind.
 local check = TEST.check
 local Q, T = TEST.Q, TEST.T
@@ -9,16 +9,50 @@ db.themes = {}
 ------------------------------------------------------------------------------------------------------------------------
 -- Which one is on
 ------------------------------------------------------------------------------------------------------------------------
+local function Own(list, theme) -- those a theme can choose from
+	local own = {}
+	for _, effect in ipairs(list) do
+		own[#own + 1] = (not effect.theme or effect.theme == theme) and effect or nil
+	end
+	return own
+end
 local function Names(list, theme)
 	local names = {}
-	for _, effect in ipairs(Q.EffectsOf(list, theme)) do
+	for _, effect in ipairs(Own(list, theme)) do
 		names[#names + 1] = effect.key
 	end
 	return table.concat(names, " ")
 end
-Q.SetTheme("original")
-check("E1 the plain tracker has no effects, whatever is saved", Q.Effect() == nil and Q.FocusEffect() == nil and Q.defaults.effect == "none"
-	and Q.defaults.focusEffect == "none")
+local has = {} -- how many of each list a module has: those that can be chosen, and those that are on once they are saved
+for index, theme in ipairs({ "original", "framed", "adventurer" }) do
+	Q.SetTheme(theme)
+	local counts, start = { 0, 0, 0, 0 }, Q.Effect() == nil and Q.FocusEffect() == nil and "none " or "some "
+	for side, list in ipairs({ Q.EFFECTS, Q.FOCUS_EFFECTS }) do
+		for _, effect in ipairs(list) do
+			Q.Set(side == 1 and "effect" or "focusEffect", effect.key)
+			local on = side == 2 and Q.FocusEffect() or side == 1 and Q.Effect()
+			counts[side] = counts[side] + (Q.HasEffect(list, effect) and 1 or 0)
+			counts[side + 2] = counts[side + 2] + (on == effect and 1 or 0)
+		end
+		Q.Set(side == 1 and "effect" or "focusEffect", nil)
+	end
+	has[index] = start .. table.concat(counts, " ")
+end
+has = table.concat(has, ", ")
+check("E1 Original has every effect on a quest and none behind the list, Framed has them all, a theme only its own; the first two start with none",
+	has == "none 0 16 0 16, none 16 16 16 16, some 5 7 5 7", has)
+db.themes = {}
+do
+	Q.SetTheme("framed")
+	Q.Set("effect", "kite")
+	local on = F.EffectOn()
+	Q.SetAll({ backdrop = false })
+	local bordered = F.EffectOn()
+	Q.SetAll({ border = false })
+	check("E1d Framed has it on its background or in its border, and not on a bare list", on == bordered and on.key == "kite" and F.EffectOn() == nil
+		and Q.Effect() == on)
+	db.themes = {}
+end
 check("E1b each theme has its own, and two on a focused quest are for all",
 	Names(Q.EFFECTS, "adventurer") == "coast compass gryphon spyglass undiscovered"
 	and Names(Q.EFFECTS, "thunder") == "windmill kite kodo grass pipe thunder"
@@ -33,7 +67,7 @@ for index, on in ipairs({ "adventurer", "thunder", "darnassus" }) do
 	starts[index] = Q.Effect().key .. " " .. Q.FocusEffect().key
 end
 starts = table.concat(starts, ", ")
-check("E1c what a theme starts with", starts == "undiscovered coin, kite lightning, wisp wispfall", starts)
+check("E1c what a theme starts with", starts == "compass coin, thunder lightning, pond wispfall", starts)
 Q.SetTheme("thunder")
 Q.Set("effect", "grass")
 local _, behind = Q.Effect()
@@ -212,13 +246,13 @@ local function Shown(stage, effect)
 	stage:Show(stage.kind.still)
 	return Seen()
 end
-for _, effect in ipairs(Q.EffectsOf(Q.EFFECTS, "adventurer")) do
+for _, effect in ipairs(Own(Q.EFFECTS, "adventurer")) do
 	pictures = {}
 	alone[effect.key] = Shown(F.NewStage(CreateFrame("Frame"), CreateFrame("Frame"), 12), effect)
 end
 pictures = {}
 for _ = 1, 2 do
-	for _, effect in ipairs(Q.EffectsOf(Q.EFFECTS, "adventurer")) do
+	for _, effect in ipairs(Own(Q.EFFECTS, "adventurer")) do
 		local seen = Shown(shared, effect)
 		if seen ~= alone[effect.key] then
 			report[#report + 1] = ("%s: %d, alone %d"):format(effect.key, seen, alone[effect.key])
@@ -294,11 +328,15 @@ Q.SetTheme("adventurer")
 F.ForgetFocus()
 WOW.now = WOW.now + 100
 local first = Focus(1)
-local early = Focus(2)
+local soon = Focus(2) -- a module was just put on: the first click counts already
+WOW.Fire("PLAYER_ENTERING_WORLD")
+WOW.now = WOW.now + 1
+local early = Focus(1) -- the game gives back what was focused before the loading screen
+Focus(2)
 WOW.now = WOW.now + 10
 local same, plays = Focus(2), Focus(1)
 local focus, clock = F.FocusPlayer()
-check("E5 it plays on a quest that has just been focused, not on the one that was as you came", not first and not early and not same and plays
+check("E5 it plays on a quest that has just been focused, not on the one that was as you came or that comes back after a loading screen", not first and soon and not early and not same and plays
 	and focus.target.row == rows[1])
 fighting = true
 local combat = Focus(2)
@@ -372,6 +410,26 @@ local pin, seal = Reach("pin", "FxPin"), Reach("seal", "Quest-Alliance-WaxSeal")
 rows[2].GetChildren = nil
 check("E6c what lands by the words lands before the buttons on the row", pinBefore > 230 and pin > 120 and pin <= 230 and seal > 120 and seal <= 230,
 	("%.0f %.0f %.0f"):format(pinBefore, pin, seal))
+-- Each list has a player of its own: Original's hangs on another frame (UI/FrameLineMap.lua).
+do
+	local mine, other = focus, CreateFrame("Frame")
+	other.GetLeft, other.GetTop, other.GetSize = field.GetLeft, field.GetTop, field.GetSize
+	local function On(where, id)
+		F.NoteFocus(host, where, nil, id, rows[id], true, 0)
+		return F.FocusPlayer()
+	end
+	F.ForgetFocus()
+	Focus(1)
+	WOW.now = WOW.now + 10
+	Focus(2)
+	local before = mine:Playing()
+	local second = On(other, 1)
+	local gone, plays = not mine:Playing(), second:Playing()
+	local again = On(field, 2)
+	check("E7 a list has a player of its own, and only the last one plays", before and second ~= mine and gone and plays and again == mine
+		and not second:Playing() and mine:Playing())
+	F.ForgetFocus()
+end
 Q.Set("focusEffect", "none")
 check("E6b with None nothing plays", not Focus(1))
 

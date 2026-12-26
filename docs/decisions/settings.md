@@ -1,5 +1,20 @@
 # Decisions: the settings window
 
+## One list of pages, on cards (26 Dec 2026)
+Asked for: "reevaluate the settings ... compare every setting. And I mean every setting." All 75 were compared in every module. Three ways to order the pages as pictures (cards,
+sections, tabs); picked: **B, cards** ("I like B"), and then "Yes, go off and build that".
+
+- **The same pages in the same places in every module,** under two headings: Look (Title bar, Colours, Sizes & spacing, Background, Border) and Quests (Zone headings, Quest text, Quest icons,
+  Progress bars, Party badge). Only Original lacks two, the last of Look. Before, a page more or less moved the others as you went from module to module. Background effect is on Background now.
+- **Every module opens on Title bar.** (Tracker settings' pages: "Tracker settings comes first", below.)
+- **What belongs together stands on one card,** two short settings side by side in it; one that is left over keeps to the left half. What every module shares is the last card, in the blue of Tracker settings.
+- **Beside another there is room for a few words only** (`short`): what more there is to know is said over the tracker while the mouse is on it. What a setting waits for stands under its name as always, for a slider
+  in the place of its bar.
+- **Hover style, Text shadow and Untracked marker are pictures.** Hover style: "I would like to see a visual with like a cursor over, like a quest": each is a quest lit that way with the game's own pointer on it.
+- **Search highlight colour is Tracker settings',** one for every module (schema 21; it is that of the module in use for who had several).
+- **Quest area padding is one of a Layout preset's sizes,** the same in every module (`themes.md`).
+Shown and not picked: A (sections with a line between them) and C (tabs on each page).
+
 ## Modules, always in view (25 Dec 2026)
 Asked for: "You would choose a module and you would go into that module, and inside that module you would then edit the peculiarities with it ... not shared
 across other themes", drawn "as if the current UI didn't exist at all, except for the options' words", with "a relaxed, not too comfortable" spacing. Eight designs,
@@ -171,7 +186,7 @@ Shown and not picked: the title and the maps on the Background tab; Off, Faint a
 ### Effects, a tab of its own (24 Dec 2026)
 Picked from a picture, with the effects themselves (`themes.md`).
 
-- **After Background, and only with a theme on,** like Title & maps: the plain tracker has no effects.
+- **After Background, and only with a theme on,** like Title & maps: the plain tracker has no effects. (Since 26 Dec 2026 Framed has all of them and Original those on a quest: `themes.md`.)
 - **Two lists down its side,** Background and Quest focus, as the plain tracker's backgrounds are in sets; every effect of the theme is in view.
 - **The tracker above shows it moving:** pointing at one tries it. In Quest focus its quests can be clicked, to see it play there, and
   one is played as you point at it.
@@ -282,3 +297,26 @@ and a search with a drop-down that shows the path to a setting. Picked: **the re
 
 Shown and not picked: today's pages with only the search added; pages by part (all of Zones together, all of Icons
 together); the box in the top bar.
+
+## Where a new player's tracker starts (26 Dec 2026)
+Asked for: "the tracker first appears at the same coordinates as blizzards for people's on the first download ... with its same dimensions". It started at a
+fixed spot, on top of a larger minimap. Now its place, width and maximum height are read from Blizzard's own tracker (`UI/FramePlace.lua`), wherever the
+player has it in Edit Mode. The width counts the room its icons hang in, as the box round it in Edit Mode does (290, not 260).
+**Reset all settings goes back to the same place.** Whoever has the add-on already keeps theirs; only the arrow beside Width and Maximum height now leads to Blizzard's.
+
+## Tracker settings comes first (26 Dec 2026)
+Asked for: "is there a better way that we can ... denote that tracker settings is the top level citizen, and make it really obvious"; "sorting should be a top level
+configuration only for all of the modules"; modules "are really kind of primarily for configuring that current module". Two ways as pictures; picked: **A, the first tile in the row**,
+over B, a bar over the modules. This takes the place of the button at the top right, and of the blue cards with shared settings on the modules' pages.
+
+- **Tracker settings is the first tab,** blue, set apart from the modules by a line, and opens into the panel as they do. A second click no longer goes back: a tab stays open.
+- **A setting is on one side only.** A module's pages have what the module keeps for itself; what is the same in every module is in Tracker settings and nowhere else. The search in a
+  module still finds both.
+- **Six pages, one subject each:** General (on and off, Language, Animation, Defaults), Size & position, Title bar & search; Sorting, Quest list, Party badge. Language is near the top of General:
+  "one of the first things at the top there". Animation is one setting, so a card and no page.
+- **Quest level is Tracker settings',** what the list says and not how it looks; **Untracked marker is each module's** (schema 22). Quest level is that of the module in use; each module has the marker there was.
+
+## Opens on Tracker settings, and sorted from the start (26 Dec 2026)
+**The window opens on Tracker settings, General, every time** ("I want it that whenever you open up first time, or any time you open up the settings, it always
+opens up with the tracker settings on"). A click on a module still goes to the page of it that was open last.
+**A new player's quests are sorted Easiest first, and completed quests go to the bottom.** Whoever has the add-on already keeps their order.

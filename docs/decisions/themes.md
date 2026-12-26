@@ -12,14 +12,13 @@ quest log". Eight rounds of pictures.
   background before keeps what they had, "and allow them to switch to anything new that's added".
 - **Sunken needs a background and Group quests by zone.** Without them it is Flat.
 - **The same settings give the same spacing in every module:** "there is little difference whenever the user goes between each of the themes from what they already have". At the usual Zone spacing it is
-  nearly 1.1.1's: a list of 479 units there is 490 in Framed and 523 to 525 in the themes; it was about 580 in all of them. The rest of the difference is the room for a theme's
-  icons, and for a heading whose edge can be seen (Sunken, a zone map, a theme).
+  nearly 1.1.1's: a list of 479 units there is 490 in Framed; it was about 580. The themes have Framed's, to the unit, with the same Zone style and whatever the icons are (`icons.md`). The rest of the difference is the room for a heading whose edge can be seen (Sunken, a zone map, a theme).
 - **The Zone spacing slider goes from snug to roomy.** Under its usual 10 it takes room off the headings; over it, it opens up all round them.
 - **Quest area padding** (the same day, asked for as "the overall padding for that container for top and bottom only"): the room above a zone's first quest and below its last, 0 to 20, on Spacing
-  and Zone headings in every module but Original. The last zone has it down to the border. In a theme the slider goes no lower than 6: a focused icon needs that.
-- **10 with Sunken, 7 with Flat** (the same day: "whenever it's sunken, make it 10"): sunken quests have a shadow over them and an edge under them. It goes with Zone style, so the three themes start at 10
-  and Framed at 7, until the player sets it: then it is theirs in both styles. Choosing a Layout preset puts it back to what the style has. It isn't one of the preset's own sizes, as it was for some hours.
-- **The outline of the mouse goes 1 unit past a quest beside a theme's own icons,** 2 elsewhere, so that it doesn't cut into the next one's.
+  and Zone headings in every module but Original. The last zone has it down to the border.
+- **It is one of a Layout preset's sizes: 7 in Comfortable, 5 in Compact** (schema 21, 26 Dec 2026). Before, it was no part of a preset and went with Zone style, 10 with Sunken and 7 with Flat, so
+  Comfortable in Darnassus and in Thunder Bluff could be two different spacings: "some of them seem to be using different settings overall". The 3 more that sunken quests need for the shadow over them
+  are added as the list is drawn (`SHADE`, `UI/FrameTheme.lua`), and no part of the number: 7 is 7 in every module. A padding from before is as much as it was.
 - Shown and not picked: raised headings, a deep hollow with round corners round each zone's quests, other mixes of the two, and a third style named Simple (Flat took its line).
 
 ## Sizes: icons and titles as in Original (26 Dec 2026)
@@ -31,7 +30,7 @@ the text size is actually bigger than what it is in original and framed."
 - **Picked: 3 + 4** (Blizzard's size with a larger "?", and titles as in Original). Not picked: icons halfway, and all of the icon shrunk alike, where the "?" is as small as it was when it
   was called "really small and hard to see".
 - The deeper Text shadow the themes start with stays: it is a setting.
-- **The icons were made a sixth larger again the same day:** matched by their edge, they looked smaller than Blizzard's (`icons.md`).
+- **The themes' own icons went altogether later the same day** (`icons.md`).
 - Lists got shorter by it: about 4 in 100 for a usual one, 12 for ten quests of one line. The 6 units more between two quests stayed, until later the same day (above).
 
 ## Adventurer and Thunder Bluff (24 Dec 2026)
@@ -43,8 +42,8 @@ of it is in.
   Original was called "Your plain tracker" then (Original again since 25 Dec, below); its saved name is still `original`.
 - **The same layout, darkness and bands in all of them.** Only the title's picture, the border, the colours and the icons differ. Quest titles
   are coloured by difficulty. (They were also a size larger than the setting said until 26 Dec 2026: Sizes, above.)
-- **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Compass icons (`icons.md`).
-- **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Floating stones icons.
+- **Adventurer:** the old world map in the title, gold words, bronze border, near-black brown ground, Clean icons (`icons.md`).
+- **Thunder Bluff:** Mulgore in blue and green in the title, pale words, a blue-green border, near-black ground, Clean icons, sage when focused.
 - **The title pictures are the game's own files,** cropped and tinted while playing: the Eastern Kingdoms loading screen, and the scene
   behind the Tauren as a character is made. On a wide tracker the map stops short of the characters who stand on that loading screen.
 - **Nothing in a theme's light moves.** Lamplight, embers, passing sun and seeds were tried and dropped. What moves is its effects (below).
@@ -80,12 +79,12 @@ of it is in.
   faint line: else a closed zone between two open ones has the theme's line on both sides and looks picked.
 
 ## Darnassus (25 Dec 2026)
-The third theme, on the same layout. Locked from pictures, part by part; its icons are in `icons.md`.
+The third theme, on the same layout. Locked from pictures, part by part.
 
 - **Violet with a moonwell tint.** Silver was "too much kind of going on"; the tint is there "like how it was done with Thunder Bluff and
   its green tint". Violet fading into turquoise makes blue on the way, so the two meet only at the border's corners and the bars' ends.
 - **Moonlit temple in the title:** the game's own scene behind the night elves as a character is made, tinted while playing.
-- **Behind the quests:** Wisp (what it starts with, "I really love the Wisp"), Temple pond ("dead on"), Butterflies, Violet boughs, Nightsaber.
+- **Behind the quests:** Temple pond ("dead on"; what it starts with since 26 Dec 2026, the user's pick), Wisp ("I really love the Wisp"; the start before), Butterflies, Violet boughs, Nightsaber.
   **On a quest you focus:** Wisp (what it starts with; the White stag at first), Falling star, Moon lily, White stag, Portal, and Map ping and Level up in its colours.
 - **The Wisp knows where the words are.** It wanders in loose curves over the right half, clear of them, and once a visit it sprints in and
   comes back in no hurry. It is small only in the sprint. Earlier ones explored too much, or played it too safe.
@@ -102,8 +101,8 @@ bottom. It's all one coherent piece whenever it's got its border and background.
   (`UI/FrameTheme.lua`, `FRAMED`), so the two can't drift apart.
 - **By itself, no setting:** with a border, a background or both. With neither the tracker is exactly as it was, and a background at 0%
   is none.
-- **Only the lines and the room.** Colours, icons, text and its size stay the plain tracker's. No picture, no maps, no effects, no light on a
-  focused quest. Nothing is darkened between the lines either: under a faint background that made stripes.
+- **Only the lines and the room.** Colours, icons, text and its size stay the plain tracker's. No picture, no light on a focused quest, and no maps or
+  effects until they are switched on. Nothing is darkened between the lines either: under a faint background that made stripes.
 - **A folded zone at the end has no line under it,** in the themes neither (seen in the game: "Winterspring still has its own divider line below it"): the
   border closes it, and the two together looked double. It has its line where there is empty room under the list.
 - The lines take a zone colour the player picked. An open list is a little taller than before: about one row on the list it was picked with.
@@ -155,8 +154,8 @@ module of sorts ... modules that we work with and can design for."
 Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or
 in front of them; and a choice of what plays on a quest as it is focused, each with an off. Picked from films of 27 of them, then built.
 
-- **Behind the quests, one at a time.** Adventurer: Undiscovered (what it starts with), Coastline, Compass, Gryphon, Spyglass. Thunder Bluff:
-  Eagle kite (what it starts with), Windmill, Kodo caravan, Prairie grass, Peace pipe, Distant thunder.
+- **Behind the quests, one at a time.** Adventurer: Compass (what it starts with since 26 Dec 2026, the user's pick; Undiscovered before), Undiscovered, Coastline, Gryphon, Spyglass. Thunder Bluff:
+  Distant thunder (what it starts with since 26 Dec 2026, the user's pick; Eagle kite before), Eagle kite, Windmill, Kodo caravan, Prairie grass, Peace pipe.
 - **On a quest you focus.** Adventurer: Coin flip (what it starts with), Red ink, Written in, Pin drop, Wax seal. Thunder Bluff: Lightning
   (what it starts with), Spirit wolf ("I love the spirit wolf"), Feather, An'she's rays. Every theme: Map ping, Level up. Thunder Bluff had
   the Wax seal too until 25 Dec ("that fits the Adventurer one more"), and a Drum beat, taken out the same day.
@@ -166,7 +165,7 @@ in front of them; and a choice of what plays on a quest as it is focused, each w
   rain"), and Unfolded map on a focused quest.
 - **Compass is quieter than it was shown:** "a little bit too in your face". It was one big dial at the lower right; now a quarter of a
   larger one is let into the bottom corner, in fine lines at under a third of full strength.
-- **Only the themes have them.** The plain tracker has none, whatever is saved, and each theme keeps its own.
+- **Each theme keeps its own.** Since 26 Dec 2026 Framed has all of them and Original those on a quest (below).
 - **Behind the words is the start.** Only Prairie grass and Peace pipe can go in front of them. There they are plainly in front, as strong as
   behind, with the grass a little lower and thinner so that the last words still read through it. Coastline could too at first, but nobody
   could see the difference; the others would hide words.
@@ -177,10 +176,23 @@ in front of them; and a choice of what plays on a quest as it is focused, each w
 - **With nothing round the list** the ground behind the quests and the headings' join: the world showed between them as a gap.
 - **Nothing moves in combat:** what is behind the quests fades out, what plays on a quest ends. With Animation speed on None what is behind them
   stands still (Gryphon and Kodo caravan, which come and go, aren't there), and nothing plays on a quest.
-- **It plays when the focus changes,** not on the quest that was in focus as you came, or twice for one click.
+- **It plays when the focus changes,** not on the quest that was in focus as you came, or twice for one click. For 3 seconds after a loading screen nothing plays, as the game gives the focus back
+  then. Until 26 Dec 2026 that wait came after each change of module too, and the first clicks there did nothing.
 - **Where the pictures come from:** the gryphon, kodo, wolf, windmill, kite, feather, nightsaber, stag, butterflies, fish and lily are the game's own models drawn flat, the
   coast is its map of the Eastern Kingdoms, the seals and map ping are game files used by number. The compass and the pin are drawn for this. The sources are in
   `tools/art-src/effects`, lossless; the films the pick was made from had been squeezed too hard, which showed.
+
+### Every effect in Framed, the ones on a quest in Original (26 Dec 2026)
+Asked for: "is it possible to make every focus effect and background effect usable by any module?" All 32 were drawn in all five modules. Picked: "the framed can make use of
+all of them. Along with all of the focus effects. But for original, they can only make use of all of the focus effects ... Do not allow the other ones to have each other's."
+
+- **Framed has every effect,** and all of them looked right in it. **Original has every one on a focused quest,** and none behind the list: with nothing under them, eight of the sixteen
+  were lost over the world or stood there as a box (Compass, Coastline, Gryphon, Undiscovered, Distant thunder, Prairie grass, Temple pond, Nightsaber), and five more were so-so.
+- **The themes keep their own,** so that each stays an idea of its own. In another's the worst clashed: Gryphon and Windmill in Darnassus, Temple pond in Adventurer, Violet boughs and
+  Portal in Adventurer and Thunder Bluff.
+- **None is what both start with,** so nobody's tracker changes. Framed needs a border or a background for one behind the list, and the setting says so.
+- **Map ping and Level up are gold in both,** as in Adventurer.
+- **Known:** Lightning, White stag, Portal and Level up are bright for a moment on Original over snow.
 
 ## Themes you can change (24 Dec 2026)
 This comes before what is below, where a theme still lay over the player's settings and greyed out the ones it decided.
@@ -277,7 +289,7 @@ did (turning the camera has to start beside the list). The mouse's other buttons
 
 **More room round the quest (26 Dec 2026).** Asked for: a highlight with "a bit of padding like above and below it", with no layout shift and
 without the mouse's own area growing. The light goes as far as there is room (`T.HoverReach`): halfway to the next quest, 6 units at most and
-the old 2 at least, clear of the zones' names and of a theme's own icon beside a focused quest. A fixed 6 was drawn too: in tight lists it ran
+the old 2 at least, clear of the zones' names. A fixed 6 was drawn too: in tight lists it ran
 through the neighbours' words. Original on its Comfortable and Compact spacing has no more room than before, so there it looks the same.
 
 **Card is what every module starts with (26 Dec 2026).** Asked for: "make all themes and modules use the hover style of card as its default", and

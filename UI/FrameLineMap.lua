@@ -6,7 +6,9 @@
 -- each heading and one for each open zone's quests, which hang from the rows and fold and fade with them. Under each map lies a little
 -- darkness, so that it doesn't get lost on snow or sand; more of it would be a dark box there.
 --
--- Nothing here is made until one of the two maps is on. A texture takes three masks at most: the side's, a map's own foot, and the list's.
+-- What plays on a quest you focus (FrameFocus.lua) is on this list too, as it is on a theme's.
+--
+-- Nothing here is made until one of the two maps is on, or such an effect. A texture takes three masks at most: the side's, a map's own foot, and the list's.
 
 local _, Q = ...
 local F = Q.Frame
@@ -170,9 +172,12 @@ end
 -- The tracker's own
 ------------------------------------------------------------------------------------------------------------------------
 local LEFT = 4 -- where the headings' lines begin, in from the side of the list's view (T.StyleZone); they end F.LIST_GAP before the other
+local ICON_LIGHT = 16 -- how much further out an effect on a quest may go, so that the light round its icon isn't cut off
 
 local host, scroll
 local field, list
+local play -- what the effects on a quest are on
+local watched = false -- whether it was this list last time that anything was on
 local below = 0 -- how much more of the list there is below its view
 
 function F.CreateLineMaps(frame, view)
@@ -184,25 +189,44 @@ function F.HasLineMaps()
 	return not F.ThemeArt() and Q.db.grouping and (Q.MapStrength("headMap") > 0 or Q.MapStrength("questMap") > 0)
 end
 
--- After each layout of the list: its headings (as Lines:Layout has them) and its last row; none of either when there is nothing to draw.
-function F.LayoutLineMaps(zones, last)
+-- Whether the list is the plain one, and has anything of this on it.
+function F.HasPlainList()
+	return not F.ThemeArt() and (Q.FocusEffect() ~= nil or F.HasLineMaps())
+end
+
+local function Field(left)
+	local frame = CreateFrame("Frame", nil, host)
+	frame:SetClipsChildren(true) -- where the list is cut off
+	frame:SetFrameLevel(host:GetFrameLevel() + 1)
+	frame:SetPoint("TOPLEFT", scroll, left, 0)
+	frame:SetPoint("BOTTOMRIGHT", scroll, PAST - F.LIST_GAP, -FOOT)
+	return frame
+end
+
+-- After each layout of the list: its headings (as Lines:Layout has them), its last row, the row of the quest your arrow points to and that
+-- quest (as F.LayoutThemeList has them). Without any of it there is nothing to draw.
+function F.LayoutLineMaps(zones, last, focused, quest)
 	if not last then
 		if list then
 			list:Hide()
 		end
+		if zones then
+			F.NoteFocus(host, play, list, quest)
+		elseif watched then
+			F.ForgetFocus()
+		end
+		watched = zones ~= nil
 		return
 	end
+	watched = true
 	if not list then
-		field = CreateFrame("Frame", nil, host)
-		field:SetClipsChildren(true) -- where the list is cut off
-		field:SetFrameLevel(host:GetFrameLevel() + 1)
-		field:SetPoint("TOPLEFT", scroll, LEFT, 0)
-		field:SetPoint("BOTTOMRIGHT", scroll, PAST - F.LIST_GAP, -FOOT)
+		field, play = Field(LEFT), Field(LEFT - ICON_LIGHT)
 		list = F.NewLineMaps(field)
 		list:Left(below)
 		F.FollowLineMaps()
 	end
 	list:Layout(zones, last)
+	F.NoteFocus(host, play, list, quest, focused, true, 0)
 end
 
 -- The list was scrolled, or became another length: so much of it is still below.
@@ -216,8 +240,11 @@ end
 -- They come and go with the list as the frame rolls up and down (F.FollowList).
 function F.FollowLineMaps()
 	if field then
-		field:SetAlpha(scroll:GetAlpha())
-		field:SetShown(scroll:IsShown())
+		for _, frame in ipairs({ field, play }) do
+			frame:SetAlpha(scroll:GetAlpha())
+			frame:SetShown(scroll:IsShown())
+		end
+		F.FollowFocus(play)
 	end
 end
 

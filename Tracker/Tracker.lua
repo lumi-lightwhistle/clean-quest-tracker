@@ -84,12 +84,8 @@ end
 local POI_OVERLAP = 8
 
 -- The shortest a quest's row may be so icons do not run into each other: the distance between two icons' centres is a
--- row's height plus the gap below it. In a theme the gap grows instead (T.PoiSpace), so that the title stays in the middle of
--- what lights up round its icon.
+-- row's height plus the gap below it.
 function T.PoiMinRow()
-	if Q.Look() then
-		return 0
-	end
 	return T.PoiSize() - POI_OVERLAP - (Q.Get("questGap") or 0)
 end
 
@@ -565,11 +561,11 @@ end
 
 -- The marker's style, or nil while the marker is switched off (`evenOff`: the style all the same).
 function T.MarkerStyle(evenOff)
-	local db = Q.db or Q.defaults
-	if not db.untrackedMarker and not evenOff then
+	if not Q.Get("untrackedMarker") and not evenOff then
 		return nil
 	end
-	return MARKER_KNOWN[db.markerStyle] and db.markerStyle or "outline"
+	local style = Q.Get("markerStyle")
+	return MARKER_KNOWN[style] and style or "outline"
 end
 
 local CHIP_TEXT = "untracked"
@@ -882,8 +878,8 @@ function T.Title(questID, info, isComplete, dim)
 	local name = T.QuestName(questID, info, isComplete)
 	local level = Q.Readable(info.difficultyLevel) and info.difficultyLevel or info.level
 	local prefix = ""
-	if Q.Get("levels") and Q.Readable(level) and level > 0 then
-		prefix = ("[%d%s] "):format(level, Q.Get("questType") and T.TypeLetter(questID) or "")
+	if db.levels and Q.Readable(level) and level > 0 then
+		prefix = ("[%d%s] "):format(level, db.questType and T.TypeLetter(questID) or "")
 	end
 	local color, highlight
 	if isComplete then
@@ -1835,11 +1831,7 @@ function M:LayoutContents()
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
-				local gap = Q.Get("questGap")
-				if spacing then -- a quest of one line leaves room for its icon and the next
-					gap = math.max(spacing.quest, spacing.apart - self:GetExistingBlock(quest.id).height)
-				end
-				self.fromBlockOffsetY = -gap
+				self.fromBlockOffsetY = -Q.Get("questGap")
 			end
 			open = true
 		else

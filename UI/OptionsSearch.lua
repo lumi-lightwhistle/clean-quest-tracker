@@ -33,21 +33,18 @@ local function ReadPages()
 	entries = {}
 	local known = {}
 	for _, page in ipairs(O.PAGES) do
-		local block = ""
-		for _, row in ipairs(page.rows) do
-			local spec = type(row) == "string" and O.SETTINGS[row]
-			if not spec then
-				block = row.block
-			elseif page.group == O.HOME[row].group then
-				local name, entry = spec.name, known[row]
+		for _, id in ipairs(page.ids) do
+			local spec = O.SETTINGS[id]
+			if page.group == O.HOME[id].group then
+				local name, entry = spec.name, known[id]
 				if not entry then
-					entry = { spec = spec, page = O.HOME[row], pages = {}, order = #entries, low = Lower(name), long = Lower(spec.long), names = Words(name, spec.long),
+					entry = { spec = spec, page = O.HOME[id], pages = {}, order = #entries, low = Lower(name), long = Lower(spec.long), names = Words(name, spec.long),
 						under = {}, line = Words(type(spec.line) == "string" and spec.line or ""),
 						others = Words(spec.words or "", spec.kind == "colour" and "colour color hex tint" or "") }
-					known[row], entries[#entries + 1] = entry, entry
+					known[id], entries[#entries + 1] = entry, entry
 				end
 				entry.pages[Lower(page.name)] = page
-				for _, word in ipairs(Words(page.name, block)) do
+				for _, word in ipairs(Words(page.name, page.under[id])) do
 					entry.under[#entry.under + 1] = word
 				end
 			end
@@ -119,8 +116,8 @@ local function Score(entry, choices, typed, loose)
 		return 40 + more
 	elseif #typed > 3 and more > 0 then
 		return 15
-	elseif loose > 1 and #typed > 3 and (AnySlip(typed, entry.names) or AnySlip(typed, entry.others) or AnySlip(typed, choices)) then
-		return 10
+	elseif loose > 1 and #typed > 3 then
+		return AnySlip(typed, entry.names) and 20 or (AnySlip(typed, entry.others) or AnySlip(typed, choices)) and 10 or nil
 	end
 end
 
@@ -210,7 +207,7 @@ end
 
 -- How many settings of each module fit what is typed, by its key.
 function O.CountFound()
-	local counts = {}
+	local counts = { tracker = O.FindSettings(O.Typed()).tracker.count }
 	for _, theme in ipairs(Q.THEMES) do
 		Q.WithLook(Q.Resolve(theme.key), function()
 			counts[theme.key] = O.FindSettings(O.Typed()).module.count

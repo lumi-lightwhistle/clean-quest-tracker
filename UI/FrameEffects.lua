@@ -1,4 +1,4 @@
--- Clean Quest Tracker: draws a theme's effect behind the quests or in front of them (Core/Effects.lua lists them), and holds what
+-- Clean Quest Tracker: draws an effect behind the quests or in front of them (Core/Effects.lua lists them), and holds what
 -- the ones on a focused quest are drawn with too (UI/FrameFocus.lua).
 --
 -- An effect is a function of time: it says where everything is at a moment, and a canvas puts it there. So nothing is kept from one
@@ -1399,7 +1399,7 @@ function Stage:TieTo(tie)
 	tie.list:HideMap(self:TakesMap() and tie.bed or nil)
 end
 
--- What there is to tie it to on a theme's list (FrameTheme.lua): the ground of the zone you're in, or else of the first open one that has a
+-- What there is to tie it to on a list (FrameTheme.lua): the ground of the zone you're in, or else of the first open one that has a
 -- map; and that of the zone it is tied to now, if that is still there.
 function Stage:Ground(list)
 	local best, now = { list = list }, nil
@@ -1529,9 +1529,16 @@ local function Run()
 	end
 end
 
--- The effect that is on, for the frame as it is; for a tracker with no theme, none.
+-- The effect that is on (Q.Effect), or nil where the list has nothing to have it on: Framed without a border and a background.
+function F.EffectOn()
+	if F.ThemeArt() then
+		return Q.Effect()
+	end
+end
+
+-- Puts it on the frame as that is.
 function F.SetEffect(host, field, loose, radius)
-	local effect, strength, front = Q.Effect()
+	local effect, strength, front = F.EffectOn()
 	if not stage then
 		if not effect then
 			return

@@ -479,23 +479,63 @@ end
 -- The number of quests in your log
 ------------------------------------------------------------------------------------------------------------------------
 local COUNT = { size = 11.5, right = 25, clear = 6, last = 2 } -- last: with so few places left it is amber
-local AMBER, FULL = "ffb040", "ff6a4d"
+local AMBER, FULL = "ff9632", "ff6a4d"
 local TITLE_FONT = "ObjectiveTrackerHeaderFont"
+-- The soft dark edge round it on a theme's picture: rings of the same words, so many of them, each this far out and this faint.
+local HALO = { { count = 8, out = 1.2, alpha = 0.17 }, { count = 10, out = 2.7, alpha = 0.085 }, ink = { 0.03, 0.02, 0.015 } }
 F.COUNT_RIGHT = COUNT.right
+
+-- A theme has a picture behind the number, and there it gets a shade (Title:ShadeCount in FrameTheme.lua) and that edge.
+function F.CountShaded()
+	return Q.db.questCount and Q.db.countShade and Q.Look() ~= nil and Q.Get("titlePicture") ~= "none"
+end
 
 function F.NewLogCount(owner)
 	local count = owner:CreateFontString(nil, "ARTWORK", TITLE_FONT)
 	count:SetWordWrap(false)
+	count.halo = {}
 	return count
 end
 
--- Writes it in the look in use: with none given, the amount `most` is what fits.
+-- Its opacity, and with it that of its edge.
+function F.FadeLogCount(count, alpha)
+	count:SetAlpha(alpha)
+	for _, copy in ipairs(count.halo) do
+		copy:SetAlpha(count.edged and alpha * copy.most or 0)
+	end
+end
+
+local function DrawHalo(owner, count)
+	count.edged = F.CountShaded()
+	if count.edged and #count.halo == 0 then
+		for _, ring in ipairs(HALO) do
+			for index = 1, ring.count do
+				local copy, angle = owner:CreateFontString(nil, "BORDER", TITLE_FONT), index / ring.count * 2 * math.pi
+				copy:SetWordWrap(false)
+				copy:SetPoint("CENTER", count, "CENTER", math.cos(angle) * ring.out, math.sin(angle) * ring.out)
+				copy.most = ring.alpha
+				count.halo[#count.halo + 1] = copy
+			end
+		end
+	end
+	for _, copy in ipairs(count.halo) do
+		if count.edged then
+			Q.Font(copy, COUNT.size, "FLAT")
+			copy:SetText(count:GetText())
+			copy:SetTextColor(HALO.ink[1], HALO.ink[2], HALO.ink[3])
+		end
+	end
+	F.FadeLogCount(count, count:GetAlpha())
+end
+
+-- Writes it in the look in use, on a theme in the colour of the title: `most` is how many fit.
 function F.PaintLogCount(count, number, most)
 	Q.Font(count, COUNT.size, Q.TextEdge())
 	count:SetFormattedText("%d/%d", number, most)
 	local left = most - number
-	local color = left <= 0 and Q.HexColor(FULL) or left <= COUNT.last and Q.HexColor(AMBER) or Q.Color("colorCount")
+	local color = left <= 0 and Q.HexColor(FULL) or left <= COUNT.last and Q.HexColor(AMBER) or Q.Color(Q.Look() and "colorHead" or "colorCount")
 	count:SetTextColor(color.r, color.g, color.b)
+	DrawHalo(count:GetParent(), count)
 end
 
 -- How many quests are in the log, tracked or not, and how many fit; nil while the game can't say.
@@ -550,11 +590,13 @@ F.PlaceLogCount = Q.InDrawnLook(function()
 	local right = COUNT.right + F.TitleInset() + taken * F.BUTTON_STEP
 	logCount:SetPoint("RIGHT", -right, 0)
 	local room = (header:GetWidth() or 0) / 2 - F.ExtraRight() / 2 - (header.title:GetStringWidth() or 0) / 2 - right - COUNT.clear
-	local shown = Q.db.questCount and logCount.number ~= nil and room >= logCount:GetStringWidth() and not (busy and not Q.db.alwaysShowIcons)
+	local fits = Q.db.questCount and logCount.number ~= nil and room >= logCount:GetStringWidth()
+	F.ShadeCount(fits and F.CountShaded() and taken or nil) -- it stays while the buttons are up
+	local shown = fits and not (busy and not Q.db.alwaysShowIcons)
 	local alpha = shown and back <= 0 and 1 or 0
 	if (Q.Motion.Target(logCount) or logCount:GetAlpha()) ~= alpha then
 		Q.Motion.Tween(logCount, logCount:GetAlpha(), alpha, Q.Motion.Duration() * 0.8, function(value)
-			logCount:SetAlpha(value)
+			F.FadeLogCount(logCount, value)
 		end)
 	end
 end)

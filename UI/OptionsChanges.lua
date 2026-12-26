@@ -43,10 +43,8 @@ function O.Options(spec)
 end
 
 -- Whether there is such a setting now: some are only a theme's, and some only go with a choice of another.
--- `page`: whether that one has it now.
-function O.Applies(spec, page)
-	local only = page and page.only and page.only[spec.id]
-	return not (spec.theme and not Q.Look()) and (not spec.shown or spec.shown()) and (not only or only()) and true or false
+function O.Applies(spec)
+	return not (spec.theme and not Q.Look()) and (not spec.shown or spec.shown()) and true or false
 end
 
 function O.Set(spec, choice)
@@ -76,6 +74,11 @@ O.MODULE = { long = "Module", keys = {}, said = function()
 	return O.ModuleName()
 end }
 
+-- What the colour that one comes with is called.
+function O.OwnColor(spec)
+	return Q.IsLook(spec.id) and "Module default" or "Default"
+end
+
 -- What is chosen now, as it is said by itself; `within` a sentence, "off" and "module default" are in small letters.
 local function InWords(spec)
 	local value = O.Get(spec)
@@ -90,7 +93,7 @@ local function InWords(spec)
 		if spec.first and value == spec.first[1] then
 			return spec.first[2]
 		end
-		return O.IsChanged(spec) and "Custom colour" or "Module default"
+		return O.IsChanged(spec) and "Custom colour" or O.OwnColor(spec)
 	end
 	for _, option in ipairs(O.Options(spec)) do
 		if option[1] == value then
@@ -120,21 +123,15 @@ end
 -- What a line waits for
 ------------------------------------------------------------------------------------------------------------------------
 local PAGE, HOME = {}, {} -- a page by its id; the page a setting belongs to, by the setting's id
--- Of the pages that have it: the tracker's own, for what is the same in every module, and else the one of its part, before an overview; and never one that only
--- has it in some modules.
-local function Closer(page, than, id)
-	if page.only and page.only[id] then
-		return false
-	end
-	return not than or page.group ~= than.group and page.group == "tracker" or page.group == than.group and than.overview and not page.overview
+-- Of the pages that have it: the one of its part, before an overview.
+local function Closer(page, than)
+	return not than or than.overview and not page.overview
 end
 for _, page in ipairs(O.PAGES) do
 	PAGE[page.id], page.has = page, {}
-	for _, row in ipairs(page.rows) do
-		if type(row) == "string" then
-			page.has[row] = true
-			HOME[row] = Closer(page, HOME[row], row) and page or HOME[row]
-		end
+	for _, id in ipairs(page.ids) do
+		page.has[id] = true
+		HOME[id] = Closer(page, HOME[id]) and page or HOME[id]
 	end
 end
 O.PAGE, O.HOME = PAGE, HOME
@@ -184,7 +181,7 @@ local function Nearest(values)
 			else
 				is = Q.Get(key)
 			end
-			same = same + (is == value and 1 or 0)
+			same = same + (is == value and (values or Q.InPreset(key)) and 1 or 0)
 		end
 		if preset and (not best or same > most) then
 			best, most = option[1], same
@@ -226,7 +223,7 @@ function O.IsChanged(spec)
 			if Q.IsChanged(key) then
 				return true
 			end
-		elseif Q.Get(key) ~= Own(key) then
+		elseif Q.InPreset(key) and Q.Get(key) ~= Own(key) then
 			return true
 		end
 	end
@@ -269,7 +266,7 @@ local function Values()
 end
 
 -- The settings that differ between `was` and `is`. What was changed by one setting is one change: those that only went along with a layout
--- preset, with the text size or with Sunken (zonePad) aren't in it.
+-- preset or with the text size aren't in it.
 local function Differ(was, is)
 	local before, after = Nearest(was), Nearest(is)
 	local text = is.fontSize - was.fontSize
@@ -277,19 +274,16 @@ local function Differ(was, is)
 		if IN_PRESET[key] and before ~= after and was[key] == Q.PRESETS[before][key] and is[key] == Q.PRESETS[after][key] then
 			return true
 		end
-		if key == "zonePad" then
-			return was[key] == Q.UsualPad(was) and is[key] == Q.UsualPad(is)
-		end
 		return key == "zoneSize" and text ~= 0 and is.zoneSize - was.zoneSize == text
 	end
 	local module, tracker, seen = {}, {}, {}
 	for _, page in ipairs(O.PAGES) do
-		for _, id in ipairs(page.rows) do
+		for _, id in ipairs(page.ids) do
 			local spec = SETTINGS[id]
-			if spec and not seen[id] and HOME[id] == page then
+			if not seen[id] and HOME[id] == page then
 				local differs = id == "preset" and before ~= after
 				for _, key in ipairs(id == "preset" and NOTHING or spec.keys) do
-					differs = differs or was[key] ~= is[key] and not Along(key)
+					differs = differs or was[key] ~= is[key] and Q.InPreset(key) and not Along(key)
 				end
 				seen[id] = true
 				if differs then
@@ -315,8 +309,8 @@ function O.ReadUnsaved()
 			end)
 			Q.WithLook(Q.Resolve(key), function()
 				is = Values()
+				unsaved[key], unsaved.tracker = Differ(was, is)
 			end)
-			unsaved[key], unsaved.tracker = Differ(was, is)
 			shared = false
 		end
 	end
@@ -330,16 +324,17 @@ function O.IsUnsaved(spec)
 	return O.Unsaved(HOME[spec.id].group == "module" and Q.ThemeKey() or "tracker")[spec.id] == true
 end
 
--- How a setting is saved, in words; and of a colour that colour, if it is one.
+-- How a setting is saved, in words; and of a colour that colour, if it is one, or that it is those by how hard a quest is.
 function O.SavedInWords(spec)
-	local words, color
+	local words, color, hard
 	Q.WithSaved(Q.ThemeKey(), function()
 		words = O.InWords(spec, true)
-		if spec.kind == "colour" and not (spec.first and O.Get(spec) == spec.first[1]) then
+		hard = spec.first and O.Get(spec) == spec.first[1]
+		if spec.kind == "colour" and not hard then
 			color = Q.Color(spec.id)
 		end
 	end)
-	return words, color
+	return words, color, hard
 end
 
 -- Puts a setting back to how it is saved, as one change for Undo. What was changed by itself after a layout preset stays, and the text size

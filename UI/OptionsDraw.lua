@@ -34,7 +34,9 @@ local C = {
 	panel = Hex("171410"),
 	list = Hex("12100d"), -- under the names of the pages
 	tracker = Hex("141b21"), -- in place of the panel under what is the same in every module, and on the button that leads there
-	line = Hex("2a251e"), -- between two settings
+	card = Hex("1e1b16"), -- what a part of a page stands on; one of those that are the same in every module has the colour of `tracker`
+	trackerCard = Hex("1d252b"), -- and on the pages of Tracker settings this one
+	line = Hex("2a251e"), -- between two settings, and round a card
 	gold = Hex("f2c14e"),
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
@@ -94,12 +96,17 @@ local function Mix(from, to, share)
 end
 
 -- Clips a texture to a circle (toggle tracks, knobs). One that `glides` is let stand between two pixels: the game would
--- move it by whole ones, which shows as steps when it is slow.
-local function Round(texture, owner, glides)
+-- move it by whole ones, which shows as steps when it is slow. `half`, "LEFT" or "RIGHT": it is only that half of one.
+local function Round(texture, owner, glides, half)
 	pcall(function()
 		local mask = owner:CreateMaskTexture()
 		mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		mask:SetAllPoints(texture)
+		if half then
+			mask:SetPoint(half, texture)
+			mask:SetSize(texture:GetHeight(), texture:GetHeight())
+		else
+			mask:SetAllPoints(texture)
+		end
 		texture:AddMaskTexture(mask)
 		for _, part in ipairs(glides and { texture, mask } or {}) do
 			part:SetSnapToPixelGrid(false)
@@ -511,8 +518,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Controls
 ------------------------------------------------------------------------------------------------------------------------
--- A switch with its knob. Its track is two round ends and a middle in solid colours, and in it the same a unit smaller: see-through pieces
--- would stack where they overlap and show as darker patches. Returns the button; switch:SetOn(on) sends the knob there, and
+-- A switch with its knob. Its track is two round ends and a middle beside each other, and in it the same a unit smaller: where pieces lie
+-- one on the other they show as patches once the line they are on is dimmed. Returns the button; switch:SetOn(on) sends the knob there, and
 -- switch.press:Go(1) shows it held: the knob gets longer. The knob is two round ends and a middle too, one on the other while it isn't.
 local SWITCH, HIGH, INSET = 44, 24, 4
 local function Pill(parent)
@@ -522,9 +529,9 @@ local function Pill(parent)
 		local pieces, tall = {}, HIGH - 2 * less
 		for index, point in ipairs({ "LEFT", "RIGHT" }) do
 			pieces[index] = Solid(switch, layer, C.black)
-			pieces[index]:SetSize(tall, tall)
+			pieces[index]:SetSize(tall / 2, tall)
 			pieces[index]:SetPoint(point, index == 1 and less or -less, 0)
-			Round(pieces[index], switch)
+			Round(pieces[index], switch, nil, point)
 		end
 		pieces[3] = Solid(switch, layer, C.black)
 		pieces[3]:SetPoint("TOPLEFT", HIGH / 2, -less)
@@ -641,11 +648,19 @@ local function SliderBar(parent, spec, width, how)
 	knob:SetPoint("CENTER", ring)
 	Round(knob, front, true)
 
-	local at = M.Spring(function(share)
+	local function Knob(share)
 		local x = KNOB / 2 + share * span
 		ring:SetPoint("CENTER", slider, "LEFT", x, 0)
 		filled:SetWidth(x - 2)
-	end, 0.15 / span)
+	end
+	local at = M.Spring(Knob, 0.15 / span)
+	function slider:Fit(wide) -- another width, at once
+		if wide ~= width then
+			width, span = wide, wide - KNOB
+			slider:SetWidth(width)
+			Knob(at.x or 0)
+		end
+	end
 	local hot, press
 	local function Grow() -- the knob, under the mouse and in the hand
 		knob:SetSize(KNOB + 1.5 * press.x, KNOB + 1.5 * press.x)

@@ -18,12 +18,12 @@ local _, Q = ...
 -- What belongs to a look: each module has its own of these. Every other setting is the same in all of them.
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
-	"colorBadge", "colorSearch" }
-local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "textEdge", "backdrop", "background",
+	"colorBadge" }
+local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
-local SIZES = { "fontSize", "zoneSize", "levels", "questType", "questHover", "showFocusIcons", "poiSize", "bars", "barHeight", "barStyle",
+local SIZES = { "fontSize", "zoneSize", "questHover", "showFocusIcons", "poiSize", "bars", "barHeight", "barStyle",
 	"partyStyle", "badgeStyle", "spacing", "questGap", "zoneGap", "barGap", "indent", "poiIndent" }
 local KEYS, IN_LOOK = {}, {}
 for _, list in ipairs({ COLORS, OTHERS, SIZES }) do
@@ -76,10 +76,9 @@ local LOOKS = {
 			colorObjective = "cccccc",
 			colorBar = "1f9eff",
 			colorBadge = "d9b86e",
-			colorSearch = "4fd1b5",
 			difficulty = true,
 			boldZones = false,
-			poiStyle = "compass", -- only there with this theme (TrackerIcons.lua)
+			poiStyle = "button", -- Clean
 			textEdge = "shadow",
 			backdrop = true,
 			background = "lamplight",
@@ -90,7 +89,7 @@ local LOOKS = {
 			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
-			effect = "undiscovered",
+			effect = "compass",
 			effectStrength = 1,
 			effectPlace = "behind",
 			focusEffect = "coin",
@@ -141,10 +140,9 @@ local LOOKS = {
 			colorObjective = "dcebe2",
 			colorBar = "45c6b4",
 			colorBadge = "9fdcc8",
-			colorSearch = "8fdcff",
 			difficulty = true,
 			boldZones = false,
-			poiStyle = "stones", -- only there with this theme (TrackerIcons.lua)
+			poiStyle = "button", -- Clean
 			textEdge = "shadow",
 			backdrop = true,
 			background = "plains",
@@ -155,7 +153,7 @@ local LOOKS = {
 			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
-			effect = "kite",
+			effect = "thunder",
 			effectStrength = 1,
 			effectPlace = "behind",
 			focusEffect = "lightning",
@@ -198,10 +196,9 @@ local LOOKS = {
 			colorObjective = "e6e6ea",
 			colorBar = "8a62d8",
 			colorBadge = "bfaae2",
-			colorSearch = "8fdcff",
 			difficulty = true,
 			boldZones = false,
-			poiStyle = "wispmoon", -- only there with this theme (TrackerIcons.lua)
+			poiStyle = "button", -- Clean
 			textEdge = "shadow",
 			backdrop = true,
 			background = "grove",
@@ -212,7 +209,7 @@ local LOOKS = {
 			borderWeight = 2.5,
 			cornerSize = 10,
 			padding = 6,
-			effect = "wisp",
+			effect = "pond",
 			effectStrength = 1,
 			effectPlace = "behind",
 			focusEffect = "wispfall",
@@ -294,32 +291,9 @@ local function Plain(key)
 	return value
 end
 
--- The room over and under a zone's quests (zonePad) in a look, until the player sets it. Sunken quests have a shadow over them and an edge under
--- them, and stand clear of both. Without a background nothing is sunk in (F.Sunken).
-local SUNKEN_PAD = 10
-function Q.UsualPad(look)
-	return look.zoneStyle == "sunken" and look.backdrop and SUNKEN_PAD or Q.defaults.zonePad
-end
-
 -- A setting as the module `theme` has it before the player changes it there.
-local Start
-local PAD_BY = { "zoneStyle", "backdrop" } -- what Q.UsualPad goes by
-local function StartPad(theme, changes)
-	local by = {}
-	for _, key in ipairs(PAD_BY) do
-		by[key] = changes[key]
-		if by[key] == nil then
-			by[key] = Start(theme, key)
-		end
-	end
-	return Q.UsualPad(by)
-end
-
-function Start(theme, key)
+local function Start(theme, key)
 	local own = LOOKS[theme]
-	if own and key == "zonePad" then
-		return StartPad(theme, Changes(theme))
-	end
 	local value = own and own.starts[key]
 	if value == nil then
 		value = Q.defaults[key]
@@ -361,12 +335,11 @@ function Q.Resolve(theme, trial)
 				value = Plain(key)
 			end
 		end
-		if value == nil and key ~= "zonePad" then
+		if value == nil then
 			value = Start(theme, key)
 		end
 		look[key] = value
 	end
-	look.zonePad = look.zonePad or Q.UsualPad(look) -- by the rest of this one, `trial` too
 	local edge = EDGES[look.textEdge] or EDGES[Start(theme, "textEdge")] or EDGES.game
 	look.textEdge, look.flags = edge.key, edge.flags
 	for _, key in ipairs(COLORS) do
@@ -426,9 +399,9 @@ function Q.PictureBehind()
 end
 
 -- The colour for a colour setting (colorZone, colorBar...) or one of a theme's own: r, g, b and a `reverse`, the lighter
--- shade Blizzard's line code uses while the mouse is over a quest.
+-- shade Blizzard's line code uses while the mouse is over a quest. A colour that is the same in every module is read as it is saved.
 function Q.Color(key)
-	return now.colors[key]
+	return now.colors[key] or Q.defaults[key] and (Q.HexColor(Q.Get(key)) or Q.HexColor(Q.defaults[key]))
 end
 
 -- The theme that is on, or nil for the plain tracker, Framed or not (and for a name this version doesn't know). Its `colors` say what it draws in
@@ -461,11 +434,12 @@ end
 function Q.WithLook(look, draw, ...)
 	local before = now
 	now = look
-	local ok, problem = pcall(draw, ...)
+	local ok, result = pcall(draw, ...)
 	now = before
 	if not ok then
-		error(problem, 0)
+		error(result, 0)
 	end
+	return result
 end
 
 -- The tracker can't always be drawn again at once: not in a fight with a quest item's button on it, and while a slider is dragged only as
@@ -569,6 +543,22 @@ function Q.SoundModules(themes)
 	return sound
 end
 
+-- What belonged to a module once and doesn't now, with what the themes came with where that wasn't the default. The steps from that time
+-- still give a player's own to them, for the later step that takes it away to find there (Q.ShareSearchColor).
+local WAS_LOOK = { colorSearch = { thunder = "8fdcff", darnassus = "8fdcff" } }
+local LOOK_THEN = { unpack(KEYS) }
+for key in pairs(WAS_LOOK) do
+	LOOK_THEN[#LOOK_THEN + 1] = key
+end
+
+local function StartThen(theme, key)
+	local was = WAS_LOOK[key]
+	if was then
+		return was[theme] or Q.defaults[key]
+	end
+	return Start(theme, key)
+end
+
 -- For settings from before Framed (Core.lua, Migrate): a plain tracker with a border or a background is that now, just as it was, and
 -- Original is without either again.
 function Q.MoveToFramed(saved)
@@ -576,12 +566,12 @@ function Q.MoveToFramed(saved)
 		return
 	end
 	local changes = {}
-	for _, key in ipairs(KEYS) do
+	for _, key in ipairs(LOOK_THEN) do
 		local value = saved[key]
 		if value == nil then
 			value = Q.defaults[key]
 		end
-		if value ~= Start("framed", key) then
+		if value ~= StartThen("framed", key) then
 			changes[key] = value
 		end
 	end
@@ -605,12 +595,12 @@ function Q.MoveToModules(saved)
 		local function Take(keys, from)
 			for _, key in ipairs(keys) do
 				local usual = key == "questHover" and from[key] == "words"
-				if changes[key] == nil and from[key] ~= nil and from[key] ~= Start(theme, key) and not usual then
+				if changes[key] == nil and from[key] ~= nil and from[key] ~= StartThen(theme, key) and not usual then
 					changes[key] = from[key]
 				end
 			end
 		end
-		Take(KEYS, type(entry.base) == "table" and entry.base or NOTHING)
+		Take(LOOK_THEN, type(entry.base) == "table" and entry.base or NOTHING)
 		Take(SIZES, saved)
 		saved.themes[theme] = next(changes) and { changes = changes } or nil
 	end
@@ -680,7 +670,8 @@ function Q.DropBackgrounds(saved)
 		if type(values) == "table" and GONE[values.background] then
 			values.background = nil
 			if not theme or Start(theme, "background") == "plain" then
-				values.opacity = values.pictureOpacity or values.opacity
+				-- A picture's darkness that was never changed isn't saved with a module (Q.MoveToFramed): it is the usual one, not Plain dark's.
+				values.opacity = values.pictureOpacity or values.opacity and Start(theme or "original", "pictureOpacity")
 			end
 		end
 	end
@@ -698,6 +689,88 @@ function Q.DropCardHover(saved)
 		if type(changes) == "table" and changes.questHover == Start(theme, "questHover") then
 			changes.questHover = nil
 		end
+	end
+end
+
+-- Until schema 20 the three themes had a quest icon each of their own. They come with Clean now, whatever was chosen there; the other modules
+-- keep their icon.
+function Q.DropThemeIcons(saved)
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and entry.changes
+		if type(changes) == "table" and LOOKS[theme] and not LOOKS[theme].plain then
+			changes.poiStyle = nil
+		end
+	end
+end
+
+-- Until schema 21 Quest area padding wasn't part of a layout preset, and with sunken quests it counted the room for their shadow, which is
+-- drawn on top of it now (F.ThemeSpacing). A list stays as tall as it was; one on Compact, which had Comfortable's, gets closer,
+-- and sunken quests with less than their shadow takes get that.
+local SHADE = 3
+function Q.MovePadding(saved)
+	local compact = Q.PRESETS.compact
+	local function Moved(values, theme)
+		local function Is(key)
+			local value = values[key]
+			if value == nil then
+				value = Start(theme, key)
+			end
+			return value
+		end
+		local all = true
+		for _, key in ipairs(Q.PRESET_KEYS) do
+			all = all and (key == "zonePad" or Is(key) == compact[key])
+		end
+		local pad = LOOKS[theme] and tonumber(values.zonePad) -- Original has no such room
+		if pad and Is("zoneStyle") == "sunken" and Is("backdrop") then
+			pad = math.max(0, pad - SHADE)
+		end
+		pad = pad or all and compact.zonePad or nil
+		return pad ~= Start(theme, "zonePad") and pad or nil
+	end
+	saved.zonePad = Moved(saved, "original")
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		if LOOKS[theme] and type(entry) == "table" and type(entry.changes) == "table" then
+			entry.changes.zonePad = Moved(entry.changes, theme)
+		end
+	end
+end
+
+-- Until schema 21 each module had a colour for what the tracker's search finds. There is one now: that of the module in use.
+local SEARCH_WAS = WAS_LOOK.colorSearch
+function Q.ShareSearchColor(saved)
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		local changes = type(entry) == "table" and type(entry.changes) == "table" and entry.changes or {}
+		if theme == saved.theme and LOOKS[theme] then
+			saved.colorSearch = changes.colorSearch or SEARCH_WAS[theme]
+		end
+		changes.colorSearch = nil
+	end
+	if LOOKS[saved.theme] and not (type(saved.themes) == "table" and saved.themes[saved.theme]) then
+		saved.colorSearch = SEARCH_WAS[saved.theme]
+	end
+end
+
+-- Until schema 22 Quest level was each module's own, and the marker of untracked quests the same in all of them. There is one Quest level now,
+-- that of the module in use, and each module has the marker the player had.
+function Q.SwapLevelAndMarker(saved)
+	local themes = type(saved.themes) == "table" and saved.themes or {}
+	saved.themes = themes
+	for theme in pairs(LOOKS) do
+		local entry = type(themes[theme]) == "table" and themes[theme] or {}
+		local changes = type(entry.changes) == "table" and entry.changes or {}
+		for _, key in ipairs({ "levels", "questType" }) do
+			if theme == saved.theme and (saved.modulesSchema or saved.schema or 1) >= 13 then -- before that there was one
+				saved[key] = changes[key]
+			end
+			changes[key] = nil
+		end
+		for _, key in ipairs({ "untrackedMarker", "markerStyle" }) do
+			if changes[key] == nil and saved[key] ~= Start(theme, key) then
+				changes[key] = saved[key]
+			end
+		end
+		themes[theme] = next(changes) and { changes = changes } or nil
 	end
 end
 
@@ -724,12 +797,7 @@ end
 -- The same for several at once.
 function Q.SetAll(values)
 	for key, value in pairs(values) do
-		if key ~= "zonePad" then
-			Put(key, value)
-		end
-	end
-	if values.zonePad ~= nil then
-		Put("zonePad", values.zonePad) -- after what it goes by (Q.UsualPad)
+		Put(key, value)
 	end
 	Q.ReadLook()
 end
@@ -747,18 +815,6 @@ function Q.IsChanged(key)
 		end
 	end
 	return Q.Get(key) ~= Q.Own(key)
-end
-
--- Settings as the module has them (for Q.SetAll), with those they are one choice with.
-function Q.OwnValues(keys)
-	local values = {}
-	for _, key in ipairs(keys) do
-		values[key] = Q.Own(key)
-		if TOGETHER[key] then
-			values[TOGETHER[key][1]] = Q.Own(TOGETHER[key][1])
-		end
-	end
-	return values
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -801,16 +857,6 @@ end
 local function SameTheme(one, other)
 	one, other = one and one.changes, other and other.changes -- no entry is one without a change
 	return Same(one, other) and Same(other, one)
-end
-
--- Whether a module is the same to the player with both: a zonePad that is as it would be anyway is no difference.
-function Q.IsSameModule(theme, one, other)
-	local function AsSeen(entry)
-		local changes = Copy(entry and entry.changes)
-		changes.zonePad = changes.zonePad or StartPad(theme, changes)
-		return { changes = changes }
-	end
-	return SameTheme(one, other) or LOOKS[theme] ~= nil and SameTheme(AsSeen(one), AsSeen(other))
 end
 
 -- The same for what is saved under one name.

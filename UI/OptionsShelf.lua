@@ -1,8 +1,8 @@
--- Clean Quest Tracker: the modules in the settings window. They stand side by side along the top, each in its own art, and the one that is
--- open opens into the panel under them: one line in the module's colours goes round the panel and its tab. The pages that are the same in
--- every module (Tracker settings) have the same panel with a plain line and no tab.
+-- Clean Quest Tracker: the tabs of the settings window, side by side along the top. First, set apart from the others, is Tracker settings,
+-- what is the same in every module; then the modules, each in its own art. The one that is open opens into the panel under them: one line in
+-- its colours goes round the panel and its tab.
 --
--- A sixth module needs a second row here: PLACE says where each stands, and the panel starts under the last row.
+-- A sixth module needs a second row here: Place says where each stands, and the panel starts under the last row.
 
 local _, Q = ...
 local O, F = Q.Options, Q.Frame
@@ -11,8 +11,18 @@ local D, M = O.Draw, O.Motion
 local C, At, Solid, Say = D.C, D.At, D.Solid, D.Say
 local Paint = Q.Paint
 
-local TAB, HIGH, ART = 190, 56, 32 -- a module's width and height, and how much of that is its picture
-local PLACE = { x = 32, y = 56, step = 206 }
+local HIGH, ART = 56, 32 -- how tall a tab is, and how much of that is its picture
+local X, Y = 32, 56 -- where the first one stands
+local FIRST, TAB, GAP, APART = 164, 156, 12, 24 -- how wide it and a module's are, and what is between two of them and after the first
+local COUNT = 1 + #Q.THEMES
+
+-- Where a tab starts, and how wide it is.
+local function Place(index)
+	if index == 1 then
+		return X, FIRST
+	end
+	return X + FIRST + APART + (index - 2) * (TAB + GAP), TAB
+end
 local PANEL = { left = 9, right = 1071, top = 120, foot = 711 } -- the middle of the line round it
 O.SHELF = { PANEL = PANEL }
 
@@ -26,9 +36,12 @@ local function Stops(list)
 	return list
 end
 local PLAIN = Stops({ { "5a5044", 0 }, { "5a5044", 1 } })
+local STEEL = Stops({ { "a9c4d6", 0 }, { "56778d", 0.3 }, { "3f5a6c", 0.55 }, { "7d9db1", 0.8 }, { "4c697c", 1 } })
 local BRONZE = Stops({ { "f6e0ac", 0 }, { "a8743f", 0.22 }, { "835228", 0.42 }, { "d4a163", 0.7 }, { "a87844", 0.88 }, { "8b5e33", 1 } })
 local BLACK = Stops({ { "000000", 0 }, { "000000", 1 } })
 local RIMS = {
+	tracker = STEEL,
+	original = PLAIN,
 	framed = BRONZE,
 	adventurer = BRONZE,
 	thunder = Stops({ { "e6f7ec", 0 }, { "61aca5", 0.18 }, { "2d6f73", 0.38 }, { "89d09c", 0.68 }, { "79c6b4", 0.86 }, { "47826c", 1 } }),
@@ -153,16 +166,16 @@ end
 
 -- Where the tab `index` opens into the panel: from where its line leaves the panel's to where it is back.
 local function Mouth(index)
-	local x = PLACE.x + (index - 1) * PLACE.step
-	return x + 1 - NECK, x + TAB - 1 + NECK
+	local x, wide = Place(index)
+	return x + 1 - NECK, x + wide - 1 + NECK
 end
 
--- The panel's line as one of the modules has it, whose tab is the one at `own`; without that, the plain one. It is in parts, each with a
--- spring for how much of it shows, since from one module to the next most of it stays: rim.base is all but the places of the tabs, rim[index]
--- is the line where one of those isn't open, and rim.neck goes round its own.
+-- The panel's line in the colours of the tab at `own`. It is in parts, each with a spring for how much of it shows, since from one tab to the
+-- next most of it stays: rim.base is all but the places of the tabs, rim[index] is the line where one of those isn't open, and rim.neck
+-- goes round its own.
 local function NewRim(window, stops, own)
 	local left, right, top, foot = PANEL.left, PANEL.right, PANEL.top, PANEL.foot
-	local from, to = { 0, PLACE.y + 4 }, { window:GetWidth(), window:GetHeight() }
+	local from, to = { 0, Y + 4 }, { window:GetWidth(), window:GetHeight() }
 	local rim = { own = own, frames = {} }
 	local function Part(fill)
 		local frame = CreateFrame("Frame", nil, window)
@@ -181,14 +194,14 @@ local function NewRim(window, stops, own)
 		end
 	end
 	local base, Draw = Part()
-	local _, last = Mouth(#Q.THEMES)
+	local _, last = Mouth(COUNT)
 	Draw({ { last, top, 0 }, { right, top, ROUND }, { right, foot, ROUND }, { left, foot, ROUND }, { left, top, ROUND }, { (Mouth(1)), top, 0 } })
-	for index = 2, #Q.THEMES do
+	for index = 2, COUNT do
 		local _, before = Mouth(index - 1)
 		Draw({ { before, top, 0 }, { (Mouth(index)), top, 0 } })
 	end
 	rim.base = base
-	for index = 1, #Q.THEMES do
+	for index = 1, COUNT do
 		local one, other = Mouth(index)
 		if index ~= own then
 			rim[index], Draw = Part()
@@ -198,11 +211,12 @@ local function NewRim(window, stops, own)
 			fill:SetAllPoints()
 			fill:SetFrameLevel(window:GetFrameLevel() + 2)
 			rim.neck, Draw = Part(fill)
-			local x, x2, high = one + NECK, other - NECK, PLACE.y + 1
+			local x, x2, high = one + NECK, other - NECK, Y + 1
+			local color = own == 1 and C.tracker or C.panel
 			Draw({ { one, top, 0 }, { x, top, NECK }, { x, high, NECK }, { x2, high, NECK }, { x2, top, NECK }, { other, top, 0 } })
-			At(Solid(fill, "BACKGROUND", C.panel), fill, x, high + ART, x2 - x, top - high - ART)
+			At(Solid(fill, "BACKGROUND", color), fill, x, high + ART, x2 - x, top - high - ART)
 			for corner, side in ipairs({ one, x2 }) do -- where it widens into the panel
-				At(D.Corner(fill, corner == 1 and 4 or 3, NECK, C.panel, "BACKGROUND"), fill, side, top - NECK)
+				At(D.Corner(fill, corner == 1 and 4 or 3, NECK, color, "BACKGROUND"), fill, side, top - NECK)
 			end
 		end
 	end
@@ -215,7 +229,7 @@ local function NewRims(window)
 	local rims, order, now = {}, {}, nil -- order: those that show, the lowest first
 	local function Each(rim, act)
 		act("base", rim.base)
-		for index = 1, #Q.THEMES do
+		for index = 1, COUNT do
 			act(index ~= rim.own and index or "neck", index ~= rim.own and rim[index] or rim.neck)
 		end
 	end
@@ -277,13 +291,24 @@ local function NewRims(window)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- A module's tab
+-- A tab
 ------------------------------------------------------------------------------------------------------------------------
--- Its picture, on `face`: the theme's own title picture, or how the title bar of the plain ones looks.
+-- What a color shades to, from the top of `face` down.
+local function Shade(face, high, low)
+	local all = Solid(face, "BACKGROUND", C.white, 1, -8)
+	all:SetAllPoints()
+	Paint.Gradient(all, "VERTICAL", low[1], low[2], low[3], 1, high[1], high[2], high[3], 1)
+end
+
+-- A module's picture: the theme's own title picture, or how the title bar of the plain ones looks. Tracker settings has none: it shades into
+-- the ground of its pages.
 local function DrawArt(clip, module, stops)
 	local face = CreateFrame("Frame", nil, clip) -- a frame cuts off what is on the ones on it, not what is its own
 	face:SetAllPoints()
-	if module == "original" then
+	if module == "tracker" then
+		Shade(face, D.Hex("22303a"), C.tracker)
+		return
+	elseif module == "original" then
 		Solid(face, "BACKGROUND", D.Hex("14110e"), 1, -8):SetAllPoints()
 		F.NewTitlePlate(face, At(CreateFrame("Frame", nil, face), face, 2, ART - 28, TAB - 8, 26)):Paint(F.TITLE_STYLES[1])
 	else
@@ -300,20 +325,18 @@ local function DrawArt(clip, module, stops)
 			Paint.Gradient(piece, "HORIZONTAL", one[1], one[2], one[3], 1, other[1], other[2], other[3], 1)
 		end
 	end
-	-- Dark under the name, and under "In use" at the other side.
-	local function Dark(from, to, alpha, alpha2)
+	local function Dark(from, to, alpha, alpha2) -- under the name
 		local piece = At(Solid(face, "BORDER", C.white), face, from, 0, to - from, ART)
 		Paint.Gradient(piece, "HORIZONTAL", 0, 0, 0, alpha, 0, 0, 0, alpha2)
-		return piece
 	end
 	Dark(0, 84, 0.45, 0.3)
 	Dark(84, 130, 0.3, 0)
-	return Dark(112, TAB - 4, 0, 0.55)
 end
 
 local function NewTab(shelf, module, name, index)
-	local window, stops = shelf.window, RIMS[module] or PLAIN
-	local tab = At(CreateFrame("Button", nil, window), window, PLACE.x + (index - 1) * PLACE.step, PLACE.y, TAB, HIGH)
+	local window, stops, first = shelf.window, RIMS[module], module == "tracker"
+	local x, wide = Place(index)
+	local tab = At(CreateFrame("Button", nil, window), window, x, Y, wide, HIGH)
 	tab:SetFrameLevel(window:GetFrameLevel() + 4)
 	-- Closed it has a ground and a line of its own; open, the panel's.
 	local ground, line = CreateFrame("Frame", nil, tab), CreateFrame("Frame", nil, tab)
@@ -321,19 +344,19 @@ local function NewTab(shelf, module, name, index)
 	ground:SetFrameLevel(tab:GetFrameLevel())
 	line:SetAllPoints()
 	line:SetFrameLevel(tab:GetFrameLevel() + 3)
-	D.Box(ground, NECK, D.Hex("14110e"), C.black)
-	local low, high = TAB * 0.03, TAB * 0.97
-	Line(line, { { 1, 1, NECK - 1 }, { TAB - 1, 1, NECK - 1 }, { TAB - 1, HIGH - 1, NECK - 1 }, { 1, HIGH - 1, NECK - 1 } }, 2, stops,
+	D.Box(ground, NECK, first and C.tracker or D.Hex("14110e"), C.black)
+	local low, high = wide * 0.03, wide * 0.97
+	Line(line, { { 1, 1, NECK - 1 }, { wide - 1, 1, NECK - 1 }, { wide - 1, HIGH - 1, NECK - 1 }, { 1, HIGH - 1, NECK - 1 } }, 2, stops,
 		{ low, -9 }, { high, HIGH + 9 })
-	local face = At(CreateFrame("Frame", nil, tab), tab, 2, 2, TAB - 4, ART + 1)
+	local face = At(CreateFrame("Frame", nil, tab), tab, 2, 2, wide - 4, ART + 1)
 	face:SetFrameLevel(tab:GetFrameLevel() + 1)
 	face:SetClipsChildren(true)
-	local dark = DrawArt(face, module, stops)
+	DrawArt(face, module, stops)
 	local over = CreateFrame("Frame", nil, tab) -- its corners, over the picture and under the line
 	over:SetAllPoints()
 	over:SetFrameLevel(tab:GetFrameLevel() + 2)
 	for corner = 1, 2 do
-		At(D.Corner(over, corner, NECK - 2, C.window), over, corner == 1 and 2 or TAB - NECK, 2)
+		At(D.Corner(over, corner, NECK - 2, C.window), over, corner == 1 and 2 or wide - NECK, 2)
 	end
 	local light = Solid(over, "OVERLAY", C.white)
 	light:SetPoint("TOPLEFT", 3, -3)
@@ -341,10 +364,14 @@ local function NewTab(shelf, module, name, index)
 	local words = CreateFrame("Frame", nil, tab)
 	words:SetAllPoints()
 	words:SetFrameLevel(tab:GetFrameLevel() + 4)
-	local label = Say(words, 14.5, 12, 10.7, 1, name, C.title)
+	local label = Say(words, 14.5, first and 36 or 12, 10.7, 1, name, C.title)
 	Q.Shadow(label, "deep")
-	local use = D.SayRight(words, 13, TAB - 12, 11.4, 1, "In use", C.gold)
-	Q.Shadow(use, "deep")
+	if first then
+		local sign = At(words:CreateTexture(nil, "ARTWORK"), words, 12, 10, 16, 16)
+		sign:SetTexture(D.MEDIA .. "Sliders")
+		sign:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+	end
+	local use = D.SayRight(words, 12.5, wide - 12, 37.8, 1, "In use", C.gold)
 	local status = Say(words, 12.5, 12, 37.8, 1, nil, C.soft)
 	local dot = D.Dot(words, 12, 41.5)
 
@@ -364,10 +391,8 @@ local function NewTab(shelf, module, name, index)
 	hot, press = M.Spring(Light, 0.01, 0), M.Spring(Light, 0.01, 0)
 	open:Go(0)
 	local using = M.Spring(function(share)
-		for _, part in ipairs({ use, dark }) do
-			part:SetAlpha(share)
-			part:SetShown(share > 0)
-		end
+		use:SetAlpha(share)
+		use:SetShown(share > 0)
 	end, 0.01)
 	tab:SetScript("OnEnter", function()
 		hot:Go(1)
@@ -392,29 +417,32 @@ local function NewTab(shelf, module, name, index)
 		found = found and found > 0 and found .. " found"
 		local marked = unsaved > 0 and not found
 		dot:SetShown(marked)
-		At(status, words, marked and 25 or 12, 37.8)
+		At(status, words, marked and 22 or 12, 37.8)
 		status:SetTextColor(unpack(found and C.gold or marked and C.unsaved or C.soft))
-		status:SetText(found or marked and unsaved .. " not saved" or changed and "Your settings" or "Default settings")
+		status:SetText(found or marked and unsaved .. " not saved" or first and "For every module" or changed and "Your settings" or "Default")
 	end
 	return tab
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- All of it, on the window. choose(module) is what a press on one does; it can return what takes that back.
+-- All of it, on the window. choose(key) is what a press on one does, a module's key or "tracker"; it can return what takes that back.
 ------------------------------------------------------------------------------------------------------------------------
 function O.NewShelf(window, choose)
 	local shelf = { window = window, choose = choose, tabs = {}, rims = NewRims(window) }
 	local ground = Ground(window)
+	shelf.tracker = NewTab(shelf, "tracker", O.TRACKER, 1)
+	At(Solid(window, "ARTWORK", C.rim), window, X + FIRST + APART / 2, Y + 7, 1, HIGH - 14)
 	for index, theme in ipairs(Q.THEMES) do
-		shelf.tabs[index] = NewTab(shelf, theme.key, theme.name, index)
+		shelf.tabs[index] = NewTab(shelf, theme.key, theme.name, 1 + index)
 		shelf.tabs[theme.key] = shelf.tabs[index]
 	end
 	-- `opened`: a module's key, or nil for Tracker settings. `found`: O.CountFound(), or nil. shelf.changed: whether the player changed
 	-- any setting of the one that is open.
 	function shelf:Refresh(opened, found)
-		local tab = opened and shelf.tabs[opened]
+		local key = opened or "tracker"
 		ground.tracker:Go(opened and 0 or 1)
-		shelf.rims:To(opened or "tracker", tab and RIMS[opened] or PLAIN, tab and tab.index)
+		shelf.rims:To(key, RIMS[key], (shelf.tabs[key] or shelf.tracker).index)
+		shelf.tracker:Refresh(false, not opened, false, #O.Unsaved("tracker"), found and found.tracker)
 		for _, tab in ipairs(shelf.tabs) do
 			local changed = O.IsModuleChanged(tab.module)
 			tab:Refresh(tab.module == Q.SavedTheme(), tab.module == opened, changed, #O.Unsaved(tab.module), found and found[tab.module])

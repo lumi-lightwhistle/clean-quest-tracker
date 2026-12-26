@@ -33,6 +33,7 @@ Tracker\TrackerHover.lua
 Tracker\TrackerSearch.lua
 Tracker\TrackerWatch.lua
 UI\Frame.lua
+UI\FramePlace.lua
 UI\FrameBorder.lua
 UI\FramedTitle.lua
 UI\FrameMap.lua

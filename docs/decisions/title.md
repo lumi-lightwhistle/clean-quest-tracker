@@ -16,7 +16,12 @@ module. Eight rounds of pictures; built the same day ("None, build the rest"). I
 - **The title is always in the middle, never at the left;** the word stays gold and the icons keep their colours, whatever is behind them.
 - **A list that is scrolled gets a shade from the title,** in every style.
 - **A count of all quests in the log, tracked or not ("23/40"), at the right in every module,** on for everyone; the switch is under Tracker settings. It makes way for the
-  buttons and the search box, is amber with two places left and red when the log is full, and isn't drawn where it would touch the title.
+  buttons and the search box, is orange with two places left and red when the log is full, and isn't drawn where it would touch the title.
+- **In the three themes the count has the colour of the title and a gentle shadow** (26 Dec 2026): on their pictures it was hard to read. Framed and Original "could probably do
+  without it". Wanted "gentle, like almost like the user doesn't know it's there": a light shade that grows slowly from 40 units before the number to its end, half dark at most,
+  and a faint soft edge round the figures, which keeps red readable on Adventurer's map. Shorter shades as dark as the first were "even more harsh": steeper. One switch for both, Quest count
+  shadow, beside Quest count, on from the start and only there in a theme. The orange is deeper than it was (ff9632): beside a gold title the old one looked the same. Not picked: an
+  outline, a box, a corner of its own, the count beside the word, larger figures.
 - **Original has no border and no background, not as settings either:** that is what Framed is for. Whoever had one on Original is on Framed after the update, looking the same: a background
   without a border stays that, and a border can be put on it (schema 15); with a Framed of their own, that stays as it is and Original loses its border and background.
 

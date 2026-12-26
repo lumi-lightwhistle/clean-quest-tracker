@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 19
+Q.SCHEMA = 22
 
 Q.defaults = {
 	enabled = true,
@@ -27,14 +27,14 @@ Q.defaults = {
 	questType = true, -- while levels is on: D, R or + after the level for dungeon, raid and group quests ([60D])
 	difficulty = true,
 	foldComplete = true,
-	completeOrder = "none", -- finished quests: "none" (sort with the rest), "top" or "bottom"
-	questSort = "none", -- order within each zone: "none" (tracked order), "easy" (easiest first) or "hard" (hardest first)
+	completeOrder = "bottom", -- finished quests: "none" (sort with the rest), "top" or "bottom"
+	questSort = "easy", -- order within each zone: "none" (tracked order), "easy" (easiest first) or "hard" (hardest first)
 	showUntracked = false, -- also list quests in the log that the game isn't tracking; their quest icon turns blue
 	untrackedMarker = true, -- while showUntracked is on: also mark untracked quests by their title
 	markerStyle = "outline", -- that marker: "outline", "dot", "eye" or "dim" (see T.MARKER_STYLES)
 	showFocusIcons = true, -- clickable icons beside quest titles, independent of the world map
 	questHover = "card", -- behind the quest under the mouse: "words" (nothing), "edge", "band" or "card" (see T.HOVER_STYLES)
-	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" or a theme's own (see T.POI_STYLES)
+	poiStyle = "game", -- the quest icon's look: "game", "button", "glyph" (see T.POI_STYLES)
 	hideBlizzard = true,
 	-- party
 	party = true,
@@ -49,7 +49,7 @@ Q.defaults = {
 	spacing = 3, -- between a quest title and its objective lines
 	questGap = 4, -- between one quest and the next
 	zoneGap = 10, -- above each zone heading
-	zonePad = 7, -- where headings are bands: above a zone's first quest and under its last (F.ThemeSpacing); more where those are sunken (Q.UsualPad)
+	zonePad = 7, -- where headings are bands: above a zone's first quest and under its last (F.ThemeSpacing)
 	poiSize = 24, -- width of the quest icon left of each title
 	-- bars
 	bars = true,
@@ -63,10 +63,11 @@ Q.defaults = {
 	autoHeight = true,
 	minimized = false,
 	scale = 1,
-	width = 320,
+	width = 320, -- this, maxHeight and the place below only until Blizzard's tracker can be read (UI/FramePlace.lua)
 	maxHeight = 520,
 	titleIcons = "polished", -- the title bar's icons: "polished", "soft" or "run" (F.TITLE_ICONS)
 	questCount = true, -- how many quests are in the log, at the right of the title bar
+	countShade = true, -- in the themes: a soft shadow behind that number
 	framedTitle = "usual", -- Framed's title: "usual", or one of F.FRAMED_TITLES (UI/FramedTitle.lua)
 	framedFill = "stone", -- and what is behind it then: "stone", "slate" or "faction"
 	zoneStyle = "flat", -- how an open zone's quests are told from its heading: "flat" (a line under that) or "sunken" (they lie lower; F.Sunken)
@@ -114,7 +115,7 @@ Q.defaults = {
 	boldZones = false,
 	-- search (the search text itself is never saved; it starts empty each session)
 	searchStyle = "marker", -- "marker" (a strip behind the matched letters, which turn white) or "letters"
-	colorSearch = "4fd1b5", -- the marker strip, or the letters in Letters style
+	colorSearch = "4fd1b5", -- the marker strip, or the letters in Letters style; the same in every module
 	searchZones = false, -- a zone name that matches shows all of that zone's quests
 	-- super focus mode (off until a player turns it on)
 	superFocus = false, -- show the focus mode target button in the Quests bar
@@ -125,14 +126,14 @@ Q.defaults = {
 }
 
 -- Layout presets. Each sets every spacing, text-size and quest icon size value of the module in use together; with one of them changed by
--- hand it is "custom" (Q.PresetName). Width, height, scale and background are never part of a preset, so picking one doesn't move or
--- resize the frame. What a module has its own of (zonePad) goes back to that: Q.PresetValues.
+-- hand it is "custom" (Q.PresetName). They are the same numbers in every module: what one draws differently (the shadow of sunken quests,
+-- F.ThemeSpacing) is added there. Width, height, scale and background are never part of a preset, so picking one doesn't move or resize the frame.
 Q.PRESETS = {
-	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
-	compact = { fontSize = 12, zoneSize = 14, spacing = 1, questGap = 2, zoneGap = 6, indent = 2, poiIndent = 0, barGap = 2, poiSize = 20 },
+	comfortable = { fontSize = 13, zoneSize = 15, spacing = 3, questGap = 4, zoneGap = 10, zonePad = 7, indent = 8, poiIndent = 0, barGap = 4, poiSize = 24 },
+	compact = { fontSize = 12, zoneSize = 14, spacing = 1, questGap = 2, zoneGap = 6, zonePad = 5, indent = 2, poiIndent = 0, barGap = 2, poiSize = 20 },
 }
 -- The values a preset decides, in a fixed order.
-Q.PRESET_KEYS = { "fontSize", "zoneSize", "spacing", "questGap", "zoneGap", "indent", "poiIndent", "barGap", "poiSize" }
+Q.PRESET_KEYS = { "fontSize", "zoneSize", "spacing", "questGap", "zoneGap", "zonePad", "indent", "poiIndent", "barGap", "poiSize" }
 
 local db
 
@@ -460,7 +461,7 @@ local function MigrateFrom100(saved)
 end
 
 -- Moonglow, the theme of 1.0.0, made way for two others. Themes are off until they are turned on, so whoever had it on is back
--- to their plain tracker as they left it, and hears about it once (Start).
+-- to their own tracker as they left it, Original or Framed, and hears about it once (Start).
 local function MigrateFromMoonglow(saved)
 	if saved.theme == "moonglow" then
 		saved.moonglowNote = true
@@ -589,6 +590,16 @@ local function Migrate(saved)
 		if modules < 19 then
 			Q.DropCardHover(saved)
 		end
+		if modules < 20 then
+			Q.DropThemeIcons(saved)
+		end
+		if modules < 21 then
+			Q.MovePadding(saved)
+			Q.ShareSearchColor(saved)
+		end
+		if modules < 22 then
+			Q.SwapLevelAndMarker(saved)
+		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -609,7 +620,11 @@ local function LoadSettings()
 	end
 	CleanQuestTrackerDB = type(CleanQuestTrackerDB) == "table" and CleanQuestTrackerDB or {}
 	db = CleanQuestTrackerDB
+	Q.isNew = next(db) == nil -- the first time this player has it, until the tracker has its place (UI/FramePlace.lua)
 	Migrate(db)
+	if not Q.isNew then -- how a new player's quests are sorted; a list from before there was a choice stays in its order
+		db.questSort, db.completeOrder = db.questSort or "none", db.completeOrder or "none"
+	end
 	for key, value in pairs(Q.defaults) do
 		if db[key] == nil then
 			db[key] = value
@@ -641,7 +656,7 @@ end
 
 -- What choosing a layout preset sets.
 function Q.PresetValues(name)
-	local values = { zonePad = Q.Own("zonePad") }
+	local values = {}
 	for key, value in pairs(Q.PRESETS[name]) do
 		values[key] = value
 	end
@@ -657,12 +672,17 @@ function Q.ApplyPreset(name)
 	Q.Apply(true)
 end
 
+-- Whether one of a preset's sizes counts in the module in use: Original has no room round a zone's quests to change.
+function Q.InPreset(key)
+	return key ~= "zonePad" or Q.ThemeKey() ~= "original"
+end
+
 -- The preset that the sizes and gaps in use are those of, or "custom".
 function Q.PresetName()
 	for name, preset in pairs(Q.PRESETS) do
 		local same = true
 		for _, key in ipairs(Q.PRESET_KEYS) do
-			same = same and Q.Get(key) == preset[key]
+			same = same and (Q.Get(key) == preset[key] or not Q.InPreset(key))
 		end
 		if same then
 			return name
@@ -673,6 +693,7 @@ end
 
 -- Restores every setting, including frame size and position, every module's look, and unfolds every zone.
 function Q.ResetSettings()
+	Q.Frame.ReadStart()
 	for key, value in pairs(Q.defaults) do
 		db[key] = value
 	end
@@ -759,6 +780,7 @@ local function Start()
 	Q.pausedBy = FindOwner()
 	Q.Frame.Create()
 	Q.Tracker.Create(Q.Frame.content)
+	Q.Frame.ReadStart(Q.isNew)
 	Q.ready = true
 	Q.Apply()
 	-- With the gamepad interface on, the Shortcuts bar's D-pad Up reaches the tracker (UI/FrameGamepad.lua).
@@ -768,7 +790,7 @@ local function Start()
 	end
 	if db.moonglowNote then
 		db.moonglowNote = nil
-		Print("The Moonglow theme is gone, so this is your plain tracker again. New ones are along the top of the settings.")
+		Print("The Moonglow theme is gone, so your tracker looks as it did before you turned it on. New themes are along the top of the settings.")
 	end
 end
 
@@ -786,6 +808,7 @@ events:RegisterEvent("UI_SCALE_CHANGED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 -- A party member coming online can bring their quest log with them. Registered with pcall: not every client has it.
 pcall(events.RegisterEvent, events, "UNIT_CONNECTION")
+pcall(events.RegisterEvent, events, "EDIT_MODE_LAYOUTS_UPDATED") -- where the player has Blizzard's tracker is known
 events:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
@@ -817,6 +840,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
 		Q.Debounce("party", 0.25, Q.Tracker.CheckQuests)
 		Q.Debounce("party-late", 1.5, Q.Tracker.CheckQuests)
+	elseif event == "EDIT_MODE_LAYOUTS_UPDATED" then
+		Q.Frame.ReadStart(Q.isNew)
 	elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
 		Q.Frame.Apply()
 		Q.Refresh() -- the lines under zone headings are sized in screen pixels
@@ -824,9 +849,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		-- A new zone re-sorts the list (current zone first) and, in focus mode, opens the new zone instead.
 		Q.Tracker.OnZoneChanged()
 		if event == "PLAYER_ENTERING_WORLD" then
+			Q.Frame.ReadStart(Q.isNew)
 			Q.Frame.SetUpGamepad()
 			-- Right after a loading screen the map can still be missing; look again once it has settled.
 			C_Timer.After(1, function()
+				Q.Frame.ReadStart(Q.isNew) -- the action bars at the right have come too
+				Q.isNew = false
 				Q.Tracker.OnZoneChanged(true)
 			end)
 		end

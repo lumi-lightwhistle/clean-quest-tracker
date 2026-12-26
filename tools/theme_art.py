@@ -19,6 +19,7 @@ for a tracker 306 wide (315.2 units inside its border) and stretch with it.
   ThemeSunkTop.tga 8x64, white: the shadow a heading throws on the quests that are sunk in under it, 36 units down.
   ThemeSunkSide.tga 64x8, white: and what the left side throws, 22 units across; the right one is turned round.
   ThemeMapFoot.tga 8x64, white: a mask for the zone's map behind the quests, gone at its foot (UI/FrameMap.lua).
+  ThemeCount.tga   128x4, white: the shade behind the number of quests at the title's right, growing as gently as it can from nothing to half.
   LineMapHead.tga  128x64, white: a mask for that map where a heading only has a line: soft to the right and upwards (UI/FrameLineMap.lua).
   LineMapSide.tga  128x8, white: the same behind the quests, soft only to the right.
 """
@@ -173,6 +174,12 @@ def sunk_side():
     return white(np.exp(-1.7 * x / 9) * (1 - smooth((x - 14) / 8)))
 
 
+def count_shade():
+    x = grid(128, 4, 1, 1)[0]
+    x = np.clip((x * 128 - .5) / 127, 0, 1)  # nothing at all in the first pixel, whole in the last
+    return white(.5 * x ** 3 * (x * (6 * x - 15) + 10))
+
+
 def line_map(rows):
     x, y = grid(128, rows, 1, 1)
     side = smooth((1 - x) / .12)
@@ -185,7 +192,7 @@ def main():
         "ThemeLightA": light("c98a44", "c98a44"), "ThemeLightT": light("3f9db8", "5aa86a"),
         "ThemeLightD": light("6a40a8", "178c98"),
         "ThemeGlow": glow(), "ThemeSoft": soft(), "ThemeEnds": ends(), "ThemeMapFoot": map_foot(),
-        "ThemeSunkTop": sunk_top(), "ThemeSunkSide": sunk_side(),
+        "ThemeSunkTop": sunk_top(), "ThemeSunkSide": sunk_side(), "ThemeCount": count_shade(),
         "LineMapHead": line_map(64), "LineMapSide": line_map(8),
     }
     for name, rgba in files.items():

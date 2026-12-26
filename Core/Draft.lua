@@ -233,7 +233,7 @@ function Q.IsDrafted(module)
 			end
 		end
 	end
-	return draft ~= nil and not Q.IsSameModule(module, draft.themes[module], draft.saved.themes[module])
+	return draft ~= nil and not Q.SameTheme(draft.themes[module], draft.saved.themes[module])
 end
 
 function Q.IsSharedDrafted()

@@ -103,23 +103,23 @@ local function EachLine(W, visit)
 	local O, client, seen = W.O, W.client, {}
 	for _, page in ipairs(O.PAGES) do
 		local on = false
-		for _, entry in ipairs(page.rows) do
+		for _, entry in ipairs(page.ids) do
 			on = on or type(entry) == "string" and O.Applies(O.SETTINGS[entry], page)
 		end
 		if on then
 			W.Page(page.id)
 		end
-		for _, entry in ipairs(on and page.rows or {}) do
+		for _, entry in ipairs(on and page.ids or {}) do
 			local spec = O.SETTINGS[entry]
-			local row = spec and spec.kind ~= "button" and W.Row(spec.id)
-			if row and spec.id:find("^effect.") then
+			if spec and spec.id:find("^effect.") then
 				for _, one in ipairs(client.EFFECTS) do -- one that has it
-					if row.Wanted and not row:Wanted() and one.theme == client.ThemeKey() then
+					if not O.Applies(spec) and client.HasEffect(client.EFFECTS, one) then
 						W.Click(W.Choice("effect", one.key))
 						W.Click(O.bar.save) -- the line itself is the only change then
 					end
 				end
 			end
+			local row = spec and spec.kind ~= "button" and W.Row(spec.id)
 			if spec and spec.id == "questMap" and client.PictureBehind() then -- waits for a background without a picture
 				W.Page("background")
 				if O.Applies(O.SETTINGS.background) then
@@ -131,7 +131,7 @@ local function EachLine(W, visit)
 				W.Page(page.id)
 				row = W.Row(spec.id)
 			end
-			if row and (not row.Wanted or row:Wanted()) then
+			if row and O.Applies(spec) then
 				if row.body and not row.body.always then
 					W.Open(spec.id)
 				end
@@ -449,9 +449,10 @@ do
 			W.On(row.frame)
 			W.Settle(0.3)
 			local more = type(spec.more) == "function" and spec.more() or type(spec.more) == "string" and spec.more or nil
-			more = more or O.PAGE[select(2, O.Showing())].group == "tracker" and "A preview, shown with Thunder Bluff" or "A preview. Click a part to change it"
-			if row.under.text ~= O.Line(spec) or W.Hint() ~= more then
-				wrong[#wrong + 1] = spec.id .. " says " .. row.under.text .. " and " .. W.Hint()
+			more = more and (row.cell and O.Line(spec) .. ". " or "") .. more
+			more = more or row.brief and O.Line(spec) or O.PAGE[select(2, O.Showing())].group == "tracker" and "A preview, shown with Thunder Bluff" or "A preview. Click a part to change it"
+			if row.under and not row.cell and row.under.text ~= (row.half and spec.short or O.Line(spec)) or W.Hint() ~= more or #more > 60 then -- longer ones run into the page's own line
+				wrong[#wrong + 1] = spec.id .. " says " .. (row.under and row.under.text or "nothing") .. " and " .. W.Hint()
 			end
 		end
 		local chosen = Next(W, spec, row, W.Tap)
@@ -482,7 +483,7 @@ do -- the real one's size
 		W.Settle(1)
 		return ("%d %d %g"):format(host.wide, math.floor(host.tall + 0.5), host.scaled)
 	end
-	W.Page("place")
+	W.Page("size")
 	W.Click(W.Row("autoHeight").pill)
 	local seen = { Is() }
 	for index, id in ipairs({ "width", "maxHeight", "scale" }) do
@@ -532,7 +533,7 @@ do -- while a slider is dragged: at once in the window; and the real one, for it
 		W.Page(page)
 		slider, key = W.Row(id).slider, id
 	end
-	Of("place", "width")
+	Of("size", "width")
 	client.Apply = function(...)
 		applied = applied + 1
 		return apply(...)
@@ -640,7 +641,7 @@ end
 do -- a moving scene, and what plays on a quest
 	local W = Ready("darnassus")
 	local O, client = W.O, W.client
-	W.Page("effects")
+	W.Page("background")
 	W.Click(W.Choice("effect", "wisp"))
 	W.Click(O.bar.save)
 	W.Off()
@@ -685,7 +686,7 @@ do -- a scene goes on where it was as it is put in front of the words
 	local W = Ready("thunder")
 	W.client.Set("effect", "grass")
 	W.O.Refresh()
-	W.Page("effects")
+	W.Page("background")
 	W.Off()
 	W.Settle(2)
 	local sample = W.O.sample.dress.top
@@ -696,7 +697,7 @@ do -- a scene goes on where it was as it is put in front of the words
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Numbers a theme holds higher than they are saved, and settings that two saved ones stand behind
+-- Numbers at their ends, and settings that two saved ones stand behind
 ------------------------------------------------------------------------------------------------------------------------
 do
 	local W = Ready("thunder")
@@ -706,33 +707,24 @@ do
 	W.Page("spacing")
 	local row, before = W.Row("questGap"), client.Snapshot()
 	local shown = row.value.text
-	W.Step("questGap", -1)
-	check("E7 at its end - does nothing, also where the theme needs more than Compact has", client.Get("questGap") == 2
-		and shown == tostring(W.In(client.Frame.LeastGap)) and shown ~= "2"
-		and not client.ChangedSince(before) and O.InWords(O.SETTINGS.preset) == "Compact", shown .. " " .. client.Get("questGap"))
-	W.Page("spacing")
-	local slider = W.Row("questGap").slider
+	check("E7 a theme shows Compact's own number, and nothing holds it higher", shown == "2", shown)
+	local slider = row.slider
 	W.hand.x = 5000
 	W.Click(slider)
 	local most = client.Get("questGap")
 	W.hand.x = -5000
 	W.Click(slider)
-	check("E7a and dragged there it is Compact's own again", most == 20 and client.Get("questGap") == 2, most .. " " .. client.Get("questGap"))
-	client.Set("questGap", 0)
-	O.Refresh()
+	check("E7a and it goes from 0 to 20", most == 20 and client.Get("questGap") == 0, most .. " " .. client.Get("questGap"))
+	before = client.Snapshot()
 	W.Step("questGap", -1)
-	check("E7d what was chosen without a theme stays too", client.Get("questGap") == 0, client.Get("questGap"))
+	check("E7d at its end - does nothing", client.Get("questGap") == 0 and not client.ChangedSince(before), client.Get("questGap"))
 	client.Set("zoneGap", 0)
 	check("E7b and Undo says what the slider does", O.InWords(O.SETTINGS.zoneGap) == "4", O.InWords(O.SETTINGS.zoneGap))
 	client.Set("poiSize", 40)
 	O.Refresh()
 	W.Page("spacing")
-	local least, at = W.In(client.Frame.LeastGap), W.In(client.Frame.ThemeSpacing).quest
 	W.Step("questGap", 1)
-	local moved = W.In(client.Frame.ThemeSpacing).quest
-	W.Step("questGap", 1)
-	check("E7c with big icons its first step already does something", least > 3 and client.Get("questGap") == least + 2 and moved > at
-		and W.In(client.Frame.ThemeSpacing).quest == moved + 1, least .. " " .. at .. " " .. moved)
+	check("E7c with big icons its first step already does something", client.Get("questGap") == 1 and W.In(client.Frame.ThemeSpacing).quest == 1, client.Get("questGap"))
 end
 do
 	local W = Ready("original")

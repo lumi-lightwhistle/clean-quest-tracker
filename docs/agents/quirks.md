@@ -205,10 +205,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
   `SetDesaturated(true)` and the Untracked quests colour. The focused dots' cell is white, because a vertex colour can
-  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. What a theme's own icon has round those marks is a picture (`Media/PoiCompass`,
-  `PoiStones`, `PoiWispMoon`: its four states, and under them the same in grey for the blue, without what lights up: that is
-  in `PoiLights`, focused and under the mouse, laid over the blue in its own colours; then both rows once more, for how it looks under the mouse; `HOUSED` says how
-  far it goes, in texels of that picture, and `HOUSED_SCALE` how wide the picture is drawn beside the game's: `T.PoiPast` makes the room). The untracked dot (a ring with a dot in it), the chip's round
+  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture

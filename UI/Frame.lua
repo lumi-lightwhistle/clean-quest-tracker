@@ -1319,10 +1319,6 @@ function F.PlaceList(past)
 	sheet:SetSize(content:GetWidth() + reach, content:GetHeight())
 end
 
-function F.ListReach()
-	return reach
-end
-
 ------------------------------------------------------------------------------------------------------------------------
 -- Build and apply
 ------------------------------------------------------------------------------------------------------------------------
@@ -1440,23 +1436,6 @@ local function PaintPanel(unlocked)
 	if reach ~= under then
 		under = reach
 		PlaceFoot(host:GetHeight())
-	end
-end
-
--- Draws only the background and the border again, for a slider of theirs being dragged: that is all it changes, and it
--- changes every frame. F.Apply does the rest once it is let go.
-function F.ApplyPanel()
-	if not host then
-		return
-	end
-	if Locked() then
-		F.pending = true
-		return
-	end
-	local unlocked = not Q.db.locked
-	PaintPanel(unlocked)
-	if unlocked then
-		PlaceUnlocked(true)
 	end
 end
 

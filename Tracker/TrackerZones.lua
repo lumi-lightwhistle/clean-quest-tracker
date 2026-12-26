@@ -164,11 +164,11 @@ function T.LayoutTheme()
 	if not T.module then -- the settings can ask for it while the tracker is off
 		return
 	end
-	local banded, mapped = Q.Frame.ThemeArt() ~= nil, Q.Frame.HasLineMaps()
-	if not mapped then
+	local banded, plain = Q.Frame.ThemeArt() ~= nil, Q.Frame.HasPlainList()
+	if not plain then
 		Q.Frame.LayoutLineMaps()
 	end
-	if not (banded or mapped) then
+	if not (banded or plain) then
 		return
 	end
 	local zones, last, focused = {}, nil, nil
@@ -188,12 +188,10 @@ function T.LayoutTheme()
 		end
 		last, row = row, row.nextBlock
 	end
-	if not banded then
-		Q.Frame.LayoutLineMaps(zones, last)
-		return
-	end
 	-- Which quest that is: 0 for none, nil when the client won't say.
-	Q.Frame.LayoutThemeList(zones, last, focused, Q.Readable(target) and target or type(target) == "nil" and 0 or nil)
+	local quest = Q.Readable(target) and target or type(target) == "nil" and 0 or nil
+	local Lay = banded and Q.Frame.LayoutThemeList or Q.Frame.LayoutLineMaps
+	Lay(zones, last, focused, quest)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
