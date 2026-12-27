@@ -1,4 +1,26 @@
-# Decisions: the party badge
+# Decisions: the party badge and the untracked tag
+
+## The quest icons' finish (27 Dec 2026)
+Asked for: the untracked tag didn't match the blue of the quest icon at the left. The hue was the same; the tag's word was some 40% brighter than the
+icon's dots, its line flat and its middle see-through, where the icon has a shaded ring and a nearly black centre.
+
+Picked: **1, Like the icon**, for the untracked chip and eye, and **b, the same finish in its own colour** for the party badge. Both have a nearly black centre
+and an outline that darkens downwards (`T.DrawPill`), and the untracked word has the dots' blue. Each badge style keeps its character: Pill gold, Dark chip
+a quiet grey line, Solid filled with gold, Split half gold. Plain has no shape, so nothing changed.
+**Teal rim:** its teal line looked harsh with hard ends. Picked: 2, the outline turns from gold to teal downwards, round the ends too. Not picked: 1, the line
+fading out to its sides. The light on a badge under the mouse has the round ends too; it was a square.
+
+Not picked for the untracked tag: 2 Deep blue, 3 See-through, 4 Solid; nor a, the badge as it was.
+
+## Level, and round ends (27 Dec 2026)
+Asked for: the party tag wasn't level with the untracked one, and its corners looked strange. The badge stood on the middle of the name, the others
+one unit under the quest's top, some 4 screen pixels lower; and the Pill's picture, cut for a taller badge, was squashed.
+
+Picked: **A, Round ends**, for our own two tags only. The badge (all six styles) and the untracked chip and eye are one shape, a true half circle at each end,
+with one height that follows the quest name's size, one middle, the same gap between them and one right edge (`Tracker/TrackerTags.lua`).
+**Spoken's play button keeps its own look and size:** it is another add-on's. Only its place is ours, level with the rest.
+
+Not picked: B, the same small corner on every tag; C, lined up only.
 
 ## Smaller, and in step with the text (26 Dec 2026)
 Asked for: the badge "smaller to the point that it sits more comfortably with inside the quest area and is not as big", in general, with the

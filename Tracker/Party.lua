@@ -368,21 +368,15 @@ function P.BadgeHeight()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Badge styles. All but Plain draw the count in a small container, so it can't be mistaken for the zone's quest
--- count. The containers are rounded images, nine-sliced so their corners keep their shape at any width. Every style
--- takes the theme's Party badge colour, the same however many members share the quest. Each has a little person before
--- the number, or the word Party in its place and its colour (partyStyle).
+-- Badge styles. All but Plain draw the count in the pill the untracked marker has too (TrackerTags.lua), so it can't be mistaken for the
+-- zone's quest count. Every style takes the theme's Party badge colour, the same however many members share the quest. Each has a little person
+-- before the number, or the word Party in its place and its colour (partyStyle).
 ------------------------------------------------------------------------------------------------------------------------
-local MEDIA = Q.MEDIA
 local BADGE_GAP = 3 -- clear space kept between badges on neighbouring rows
-local SHAPES = {
-	round = { file = MEDIA .. "BadgeRound", edge = MEDIA .. "BadgeRoundEdge", margin = 6 },
-	pill = { file = MEDIA .. "BadgePill", edge = MEDIA .. "BadgePillEdge", margin = 9 },
-}
-local DARK = { r = 0.055, g = 0.043, b = 0.035 }
 local INK = { r = 0.11, g = 0.075, b = 0.05 } -- icon and text on a light fill
+local QUIET = { r = 0.36, g = 0.33, b = 0.3 } -- the Dark chip's outline
 local LIGHT_TEXT = { r = 0.94, g = 0.9, b = 0.81 }
-local TEAL = { r = 0.247, g = 0.663, b = 0.788 }
+local TEAL = { r = 0.198, g = 0.53, b = 0.63 }
 
 -- In the order the settings window shows them.
 P.STYLES = {
@@ -403,24 +397,6 @@ local function CurrentStyle()
 	return KNOWN[key] and key or "pill"
 end
 P.Style = CurrentStyle
-
-local function Shade(color, amount)
-	return { r = color.r * amount, g = color.g * amount, b = color.b * amount }
-end
-
--- Points a texture at a container shape and nine-slices it. Where slicing isn't available it falls back to a plain
--- rectangle, which still takes the colour.
-local function SetShape(texture, shape, edge)
-	local info = SHAPES[shape]
-	texture:SetTexture(edge and info.edge or info.file)
-	local sliced = texture.SetTextureSliceMargins
-		and pcall(texture.SetTextureSliceMargins, texture, info.margin, info.margin, info.margin, info.margin)
-	if sliced and texture.SetTextureSliceMode and Enum and Enum.UITextureSliceMode then
-		pcall(texture.SetTextureSliceMode, texture, Enum.UITextureSliceMode.Stretched)
-	elseif not sliced then
-		texture:SetColorTexture(1, 1, 1, 1)
-	end
-end
 
 local function TextWidth(text)
 	if not measure then
@@ -677,16 +653,10 @@ end
 
 -- The layers every style draws from; each style shows the ones it needs.
 local function Build(badge)
-	badge.fill = badge:CreateTexture(nil, "BACKGROUND")
-	badge.fill:SetAllPoints()
-	badge.edge = badge:CreateTexture(nil, "OVERLAY", nil, 6) -- over the letters, or the tail of a "y" breaks it
-	badge.edge:SetAllPoints()
-	badge.block = badge:CreateTexture(nil, "BORDER", nil, 1) -- Split: the icon's own block
-	badge.block:SetPoint("TOPLEFT")
-	badge.block:SetPoint("BOTTOMLEFT")
-	badge.rim = badge:CreateTexture(nil, "OVERLAY", nil, 7) -- Forever rim: the teal line along the bottom
-	badge.rim:SetPoint("BOTTOMLEFT", 4, 0)
-	badge.rim:SetPoint("BOTTOMRIGHT", -4, 0)
+	badge.pill = Q.Tracker.NewPill(badge, "OVERLAY", 6) -- its outline over the letters, or the tail of a "y" breaks it
+	badge.block = badge:CreateTexture(nil, "BORDER", nil, 1) -- Split: the icon's own block, and its round end
+	badge.block:SetColorTexture(1, 1, 1, 1)
+	badge.blockEnd = Q.Tracker.HalfDisc(badge, "BORDER", 1)
 	badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 2)
 	badge.icon:SetTexture(ICON)
 	badge.word = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -698,8 +668,7 @@ local function Paint(badge, count, style)
 	local written = Word()
 	local tint = Q.Color("colorBadge")
 	local size, Snap = Sizes(), Q.Tracker.SnapToPixels
-	local fill, edge, block, rim, label = badge.fill, badge.edge, badge.block, badge.rim, badge.label
-	local icon, word = badge.icon, badge.word
+	local block, blockEnd, label, icon, word = badge.block, badge.blockEnd, badge.label, badge.icon, badge.word
 
 	-- Dark letters on a light fill take no edge: a black outline would fill them in, and a shadow smudge them.
 	Q.Font(label, size.label, style == "solid" and "FLAT" or Q.TextEdge())
@@ -710,51 +679,34 @@ local function Paint(badge, count, style)
 		word:SetText(written)
 		word:ClearAllPoints()
 	end
-	local width = Snap(badge, P.BadgeWidth())
-	badge:SetSize(width, Snap(badge, size.height))
-	badge.perUnit = Q.Tracker.PixelsPerUnit(badge) -- what its sizes were made whole pixels for
-	fill:Hide()
-	edge:Hide()
+	local width, height = Snap(badge, P.BadgeWidth()), Q.Tracker.TagHeight(badge)
+	badge:SetSize(width, height)
+	badge.qcRight = nil -- to be placed again
+	Q.Tracker.HidePill(badge.pill)
 	block:Hide()
-	rim:Hide()
+	blockEnd:Hide()
 	icon:SetShown(not written)
 	icon:ClearAllPoints()
 	label:ClearAllPoints()
 
 	local iconColor, textColor = tint, Q.HasThemeColor("badgeNumber") and Q.Color("badgeNumber") or LIGHT_TEXT
-	if style ~= "plain" then
-		SetShape(fill, style == "pill" and "pill" or "round")
-		fill:Show()
-	end
-	local function Edge(shape, r, g, b, alpha)
-		SetShape(edge, shape, true)
-		edge:SetVertexColor(r, g, b, alpha)
-		edge:Show()
-	end
-	if style == "pill" then
-		fill:SetVertexColor(tint.r, tint.g, tint.b, 0.18)
-		Edge("pill", tint.r, tint.g, tint.b, 0.6)
-	elseif style == "chip" then
-		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.82)
-		Edge("round", 1, 1, 1, 0.14)
+	local Shade = Q.Tracker.Shade
+	local lit, low, top, foot = Shade(tint, 0.95), Shade(tint, 0.55), nil, nil
+	if style == "chip" then
+		lit, low = QUIET, Shade(QUIET, 0.47)
 	elseif style == "solid" then
-		-- A gentle top-to-bottom shade.
-		local top, bottom = tint, Shade(tint, 0.82)
-		Q.Paint.Gradient(fill, "VERTICAL", bottom.r, bottom.g, bottom.b, 1, top.r, top.g, top.b, 1)
+		lit, low, top, foot = Shade(tint, 1.12), Shade(tint, 0.5), lit, Shade(tint, 0.62)
 		iconColor, textColor = INK, INK
-	elseif style == "rim" then
-		fill:SetVertexColor(0.078, 0.063, 0.051, 0.9)
-		Edge("round", tint.r, tint.g, tint.b, 0.35)
-		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, 0.75)
-		rim:SetHeight(Snap(badge, 0.8, true))
-		rim:Show()
+	elseif style == "rim" then -- gold that turns to teal downwards, round the ends too
+		lit, low = Shade(tint, 0.6), TEAL
 	elseif style == "split" then
-		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.85)
-		Edge("round", tint.r, tint.g, tint.b, 0.5)
-		SetShape(block, "round")
-		block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
-		block:Show()
 		iconColor = INK
+	end
+	if style ~= "plain" then
+		Q.Tracker.DrawPill(badge.pill, height, lit, low, top, foot)
+	end
+	if badge.light then
+		Q.Tracker.LayLight(badge.light, height)
 	end
 
 	icon:SetVertexColor(iconColor.r, iconColor.g, iconColor.b)
@@ -766,9 +718,18 @@ local function Paint(badge, count, style)
 	local slot -- where the number's place starts; Plain has all of it where the Pill does, just without the container
 	if style == "split" then
 		local shut = Snap(badge, written and WordWidth() + 2 * (size.wordPad - 1.5) or size.icon + 4)
-		block:SetWidth(shut)
-		icon:SetPoint("CENTER", block, "CENTER", 0, lift)
-		word:SetPoint("CENTER", block, "CENTER", 0, drop)
+		local line, round = Snap(badge, 1, true), height / 2 -- inside the outline, square where it meets the number's part
+		blockEnd:SetPoint("TOPLEFT", line, -line)
+		blockEnd:SetSize(round - line, height - 2 * line)
+		block:SetPoint("TOPLEFT", round, -line)
+		block:SetSize(shut - round, height - 2 * line)
+		foot = Shade(tint, 0.62)
+		for _, part in ipairs({ block, blockEnd }) do
+			Q.Paint.Gradient(part, "VERTICAL", foot.r, foot.g, foot.b, 1, lit.r, lit.g, lit.b, 1)
+			part:Show()
+		end
+		icon:SetPoint("CENTER", badge, "LEFT", shut / 2, lift)
+		word:SetPoint("CENTER", badge, "LEFT", shut / 2, drop)
 		slot = shut + (width - shut - SlotWidth()) / 2
 	elseif written then
 		word:SetPoint("LEFT", size.wordPad - 0.3, drop)
@@ -787,9 +748,7 @@ local function Create(block)
 	badge:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	badge:SetHitRectInsets(-2, 0, -BADGE_GAP / 2, -BADGE_GAP / 2) -- easier to hit than it is big: up to the name, and halfway to the next one
 	Build(badge)
-	local highlight = badge:CreateTexture(nil, "HIGHLIGHT")
-	highlight:SetAllPoints()
-	highlight:SetColorTexture(1, 1, 1, 0.1)
+	badge.light = Q.Tracker.NewLight(badge)
 	badge:SetScript("OnEnter", function(self)
 		hovered = self
 		ShowTooltip(self)
@@ -814,28 +773,17 @@ function P.CreatePreview(parent)
 	return preview
 end
 
--- Level with the first line of its quest's name, and on whole screen pixels, so its outline is equally sharp all round. Again whenever its
--- quest has moved or the tracker has another scale (T.SnapChips), which don't draw the quest again.
+-- Level with the first line of its quest's name (T.PlaceTag). Again whenever its quest has moved or the tracker has another scale
+-- (T.SnapChips), which don't draw the quest again.
 function P.Place(block)
-	local badge, snap = block.qcBadge, Q.Tracker.SnapToPixels
+	local badge = block.qcBadge
 	if not badge or not badge:IsShown() then
 		return
 	end
-	if badge.perUnit ~= Q.Tracker.PixelsPerUnit(badge) then
+	if badge.qcPer ~= Q.Tracker.PixelsPerUnit(badge) then
 		Paint(badge, #badge.members, CurrentStyle())
-		badge.right = nil
 	end
-	local right, top = block:GetRight(), block:GetTop()
-	if right and badge.right == right and badge.top == top then
-		return
-	end
-	badge.right, badge.top = right, top
-	local x, y = badge.offsetX, badge:GetHeight() / 2 - P.Middle(block.HeaderText)
-	if right and top then
-		x, y = snap(badge, right + x) - right, snap(badge, top + y) - top
-	end
-	badge:ClearAllPoints()
-	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", x, y)
+	Q.Tracker.PlaceTag(badge, block, badge.qcOffset)
 end
 
 function P.Attach(block, members, size, offsetX)
@@ -844,13 +792,11 @@ function P.Attach(block, members, size, offsetX)
 		return
 	end
 	local badge = block.qcBadge or Create(block)
-	local count = #members
 	badge.questID, badge.members, badge.size = block.id, members, size
-	Paint(badge, count, CurrentStyle())
+	Paint(badge, #members, CurrentStyle())
 	badge:SetFrameLevel(block:GetFrameLevel() + 3)
-	badge.offsetX, badge.right = offsetX, nil
 	badge:Show()
-	P.Place(block)
+	Q.Tracker.PlaceTag(badge, block, offsetX)
 end
 
 -- A quest event that changes nothing on the list can still be a member's progress, which an open tooltip lists.
