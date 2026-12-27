@@ -167,7 +167,7 @@ function M.why()
 		out("%d looks in 20 seconds; %s", looks, table.concat(names, ", "))
 	end)
 end
--- Only what moves, about 6 minutes: each effect at rest and a frame of it by itself, the effects on a focused quest, the backgrounds.
+-- Only what moves, about 6 minutes: each effect at rest and a frame of it by itself, the effects on a focused quest.
 function M.effects()
 	go(function()
 		M.keep() out("%.0f frames a second, theme %s, effect %s", GetFramerate(), Q.ThemeKey(), tostring(Q.db.effect)) rest("as it is")
@@ -181,7 +181,6 @@ function M.effects()
 			local q = quests() act("focus with " .. b.key, function(i) C_SuperTrack.SetSuperTrackedQuestID(q[(i - 1) % #q + 1]) end, 3, 3)
 		end
 		theme("original", "plain") W(1) rest("plain")
-		for _, b in ipairs(Q.BACKGROUNDS) do if not b.theme then theme("original", b.key) W(.8) rest("background " .. b.key, 2, 2) end end
 		M.back() W(1) rest("as it is, again") M.same() out("%.0f frames a second at the end", GetFramerate())
 	end)
 end

@@ -59,10 +59,8 @@ local ART = {
 	},
 }
 -- The plain tracker's own, in its border or on its background: the headings' own rule (Tracker/TrackerZones.lua) from edge to edge, and nothing else. `clear`: nothing is
--- darkened between them, or a faint background would have stripes; only under a zone's map, so that a moving background isn't seen through
--- it (OVER_PICTURE). No light, not on the quest you focus either, and no picture (its
+-- darkened between them, or a faint background would have stripes. No light, not on the quest you focus either, and no picture (its
 -- titlePicture is "none"; that one is only there to be measured).
-local OVER_PICTURE = 0.94
 local FRAMED = { clear = true, rule = true, picture = ART.adventurer.picture, shade = 0, line = 0, ink = RGB("0b0a09"), dark = RGB("050403"),
 	ledge = { 1, 0.91, 0.73 }, face = { 1, 0.90, 0.74 } }
 -- The zone's map (FrameMap.lua) by how strong the player has it, 0 to 1 (Q.MapStrength). Up to `usual` of a heading's it only gets stronger; from
@@ -763,9 +761,8 @@ end
 -- closed: it ends at the border, which is its line; one of its own just over that would double it.
 function List:DrawBand(band, art, zone, loose, closed)
 	local ink, dark = art.ink, art.dark
-	local over = art.clear and Q.MapStrength("headMap") > 0 and Q.PictureBehind()
-	Paint.Shown(band.ink, not loose and (over or not art.clear))
-	Paint.Flat(band.ink, ink[1], ink[2], ink[3], over and OVER_PICTURE or BAND)
+	Paint.Shown(band.ink, not loose and not art.clear)
+	Paint.Flat(band.ink, ink[1], ink[2], ink[3], BAND)
 	-- Quests that are sunk in under it have its shadow there, and no line.
 	local ruled = art.rule and not self.sunk
 	local lined = not (closed or ruled or self.sunk and zone.open)

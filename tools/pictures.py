@@ -1,5 +1,5 @@
-"""Saves an add-on picture the way the game reads it cheapest. Every maker of large art ends here (backgrounds.py, border.py,
-effects_art.py, scene.py, stars.py, theme_art.py, title_icons.py). Needs numpy.
+"""Saves an add-on picture the way the game reads it cheapest. Every maker of large art ends here (border.py, effects_art.py,
+hover.py, scene.py, theme_art.py, title_icons.py). Needs numpy.
 
 - From LARGE pixels on: a BLP that the graphics card reads as it is (DXT5, or DXT1 with nothing see-through): 1 byte a
   pixel, or half of one, on disk and in the card's memory. A TGA takes 4.

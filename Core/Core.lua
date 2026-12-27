@@ -10,7 +10,7 @@ CleanQuestTracker = Q
 
 Q.name = ADDON
 Q.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-Q.SCHEMA = 27
+Q.SCHEMA = 28
 
 Q.defaults = {
 	enabled = true,
@@ -82,9 +82,7 @@ Q.defaults = {
 	backdrop = false,
 	background = "plain", -- its key in Q.BACKGROUNDS; "plain" is the dark panel by itself
 	opacity = 0.6, -- how dark the plain panel is
-	pictureOpacity = 0.84, -- and the panel under a picture
-	backgroundStrength = 1, -- how strongly a picture shows
-	backgroundSpeed = 1, -- how fast it moves: 0 stands still, 2 is twice as fast
+	pictureOpacity = 0.84, -- and a theme's own
 	-- the zone's map (UI/FrameMap.lua), in every module: on its heading and behind its quests
 	headMap = 0.6, -- how strongly it shows on a heading, 0 to 1
 	showHeadMap = false, -- and whether it does (Q.MapStrength)
@@ -491,8 +489,8 @@ local function MigrateFromMoonglow(saved)
 	end
 end
 
--- The border's thickness and the speed of a background were a few words to choose from; now they are numbers.
-local NUMBERS = { borderWeight = { fine = 1.5, standard = 2.5, heavy = 3.5 }, backgroundSpeed = { still = 0, slow = 0.5, normal = 1, lively = 2 } }
+-- The border's thickness was a few words to choose from; now it is a number.
+local NUMBERS = { borderWeight = { fine = 1.5, standard = 2.5, heavy = 3.5 } }
 local function MigrateFromWords(saved)
 	local function Read(settings)
 		for key, numbers in pairs(NUMBERS) do
@@ -600,9 +598,6 @@ local function Migrate(saved)
 		if modules < 17 then
 			Q.DropSunkenList(saved)
 		end
-		if modules < 18 then
-			Q.DropBackgrounds(saved)
-		end
 		if modules < 19 then
 			Q.DropCardHover(saved)
 		end
@@ -628,6 +623,9 @@ local function Migrate(saved)
 		end
 		if modules < 27 then
 			Q.SplitEdge(saved)
+		end
+		if modules < 28 then
+			Q.DropBackgrounds(saved)
 		end
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end

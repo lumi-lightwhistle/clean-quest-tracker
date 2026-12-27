@@ -27,14 +27,11 @@
   from the lossless sheets in `tools/art-src/title-icons`. Its docstring has their places; `F.DrawTitleIcon` in `UI/Frame.lua` counts on them.
 - `effects_art.py`: the pictures of the themes' effects (`python tools/effects_art.py Media [name ...]`; needs numpy and Pillow), from the
   lossless sources in `tools/art-src/effects`. Its docstring has every picture's size and cells; `UI/FrameEffects.lua` counts on them.
-- `stars.py`: the star dust and stars of the night backgrounds (`python tools/stars.py Media`; needs numpy) and their star list.
 - `zone_pictures.py`: the pictures of battlegrounds and new dungeons that the game has neither a map nor a painting of (`python tools/zone_pictures.py Media`;
   needs numpy and Pillow), from `tools/art-src/zone-pictures.webp`. `Core/ZoneArt.lua` has them by number.
 - `scene.py`: the picture of the game world on the Look page (`python tools/scene.py Media`; needs Pillow), cut from
   `tools/art-src/scene.webp`.
-- `backgrounds.py`: the moving backgrounds' pictures and the light behind a hovered quest (`python tools/backgrounds.py
-  Media`; needs numpy). A new background is an entry in `Core/Backgrounds.lua`, whose header explains the fields (a new
-  direction of scrolling also needs a template in `UI/FrameSky.xml`).
+- `hover.py`: the light behind a hovered quest (`python tools/hover.py Media`; needs numpy).
 
 ## Branches, checks and merging
 - Every change: its own branch off fresh `origin/main` (`git fetch origin` first), its own PR. Forks: the same.

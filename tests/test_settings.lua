@@ -580,35 +580,56 @@ do
 		and page.range > 0 and page.rows.effect and not page.rows.opacity)
 	W.Step("opacity", -1)
 	check("S27b and is changed there", client.Get("opacity") == 0.92, client.Get("opacity"))
-	W.Click(W.Choice("background", "moonwell"))
-	check("S27c a picture that moves has its intensity and speed beside it", foot.rows.opacity.cell and foot.rows.backgroundStrength.frame:IsVisible()
-		and foot.rows.backgroundSpeed.frame:IsVisible())
-	W.On(foot.rows.backgroundSpeed.frame)
-	W.Settle(0.3)
-	check("S27d what each does is said over the tracker", W.Hint() == "How fast the picture moves. 0% is still", W.Hint())
-	W.Off()
-	-- With an effect too there are four, two to a line, and the page ends above them.
+	-- With an effect its strength is beside it, and the page ends above them.
 	W.Settle(1)
-	local three = page.room
+	local alone = page.room
 	W.Click(W.Choice("effect", "compass"))
 	W.Settle(1)
 	local clash = {}
-	for _, id in ipairs({ "opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" }) do
+	for _, id in ipairs({ "opacity", "effectStrength" }) do
 		local row = foot.rows[id]
 		clash[#clash + 1] = row.label:GetStringWidth() + row.value:GetStringWidth() + 10 > row.right - row.left and id or nil
 	end
-	local whole = page.room + 120
-	check("S27g four have two lines, clear of their numbers", #clash == 0 and foot.lines == 2 and three == page.room and math.abs(foot.frame:GetHeight() - 120) < 0.5
-		and math.abs(page.view:GetHeight() - page.room) < 0.5, table.concat(clash, " ") .. " " .. foot.lines .. " " .. foot.frame:GetHeight())
-	page.to = page.range
-	O.Refresh()
-	W.Settle(1)
+	check("S27c an effect has its intensity beside it, on the same line, clear of its number", foot.rows.opacity.cell and foot.rows.effectStrength.frame:IsVisible()
+		and #clash == 0 and page.room == alone and math.abs(foot.frame:GetHeight() - 60) < 0.5, table.concat(clash, " ") .. " " .. foot.frame:GetHeight())
+	W.On(foot.rows.effectStrength.frame)
+	W.Settle(0.3)
+	check("S27d what each does is said over the tracker", W.Hint() == "How strongly the effect shows", W.Hint())
+	W.Off()
 	W.Click(W.Choice("effect", "none"))
-	W.Click(W.Choice("background", "plain"))
 	W.Settle(1)
-	check("S27h and fewer give the room back, with nothing left past the end", page.room == whole - 60 and page.offset <= page.range and math.abs(foot.frame:GetHeight() - 60) < 0.5,
-		page.room .. " " .. page.offset .. " of " .. page.range)
-	check("S27e and without one it is alone again", not foot.rows.backgroundSpeed and not foot.rows.opacity.cell and foot.rows.opacity.frame:IsVisible())
+	check("S27e and without one it is alone again", not foot.rows.effectStrength and not foot.rows.opacity.cell and foot.rows.opacity.frame:IsVisible())
+
+	-- Nothing among the backgrounds moves: Framed has the plain ones, a theme its own too.
+	do
+		local function Offered()
+			local keys = {}
+			for _, tile in ipairs(W.Row("background").tiles) do
+				keys[#keys + 1] = tile.choice
+			end
+			return table.concat(keys, " ")
+		end
+		local offered = Offered()
+		local function Panel()
+			return W.In(function()
+				local backdrop = client.Frame.NewBackdrop(W.O.CreateFrame("Frame"))
+				backdrop:Read(client.Frame.Darkness())
+				backdrop:Layout(0, 0, 200, 200)
+				local solid = backdrop.panel.middle.solid
+				return ("%d %d %d %.2f"):format(solid[1] * 255 + 0.5, solid[2] * 255 + 0.5, solid[3] * 255 + 0.5, solid[4])
+			end)
+		end
+		local dark = Panel()
+		W.Click(W.Choice("background", "charcoal"))
+		W.Settle(0.5)
+		check("S27j Charcoal is a flat colour at the same Opacity", dark == "8 10 15 0.92" and Panel() == "24 24 26 0.92", dark .. ", " .. Panel())
+		W.Click(W.Choice("background", "plain"))
+		W.Module("darnassus")
+		W.Page("background")
+		check("S27k Framed offers the plain backgrounds, and a theme its own as well", offered == "none plain charcoal" and Offered() == "none grove plain charcoal",
+			offered .. ", " .. Offered())
+		W.Module("framed")
+	end
 
 	-- The ends of a page fade where there is more.
 	page = W.Page("text")
@@ -1267,11 +1288,11 @@ do
 	W.Page("background")
 	W.Off()
 	W.Settle()
-	local embers = W.Choice("background", "embers")
-	parts = Drawn(W.On, embers)
-	W.Click(embers)
+	local charcoal = W.Choice("background", "charcoal")
+	parts = Drawn(W.On, charcoal)
+	W.Click(charcoal)
 	W.Settle()
-	parts = parts .. "/ " .. Drawn(W.On, W.Choice("background", "moonwell"))
+	parts = parts .. "/ " .. Drawn(W.On, W.Choice("background", "plain"))
 	check("S9f the first background moves the lines as well, and another is drawn without them", parts == "lines panel / panel ", parts)
 	W.Module("original")
 	W.Page("text")
@@ -1409,9 +1430,8 @@ do
 	local ZONES, MOVES = "Requires Group quests by zone (Tracker settings)", "Requires animations (Tracker settings)"
 	local PARTY = "Requires Show party badge (Tracker settings)"
 	W.Page("title")
-	check("S11 with a picture and a border nothing waits but for the untracked ones and the map behind the quests", Is(Why("framed", { }, { backdrop = true, background = "embers",
-		border = true }), { colorUntracked = "Requires Show untracked quests (Tracker settings)", untrackedMarker = "Requires Show untracked quests (Tracker settings)",
-		questMap = "Requires the Plain dark background" }))
+	check("S11 with a picture and a border nothing waits but for the untracked ones", Is(Why("framed", { }, { backdrop = true, background = "charcoal",
+		border = true }), { colorUntracked = "Requires Show untracked quests (Tracker settings)", untrackedMarker = "Requires Show untracked quests (Tracker settings)" }))
 	check("S11b no border and no picture", Is(Why("framed", { showUntracked = true }, { backdrop = false, border = false }), {
 		framedTitle = "Requires a border or a background", effect = "Requires a border or a background", zoneStyle = "Requires a background", zonePad = "Requires a border or a background", borderWeight = "Requires a border", cornerSize = "Requires a border or a background", padding = "Requires a border or a background" }))
 	do
@@ -1601,10 +1621,10 @@ do
 		and select(2, O.Showing()) == "title", tostring(found) .. " " .. tostring(select(2, O.Showing())))
 	-- What has no line just now is reset too.
 	client.SetTheme("framed")
-	client.Set("backgroundSpeed", 0.5)
+	client.Set("effectStrength", 0.5)
 	O.Refresh()
 	W.Click(O.reset)
-	check("S20r Reset this module can be clicked for what has no line now", client.Get("backgroundSpeed") == client.defaults.backgroundSpeed
+	check("S20r Reset this module can be clicked for what has no line now", client.Get("effectStrength") == client.defaults.effectStrength
 		and not O.reset:IsEnabled())
 	W.Module("original")
 	W.Page("text")
@@ -2196,7 +2216,7 @@ do
 		return new
 	end
 	New({ border = true, borderFinish = "polished", borderWeight = 1.5, cornerSize = 6 })
-	local others = New({ background = "moonwell", opacity = 0.3 })
+	local others = New({ background = "charcoal", opacity = 0.3 })
 	local own = New({ borderFinish = "dark" }) and New({ borderWeight = 3 }) and New({ cornerSize = 0 }) and New({}, 220)
 	check("H10 the metal line is drawn again when it changes, and only then", not others and own)
 	check("H10b as with another metal, and after none", New({ borderFinish = "silver" }) and New({ border = false }) and backdrop.drawn == nil

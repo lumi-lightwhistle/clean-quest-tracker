@@ -21,6 +21,17 @@ quest log". Eight rounds of pictures.
   are added as the list is drawn (`SHADE`, `UI/FrameTheme.lua`), and no part of the number: 7 is 7 in every module. A padding from before is as much as it was.
 - Shown and not picked: raised headings, a deep hollow with round corners round each zone's quests, other mixes of the two, and a third style named Simple (Flat took its line).
 
+## Charcoal, and only plain backgrounds (26 and 27 Dec 2026)
+Asked for: "different tones then of dark kind of leading into gray". Six were built beside Plain dark; once they were in the game: "remove dark gray, gray, slate, and dark brown, and graphite. Charcoal is the only one really that kind of helps."
+
+- **Charcoal,** one flat colour, in every module that has a background. Plain dark is as it was and still the start; they share its Opacity, and a zone's map shows on both.
+- **Nothing among the backgrounds moves** (27 Dec 2026): "remove all of the fucking animated embers, golden light, autumn leaves, etc. But don't remove the background effects." The last nine went: Embers,
+  Golden light, Autumn leaves, Star dust, Elune's moon, Turning sky, Moonlit clouds, Moonwell and Soft snow, with their pictures, their Picture intensity and Picture speed, and the code that moved them.
+  Who had one has Plain dark, as dark as they had made it (schema 28). Something that moves is a Background effect.
+- **A theme has its own background and the plain ones.**
+- **The strip behind the search box is darker than Charcoal,** not lighter as on the others.
+- **Tried and dropped:** Graphite, Dark grey, Grey, Slate, Dark brown; and gradients, from charcoal and from Plain dark (into lighter grey, blue, copper, green), as pictures only: "they're not getting the new colors".
+
 ## Sizes: icons and titles as in Original (26 Dec 2026)
 Asked for: "for all of our themes, can you bring the size of the icons ... so as they match the size of Blizzard's default? ... in our themes, it looks like
 the text size is actually bigger than what it is in original and framed."
@@ -47,7 +58,7 @@ of it is in.
 - **The title pictures are the game's own files,** cropped and tinted while playing: the Eastern Kingdoms loading screen, and the scene
   behind the Tauren as a character is made. On a wide tracker the map stops short of the characters who stand on that loading screen.
 - **Nothing in a theme's light moves.** Lamplight, embers, passing sun and seeds were tried and dropped. What moves is its effects (below).
-- **Backgrounds in a theme:** None, its own (a still, soft light under the title) and Plain dark, with only Darkness beside them. The
+- **Backgrounds in a theme:** None, its own (a still, soft light under the title) and Plain dark (since 26 Dec 2026 Charcoal too, above), with only Darkness beside them. The
   moving ones stay with the plain tracker, in two sets, Warm and Night sky.
 - **Borders:** Bronze, Silver, Aged and Dark bronze everywhere, Blue-green with Thunder Bluff only and Violet with Darnassus only. Silver became a line like the
   others, so every border has Fine, Standard and Heavy, and corners.
@@ -116,7 +127,6 @@ Picked from nine pictures ("go for one and 6"), and to be tried in the game from
   from it and is gone at their foot. No edge but the line. A little darkness under it keeps the text clear on snow and sand (`UI/FrameLineMap.lua`).
 - **How strong:** 80% on headings and 65% behind quests at first, "and then let me test that in game"; 60% and 25% since the evening of the same day, as in the other modules.
 - **Framed, "As in the themes":** the same map in the same place as there, 60% and 25%.
-- **One picture behind the quests, never two:** the quest map waits while Framed has a moving background. The heading map lies on a dark band then.
 - **Both on the Zone headings page in every module.** The themes and Framed have them on Background too, which Original has no page for ("consistency",
   26 Dec 2026: it is the only thing that Framed had and didn't show there).
 - **Not picked:** heading and quests as one piece of map, soft on all four sides, only the zone you are in, only under the mouse, from edge to edge.
@@ -255,7 +265,7 @@ background and border on or off. Picked over three rounds:
 Left out of the build: the soft light round lit words, which the game's text can't do. Segmented bars have the colours but
 not the sheen.
 
-## Moving backgrounds (22 Dec 2026)
+## Moving backgrounds (22 Dec 2026; all gone since 27 Dec 2026)
 Same playground (its fourth round). Asked for: more moving backgrounds, with "a bit more of a moon glow", and some for
 Original too. Picked: **all of them, as settings, for both looks.**
 
@@ -264,7 +274,7 @@ Original too. Picked: **all of them, as settings, for both looks.**
   Turning sky, Moonwell, Wisps, Soft snow). Either look can use any, and each remembers its own, so trying a theme never
   changes Original's.
 - **Seven are gone since 26 Dec 2026,** the user's pick: Fireflies, Gold dust, Sunset, Firelight, Milky Way, Wisps and Northern lights. Left: Plain dark, Embers, Golden light,
-  Autumn leaves, Star dust, Elune's moon, Turning sky, Moonlit clouds, Moonwell and Soft snow. Who had one of the seven has Plain dark, as dark as they had made it.
+  Autumn leaves, Star dust, Elune's moon, Turning sky, Moonlit clouds, Moonwell and Soft snow. **The other nine went on 27 Dec** (Charcoal, and only plain backgrounds).
 - **Defaults are what each had:** Plain dark in Original, Star dust in Moonglow.
 - They sit under the themes as cards; the one under the mouse moves. Choosing one turns Background on, since nothing
   would show otherwise. Choosing a theme still never does.

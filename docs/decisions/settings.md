@@ -34,7 +34,7 @@ Asked for, after Sizes & spacing: "go through every single other settings page a
 - **General has no headings:** each only said again what was under it.
 - **Background's foot has two sliders to a line** (`NewFoot`): four in one line ran into their numbers. It is as tall as it has lines, and the page takes what it leaves.
 - **One name for one thing:** Title bar background in every module (it was Title background in Original and Title material in Framed). "Quest numbers" are those beside the zones, "Quest count" the one in the title bar.
-  Picture intensity and Picture speed instead of Intensity and Speed; Bar spacing beside Bar thickness; Heading map beside Quest map.
+  Bar spacing beside Bar thickness; Heading map beside Quest map.
 - **Where there is no room for how something was,** the word "was" goes first, then the rest: the arrow's hint says it then. Never half a number.
 Left as they were: Border, Quest icons, Party badge, Size & position, Sorting, Quest list.
 
@@ -127,7 +127,7 @@ Asked for: "I want each section to be easy for the user to change ... if they're
   cool, slightly lighter ground, and the block the button's sign and name. Asked for as "a different background colour or something like that"; also drawn: a stronger blue, which
   pulls the eye from the settings, and a warm one, which is hardly told from the module's.
 - **Zone style** (26 Dec 2026, `themes.md`) was the first setting of Zone headings, and is in the card Zones on Background now: how the quests are told from the heading, in two pictures, the module's own start first.
-- **Opacity is pinned under the pictures of Background,** since it was out of sight below them. With a moving background it is Opacity, Intensity and Speed side by side there.
+- **Opacity is pinned under the pictures of Background,** since it was out of sight below them. With an effect its strength is beside it.
 - **Zone heading map and Quest map have a switch before their slider** (schema 14): off is a choice of its own, and the strength is kept for when it goes on
   again. The slider starts at 5% now; one that stood lower became a switch that is off.
 - **A page fades at an end that has more past it,** in the ground's own colour, and not where it ends.

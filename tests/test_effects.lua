@@ -66,11 +66,9 @@ do
 		end
 	end
 	Q.SetTheme("framed")
-	Q.SetAll({ effect = "spyglass", showQuestMap = true, backdrop = true, background = "embers" })
-	local pictured = F.EffectOn()
-	Q.Set("background", "plain")
-	check("E1f Spyglass and Undiscovered wait while the zone's map behind the quests is off, or a picture is there", table.concat(said, " ")
-		== "waits on waits on on on on on" and pictured == nil and F.EffectOn().key == "spyglass" and Q.Get("effect") == "spyglass", table.concat(said, " "))
+	Q.SetAll({ effect = "spyglass", showQuestMap = true, backdrop = true, background = "charcoal" })
+	check("E1f Spyglass and Undiscovered wait while the zone's map behind the quests is off", table.concat(said, " ")
+		== "waits on waits on on on on on" and F.EffectOn().key == "spyglass" and Q.Get("effect") == "spyglass", table.concat(said, " "))
 	db.themes = {}
 end
 check("E1b each theme has its own, and two on a focused quest are for all",

@@ -6,7 +6,7 @@ can feel; the simplest code. One stage per session. Each ends with a working add
 compared and the game looked at.
 
 **Is it worth building again? No, but three parts of it are.** What the add-on stands on is sound and stays: a redraw that looks before
-it draws, one queue for redraws, a look worked out once (`Core/Themes.lua`), the moving backgrounds, the effects' canvas, pages
+it draws, one queue for redraws, a look worked out once (`Core/Themes.lua`), the effects' canvas, pages
 and effects made when first used. Fixing the other causes one at a time would leave the same three faults coming back, so these are
 rebuilt: how a quest is read (stage 2), what a setting does (stage 3), and what a theme is made of (stage 4).
 
@@ -128,7 +128,7 @@ Again, all of them are under 3 before and after. The effects had two goes, stage
 | On a focused quest, 3 seconds: Ink, Drum, Lightning, Wolf | 176, 73, 62, 56 | 161, 72, 63, 54 | 91, 62, 47, 52 |
 | The others there | | 15 to 44 | the same |
 
-The moving backgrounds are the game's own animations and cost next to nothing: 0.97 to 1.06 a second against 0.99 for Plain; Moonwell, Wisps
+The moving backgrounds (gone since 27 Dec 2026) were the game's own animations and cost next to nothing: 0.97 to 1.06 a second against 0.99 for Plain; Moonwell, Wisps
 (gone since) and Snow 1.2 to 1.3.
 
 **Not explained:** in that last run a tracker with nothing moving took 0.93 to 1.2 a second, where it took 0.54 the run before. The difference is one

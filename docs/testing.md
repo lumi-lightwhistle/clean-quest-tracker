@@ -238,7 +238,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       goes as far from the last quest; folded zones stay as close as they were. With the mouse on the slider the room over the first quest and under the last is yellow, in every module. With both zone maps on, the last zone's map ends below its last quest. With Zone headings' maps on, a zone's last quest is as far from the next heading's map as the first is from its heading's line; switched on or off, the list moves at once.
 - [ ] **Sizes & spacing.** The names at the left stay clear of the sliders, also in another language's font; under the mouse only that slider's part is lit. With grouping, bars and the border off, each says what it needs.
 - [ ] **The other settings pages.** Change every setting on Colours, Zone headings, Quest text and Title bar & search: what it was stands between its name and its control, and on neither. On Background in Framed
-      switch on a moving picture, then an effect: the foot grows smoothly to two lines and gives the room back without them, also while the page is at its end; no name is on a number.
+      switch on an effect and off again: its strength comes in beside Opacity and goes; no name is on a number.
 - [ ] **Quest count.** Go on the title bar and off it again over the minimize button, over the top, and with its right-click menu open: the buttons go and the count is back.
 - [ ] **Original's title** (Title bar page). Go through the five styles, and a few colours with Band, Scroll and Pressed: the colours open by themselves, and each style keeps its own. In each
       style: the mouse on the title and off again, scroll the list, search, minimise, make it narrow and wide, unlock. The word stays in the middle, the short line runs out smoothly, and Line
@@ -251,23 +251,15 @@ Walk the lines that match the change. Note in the PR which ones you did.
       open again: nothing jumps or blinks. Then with Border padding at 0 and 16, Corner radius at 0 and 14, the border off, and minimised.
 - [ ] **Zone maps, their card** (Background page, in every module). Each picture shows its map also while that is off. Point at one that is off: the preview shows it, and lets go of it again. Click it: the map is on,
       its switch and its rim with it. In the preview click a zone's name (Zone headings opens), beside the name (this card) and between the quests' words (this card at the top, the effects under it); icons, words, bars and
-      the badge lead where they did. A picture as the background in Framed: the quest map's picture is dimmed and can't be clicked. Before any map is on, General has "New: zone maps" at the top: Show me opens the card, the
+      the badge lead where they did. Before any map is on, General has "New: zone maps" at the top: Show me opens the card, the
       cross closes it, and after either it stays away, also after a `/reload`.
 - [ ] **Zone maps** (Zone headings page, on Original and on Framed). Switch on Heading map and Quest map: each zone's map stands on its heading's line, runs on
       behind its quests and has no hard edge but the lines: between two closed zones it fills the room from line to line, at any Zone spacing. Fold and open a zone: its map goes and comes with the quests. Point at a folded zone: its map comes up. Scroll a
       long list: the maps go under the title and fade out at the foot. Search, minimise and open, group quests by zone off and on, and fold a zone in combat.
-- [ ] **Backgrounds** (Background page, on Framed). Open Background picture, and go to the other pictures and back with the button under them; it opens at those yours is with.
-      Choose each picture in turn: it shows on the tracker at once, moves, and stays
-      inside the rounded corners. Look for seams where the corners meet the sides (Soft snow and Moonlit clouds show
-      them best; also after minimising for ten seconds, and with Corner radius at 0 and back), a
-      jump when a picture comes round again, and words that are hard to read. The plain tracker and each theme remember
-      their own, and going back to Plain dark is exactly the old panel. A theme offers None, its own and Plain dark only. Background intensity fades the picture and leaves the panel;
-      Opacity is kept apart for Plain dark. Everything holds in combat and carries on from
-      there after it, and stops with Background speed at 0%, with Animation speed Off, and while the tracker is
-      hidden. With the mouse still over a picture, press Escape and open the settings again: no picture moves until one
-      is hovered. Autumn leaves: accept or abandon a quest while a leaf falls; it doesn't jump. Star dust: a star
-      falls every few seconds, inside the frame, also after minimising for ten seconds and opening the list. The picture
-      under the mouse moves, and stops when the mouse leaves; the one behind the window's tracker always moves.
+- [ ] **Backgrounds** (Background page, on Framed). It offers None, Plain dark and Charcoal; a theme its own as well. Take each, and Opacity from 100% down over dark ground, grass
+      and snow: words, zone names, maps and bars still easy to read, Sunken too, and with the search box open the strip behind it is never lighter than Charcoal. A theme's own stays inside the
+      rounded corners, with no seam where they meet the sides, also minimised and with Corner radius at 0 and back. Each module remembers its own. Every Background effect is still there and moves.
+- [ ] **A moving background from before.** Update with one on: the tracker is Plain dark, as dark as it was, and nothing else has changed.
 - [ ] **Quest timers:** take a timed quest, in every module. Its time counts down on a framed bar under its goals, and moves with the quest as zones
       fold. A timed delivery (Iverron's Antidote in Teldrassil) shows its time as soon as it is accepted. Handing it in, or letting it run out,
       removes the bar with no Lua error.

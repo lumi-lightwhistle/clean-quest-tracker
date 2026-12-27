@@ -20,7 +20,7 @@ local _, Q = ...
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge" }
 local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "titleEdge", "zoneEdge", "backdrop", "background",
-	"opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
+	"opacity", "pictureOpacity", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
 local SIZES = { "fontSize", "zoneSize", "questHover", "showFocusIcons", "poiSize", "bars", "barHeight", "barStyle",
@@ -38,7 +38,7 @@ Q.SIZE_KEYS = SIZES
 Q.NOT_ON_ROWS = {}
 for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "titleEdge", "zoneEdge", "boldZones", "zoneSize", "zoneGap", "questHover", "titleStyle", "bandColor", "scrollColor", "pressedColor",
 	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap",
-	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border", "borderFinish",
+	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
 	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "timerFolded", "animSpeed", "point", "x", "y" }) do
 	Q.NOT_ON_ROWS[key] = true
@@ -83,7 +83,6 @@ local LOOKS = {
 			backdrop = true,
 			background = "lamplight",
 			pictureOpacity = 0.86,
-			backgroundStrength = 1,
 			border = true,
 			borderFinish = "polished",
 			borderWeight = 2.5,
@@ -148,7 +147,6 @@ local LOOKS = {
 			backdrop = true,
 			background = "plains",
 			pictureOpacity = 0.86,
-			backgroundStrength = 1,
 			border = true,
 			borderFinish = "bluff",
 			borderWeight = 2.5,
@@ -205,7 +203,6 @@ local LOOKS = {
 			backdrop = true,
 			background = "grove",
 			pictureOpacity = 0.86,
-			backgroundStrength = 1,
 			border = true,
 			borderFinish = "darnassus",
 			borderWeight = 2.5,
@@ -394,13 +391,7 @@ end
 -- How strongly the zone's map shows, 0 to 1: `key` is headMap, on its heading, or questMap, behind its quests. 0 while it is off.
 local SHOWN = { headMap = "showHeadMap", questMap = "showQuestMap" }
 function Q.MapStrength(key)
-	return Q.Get(SHOWN[key]) and not (key == "questMap" and Q.PictureBehind()) and Q.Get(key) or 0
-end
-
--- Whether Framed has a picture behind the quests. There is only ever one of those: with it on, their zone's map waits. (A theme's own
--- background is drawn to have the map on it.)
-function Q.PictureBehind()
-	return now.own == nil and Q.Get("backdrop") and Q.Background().layers ~= nil
+	return Q.Get(SHOWN[key]) and Q.Get(key) or 0
 end
 
 -- The colour for a colour setting (colorZone, colorBar...) or one of a theme's own: r, g, b and a `reverse`, the lighter
@@ -672,11 +663,15 @@ function Q.DropSunkenList(saved)
 	end
 end
 
--- Until schema 18 there were seven more backgrounds. Who has one of them has the plain dark one, as dark as they had made it, and a theme
--- its own.
-local GONE = { firelight = true, golddust = true, fireflies = true, sunset = true, milkyway = true, northern = true, wisps = true }
+-- Until schema 28 there were backgrounds that moved, seven of them until schema 18. Who has one has the plain dark one, as dark as they had
+-- made it, and a theme its own. How strong and how fast they were went with them.
+local GONE = {}
+for key in ("firelight golddust fireflies sunset milkyway northern wisps embers golden leaves stardust elune turning clouds moonwell snow"):gmatch("%a+") do
+	GONE[key] = true
+end
 function Q.DropBackgrounds(saved)
 	local function Drop(values, theme)
+		values.backgroundStrength, values.backgroundSpeed = nil, nil
 		if GONE[values.background] then
 			values.background = nil
 			if not theme or Start(theme, "background") == "plain" then
