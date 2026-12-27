@@ -9,14 +9,14 @@ local _, Q = ...
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The lists, in the order the settings show them. `theme`: which one it was made for (nil: none, and every module has it). front: it can also go in front of the words, where
--- that is plain to see (thin gold lines over gold words are not).
+-- that is plain to see (thin gold lines over gold words are not). maps: it plays with the zone's map behind the quests, and waits
+-- while that is off, as the only map there is it would stand in the middle of nothing (F.EffectOn).
 ------------------------------------------------------------------------------------------------------------------------
 Q.EFFECTS = {
-	{ key = "coast", name = "Coastline", theme = "adventurer" },
 	{ key = "compass", name = "Compass", theme = "adventurer" },
 	{ key = "gryphon", name = "Gryphon", theme = "adventurer" },
-	{ key = "spyglass", name = "Spyglass", theme = "adventurer" },
-	{ key = "undiscovered", name = "Undiscovered", theme = "adventurer" },
+	{ key = "spyglass", name = "Spyglass", theme = "adventurer", maps = true },
+	{ key = "undiscovered", name = "Undiscovered", theme = "adventurer", maps = true },
 	{ key = "windmill", name = "Windmill", theme = "thunder" },
 	{ key = "kite", name = "Eagle kite", theme = "thunder" },
 	{ key = "kodo", name = "Kodo caravan", theme = "thunder" },
@@ -34,7 +34,7 @@ Q.FOCUS_EFFECTS = {
 	{ key = "coin", name = "Coin flip", theme = "adventurer" },
 	{ key = "ink", name = "Red ink", theme = "adventurer" },
 	{ key = "written", name = "Handwriting", theme = "adventurer" },
-	{ key = "pin", name = "Pin drop", theme = "adventurer" },
+	{ key = "pin", name = "Pin drop", theme = "adventurer", maps = true },
 	{ key = "wolf", name = "Spirit wolf", theme = "thunder" },
 	{ key = "lightning", name = "Lightning", theme = "thunder" },
 	{ key = "feather", name = "Feather", theme = "thunder" },
@@ -78,7 +78,14 @@ function Q.Effect()
 	return effect, Q.Get("effectStrength"), effect.front and Q.Get("effectPlace") == "front" or false
 end
 
--- What plays on a quest you focus; nil for none.
+-- Whether the effect with this key plays with the zone's map.
+function Q.NeedsMaps(key)
+	local effect = Find(Q.EFFECTS, key) or Find(Q.FOCUS_EFFECTS, key)
+	return effect ~= nil and effect.maps == true
+end
+
+-- What plays on a quest you focus; nil for none, and while the map it plays with is off.
 function Q.FocusEffect()
-	return Find(Q.FOCUS_EFFECTS, Q.Get("focusEffect"))
+	local effect = Find(Q.FOCUS_EFFECTS, Q.Get("focusEffect"))
+	return effect and not (effect.maps and Q.MapStrength("questMap") <= 0) and effect or nil
 end

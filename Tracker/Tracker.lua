@@ -595,10 +595,7 @@ local function Chip(block)
 		-- colour reaches chips that already exist.
 		for _, key in ipairs(CHIP_PIECES) do
 			chip[key] = chip:CreateTexture(nil, "BORDER")
-			if chip[key].SetSnapToPixelGrid then
-				chip[key]:SetSnapToPixelGrid(true)
-				chip[key]:SetTexelSnappingBias(0)
-			end
+			Q.Paint.Crisp(chip[key])
 		end
 		chip.fill:SetDrawLayer("BACKGROUND")
 		chip.endL:SetDrawLayer("BACKGROUND")
@@ -615,10 +612,7 @@ local function Chip(block)
 			for _, side in ipairs({ "L", "R" }) do
 				local hole = chip:CreateMaskTexture()
 				hole:SetTexture(PILL_HOLE, "CLAMP", "CLAMP")
-				if hole.SetSnapToPixelGrid then
-					hole:SetSnapToPixelGrid(true)
-					hole:SetTexelSnappingBias(0)
-				end
+				Q.Paint.Crisp(hole)
 				chip["cap" .. side]:AddMaskTexture(hole)
 				chip["hole" .. side] = hole
 			end
@@ -647,7 +641,7 @@ local function ColourChip(chip, color)
 end
 
 -- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it) in a narrow slot.
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local DOT_SLOT = 10 -- the slot's width
 local DOT_SIZE = 9 -- the dot's texture; the dot itself is 7/8 of it
 local function MarkerDot(block)
@@ -1187,19 +1181,10 @@ local function OpenQuestMenu(block)
 			end)
 		end
 		if block.qcUntracked then
-			-- Shown by Show untracked quests: offer to track it instead. The game refuses silently once it tracks its
-			-- maximum, so the entry says so and is greyed out then.
-			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
-			local label = TRACK_QUEST or "Track quest"
-			if full then
-				label = T.WatchLimitLabel(label)
-			end
-			local track = root:CreateButton(label, function()
+			-- Shown by Show untracked quests: offer to track it instead.
+			T.TrackEntry(root, TRACK_QUEST or "Track quest", function()
 				C_QuestLog.AddQuestWatch(questID)
 			end)
-			if full and track and track.SetEnabled then
-				track:SetEnabled(false)
-			end
 		elseif not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch() then
 			root:CreateButton(OBJECTIVES_STOP_TRACKING or "Stop tracking", function()
 				C_QuestLog.RemoveQuestWatch(questID)

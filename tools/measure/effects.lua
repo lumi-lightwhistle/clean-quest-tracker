@@ -74,7 +74,7 @@ for _, effect in ipairs(Q.FOCUS_EFFECTS) do
 		Words = function() return { title } end, DrawIcon = function() end, HideIcon = function() end, Ground = function() end,
 		Beside = function() end, Past = function() end }
 	local kind = F.FOCUS_EFFECTS[effect.key]
-	Add(effect.key .. " (focus)", math.floor(kind.length * 60) - 2, function() focus:Play(effect, target, false, 8) end, function() focus:Step(1 / 60) end,
+	Add(effect.key .. " (focus)", math.floor((type(kind.length) == "function" and 2 or kind.length) * 60) - 2, function() focus:Play(effect, target, false, 8) end, function() focus:Step(1 / 60) end,
 		function() return { focus.row, focus.under, focus.over, focus.shine } end)
 end
 

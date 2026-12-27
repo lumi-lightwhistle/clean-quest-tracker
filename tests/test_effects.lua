@@ -26,6 +26,7 @@ end
 local has = {} -- how many of each list a module has: those that can be chosen, and those that are on once they are saved
 for index, theme in ipairs({ "original", "framed", "adventurer" }) do
 	Q.SetTheme(theme)
+	Q.Set("showQuestMap", true) -- some need that
 	local counts, start = { 0, 0, 0, 0 }, Q.Effect() == nil and Q.FocusEffect() == nil and "none " or "some "
 	for side, list in ipairs({ Q.EFFECTS, Q.FOCUS_EFFECTS }) do
 		for _, effect in ipairs(list) do
@@ -39,8 +40,9 @@ for index, theme in ipairs({ "original", "framed", "adventurer" }) do
 	has[index] = start .. table.concat(counts, " ")
 end
 has = table.concat(has, ", ")
+db.showQuestMap = nil
 check("E1 Original has every effect on a quest and none behind the list, Framed has them all, a theme only its own; the first two start with none",
-	has == "none 0 16 0 16, none 16 16 16 16, some 5 7 5 7", has)
+	has == "none 0 16 0 16, none 15 16 15 16, some 4 7 4 7", has)
 db.themes = {}
 do
 	Q.SetTheme("framed")
@@ -53,8 +55,26 @@ do
 		and Q.Effect() == on)
 	db.themes = {}
 end
+do
+	Q.SetTheme("adventurer")
+	local said = {}
+	for _, key in ipairs({ "spyglass", "undiscovered", "compass", "gryphon" }) do
+		Q.Set("effect", key)
+		for _, shown in ipairs({ false, true }) do
+			Q.Set("showQuestMap", shown)
+			said[#said + 1] = F.EffectOn() and "on" or "waits"
+		end
+	end
+	Q.SetTheme("framed")
+	Q.SetAll({ effect = "spyglass", showQuestMap = true, backdrop = true, background = "embers" })
+	local pictured = F.EffectOn()
+	Q.Set("background", "plain")
+	check("E1f Spyglass and Undiscovered wait while the zone's map behind the quests is off, or a picture is there", table.concat(said, " ")
+		== "waits on waits on on on on on" and pictured == nil and F.EffectOn().key == "spyglass" and Q.Get("effect") == "spyglass", table.concat(said, " "))
+	db.themes = {}
+end
 check("E1b each theme has its own, and two on a focused quest are for all",
-	Names(Q.EFFECTS, "adventurer") == "coast compass gryphon spyglass undiscovered"
+	Names(Q.EFFECTS, "adventurer") == "compass gryphon spyglass undiscovered"
 	and Names(Q.EFFECTS, "thunder") == "windmill kite kodo grass pipe thunder"
 	and Names(Q.FOCUS_EFFECTS, "adventurer") == "coin ink written pin ping level seal"
 	and Names(Q.EFFECTS, "darnassus") == "wisp pond butterflies boughs nightsaber"
@@ -352,6 +372,7 @@ check("E5c and combat ends it", not focus:Playing() and not clock:IsShown())
 report, pictures = {}, {}
 for _, effect in ipairs(Q.FOCUS_EFFECTS) do
 	Q.SetTheme(effect.theme or "thunder")
+	Q.Set("showQuestMap", true)
 	Q.Set("focusEffect", effect.key)
 	F.ForgetFocus()
 	Focus(1)
@@ -370,7 +391,8 @@ for _, effect in ipairs(Q.FOCUS_EFFECTS) do
 	if title.moved then
 		report[#report + 1] = effect.key .. " moves the words"
 	end
-	if most == 0 or math.abs(steps / 60 - kind.length) > 0.05 then
+	local length = type(kind.length) == "function" and kind.length(focus.at) or kind.length
+	if most == 0 or math.abs(steps / 60 - length) > 0.05 then
 		report[#report + 1] = ("%s: %d pictures, %.2f seconds"):format(effect.key, most, steps / 60)
 	end
 	if (borrowed or false) ~= (kind.icon or false) or row.poiButton.borrowed or title.points[5] ~= 0 or (title.gradient or "1024 30") ~= "1024 30"
@@ -404,12 +426,51 @@ local function Reach(key, file)
 	return reach
 end
 Q.SetTheme("adventurer")
+Q.Set("showQuestMap", true)
 local pinBefore = Reach("pin", "FxPin")
 rows[2].GetChildren = function() return rows[2].poiButton, hidden, button end
 local pin, seal = Reach("pin", "FxPin"), Reach("seal", "Quest-Alliance-WaxSeal")
 rows[2].GetChildren = nil
 check("E6c what lands by the words lands before the buttons on the row", pinBefore > 230 and pin > 120 and pin <= 230 and seal > 120 and seal <= 230,
 	("%.0f %.0f %.0f"):format(pinBefore, pin, seal))
+-- The animals: how tall the largest piece of one is through all of its run, on a quest so tall, and how long it runs.
+do
+	local before = rows[2]
+	local function Run(key, file, tall)
+		rows[2] = Place(before, TOP - 110, TOP - 110 - tall)
+		Reach(key, file) -- starts it
+		local kind, most = F.FOCUS_EFFECTS[key], 0
+		local length = kind.length(focus.at)
+		for step = 0, 40 do
+			focus:Show(length * step / 40)
+			for _, pool in pairs(focus.under.files[file] or {}) do
+				for index = 1, pool.shown do
+					most = math.max(most, pool[index].at[6] - pool[index].at[2])
+				end
+			end
+		end
+		return most, length
+	end
+	Q.SetTheme("original") -- it has both
+	local wrong = {}
+	for key, one in pairs({ wolf = { "FxWolf", 46, 40 }, stag = { "FxStag", 106 * 142 / 170, 77 } }) do -- its picture, how tall that is, and the animal in it
+		local last, slower
+		for _, tall in ipairs({ 14, 31, 47, 120 }) do
+			local drawn, length = Run(key, one[1], tall)
+			local animal = drawn * one[3] / one[2]
+			if math.abs(animal - math.min(one[3], math.max(26, tall))) > 0.6 then
+				wrong[#wrong + 1] = ("%s on %d: %.1f"):format(key, tall, animal)
+			end
+			slower = last and length > last + 0.001 or slower
+			last = length
+		end
+		wrong[#wrong + 1] = slower and key .. " takes longer when it is larger" or nil
+	end
+	rows[2] = Place(before, TOP - 110, TOP - 170)
+	Q.SetTheme("adventurer")
+	Q.Set("focusEffect", "seal")
+	check("E6d the wolf and the stag are as tall as their quest, never larger than drawn and never too small to see", #wrong == 0, table.concat(wrong, ", "))
+end
 -- Each list has a player of its own: Original's hangs on another frame (UI/FrameLineMap.lua).
 do
 	local mine, other = focus, CreateFrame("Frame")

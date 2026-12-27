@@ -15,7 +15,7 @@ local F = Q.Frame
 local Paint = Q.Paint
 local max, min = math.max, math.min
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 
 local UNDER = 2 -- how much further down the row goes than its line
 local PAST = 6 -- how far the maps go past the line's end, on the right

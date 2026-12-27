@@ -264,7 +264,7 @@ function O.CreateSearch(side, changed)
 	glass:SetTexture(D.MEDIA .. "Search")
 	glass:SetSize(14, 14)
 	glass:SetPoint("LEFT", 11, 0)
-	glass:SetVertexColor(C.soft[1], C.soft[2], C.soft[3])
+	glass:SetVertexColor(unpack(C.soft))
 	local empty = D.Text(edit, "GameFontHighlight", 13, 1, C.soft)
 	empty:SetPoint("LEFT", 32, 0)
 

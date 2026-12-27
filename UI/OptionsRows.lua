@@ -198,9 +198,7 @@ local function SliderSwitch(row, left)
 	D.Pick(pill, function()
 		Q.SetAll({ [spec.switch] = not Q.Get(spec.switch) })
 		D.Changed()
-	end, pill.press, function()
-		return O.ChangeInWords(spec)
-	end, row.frame)
+	end, pill.press, O.ToChange(spec), row.frame)
 	row.pill, row.off = pill, cover
 	local lit = M.Spring(function(share)
 		for _, part in ipairs({ row.slider, row.value }) do
@@ -251,9 +249,7 @@ function CONTROLS.slider(row)
 		O.Set(spec, number)
 	end, write = function(words)
 		value:SetText(words)
-	end, words = function()
-		return O.ChangeInWords(spec)
-	end, follow = spec.follow and function(number, stepped)
+	end, words = O.ToChange(spec), follow = spec.follow and function(number, stepped)
 		Q.SetAll(O.Values(spec, number))
 		if stepped then
 			O.Refresh()
@@ -320,9 +316,7 @@ function CONTROLS.switch(row)
 	local function Flip()
 		O.Set(spec, not O.Get(spec))
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	for _, part in ipairs({ row.frame, pill }) do
 		D.Pick(part, Flip, pill.press, Words, row.frame)
 	end
@@ -371,9 +365,7 @@ function CONTROLS.steps(row)
 		end
 		return options[to]
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	local signs = {}
 	for index, across in ipairs({ -1, 1 }) do
 		local x = index == 1 and left + 16 or R - 16
@@ -778,8 +770,74 @@ local function NewPicture(kind, parent, x, y, wide, tall, round, ground)
 	if ground then
 		D.RoundOff(rim, round, ground)
 	end
-	picture.edge = D.Ring(rim, round, 1)
+	picture.rim, picture.edge = rim, D.Ring(rim, round, 1)
 	return picture
+end
+
+-- Which of them has what is chosen for a setting.
+local function Chosen(spec, tiles)
+	local chosen = O.Get(spec)
+	for index, tile in ipairs(tiles) do
+		if tile.choice == chosen then
+			return index
+		end
+	end
+end
+
+-- One that can't be taken now is dimmed, and says `why` under the mouse. A click does as its `link` says: it leads to the setting `id`,
+-- or without one switches the zone maps on and takes it.
+local function Lock(tiles, tile, wide, why, link, id)
+	local lock = tile.lock
+	if why and not lock then
+		lock = CreateFrame("Button", nil, tile)
+		lock:SetPoint("TOPLEFT")
+		lock:SetPoint("BOTTOMRIGHT", 0, -24)
+		lock:SetFrameLevel(tile.rim:GetFrameLevel() + 1)
+		lock.why, lock.link = Text(lock, "GameFontHighlight", 13, 1, C.white), Text(lock, "GameFontHighlight", 13, 1, C.gold)
+		lock.why:SetWidth(wide - 12)
+		lock.why:SetJustifyH("CENTER")
+		lock.why:SetPoint("BOTTOM", tile, "CENTER", 0, -6)
+		lock.link:SetPoint("TOP", tile, "CENTER", 0, -11)
+		local line = Solid(lock, "ARTWORK", C.gold, 0.6)
+		line:SetHeight(1)
+		line:SetPoint("TOPLEFT", lock.link, "BOTTOMLEFT", 0, -1)
+		line:SetPoint("TOPRIGHT", lock.link, "BOTTOMRIGHT", 0, -1)
+		local press = M.Spring(function(down)
+			lock.link:SetTextColor(D.Mix(C.gold, C.white, down))
+		end, 0.01, 0)
+		lock:SetScript("OnEnter", function()
+			tile.hot:Go(1)
+			O.PointAt(tiles, tile.why)
+		end)
+		local function Leave()
+			tile.hot:Go(0)
+			O.PointAway(tiles)
+		end
+		lock:SetScript("OnLeave", Leave)
+		lock:SetScript("OnHide", Leave)
+		D.Pressable(lock, press, function() -- as it is let go: it hides by that
+			if lock.id then
+				O.GoTo(lock.id, true)
+				return
+			end
+			D.Change(function()
+				Q.Set("showQuestMap", true)
+				O.Choose(tiles.spec, tile.choice)
+			end, O.ToChange(tiles.spec))
+		end)
+		M.Cover(tile, lock)
+		tile.lock = lock
+	end
+	tile.why = why
+	if why then
+		lock.id = id
+		lock.why:SetText(why)
+		lock.link:SetText(link)
+	end
+	if lock then
+		lock:SetShown(why ~= nil)
+	end
+	tile.waits:Go(why and 1 or 0)
 end
 
 -- Some of them on `parent`, for the setting of `row`. Their names stand under them, and count as on them. tiles:Look(from, to, spare) says
@@ -791,16 +849,9 @@ local function Tiles(parent, row, options)
 	local round = framed and 13 or ROUND
 	local tiles = { marker = D.Marker(parent, round), spec = spec }
 	local function Picked()
-		local chosen = O.Get(spec)
-		for index, tile in ipairs(tiles) do
-			if tile.choice == chosen then
-				return index
-			end
-		end
+		return Chosen(spec, tiles)
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	for index, option in ipairs(options) do
 		local x = X + (index - 1) % columns * (wide + BETWEEN)
 		local y = FIRST + math.floor((index - 1) / columns) * down
@@ -815,11 +866,17 @@ local function Tiles(parent, row, options)
 		name:SetText(option[2])
 		tile.name = name
 		local function Shade() -- its name is gold when it is the one in use, brighter under the mouse
-			local lit, hot = tile.lit.x or 0, tile.hot.x
+			local lit, waits = tile.lit.x or 0, tile.waits.x
+			local hot = tile.hot.x * (1 - waits)
+			name:SetAlpha(1 - (1 - D.DIM) * waits)
+			tile.face:SetAlpha((1 - (1 - D.DIM) * waits) * (1 - 0.7 * waits * tile.hot.x))
+			if tile.lock then
+				tile.lock:SetAlpha(waits * tile.hot.x)
+			end
 			name:SetTextColor(D.Mix({ D.Mix(C.item, C.white, hot) }, C.gold, lit))
 			edge:Color({ D.Mix(C.black, C.soft, hot * (1 - lit)) }, framed and hot * (1 - lit) or 1)
 		end
-		tile.hot, tile.lit = M.Spring(Shade, 0.01, 0), M.Spring(Shade, 0.01)
+		tile.hot, tile.lit, tile.waits = M.Spring(Shade, 0.01, 0), M.Spring(Shade, 0.01), M.Spring(Shade, 0.01, 0)
 		local function Hot(on, now)
 			tile.hot:Go(on and 1 or 0, now)
 			if tile.art then
@@ -884,6 +941,9 @@ local function Tiles(parent, row, options)
 	function tiles:Refresh()
 		local at = Picked()
 		for index, tile in ipairs(tiles) do
+			if spec.blocks then
+				Lock(tiles, tile, wide, spec.blocks(tile.choice))
+			end
 			tile.lit:Go(index == at and 1 or 0)
 			tile.stale = true
 		end
@@ -981,9 +1041,7 @@ function BODIES.colour(row, body)
 	local function Hex(square)
 		return square.choice == "own" and OwnHex() or square.choice
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	local function Make()
 		squares, marker = {}, D.Marker(body.frame, 4)
 		body.squares = squares
@@ -1091,16 +1149,9 @@ function BODIES.stone(row, body)
 	local control = { spec = spec }
 	local wide = (WIDTH - (STONES.columns - 1) * STONES.gap) / STONES.columns
 	local function Picked()
-		local chosen = O.Get(spec)
-		for index, tile in ipairs(tiles) do
-			if tile.choice == chosen then
-				return index
-			end
-		end
+		return Chosen(spec, tiles)
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	local function Make()
 		tiles, marker = {}, D.Marker(body.frame, 4)
 		body.tiles = tiles
@@ -1217,7 +1268,7 @@ local function MakeHeading(page, heading)
 	if heading.tracker then -- the sign of the button that leads to all of them
 		local sign = At(frame:CreateTexture(nil, "ARTWORK"), frame, X, 23.2, 16, 16)
 		sign:SetTexture(D.MEDIA .. "Sliders")
-		sign:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+		sign:SetVertexColor(unpack(C.gold))
 	end
 	if heading.note then
 		Say(frame, 14.5, heading.tracker and X + 24 or X, 24, 1, heading.words, C.gold)
@@ -1286,9 +1337,7 @@ local function NewMapPicture(frame, row, x)
 		if not row.waits then
 			O.Choose(choice, not On())
 		end
-	end, press, function()
-		return O.ChangeInWords(spec)
-	end)
+	end, press, O.ToChange(spec))
 	row.picture = tile
 	return function()
 		tile.paint()
@@ -1368,26 +1417,10 @@ local function MakeNews(page, news)
 		O.Told()
 		O.OpenPart(entry.part)
 	end)
-	local close = At(CreateFrame("Button", nil, frame), frame, R - CATCH, middle - CATCH / 2, CATCH, CATCH)
-	local strokes = D.Cross(close, 13, 1)
-	local hot = M.Spring(function(share)
-		Recolor(strokes, { D.Mix(C.item, C.white, share) }, 1)
-	end, 0.01, 0)
-	hot:Go(0, true)
-	Recolor(strokes, C.item, 1)
-	close:SetScript("OnEnter", function()
-		hot:Go(1)
-	end)
-	for _, script in ipairs({ "OnLeave", "OnHide" }) do
-		close:SetScript(script, function()
-			hot:Go(0)
-		end)
-	end
-	D.Pressable(close, hot, function()
+	news.close = D.Closer(frame, R - CATCH, middle - CATCH / 2, CATCH, 13, function()
 		M.Wait() -- the cards under it come up to where the mouse is
 		O.Told()
 	end)
-	news.close = close
 	function news:Refresh()
 		picture.paint()
 	end

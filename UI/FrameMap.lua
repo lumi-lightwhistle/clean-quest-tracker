@@ -9,7 +9,7 @@ local _, Q = ...
 local F = Q.Frame
 local max, min = math.max, math.min
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 
 local ACROSS = 579 -- how much of a map goes across the list, in the map's own pixels, however wide the list is
 local TORN = 24 -- a map ends in torn paper: this much of it is left out

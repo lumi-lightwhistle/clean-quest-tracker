@@ -7,7 +7,7 @@ local T = Q.Tracker
 local Motion = Q.Motion
 local Changed = Q.Paint.Changed
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 
 -- In the order the settings show them.
 T.HOVER_STYLES = {
@@ -372,10 +372,14 @@ function T.ShowHover(block)
 	end
 end
 
-function T.HideHover(block)
+local function Rest(block)
 	Stop(waits.lines, block)
 	Stop(waits.tip, block)
-	local art = block.qcHover
+	return block.qcHover
+end
+
+function T.HideHover(block)
+	local art = Rest(block)
 	if art and art:IsShown() then
 		Motion.Stop(art.lines)
 		Motion.Tween(art, art:GetAlpha(), 0, Motion.Fades() and FADE_OUT or 0, function(alpha)
@@ -389,9 +393,7 @@ end
 
 -- At once, for a block that leaves the list.
 function T.DropHover(block)
-	Stop(waits.lines, block)
-	Stop(waits.tip, block)
-	local art = block.qcHover
+	local art = Rest(block)
 	if art then
 		Motion.Stop(art)
 		Motion.Stop(art.lines)

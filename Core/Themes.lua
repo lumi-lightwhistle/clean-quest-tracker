@@ -564,6 +564,15 @@ local function StartThen(theme, key)
 	return Start(theme, key)
 end
 
+-- What each module has changed, of saved settings that may hold anything: { theme = changes }.
+local function Changed(saved)
+	local all = {}
+	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
+		all[theme] = type(entry) == "table" and type(entry.changes) == "table" and entry.changes or nil
+	end
+	return all
+end
+
 -- For settings from before Framed (Core.lua, Migrate): a plain tracker with a border or a background is that now, just as it was, and
 -- Original is without either again.
 function Q.MoveToFramed(saved)
@@ -613,9 +622,8 @@ end
 
 -- Until schema 14 a zone's map was off at a strength of 0. Now that has a switch of its own, and the strength stays what it was.
 function Q.MoveMapSwitches(saved)
-	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and entry.changes
-		for key, shown in pairs(type(changes) == "table" and SHOWN or NOTHING) do
+	for _, changes in pairs(Changed(saved)) do
+		for key, shown in pairs(SHOWN) do
 			if type(changes[key]) == "number" and changes[key] < 0.05 then -- the least the slider goes down to now
 				changes[key], changes[shown] = nil, false
 			end
@@ -636,15 +644,13 @@ end
 -- Until schema 16 the themes came with both maps on. One whose strength the player had set stays on, as strong as it was. Original and
 -- Framed had none, saved as one that is on at no strength.
 function Q.MoveMapStarts(saved)
-	local framed = type(saved.themes) == "table" and saved.themes.framed
 	for key, shown in pairs(SHOWN) do
-		for _, values in ipairs({ saved, type(framed) == "table" and type(framed.changes) == "table" and framed.changes or nil }) do
+		for _, values in ipairs({ saved, Changed(saved).framed }) do
 			values[key], values[shown] = nil, nil
 		end
 	end
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and entry.changes
-		for key, shown in pairs(type(changes) == "table" and LOOKS[theme] and SHOWN or NOTHING) do
+	for theme, changes in pairs(Changed(saved)) do
+		for key, shown in pairs(LOOKS[theme] and SHOWN or NOTHING) do
 			if changes[key] ~= nil and changes[shown] == nil then
 				changes[shown] = true
 			end
@@ -659,9 +665,8 @@ end
 
 -- Until schema 17 Framed's title could have the list sunk into it. That has the usual title now; what it was made of stays for the others.
 function Q.DropSunkenList(saved)
-	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and entry.changes
-		if type(changes) == "table" and changes.framedTitle == "sunk" then
+	for _, changes in pairs(Changed(saved)) do
+		if changes.framedTitle == "sunk" then
 			changes.framedTitle = nil
 		end
 	end
@@ -672,7 +677,7 @@ end
 local GONE = { firelight = true, golddust = true, fireflies = true, sunset = true, milkyway = true, northern = true, wisps = true }
 function Q.DropBackgrounds(saved)
 	local function Drop(values, theme)
-		if type(values) == "table" and GONE[values.background] then
+		if GONE[values.background] then
 			values.background = nil
 			if not theme or Start(theme, "background") == "plain" then
 				-- A picture's darkness that was never changed isn't saved with a module (Q.MoveToFramed): it is the usual one, not Plain dark's.
@@ -681,17 +686,16 @@ function Q.DropBackgrounds(saved)
 		end
 	end
 	Drop(saved)
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		Drop(type(entry) == "table" and entry.changes, theme)
+	for theme, changes in pairs(Changed(saved)) do
+		Drop(changes, theme)
 	end
 end
 
 -- Until schema 19 only the words of a hovered quest brightened unless the player chose otherwise. Every module comes with a card now, so one
 -- where they had picked that has no change there. Original has what is saved for it, which was written there for everybody.
 function Q.DropCardHover(saved)
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and entry.changes
-		if type(changes) == "table" and changes.questHover == Start(theme, "questHover") then
+	for theme, changes in pairs(Changed(saved)) do
+		if changes.questHover == Start(theme, "questHover") then
 			changes.questHover = nil
 		end
 	end
@@ -700,9 +704,8 @@ end
 -- Until schema 20 the three themes had a quest icon each of their own. They come with Clean now, whatever was chosen there; the other modules
 -- keep their icon.
 function Q.DropThemeIcons(saved)
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and entry.changes
-		if type(changes) == "table" and LOOKS[theme] and not LOOKS[theme].plain then
+	for theme, changes in pairs(Changed(saved)) do
+		if LOOKS[theme] and not LOOKS[theme].plain then
 			changes.poiStyle = nil
 		end
 	end
@@ -733,9 +736,9 @@ function Q.MovePadding(saved)
 		pad = pad or all and compact.zonePad or nil
 		return pad ~= Start(theme, "zonePad") and pad or nil
 	end
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		if LOOKS[theme] and type(entry) == "table" and type(entry.changes) == "table" then
-			entry.changes.zonePad = Moved(entry.changes, theme)
+	for theme, changes in pairs(Changed(saved)) do
+		if LOOKS[theme] then
+			changes.zonePad = Moved(changes, theme)
 		end
 	end
 end
@@ -743,15 +746,12 @@ end
 -- Until schema 21 each module had a colour for what the tracker's search finds. There is one now: that of the module in use.
 local SEARCH_WAS = WAS_LOOK.colorSearch
 function Q.ShareSearchColor(saved)
-	for theme, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		local changes = type(entry) == "table" and type(entry.changes) == "table" and entry.changes or {}
-		if theme == saved.theme and LOOKS[theme] then
-			saved.colorSearch = changes.colorSearch or SEARCH_WAS[theme]
-		end
-		changes.colorSearch = nil
+	local all = Changed(saved)
+	if LOOKS[saved.theme] then
+		saved.colorSearch = (all[saved.theme] or NOTHING).colorSearch or SEARCH_WAS[saved.theme]
 	end
-	if LOOKS[saved.theme] and not (type(saved.themes) == "table" and saved.themes[saved.theme]) then
-		saved.colorSearch = SEARCH_WAS[saved.theme]
+	for _, changes in pairs(all) do
+		changes.colorSearch = nil
 	end
 end
 
@@ -796,10 +796,8 @@ function Q.SplitEdge(saved)
 		end
 	end
 	Split(saved, Q.defaults.textEdge)
-	for _, entry in pairs(type(saved.themes) == "table" and saved.themes or NOTHING) do
-		if type(entry) == "table" and type(entry.changes) == "table" then
-			Split(entry.changes)
-		end
+	for _, changes in pairs(Changed(saved)) do
+		Split(changes)
 	end
 end
 
@@ -900,6 +898,10 @@ Q.CopyValue, Q.SameTheme = Copy, SameTheme
 -- What was changed since a snapshot was taken, as it was then; nil when nothing was. Q.PutBack puts just that back, and
 -- leaves alone whatever else happened (the tracker moved, a zone folded).
 local UNSET = {} -- stands for a setting that had no value
+local function Any(was)
+	return (next(was.settings) or next(was.themes)) and was or nil
+end
+
 function Q.ChangedSince(snapshot)
 	local was = { settings = {}, themes = {} }
 	local function Compare(key)
@@ -919,7 +921,7 @@ function Q.ChangedSince(snapshot)
 			end
 		end
 	end
-	return (next(was.settings) or next(was.themes)) and was or nil
+	return Any(was)
 end
 
 -- Two changes, one after the other, as one: how it all was before the first; nil when it is so again.
@@ -945,7 +947,7 @@ function Q.JoinChanges(first, second)
 			was.themes[theme] = nil
 		end
 	end
-	return (next(was.settings) or next(was.themes)) and was or nil
+	return Any(was)
 end
 
 function Q.PutBack(was)

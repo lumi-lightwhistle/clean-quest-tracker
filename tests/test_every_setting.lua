@@ -113,7 +113,7 @@ local function EachLine(W, visit)
 			local spec, saved = O.SETTINGS[entry], W.real.Snapshot()
 			if spec and spec.id:find("^effect.") then
 				for _, one in ipairs(client.EFFECTS) do -- one that has it
-					if not O.Applies(spec) and client.HasEffect(client.EFFECTS, one) then
+					if not O.Applies(spec) and client.HasEffect(client.EFFECTS, one) and not W.Choice("effect", one.key).why then
 						W.Click(W.Choice("effect", one.key))
 						W.Click(O.bar.save) -- the line itself is the only change then
 					end
@@ -433,8 +433,11 @@ for _, info in ipairs(TEST.Q.THEMES) do
 				choices[#choices + 1] = choices[index]
 			end
 			for _, choice in ipairs(choices) do
-				W.Click(W.Choice(spec.id, choice))
-				Took(choice)
+				local tile = W.Choice(spec.id, choice)
+				if not tile.why then
+					W.Click(tile)
+					Took(choice)
+				end
 			end
 		end
 		while client.ChangedSince(before) and W.CanUndo() do
@@ -758,4 +761,57 @@ do
 	client.Set("effect", "grass")
 	check("E8b a change without a line now is counted too, and doesn't come up again after the module was reset", changed and one == 1
 		and client.Get("effectPlace") == "behind" and #O.Unsaved("thunder") == 0, tostring(changed) .. " " .. one .. " " .. #O.Unsaved("thunder"))
+end
+
+-- A choice that waits for something else (`blocks`): Spyglass and Undiscovered need the zone's map.
+do
+	local W = Ready("adventurer")
+	local O, client = W.O, W.client
+	client.SetAll({ effect = "gryphon", showQuestMap = false })
+	W.Page("background")
+	O.Refresh()
+	W.Settle()
+	local spyglass, line = W.Choice("effect", "spyglass"), W.Row("effect").under
+	W.On(spyglass.lock)
+	W.Settle(0.5)
+	local says, tried = W.Hint(), W.In(client.Frame.EffectOn)
+	local dim, words, link = spyglass.face:GetAlpha() < 0.5, W.Text("Requires zone maps turned on"), W.Text("Turn them on")
+	check("E9 it is dimmed and says why under the mouse, and isn't tried", dim and words and link and says == "Requires zone maps turned on"
+		and tried.key == "gryphon", says)
+	W.Click(spyglass.lock)
+	W.Settle(1)
+	local on, took = client.Get("showQuestMap"), client.Get("effect")
+	O.Undo()
+	W.Settle(2)
+	check("E9a a click switches the maps on and takes it, and one Undo puts both back", on and took == "spyglass" and not client.Get("showQuestMap")
+		and client.Get("effect") == "gryphon" and spyglass.lock:IsShown(), tostring(on) .. " " .. took)
+	W.On(W.Choice("effect", "gryphon"))
+	W.Key("RIGHT")
+	check("E9b the arrow keys stop at none of them", client.Get("effect") == "gryphon", client.Get("effect"))
+	W.Key("LEFT")
+	local before = client.Get("effect")
+	W.Off()
+	client.SetAll({ showQuestMap = true })
+	O.Refresh()
+	W.Settle()
+	local clear = spyglass.face:GetAlpha() == 1 and not spyglass.lock:IsShown()
+	W.Click(spyglass)
+	check("E9c with zone maps on it can be taken", before == "compass" and clear and client.Get("effect") == "spyglass" and W.In(client.Frame.EffectOn) ~= nil, before)
+	client.SetAll({ showQuestMap = false })
+	O.Refresh()
+	W.Settle()
+	check("E9d with them off again it stays chosen, waits and says so under the name; its own settings go", client.Get("effect") == "spyglass"
+		and W.In(client.Frame.EffectOn) == nil and line.text == "Requires zone maps turned on" and not O.Applies(O.SETTINGS.effectStrength), line.text)
+	client.Set("grouping", false)
+	O.Refresh()
+	check("E9e without zones it says that", line.text == "Requires quests grouped by zone", line.text)
+	W.Click(spyglass.lock)
+	W.Settle(1)
+	check("E9f and leads there, to another page", O.PAGE[O.page].has.grouping and W.Row("grouping").frame:IsVisible(), tostring(O.page))
+	client.SetAll({ grouping = true, focusEffect = "none" })
+	W.Page("icons")
+	W.Click(W.Choice("focusEffect", "pin").lock)
+	W.Settle(1)
+	check("E9g Pin drop needs them too, and its click does the same from Quest icons", O.page == "icons" and client.Get("showQuestMap")
+		and W.In(client.FocusEffect).key == "pin", O.page)
 end

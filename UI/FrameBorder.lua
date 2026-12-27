@@ -11,7 +11,7 @@
 local _, Q = ...
 local F = Q.Frame
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local PANEL = { 0.03, 0.04, 0.06 }
 
 -- The ranges of the sliders for these settings (the settings window reads them from here).

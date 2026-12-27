@@ -472,10 +472,7 @@ end
 
 -- Whether X may stop tracking a quest: the quest menu's own test (QuestUtil.CanRemoveQuestWatch).
 local function CanUntrack(block)
-	if block.qcUntracked then
-		return false
-	end
-	return not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch()
+	return not block.qcUntracked and Q.Tracker.CanUntrack()
 end
 
 local function FoldLabel(folded)

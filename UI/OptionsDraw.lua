@@ -22,7 +22,7 @@ local CreateFrame = O.CreateFrame
 local M = O.Motion
 
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 
 -- Nearly neutral, so the module's own art and rim are the only colours. Gold is for what is chosen, and for nothing else.
 local function Hex(hex)
@@ -65,11 +65,7 @@ local DIM = 0.5 -- how much shows of a line that can do nothing now
 ------------------------------------------------------------------------------------------------------------------------
 -- Drawing helpers
 ------------------------------------------------------------------------------------------------------------------------
-local function Solid(parent, layer, color, alpha, sublevel)
-	local texture = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel)
-	texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
-	return texture
-end
+local Solid = Q.Frame.Solid
 
 -- A one-pixel outline inside a frame's edges; returns the four edges.
 local function Outline(frame, color, alpha, layer)
@@ -91,9 +87,7 @@ local function Recolor(edges, color, alpha)
 end
 
 -- The colour `share` of the way from one to another: three numbers.
-local function Mix(from, to, share)
-	return from[1] + (to[1] - from[1]) * share, from[2] + (to[2] - from[2]) * share, from[3] + (to[3] - from[3]) * share
-end
+local Mix = Q.Paint.Mix
 
 -- Clips a texture to a circle (toggle tracks, knobs). One that `glides` is let stand between two pixels: the game would
 -- move it by whole ones, which shows as steps when it is slow. `half`, "LEFT" or "RIGHT": it is only that half of one.
@@ -288,6 +282,26 @@ local function Cross(button, length, alpha)
 		strokes[index] = stroke
 	end
 	return strokes
+end
+
+-- A button `size` wide and tall with an X, brighter under the mouse, that closes something.
+local function Closer(parent, x, y, size, length, act)
+	local close = At(CreateFrame("Button", nil, parent), parent, x, y, size, size)
+	local strokes = Cross(close, length, 1)
+	local hot = M.Spring(function(share)
+		Recolor(strokes, { Mix(C.item, C.white, share) }, 1)
+	end, 0.01)
+	hot:Go(0, true)
+	close:SetScript("OnEnter", function()
+		hot:Go(1)
+	end)
+	for _, script in ipairs({ "OnLeave", "OnHide" }) do
+		close:SetScript(script, function()
+			hot:Go(0)
+		end)
+	end
+	Pressable(close, hot, act)
+	return close
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -947,6 +961,9 @@ local function Steps(list, columns, picked, pick, words)
 	return function(across, down)
 		local at = picked()
 		local to = at and at + across + down * columns
+		while to and to ~= at and list[to] and list[to].why do -- past those that can't be taken now
+			to = to + across + down * columns
+		end
 		if to and to ~= at and list[to] and list[to]:IsShown() then
 			Change(function()
 				pick(to)
@@ -1034,7 +1051,7 @@ end
 
 O.Draw = { C = C, DIM = DIM, MEDIA = MEDIA, Hex = Hex, Ring = Ring, Box = Box, Corner = Corner, RoundOff = RoundOff,
 	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Text = Text, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
-	Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
+	Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Closer = Closer, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
 	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Undo = Undo, Redo = Redo, LastChange = LastChange,
 	LastUndone = LastUndone, Discard = Discard, Unsaved = Unsaved, Save = Save, Command = Command, Forget = Forget, Lapse = Lapse, Dot = Dot,
 	Begin = Begin, Settle = Settle, TookBack = TookBack, Pick = Pick, Point = Point, on = on, shading = shading, PreviewQuest = PreviewQuest,

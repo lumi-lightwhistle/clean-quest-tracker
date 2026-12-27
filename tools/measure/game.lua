@@ -137,7 +137,7 @@ local function run3()
 	for _, k in ipairs({ "background", "borderFinish", "colorTitle", "poiStyle", "textEdge" }) do
 		for round = 1, 2 do act(("line %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.2, 1) end
 	end
-	theme("adventurer", nil, "coast", "coin") W(1)
+	theme("adventurer", nil, "compass", "coin") W(1)
 	for _, k in ipairs({ "titlePicture", "effect", "focusEffect", "background" }) do
 		for round = 1, 2 do act(("Adventurer, line %s, time %d"):format(k, round), function() O.GoTo(k) end, 1.5, 1) end
 	end

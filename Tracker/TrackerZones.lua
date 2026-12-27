@@ -54,10 +54,7 @@ local function ZoneParts(block)
 	block.qcCount = count
 
 	local rule = block:CreateTexture(nil, "BACKGROUND")
-	if rule.SetSnapToPixelGrid then
-		rule:SetSnapToPixelGrid(true)
-		rule:SetTexelSnappingBias(0)
-	end
+	Q.Paint.Crisp(rule)
 	block.qcRule = rule
 
 	-- The whole row toggles, not just the words.
@@ -307,12 +304,16 @@ function T.ToggleZone(name)
 	end
 end
 
--- Leave enough room for a translated action in a narrow popup.
-function T.WatchLimitLabel(label)
-	if Q.locale and Q.locale ~= "enUS" then
-		return ("%s (%d/%d)"):format(label, T.MAX_WATCHES, T.MAX_WATCHES)
+-- A menu's entry that tracks something. The game refuses silently once it tracks its maximum, so then the entry says so and is greyed out.
+function T.TrackEntry(root, label, act)
+	local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
+	if full then -- a translated one leaves less room in a narrow popup
+		label = (Q.locale and Q.locale ~= "enUS" and "%s (%d/%d)" or "%s (%d already tracked)"):format(label, T.MAX_WATCHES, T.MAX_WATCHES)
 	end
-	return ("%s (%d already tracked)"):format(label, T.MAX_WATCHES)
+	local track = root:CreateButton(label, act)
+	if full and track and track.SetEnabled then
+		track:SetEnabled(false)
+	end
 end
 
 -- WoW puts new watches first. Take the first quests that fit and add them backwards for quest log order.
@@ -339,12 +340,12 @@ function T.TrackZone(name)
 	return added
 end
 
-local function CanUntrack()
+function T.CanUntrack()
 	return not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch()
 end
 
 function T.UntrackZone(name)
-	if not CanUntrack() then
+	if not T.CanUntrack() then
 		return 0
 	end
 	local tracked = T.ZoneQuests(name)
@@ -367,25 +368,16 @@ end
 function T.OpenZoneMenu(block)
 	local zone = block.qcZone
 	local tracked, untracked = T.ZoneQuests(zone)
-	local untrack = #tracked > 0 and CanUntrack()
+	local untrack = #tracked > 0 and T.CanUntrack()
 	if #untracked == 0 and not untrack then
 		return
 	end
 	Q.Frame.OpenMenu(block, function(_, root)
 		root:CreateTitle(Q.ZoneLabel(zone))
 		if #untracked > 0 then
-			-- As in the quest menu: at the game's maximum the entry says so and is greyed out.
-			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
-			local label = Q.Text("QUEST_LOG_TRACK_ALL", "Track zone")
-			if full then
-				label = T.WatchLimitLabel(label)
-			end
-			local track = root:CreateButton(label, function()
+			T.TrackEntry(root, Q.Text("QUEST_LOG_TRACK_ALL", "Track zone"), function()
 				T.TrackZone(zone)
 			end)
-			if full and track and track.SetEnabled then
-				track:SetEnabled(false)
-			end
 		end
 		if untrack then
 			root:CreateButton(Q.Text("QUEST_LOG_UNTRACK_ALL", "Untrack zone"), function()

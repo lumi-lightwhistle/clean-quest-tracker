@@ -15,13 +15,14 @@ local Clamp, Mix, Smooth, Out, Chance, RGB = F.Ease.Clamp, F.Ease.Mix, F.Ease.Sm
 local Wander, Bend = F.Ease.Wander, F.Bend
 local min, max, floor, sin, cos, exp, abs, pi = math.min, math.max, math.floor, math.sin, math.cos, math.exp, math.abs, math.pi
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local TAU = 2 * pi
 local WHITE, BLACK, GOLD = RGB("ffffff"), RGB("000000"), RGB("ffd98a")
+local ROW_ROOM = 3 -- how far the row's light goes past it, up and down (FrameTheme.lua, FOLLOW)
 local RING = 0.86 -- how far out the middle of FxRing's line is
 
 ------------------------------------------------------------------------------------------------------------------------
--- The effects. Each: length, in seconds; draw(focus, t, at); and
+-- The effects. Each: length, in seconds, or a function of `at` that says; draw(focus, t, at); and
 --   still  the moment its picture in the settings shows
 --   icon   it moves the quest's icon (focus:Icon); words: it writes the quest's words (focus:Write)
 --   ends   its pieces reach the sides of the list, so those are soft where nothing is round it
@@ -167,24 +168,34 @@ end }
 
 -- Thunder Bluff ---------------------------------------------------------------------------------------------------------
 
+-- How large an animal is that stands `tall` in full: no taller than its quest, to stay off the one above, but large enough to see. A
+-- smaller one's legs go faster.
+local SMALLEST = 26
+local function Fit(at, tall)
+	return min(1, max(SMALLEST, at.bottom - at.top - 2 * ROW_ROOM) / tall)
+end
+
 -- A shaman's ghost wolf runs along the quest.
 local WOLF = { file = "FxWolf", across = 5, count = 20, w = 200 / 1024, h = 112 / 512, top = 0 }
 local MIST = { file = "FxWolfMist", across = 5, count = 20, w = 100 / 512, h = 56 / 256, top = 0 }
 local GHOST, BREATH = RGB("7fe0cf"), RGB("8ce6ce")
-EFFECTS.wolf = { length = 2.1, still = 1.25, ends = true, draw = function(focus, t, at)
-	local under, w, h = focus.under, 82.2, 46
-	local speed = (at.width + w + 33.3) / 2.1
-	local x, y, step = speed * t - 5.6 - w / 2, at.bottom - 2.4 - h / 2, t / 0.666 * 20.4
+EFFECTS.wolf = { length = function(at)
+	return 2.1 * Fit(at, 40) ^ -0.5 + 0.6 -- its mist thins out behind it
+end, still = 1.25, ends = true, draw = function(focus, t, at)
+	local size = Fit(at, 40)
+	local under, w, h = focus.under, 82.2 * size, 46 * size
+	local speed = (at.width + 115.5) / 2.1 * size ^ 0.5
+	local x, y, step = speed * t - 5.6 * size - w / 2, at.bottom - 2.4 - h / 2, t / 0.666 * 20.4 * size ^ -0.5
 	-- The mist it leaves, thinning behind it.
 	for back = 11, 1, -1 do
 		local tall = h * (1 + back * 0.012)
-		under:Film(1, MIST, step - back * 0.9, x - back * speed * 0.030, y - back * 0.3, w, tall, nil, GHOST, 0.10 * (1 - back / 12) ^ 1.6, true)
+		under:Film(1, MIST, step - back * 0.9, x - back * speed * 0.030, y - back * 0.3 * size, w, tall, nil, GHOST, 0.10 * (1 - back / 12) ^ 1.6, true)
 	end
-	for puff = 0, 17 do
+	for puff = 0, 23 do
 		local age = t - puff * 0.105
 		if age > 0 and age < 1.15 then
-			under:Spot(1, BREATH, 0.20 * (1 - age / 1.15) ^ 1.4 * Smooth(age, 0, 0.15), speed * puff * 0.105 - 0.4 * w + 16.7 * age,
-				at.bottom - 9.6 - 12.2 * Chance(puff, 3) - 7.2 * age, 16.7 + 21 * age, 7.2 + 6.7 * age, true)
+			under:Spot(1, BREATH, 0.20 * (1 - age / 1.15) ^ 1.4 * Smooth(age, 0, 0.15), speed * puff * 0.105 - 0.4 * w + 16.7 * size * age,
+				at.bottom - (9.6 + 12.2 * Chance(puff, 3) + 7.2 * age) * size, (16.7 + 21 * age) * size, (7.2 + 6.7 * age) * size, true)
 		end
 	end
 	under:Film(2, MIST, step, x, y, w, h, nil, GHOST, 0.20, true)
@@ -439,18 +450,30 @@ local LEAP, LEAP_FROM = 22, 20 -- its leap is in the same picture, after the run
 local STAG_AIR, STAG_GLOW = RGB("bfe6b0"), RGB("fff0b8")
 -- The run and the leap as the game's own stag makes them: a turn of its legs takes it 81.9 dots, and the leap begins and ends in the run.
 local RUN_TIME, RUN_LONG, LEAP_TIME, LEAP_HIGH = 0.48, 81.9, 0.60, 23
-local STAG_WIDE, STAG_TALL, STAG_FAST = 106, 106 * 142 / 170, RUN_LONG / RUN_TIME
--- Its flowers: how long after it lands (or before: of that, in turns of its legs), how far on from its middle, and how large.
-local FLOWERS = { { -LEAP_TIME - 0.72 * RUN_TIME, 30, 11 }, { 0, 26, 17 }, { 0.05, 42, 13 }, { 0.10, 12, 12 }, { RUN_TIME, 30, 11 } }
--- Where it is at a moment: `away` is when it leaves the ground. And its frame, with how far on it is to the next.
-local function StagAt(time, away, ground)
-	local x, y, u = STAG_FAST * time - 56, ground - STAG_TALL / 2 + 12 * STAG_WIDE / 170, (time - away) / LEAP_TIME
+local STAG_WIDE, STAG_TALL = 106, 106 * 142 / 170
+-- Its flowers: how long after it lands (the first: after it leaves the ground), how far on from its middle, and how large.
+local FLOWERS = { { -0.72 * RUN_TIME, 30, 11 }, { 0, 26, 17 }, { 0.05, 42, 13 }, { 0.10, 12, 12 }, { RUN_TIME, 30, 11 } }
+-- The one that runs now: how large, how fast its legs and it go, how long it is in the air, and when it leaves the ground, to leap over the
+-- middle. Its leap is less quickened than its legs, or it looks hurried.
+local run = {}
+local function Stag(at)
+	local size = Fit(at, 77)
+	if run.size ~= size or run.width ~= at.width then
+		run.size, run.width, run.legs = size, at.width, size ^ -0.5
+		run.speed, run.turn, run.leap = RUN_LONG / RUN_TIME * size * run.legs, RUN_TIME / run.legs, LEAP_TIME * run.legs ^ -0.35
+		run.away = (at.width * 0.44 + 56 * size) / run.speed - run.leap / 2
+	end
+	return run
+end
+-- Where it is at a moment, and its frame, with how far on it is to the next.
+local function StagAt(time, ground)
+	local x, y, u = run.speed * time - 56 * run.size, ground + (12 * STAG_WIDE / 170 - STAG_TALL / 2) * run.size, (time - run.away) / run.leap
 	if u > 0 and u < 1 then
 		local at = u * (LEAP - 1)
 		local whole = floor(at)
-		return x, y - 4 * LEAP_HIGH * u * (1 - u), LEAP_FROM + whole, LEAP_FROM + min(LEAP - 1, whole + 1), Smooth(at - whole)
+		return x, y - 4 * LEAP_HIGH * run.size * u * (1 - u), LEAP_FROM + whole, LEAP_FROM + min(LEAP - 1, whole + 1), Smooth(at - whole)
 	end
-	local at = (u <= 0 and 0.68 + (time - away) / RUN_TIME or (time - away - LEAP_TIME) / RUN_TIME) * STAG.count
+	local at = (u <= 0 and 0.68 + (time - run.away) / run.turn or (time - run.away - run.leap) / run.turn) * STAG.count
 	local whole = floor(at)
 	return x, y, whole % STAG.count, (whole + 1) % STAG.count, Smooth(at - whole)
 end
@@ -458,31 +481,33 @@ local function StagCell(canvas, layer, file, cell, x, y, grow, color, alpha)
 	local u, v = cell % STAG.across * STAG.w, floor(cell / STAG.across) * STAG.h
 	canvas:Part(layer, file, u, u + STAG.w, v, v + STAG.h, x, y, STAG_WIDE * grow, STAG_TALL * grow, nil, color, alpha, true)
 end
-EFFECTS.stag = { length = 2.75, still = 1.05, ends = true, draw = function(focus, t, at)
-	local under, ground = focus.under, at.bottom - 1
-	local away = (at.width * 0.44 + 56) / STAG_FAST - LEAP_TIME / 2
+EFFECTS.stag = { length = function(at)
+	return (at.width + 116 * Stag(at).size) / run.speed
+end, still = 1.95, ends = true, draw = function(focus, t, at)
+	local under, ground, size = focus.under, at.bottom - 1, Stag(at).size
+	local gone = at.width + 60 * size
 	-- Where it was: out of focus, so one of its frames is enough.
 	for back = 7, 1, -1 do
-		local x, y, cell = StagAt(t - back * 0.036, away, ground)
-		if x < at.width + 60 then
-			StagCell(under, 1, "FxStagMist", cell, x, y, 1 + back * 0.012, STAG_AIR, 0.15 * (1 - back / 8) ^ 1.4)
+		local x, y, cell = StagAt(t - back * 0.036, ground)
+		if x < gone then
+			StagCell(under, 1, "FxStagMist", cell, x, y, size * (1 + back * 0.012), STAG_AIR, 0.15 * (1 - back / 8) ^ 1.4)
 		end
 	end
 	for index, flower in ipairs(FLOWERS) do
-		local opens = away + LEAP_TIME + flower[1]
-		local age, x = t - opens, STAG_FAST * opens - 56 + flower[2]
+		local opens = run.away + (index > 1 and run.leap or 0) + flower[1] / run.legs
+		local age, x = t - opens, run.speed * opens + (flower[2] - 56) * size
 		if age > 0 and age < 1.05 and x > 0 and x < at.width then
-			local open, y, size = Out(age / 0.34) * (1 - Smooth(age, 0.62, 1.05)), ground - 5 - 3 * Chance(index, 5), flower[3]
+			local open, y, size = Out(age / 0.34) * (1 - Smooth(age, 0.62, 1.05)), ground - (5 + 3 * Chance(index, 5)) * size ^ 0.5, flower[3] * size ^ 0.5
 			under:Spot(2, STAG_GLOW, 0.26 * open, x, y, size * 1.1, size * 0.7, true)
 			under:Pic(3, "FxBloom", x, y, size * open, size * 0.8 * open, age * 0.5 + index, WHITE, 0.95 * open)
 		end
 	end
-	local x, y, one, two, part = StagAt(t, away, ground)
-	if x < at.width + 60 then
-		under:Spot(1, STAG_GLOW, 0.22, x + 4, y - 4, 60, 38, true)
-		StagCell(under, 4, "FxStagMist", one, x, y, 1, STAG_AIR, 0.30)
-		StagCell(under, 5, "FxStag", one, x, y, 1, WHITE, 0.95 * (1 - part))
-		StagCell(under, 5, "FxStag", two, x, y, 1, WHITE, 0.95 * part)
+	local x, y, one, two, part = StagAt(t, ground)
+	if x < gone then
+		under:Spot(1, STAG_GLOW, 0.22, x + 4 * size, y - 4 * size, 60 * size, 38 * size, true)
+		StagCell(under, 4, "FxStagMist", one, x, y, size, STAG_AIR, 0.30)
+		StagCell(under, 5, "FxStag", one, x, y, size, WHITE, 0.95 * (1 - part))
+		StagCell(under, 5, "FxStag", two, x, y, size, WHITE, 0.95 * part)
 	end
 end }
 
@@ -571,7 +596,6 @@ end }
 local Focus = {}
 Focus.__index = Focus
 
-local ROW_ROOM = 3 -- how far the row's light goes past it, up and down (FrameTheme.lua, FOLLOW)
 local ICON_ART = 26 -- the icon's width in the numbers above
 
 -- On a list's `field`, as F.NewStage; `owner` and `level`: what is over the words hangs on.
@@ -715,7 +739,7 @@ function Focus:Step(elapsed)
 		return
 	end
 	self.time = self.time + elapsed
-	if self.time >= kind.length or not self:Look() then
+	if not self:Look() or self.time >= (type(kind.length) == "function" and kind.length(self.at) or kind.length) then
 		self:Stop()
 		return
 	end
@@ -896,7 +920,7 @@ function F.NoteFocus(host, field, list, id, row, loose, radius)
 	end
 	Stop()
 	local effect = Q.FocusEffect()
-	if not effect or not row or id == 0 or GetTime() < quiet or Q.db.animSpeed == "off" or InCombatLockdown() or not field:IsVisible() then
+	if not effect or effect.maps and not Q.db.grouping or not row or id == 0 or GetTime() < quiet or Q.db.animSpeed == "off" or InCombatLockdown() or not field:IsVisible() then
 		return
 	end
 	local player = players[field]

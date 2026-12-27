@@ -11,7 +11,7 @@
 
 local _, Q = ...
 local F, T, Paint = Q.Frame, Q.Tracker, Q.Paint
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The styles and their colours
@@ -279,9 +279,8 @@ function DRAW.line(plate, pixel)
 		right = { "RIGHT", -cap, "RIGHT", -LINE.x, 64, 0, 16 } }) do
 		local new = not plate.pieces[name]
 		local piece = plate:Piece(name, "TitleLine", "BORDER", 2)
-		if new and piece.SetSnapToPixelGrid then -- each row on one row of the screen, wherever the tracker stands
-			piece:SetSnapToPixelGrid(true)
-			piece:SetTexelSnappingBias(0)
+		if new then -- each row on one row of the screen, wherever the tracker stands
+			Paint.Crisp(piece)
 		end
 		Paint.Crop(piece, place[5] / 256, place[6] / 256, (place[7] + first) / 32, (place[7] + first + rows) / 32)
 		plate:Hang(piece, place[1], place[2], place[3], place[4], y, tall)

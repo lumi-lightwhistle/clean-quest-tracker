@@ -9,7 +9,7 @@
 local _, Q = ...
 local F = Q.Frame
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local Paint = Q.Paint
 local Place = Paint.Place

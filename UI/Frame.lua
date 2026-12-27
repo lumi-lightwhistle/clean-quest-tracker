@@ -20,7 +20,7 @@ local MIN_HEIGHT, MAX_HEIGHT = 120, 1200
 local GOLD = { r = 1, g = 0.82, b = 0 } -- (title)
 local TITLE_FONT = "ObjectiveTrackerHeaderFont"
 local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- (icon)
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local ICON_SIZE = 18 -- header buttons share one size and centre line
 local ART_SIZE = 22.5 -- how wide the picture on one is drawn, its shadow included
 local ICON_GAP = 5 -- space between neighbouring header icons
@@ -42,9 +42,14 @@ local function Tone(key, usual)
 	return Q.HasThemeColor(key) and Q.Color(key) or usual
 end
 
-local function Clamp(value, low, high)
-	return math.max(low, math.min(high, value))
+local function Clamp(x, low, high) -- from 0 to 1 without those
+	low, high = low or 0, high or 1
+	if x < low then
+		x = low
+	end
+	return x > high and high or x
 end
+F.Clamp = Clamp
 
 -- Layout calls that move or size the frame are refused in combat once a secure item button sits inside it.
 local function Locked()
@@ -98,38 +103,34 @@ local function ApplyPosition()
 	host:SetPoint(db.point, UIParent, db.point, db.x / scale, db.y / scale)
 end
 
+-- Saves where it is, in the screen's units: from the nearer of its top corners.
+local function KeepCorner(left, right, top)
+	local db, width = Q.db, UIParent:GetWidth()
+	if (left + right) / 2 > width / 2 then
+		db.point, db.x = "TOPRIGHT", right - width
+	else
+		db.point, db.x = "TOPLEFT", left
+	end
+	db.y = top - UIParent:GetHeight()
+end
+
 -- Version 0.5 saved TOPLEFT offsets from the screen's bottom-left. Converted once to the nearest top corner.
 local function ConvertLegacyPosition()
 	local db = Q.db
 	local old = db.legacyPosition
 	db.legacyPosition = nil
-	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
 	local scale = old.scale or 1
-	local left, top = old.x * scale, old.y * scale
-	local right = left + (old.width or db.width) * scale
-	if (left + right) / 2 > width / 2 then
-		db.point, db.x = "TOPRIGHT", right - width
-	else
-		db.point, db.x = "TOPLEFT", left
-	end
-	db.y = top - height
+	local left = old.x * scale
+	KeepCorner(left, left + (old.width or db.width) * scale, old.y * scale)
 end
 
 function F.SavePosition()
-	local db = Q.db
 	local left, right, top = host:GetLeft(), host:GetRight(), host:GetTop()
 	if not (left and right and top) then
 		return
 	end
 	local ratio = host:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	left, right, top = left * ratio, right * ratio, top * ratio
-	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-	if (left + right) / 2 > width / 2 then
-		db.point, db.x = "TOPRIGHT", right - width
-	else
-		db.point, db.x = "TOPLEFT", left
-	end
-	db.y = top - height
+	KeepCorner(left * ratio, right * ratio, top * ratio)
 	ApplyPosition()
 	F.PlaceGrip()
 end

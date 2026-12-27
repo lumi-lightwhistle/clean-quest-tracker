@@ -22,8 +22,6 @@ From the game's own models, drawn flat (tools/art-src/effects):
   FxBloom     128x128: a moonpetal from above; FxPad 128x128: a lily pad
 
 Drawn here or by hand, all white but the glass, the pin and the rays:
-  FxCoastA, B 1024x1024: the shores of the Eastern Kingdoms and the sea lines round them, 313.6x377.8 units each, four to a picture:
-              the shore, then the lines from the nearest out. FxCoastIn 256x256: the shade along the shore
   FxCompass   512x512: a compass card in thin lines
   FxKoi       1024x256: two fish from above, 12 frames of 128x48 each, 8 in a row; the second from 96 down
   FxShaft     128x128, a mask too: moonlight that falls in from the top right
@@ -232,25 +230,6 @@ def stag_mist(_):
 @picture("FxBloom")
 def bloom(_):
     return np.asarray(source("bloom").convert("RGBA"))[:, :128] / 255.0
-
-
-# --- the coast ----------------------------------------------------------------------------------------------------------
-def shore(index):
-    """0 the shore, 1 the shade along it, 2 to 8 the lines from the nearest out."""
-    a = np.asarray(source("coast").convert("L")) / 255.0
-    return a[index // 3 * 680:index // 3 * 680 + 680, index % 3 * 564:index % 3 * 564 + 564]
-
-
-@picture("FxCoastA", "FxCoastB")
-def coast(name):
-    layers = (0, 2, 3, 4) if name == "FxCoastA" else (5, 6, 7, 8)
-    # A clear row round each, so none shows at the edge of the next.
-    return sheet((1024, 1024), [(i % 2 * 512 + 1, i // 2 * 512 + 1, white(resize(shore(layer), 510, 510))) for i, layer in enumerate(layers)])
-
-
-@picture("FxCoastIn")
-def coast_in(_):
-    return white(resize(shore(1), 256, 256))
 
 
 # --- drawn here ---------------------------------------------------------------------------------------------------------

@@ -111,6 +111,13 @@ function O.ChangeInWords(spec)
 	return spec.long .. ", " .. O.InWords(spec, true), spec
 end
 
+-- That, for when a change is made: how it is by then.
+function O.ToChange(spec)
+	return function()
+		return O.ChangeInWords(spec)
+	end
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- What is new, until the player has seen it
 ------------------------------------------------------------------------------------------------------------------------
@@ -359,7 +366,5 @@ function O.PutBackSaved(spec)
 		end)
 		Q.SetAll(size and O.Values(spec, size) or was)
 		D.Changed()
-	end, function()
-		return O.ChangeInWords(spec)
-	end)
+	end, O.ToChange(spec))
 end

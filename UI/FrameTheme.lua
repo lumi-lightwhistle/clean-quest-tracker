@@ -16,14 +16,11 @@
 local _, Q = ...
 local F = Q.Frame
 local Paint = Q.Paint
-local Place = Paint.Place
+local Place, Crisp = Paint.Place, Paint.Crisp
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
-local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local MEDIA = Q.MEDIA
 
-local function RGB(hex)
-	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
-end
+local RGB = Q.RGB
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The themes. picture: the game's files side by side, each `size` pixels wide and high. The crop is `wide` pixels round `middle`
@@ -189,14 +186,6 @@ local function LineHeight(texture)
 	return (2 * math.floor(LINE.height * perUnit / 2) + 1) / perUnit
 end
 
--- The line under the title is placed to the pixel, or it would be sharp or soft by where it happens to fall.
-local function Crisp(texture)
-	if texture.SetSnapToPixelGrid then
-		texture:SetSnapToPixelGrid(true)
-		texture:SetTexelSnappingBias(0)
-	end
-end
-
 -- From one side of a frame to the other, `up` over its foot and `thick` units high, in whole rows of pixels. Returns how solid to draw it: a line
 -- of one and a half pixels takes two rows, each that much fainter.
 local function PlaceLine(line, frame, thick, up, pixel)
@@ -315,14 +304,7 @@ function Title:Piece(index, sublevel)
 	return piece
 end
 
--- A round corner: a quarter of a circle, cut out of the piece that lies there.
-function Title:Corner(index, x, y, radius)
-	local mask = self.masks[index] or Mask(self.owner, CIRCLE)
-	self.masks[index] = mask
-	Paint.Center(mask, x, y, self.owner)
-	Paint.Size(mask, 2 * radius, 2 * radius)
-	return mask
-end
+Title.Corner = F.TitleCorner
 
 -- Where the title goes on a list `width` wide and `tall` from (x, y): from the inside of the panel's edge to its foot, `more` lower down.
 function Title:Place(art, look, x, y, width, tall, more, folded, line)

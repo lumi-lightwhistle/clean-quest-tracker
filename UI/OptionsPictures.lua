@@ -36,14 +36,14 @@ end
 -- An effect is a piece of a whole tracker with it on: { x, y, width } of its list, in the tracker's own units. Those on a quest you click
 -- are all as wide, so its words are as large in every picture.
 local PIECES = {
-	coast = { 95, 70, 215 }, compass = { 140, 205, 173 }, gryphon = { 110, 50, 203 }, spyglass = { 113, 28, 200 },
+	compass = { 140, 205, 173 }, gryphon = { 110, 50, 203 }, spyglass = { 113, 28, 200 },
 	undiscovered = { 110, 30, 200 }, windmill = { 113, 160, 200 }, kite = { 165, 60, 148 }, kodo = { 130, 290, 183 },
 	grass = { 140, 294, 172 }, pipe = { 120, 105, 190 }, thunder = { 10, 30, 180 },
 	coin = { 0, 20, 150 }, ink = { 0, 20, 150 }, written = { 0, 20, 150 }, pin = { 156, 20, 150 }, wolf = { 156, 20, 150 },
 	lightning = { 0, 4, 150 }, feather = { 102, 8, 150 }, sun = { 0, 20, 150 }, ping = { 0, 20, 150 },
 	level = { 0, 20, 150 }, seal = { 88, 16, 150 },
 	wisp = { 126, 166, 144 }, pond = { 61, 257, 252 }, butterflies = { 185, 15, 110 }, boughs = { 120, 6, 190 }, nightsaber = { 128, 284, 182 },
-	wispfall = { 0, 20, 150 }, star = { 0, 4, 150 }, lily = { 0, 20, 150 }, stag = { 66, 4, 150 }, portal = { 0, 20, 150 },
+	wispfall = { 0, 20, 150 }, star = { 0, 4, 150 }, lily = { 0, 20, 150 }, stag = { 130, 20, 150 }, portal = { 0, 20, 150 },
 }
 local NO_PIECE = { effect = { 151, 26, 161 }, focusEffect = { 0, 20, 150 } }
 local LIST_X, LIST_Y = 5, 32 -- where the list of that tracker starts, from its own top left
@@ -53,7 +53,7 @@ local FOCUSED = { { "zone", 28, here = true, bare = true }, { "quest", 969, 57, 
 -- Where one shows on the window's own tracker, to be clicked there: { x, y, width, height } from the list's top left, or with a `y` below 0
 -- from its foot. Those that wander have the part they are mostly on.
 local PLACES = {
-	coast = { 108, 37, 208, 300 }, compass = { 152, -165, 165, 165 }, gryphon = { 90, 55, 226, 110 }, spyglass = { 195, 56, 105, 95 },
+	compass = { 152, -165, 165, 165 }, gryphon = { 90, 55, 226, 110 }, spyglass = { 195, 56, 105, 95 },
 	undiscovered = { 188, 57, 130, 68 }, windmill = { 190, 130, 126, 215 }, kite = { 202, 84, 102, 236 }, kodo = { 12, -36, 300, 36 },
 	grass = { 20, -50, 286, 50 }, pipe = { 208, 112, 66, 214 }, thunder = { 98, 27, 204, 70 },
 	wisp = { 178, 86, 138, 260 }, pond = { 20, -110, 296, 110 }, butterflies = { 190, 96, 110, 245 }, boughs = { 153, 28, 164, 108 },
@@ -73,8 +73,15 @@ local function Effect(key)
 		local scale = width / piece[3]
 		local small = Small(tile, choice, scale, 4, function()
 			local border = Q.Get("border") and (key == "effect" or not Q.Get("backdrop")) or false -- these are the middle of a tracker
-			return O.UsualLook({ border = border, effect = key == "effect" and choice or "none", effectStrength = 1, effectPlace = "behind",
-				focusEffect = key == "focusEffect" and choice or "none" })
+			local values = { border = border, effect = key == "effect" and choice or "none", effectStrength = 1, effectPlace = "behind",
+				focusEffect = key == "focusEffect" and choice or "none" }
+			if Q.NeedsMaps(choice) then -- as it is once it has what it waits for
+				values.showQuestMap, values.questMap = true, Q.Own("questMap")
+				if Q.ThemeKey() == "framed" then -- there is no map over one of Framed's pictures
+					values.backdrop, values.background, values.opacity = true, "plain", Q.Own("opacity")
+				end
+			end
+			return O.UsualLook(values)
 		end, key == "effect" and BARE or FOCUSED, -(piece[1] + LIST_X) * scale, -(piece[2] + LIST_Y) * scale, 326 * scale, 416 * scale)
 		small.shows = key
 		if key == "effect" then

@@ -369,7 +369,7 @@ local function NewTab(shelf, module, name, index)
 	if first then
 		local sign = At(words:CreateTexture(nil, "ARTWORK"), words, 12, 10, 16, 16)
 		sign:SetTexture(D.MEDIA .. "Sliders")
-		sign:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+		sign:SetVertexColor(unpack(C.gold))
 	end
 	local use = D.SayRight(words, 12.5, wide - 12, 37.8, 1, "In use", C.gold)
 	local status = Say(words, 12.5, 12, 37.8, 1, nil, C.soft)

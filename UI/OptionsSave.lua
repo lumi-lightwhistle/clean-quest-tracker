@@ -170,7 +170,7 @@ function O.NewBar(window, width, height, grow)
 				sign:SetTexCoord(1, 0, 0, 1)
 			end
 			return function(ink)
-				sign:SetVertexColor(ink[1], ink[2], ink[3])
+				sign:SetVertexColor(unpack(ink))
 			end
 		end)
 		arrow:HookScript("OnEnter", function()

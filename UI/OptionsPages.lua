@@ -19,6 +19,7 @@
 --   picture   which pictures (OptionsPictures.lua); `columns` how many in a row, `tall` how tall, `bare`: they have an edge of their own
 --   shown     a function: whether it has a line at all. `theme`: only in a module that is a theme
 --   needs     what has to be on first. The id of a switch, or a function that returns the words to say
+--   blocks    of pictures: blocks(choice) says why one of them can't be taken now, what its link says and the setting that leads to (nil: the maps go on, and it is taken); nil when it can
 --   follow    of a slider: what it changes goes with the hand, between two steps too
 --   hl        what is shaded on the real tracker while the mouse is on it (TrackerHighlight.lua)
 --   show      what the tracker in the window shows meanwhile: `buttons` of its title bar, a quest under the mouse (`hover`)
@@ -128,6 +129,19 @@ local function NoArt() -- what lies on the list needs one that can be seen
 	return not F.ThemeArt() and "Requires a border or a background" or nil
 end
 
+-- An effect that plays with the zone's map needs that on.
+local function NoMaps(choice)
+	if not Q.NeedsMaps(choice) then
+		return nil
+	elseif not Q.Get("grouping") then
+		return "Requires quests grouped by zone", "Go to the setting", "grouping"
+	elseif Q.PictureBehind() then
+		return "Requires zone maps on a plain background", "Go to backgrounds", "background"
+	elseif Q.MapStrength("questMap") <= 0 then
+		return "Requires zone maps turned on", "Turn them on"
+	end
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The settings
 ------------------------------------------------------------------------------------------------------------------------
@@ -195,11 +209,13 @@ O.SETTINGS = {
 			end
 			return { [Q.OpacityKey()] = value }
 		end, follow = true, words = "how dark darkness background transparency transparent alpha see through brightness dim" },
-	effect = { kind = "pictures", name = "Background effect", shown = NotPlain, line = "An animated scene behind your quests, hidden in combat",
+	effect = { kind = "pictures", name = "Background effect", shown = NotPlain, line = function()
+			return NoMaps(Q.Get("effect")) or "An animated scene behind your quests, hidden in combat"
+		end, blocks = NoMaps,
 		options = Named(Q.EFFECTS, { "none", "None" }, Q.HasEffect), picture = "effect",
 		needs = function()
 			return O.WaitsFor("animSpeed") or NoArt()
-		end, words = "moving scene effects animated animation motion" },
+		end, words = "moving scene effects animated animation motion behind combat" },
 	effectPlace = { kind = "switch", name = "Foreground effect",
 		line = "Draws the effect over your quests instead of behind them",
 		shown = function()
@@ -398,7 +414,9 @@ O.SETTINGS = {
 		line = "Design of the icon beside each quest", options = Named(T.POI_STYLES), picture = "icon",
 		get = T.PoiStyle, words = "quest icons focus poi" },
 	focusEffect = { kind = "pictures", name = "Focus effect",
-		line = "A short animation when you focus a quest",
+		line = function()
+			return NoMaps(Q.Get("focusEffect")) or "A short animation when you focus a quest"
+		end, blocks = NoMaps,
 		more = "You focus a quest by clicking its icon",
 		options = Named(Q.FOCUS_EFFECTS, { "none", "None" }, Q.HasEffect), picture = "focusEffect",
 		needs = function()

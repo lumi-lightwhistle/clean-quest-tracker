@@ -154,12 +154,12 @@ module of sorts ... modules that we work with and can design for."
 Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or
 in front of them; and a choice of what plays on a quest as it is focused, each with an off. Picked from films of 27 of them, then built.
 
-- **Behind the quests, one at a time.** Adventurer: Compass (what it starts with since 26 Dec 2026, the user's pick; Undiscovered before), Undiscovered, Coastline, Gryphon, Spyglass. Thunder Bluff:
+- **Behind the quests, one at a time.** Adventurer: Compass (what it starts with since 26 Dec 2026, the user's pick; Undiscovered before), Undiscovered, Gryphon, Spyglass. Thunder Bluff:
   Distant thunder (what it starts with since 26 Dec 2026, the user's pick; Eagle kite before), Eagle kite, Windmill, Kodo caravan, Prairie grass, Peace pipe.
 - **On a quest you focus.** Adventurer: Coin flip (what it starts with), Red ink, Written in, Pin drop, Wax seal. Thunder Bluff: Lightning
   (what it starts with), Spirit wolf ("I love the spirit wolf"), Feather, An'she's rays. Every theme: Map ping, Level up. Thunder Bluff had
   the Wax seal too until 25 Dec ("that fits the Adventurer one more"), and a Drum beat, taken out the same day.
-- **What each theme starts with was the user's pick on 25 Dec 2026,** once all of it had been in the game; it was Coastline, Windmill with Spirit
+- **What each theme starts with was the user's pick on 25 Dec 2026,** once all of it had been in the game; it was Coastline (taken out since), Windmill with Spirit
   wolf, and White stag with Moon and wisp before.
 - **Dropped for good:** Sand painting, Sacred wells, Night sky, Ley lines ("a little bit too busy"), Rain on the road ("no one wants
   rain"), and Unfolded map on a focused quest.
@@ -167,10 +167,15 @@ in front of them; and a choice of what plays on a quest as it is focused, each w
   larger one is let into the bottom corner, in fine lines at under a third of full strength.
 - **Each theme keeps its own.** Since 26 Dec 2026 Framed has all of them and Original those on a quest (below).
 - **Behind the words is the start.** Only Prairie grass and Peace pipe can go in front of them. There they are plainly in front, as strong as
-  behind, with the grass a little lower and thinner so that the last words still read through it. Coastline could too at first, but nobody
-  could see the difference; the others would hide words.
+  behind, with the grass a little lower and thinner so that the last words still read through it. The others would hide words.
 - **Nothing on the list moves for an effect.** The seal's press and the drum shook the quest's words at first ("causes the whole quest row to
   shake up and down"). What lands beside the title lands before the buttons on its row, also another add-on's.
+- **Coastline was taken out** on 26 Dec 2026, before it was ever released. Whoever tried it has none.
+- **Spyglass and Undiscovered require zone maps** (26 Dec 2026): both are the zone's map, seen through a glass or coming to light in places, so with the map behind the quests
+  off they stood there as pieces of a map in the middle of nothing. Their pictures are greyed out then and say "Requires zone maps turned on" under the mouse, with a link, "Turn them
+  on", that switches the maps on and picks the effect in one click (picked over one that only led to the maps). One that was chosen waits, and is back with the maps. The same day Pin drop too: the map lights up round its pin.
+- **Spirit wolf and White stag are as tall as the quest they run along** (26 Dec 2026), 26 at the least and never larger than they were: they ran over the quests above ("they seem
+  to be really big"). A smaller one's legs go faster, as a small animal's do; the stag's leap less so, as that looked "a little bit sped up".
 - **Spyglass stays on its own zone's map,** and its lens doesn't wait there once another effect is picked.
 - **The foot of the list is flush with the border** where it ends with a zone's heading, at every corner size, padding and thickness.
 - **With nothing round the list** the ground behind the quests and the headings' join: the world showed between them as a gap.
@@ -179,7 +184,7 @@ in front of them; and a choice of what plays on a quest as it is focused, each w
 - **It plays when the focus changes,** not on the quest that was in focus as you came, or twice for one click. For 3 seconds after a loading screen nothing plays, as the game gives the focus back
   then. Until 26 Dec 2026 that wait came after each change of module too, and the first clicks there did nothing.
 - **Where the pictures come from:** the gryphon, kodo, wolf, windmill, kite, feather, nightsaber, stag, butterflies, fish and lily are the game's own models drawn flat, the
-  coast is its map of the Eastern Kingdoms, the seals and map ping are game files used by number. The compass and the pin are drawn for this. The sources are in
+  seals and map ping are game files used by number. The compass and the pin are drawn for this. The sources are in
   `tools/art-src/effects`, lossless; the films the pick was made from had been squeezed too hard, which showed.
 
 ### Every effect in Framed, the ones on a quest in Original (26 Dec 2026)

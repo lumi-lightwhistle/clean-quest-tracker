@@ -8,7 +8,7 @@
 local _, Q = ...
 local F = Q.Frame
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local ICON_SIZE = 18
 local EDIT_HEIGHT = 20 -- the text field inside the box (the box itself is as tall as the bar)
 local BOX_RIGHT = 68 -- the box stops short of the cog and padlock (and the target button, when on)
@@ -46,11 +46,12 @@ local function Duration()
 	return Q.Motion.Duration()
 end
 
-local function Solid(parent, layer, color, alpha)
-	local texture = parent:CreateTexture(nil, layer)
+local function Solid(parent, layer, color, alpha, sublevel)
+	local texture = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel)
 	texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
 	return texture
 end
+F.Solid = Solid
 
 -- Where the box (and the icon under it) starts: after the pin and arrows, or first when zones are off.
 local function LeftOffset()
@@ -114,7 +115,7 @@ local Paint = Q.InDrawnLook(function()
 	local focused = edit:HasFocus()
 	local text = edit:GetText() or ""
 	local accent, typing = Tones()
-	icon:SetVertexColor(accent[1], accent[2], accent[3])
+	icon:SetVertexColor(unpack(accent))
 	box.fill:SetAlpha(focused and 1 or WELL_REST_ALPHA)
 	for _, edge in ipairs(box.edges) do
 		edge:SetColorTexture(accent[1], accent[2], accent[3], 0.16)
@@ -126,7 +127,7 @@ local Paint = Q.InDrawnLook(function()
 		PaintLine(focused and typing or accent)
 	end
 	local color = focused and INK or accent
-	edit:SetTextColor(color[1], color[2], color[3])
+	edit:SetTextColor(unpack(color))
 	placeholder:SetShown(focused and text == "")
 	clear:SetShown(text ~= "")
 	count:SetShown(text ~= "")
@@ -406,7 +407,7 @@ function F.CreateSearch(parent)
 	icon:SetTexture(MEDIA .. "Search")
 	icon:SetSize(13, 13)
 	icon:SetPoint("LEFT", 4, 0)
-	icon:SetVertexColor(ACCENT[1], ACCENT[2], ACCENT[3])
+	icon:SetVertexColor(unpack(ACCENT))
 	box:SetScript("OnMouseDown", F.OpenSearch)
 	box:SetScript("OnLeave", HeaderLeave)
 

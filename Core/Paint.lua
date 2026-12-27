@@ -8,6 +8,10 @@ local _, Q = ...
 local Paint = {}
 Q.Paint = Paint
 
+function Paint.Mix(from, to, share)
+	return from[1] + (to[1] - from[1]) * share, from[2] + (to[2] - from[2]) * share, from[3] + (to[3] - from[3]) * share
+end
+
 -- Whether any of these is other than it was when this was last asked with that `memory`, a table kept for it.
 local function Changed(memory, ...)
 	local changed = false
@@ -163,5 +167,13 @@ end
 function Paint.Crop(texture, left, right, top, bottom)
 	if Changed(Memory(texture, "paintCrop"), left, right, top, bottom) then
 		texture:SetTexCoord(left, right, top, bottom)
+	end
+end
+
+-- Lands on the screen's pixels, or it is sharp here and soft there.
+function Paint.Crisp(texture)
+	if texture.SetSnapToPixelGrid then
+		texture:SetSnapToPixelGrid(true)
+		texture:SetTexelSnappingBias(0)
 	end
 end

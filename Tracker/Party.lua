@@ -68,18 +68,19 @@ local function ShortName(name)
 	return type(name) == "string" and (name:match("^[^%-]+") or name) or nil
 end
 
--- Names (full and short) of players Questie says have the quest, or nil when Questie has nothing for it.
-local function QuestieNames(questID)
+-- Who Questie says has the quest, by their names, or nil.
+local function QuestiePlayers(questID)
 	local comms = QuestieComms()
-	if not comms then
-		return nil
+	if comms then
+		local ok, players = pcall(comms.GetQuest, comms, questID)
+		return ok and type(players) == "table" and players or nil
 	end
-	local ok, players = pcall(comms.GetQuest, comms, questID)
-	if not ok or type(players) ~= "table" then
-		return nil
-	end
+end
+
+-- Their names, full and short, or nil when Questie has nothing for it.
+local function QuestieNames(questID)
 	local names
-	for name in pairs(players) do
+	for name in pairs(QuestiePlayers(questID) or {}) do
 		if Readable(name) and type(name) == "string" then
 			names = names or {}
 			names[name] = true
@@ -93,14 +94,7 @@ end
 -- or nil when Questie has nothing from them. This is what lets the tooltip show progress for members too far away
 -- for the game's own party-progress data.
 local function QuestieObjectives(questID, member)
-	local comms = QuestieComms()
-	if not comms then
-		return nil
-	end
-	local ok, players = pcall(comms.GetQuest, comms, questID)
-	if not ok or type(players) ~= "table" then
-		return nil
-	end
+	local players = QuestiePlayers(questID) or {}
 	-- The full "Name-Realm" first, so two members who share a name on different realms can't be mixed up.
 	local exact = member.full and players[member.full]
 	if type(exact) == "table" then
@@ -379,7 +373,7 @@ end
 -- takes the theme's Party badge colour, the same however many members share the quest. Each has a little person before
 -- the number, or the word Party in its place and its colour (partyStyle).
 ------------------------------------------------------------------------------------------------------------------------
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local BADGE_GAP = 3 -- clear space kept between badges on neighbouring rows
 local SHAPES = {
 	round = { file = MEDIA .. "BadgeRound", edge = MEDIA .. "BadgeRoundEdge", margin = 6 },
@@ -500,6 +494,13 @@ end
 -- Tooltip
 ------------------------------------------------------------------------------------------------------------------------
 
+-- A line of the tooltip, and its text without colours when that can be read.
+local function TooltipLine(index)
+	local line = _G["GameTooltipTextLeft" .. index]
+	local text = line and Readable(line:GetText())
+	return line, text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or nil
+end
+
 -- The game's own party-progress tooltip lists each member close by with their objectives. Their names are recoloured to
 -- class colours afterwards so the list reads like the raid frames; members it leaves out are added after it.
 local function RecolorNames(members)
@@ -510,10 +511,8 @@ local function RecolorNames(members)
 		end
 	end
 	for index = 1, GameTooltip:NumLines() do
-		local line = _G["GameTooltipTextLeft" .. index]
-		local text = line and Readable(line:GetText())
-		if text then
-			local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		local line, plain = TooltipLine(index)
+		if plain then
 			local class = classes[plain] or classes[plain:match("^([^%-]+)") or ""]
 			local color = ClassColor(class)
 			if color then
@@ -533,10 +532,8 @@ local function Listed(member, guids)
 	end
 	local unreadable = false
 	for index = 1, GameTooltip:NumLines() do
-		local line = _G["GameTooltipTextLeft" .. index]
-		local text = line and Readable(line:GetText())
-		if text then
-			local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		local line, plain = TooltipLine(index)
+		if plain then
 			if plain == member.name or plain == member.full or ShortName(plain) == member.name then
 				return true
 			end
@@ -729,16 +726,17 @@ local function Paint(badge, count, style)
 		SetShape(fill, style == "pill" and "pill" or "round")
 		fill:Show()
 	end
+	local function Edge(shape, r, g, b, alpha)
+		SetShape(edge, shape, true)
+		edge:SetVertexColor(r, g, b, alpha)
+		edge:Show()
+	end
 	if style == "pill" then
 		fill:SetVertexColor(tint.r, tint.g, tint.b, 0.18)
-		SetShape(edge, "pill", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.6)
-		edge:Show()
+		Edge("pill", tint.r, tint.g, tint.b, 0.6)
 	elseif style == "chip" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.82)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(1, 1, 1, 0.14)
-		edge:Show()
+		Edge("round", 1, 1, 1, 0.14)
 	elseif style == "solid" then
 		-- A gentle top-to-bottom shade.
 		local top, bottom = tint, Shade(tint, 0.82)
@@ -746,17 +744,13 @@ local function Paint(badge, count, style)
 		iconColor, textColor = INK, INK
 	elseif style == "rim" then
 		fill:SetVertexColor(0.078, 0.063, 0.051, 0.9)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.35)
-		edge:Show()
+		Edge("round", tint.r, tint.g, tint.b, 0.35)
 		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, 0.75)
 		rim:SetHeight(Snap(badge, 0.8, true))
 		rim:Show()
 	elseif style == "split" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.85)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.5)
-		edge:Show()
+		Edge("round", tint.r, tint.g, tint.b, 0.5)
 		SetShape(block, "round")
 		block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
 		block:Show()

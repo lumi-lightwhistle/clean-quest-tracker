@@ -204,6 +204,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
       still. Frame rate with each, against None.
       Darnassus: the Wisp and the Violet boughs are the game's own files, so they show at all. The Wisp keeps off the words but in its
       sprint, leaves and comes back without a blink at the edge, and settles again after a zone folds or the list gets longer.
+- [ ] **Spyglass, Undiscovered and Pin drop without zone maps** (Background and Quest icons pages, Adventurer or Framed). With Quest map off they are grey and say "Requires zone maps
+      turned on" under the mouse. A click on "Turn them on" switches Quest map on and chooses the effect, and one Undo takes both back. Choose one with it on, then switch it off: the effect goes, the choice stays and says what it requires; switched on again it is back.
+- [ ] **Spirit wolf and White stag.** On a quest of one line, one with a goal and one with several: they are no taller than the quest, and only the stag's leap goes a little over it.
 - [ ] **Focusing a quest** (Focus effect, Quest icons page; Framed and Original have those of all three themes). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
       plays once, where the quest is, and the icon, title and words are as they were after it. Focus another while it plays, scroll, fold the zone,
       minimise. Put another module on, save, and click a quest at once: it plays. Nothing plays in the first 3 seconds after /reload or a loading screen, in combat, or with Animation speed Off. In the window it plays on the tracker's first quest.

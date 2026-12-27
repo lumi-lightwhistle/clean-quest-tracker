@@ -11,7 +11,7 @@ local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
 local CreateFrame = O.CreateFrame
 local D, M = O.Draw, O.Motion
-local C, At, Solid, Recolor, Say = D.C, D.At, D.Solid, D.Recolor, D.Say
+local C, At, Solid, Say = D.C, D.At, D.Solid, D.Say
 
 local WIDTH, HEIGHT = 1080, 720
 local LEFT, TOP, RIGHT, FOOT = 10, O.SHELF.PANEL.top + 1, 1070, 710 -- the inside of the panel
@@ -412,9 +412,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Bringing it up to date
 ------------------------------------------------------------------------------------------------------------------------
--- Undo, and with `again` Redo: also shows where that is, the page it is on, with its line lit for a moment.
 local FLASH = 1.2 -- seconds
-local flashing -- the line that is lit for a moment, since what it sets was changed back
+local flashing -- the line that is lit for a moment
 
 local function Flash(row)
 	local last = flashing
@@ -425,27 +424,32 @@ local function Flash(row)
 	end
 end
 
+-- Has the line of a setting in view, on the page it is on, and lights it for a moment. `first`: at the top.
+function O.GoTo(id, first)
+	local page = shown and O.PAGE[shown]
+	if not (page and page.has[id] or not page and showing.rows[id] and showing.rows[id].on) then
+		O.CloseSearch()
+		Show(O.HOME[id].id)
+	end
+	showing:Bring(id, first)
+	pad:To(id)
+	M.After("flash", 0.15, function() -- by then it is made
+		local row = showing.foot and showing.foot.rows[id] or showing.rows[id]
+		if row and row.there ~= false and row.Light then
+			Flash(row)
+			M.After("flash", FLASH, Flash)
+		end
+	end)
+end
+
+-- Undo, and with `again` Redo: also shows where that is.
 function O.Undo(again)
 	local one = O.Quietly(again and D.Redo or D.Undo)
 	if one then
 		O.bar:Turned(one, again)
 	end
-	local spec = one and one.spec
-	if spec then
-		local page = shown and O.PAGE[shown]
-		local there = page and page.has[spec.id] or not page and showing.rows[spec.id] and showing.rows[spec.id].on
-		if not there then
-			O.CloseSearch()
-			Show(O.HOME[spec.id].id)
-		end
-		showing:Bring(spec.id)
-		M.After("flash", 0.15, function() -- by then it is made
-			local row = showing.foot and showing.foot.rows[spec.id] or showing.rows[spec.id]
-			if row and row.there ~= false and row.Light then
-				Flash(row)
-				M.After("flash", FLASH, Flash)
-			end
-		end)
+	if one and one.spec then
+		O.GoTo(one.spec.id)
 	end
 end
 
@@ -573,9 +577,7 @@ function O.OpenWheel(spec)
 	for key in pairs(O.Values(spec, "")) do
 		was[key] = Q.Get(key)
 	end
-	local function Words()
-		return O.ChangeInWords(spec)
-	end
+	local Words = O.ToChange(spec)
 	local function Byte(value)
 		return math.floor(math.max(0, math.min(1, value)) * 255 + 0.5)
 	end
@@ -714,23 +716,7 @@ end
 local function CreateTop()
 	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
 	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Use puts it on your tracker", C.soft)
-	local close = At(CreateFrame("Button", nil, panel), panel, 1024, 12, 32, 32)
-	local strokes = D.Cross(close, 14, 1)
-	local hot = M.Spring(function(share)
-		Recolor(strokes, { D.Mix(C.item, C.white, share) }, 1)
-	end, 0.01, 0)
-	hot:Go(0, true)
-	Recolor(strokes, C.item, 1)
-	close:SetScript("OnEnter", function()
-		hot:Go(1)
-	end)
-	for _, script in ipairs({ "OnLeave", "OnHide" }) do
-		close:SetScript(script, function()
-			hot:Go(0)
-		end)
-	end
-	D.Pressable(close, hot, O.Close)
-	O.close = close
+	O.close = D.Closer(panel, 1024, 12, 32, 14, O.Close)
 end
 
 -- The tracker on the game's world, under whose settings these are.

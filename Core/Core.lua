@@ -240,6 +240,8 @@ function Q.Font(fontString, size, flags)
 	end
 end
 
+Q.MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\" -- where our own pictures are
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Colours. Saved as hex strings; drawn with as { r, g, b } tables. One hex is one table for as long as anything uses it:
 -- Blizzard's line code only recolours text when it is handed a different table.
@@ -263,6 +265,12 @@ function Q.HexColor(hex)
 	color.reverse = { r = r + (1 - r) * 0.35, g = g + (1 - g) * 0.35, b = b + (1 - b) * 0.35, reverse = color }
 	colors[hex] = color
 	return color
+end
+
+-- { red, green, blue } of six hex digits, for the colours in the code.
+function Q.RGB(hex)
+	local color = Q.HexColor(hex)
+	return { color.r, color.g, color.b }
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -811,17 +819,10 @@ local function Start()
 end
 
 local events = CreateFrame("Frame")
-events:RegisterEvent("ADDON_LOADED")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-events:RegisterEvent("ZONE_CHANGED")
-events:RegisterEvent("ZONE_CHANGED_INDOORS")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")
-events:RegisterEvent("GROUP_ROSTER_UPDATE")
-events:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
-events:RegisterEvent("UI_SCALE_CHANGED")
-events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+	"PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "UNIT_QUEST_LOG_CHANGED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+	events:RegisterEvent(event)
+end
 -- A party member coming online can bring their quest log with them. Registered with pcall: not every client has it.
 pcall(events.RegisterEvent, events, "UNIT_CONNECTION")
 pcall(events.RegisterEvent, events, "EDIT_MODE_LAYOUTS_UPDATED") -- where the player has Blizzard's tracker is known

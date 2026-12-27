@@ -9,13 +9,10 @@ local F = Q.Frame
 local Paint = Q.Paint
 local Place = Paint.Place
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local PARTS, POINTED = MEDIA .. "TitleParts", MEDIA .. "TitlePoint"
-local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
-local function RGB(hex)
-	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
-end
+local RGB = Q.RGB
 
 ------------------------------------------------------------------------------------------------------------------------
 -- The styles and their fills
@@ -188,17 +185,14 @@ function Title:Corner(index, x, y, radius)
 	local mask = self.masks[index]
 	if not mask then
 		mask = self.owner:CreateMaskTexture()
-		mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		self.masks[index] = mask
 	end
 	Paint.Center(mask, x, y, self.owner)
 	Paint.Size(mask, 2 * radius, 2 * radius)
 	return mask
 end
-
-local function Mix(one, other, share)
-	return one[1] + (other[1] - one[1]) * share, one[2] + (other[2] - one[2]) * share, one[3] + (other[3] - one[3]) * share
-end
+F.TitleCorner = Title.Corner
 
 -- Fills a box with what the player chose. `bar`: where the whole bar is, which a slate or a colour is spread over; under that both are plain.
 -- `frame` and `mask` are the point's.
@@ -242,8 +236,8 @@ function Title:Fill(bar, x, y, x2, y2, mask, frame)
 		Picture(piece, SLATE.file, nil, Across(x), Across(x2), Down(y), Down(y2))
 		Paint.Tint(piece, 1, 1, 1, 1)
 	else
-		local r, g, b = Mix(top, foot, (y2 - bar.y) / (bar.y2 - bar.y))
-		local r2, g2, b2 = Mix(top, foot, (y - bar.y) / (bar.y2 - bar.y))
+		local r, g, b = Paint.Mix(top, foot, (y2 - bar.y) / (bar.y2 - bar.y))
+		local r2, g2, b2 = Paint.Mix(top, foot, (y - bar.y) / (bar.y2 - bar.y))
 		Grade(Lay(-5), "VERTICAL", r, g, b, 1, r2, g2, b2, 1)
 	end
 end

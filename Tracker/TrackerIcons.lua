@@ -44,7 +44,7 @@ local ATLAS = {
 -- Measured on the template: the button is 20 units (its visible ring), the disc and glyph art 32, the glow 64.
 local ART_SCALE, GLOW_SCALE = 1.6, 3.2
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 -- Our art: four 64x64 cells, each the same square as the game's 32-unit art and centred like it (tools/poi_icons.py).
 local ICONS = MEDIA .. "PoiIcons"
 -- Glyph only has no ring round its marks, so draws them larger (about the game's own size).
@@ -55,9 +55,7 @@ local CLEAN_MARKS_SCALE = 1.11
 local CELLS = { ring = 0, dots = 1, dotsFocused = 2, turnIn = 3 }
 local POI_RING = 20 -- the game's visible ring, in the button's units, if its width can't be read
 
-local function RGB(hex)
-	return { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255, b = tonumber(hex:sub(5, 6), 16) / 255 }
-end
+local RGB = Q.HexColor
 -- The focused (lit) centre and the dots on it (their cells are white). Clean's is a soft gold, deeper than the game's cream
 -- (ffffc4 to f2dd64), with near-black dots; in Thunder Bluff it is sage with the theme's darkest blue-green.
 -- The ring, the "?" and the glow keep the game's colours (docs/decisions/icons.md). An untracked quest's is blue
@@ -103,12 +101,7 @@ end
 -- between pixels. Every texture here is sized in whole screen pixels and snapped to the grid as it is drawn (it stays
 -- snapped while its row moves), with no texel snapping (that would make it blocky).
 ------------------------------------------------------------------------------------------------------------------------
-local function Crisp(texture)
-	if texture.SetSnapToPixelGrid then
-		texture:SetSnapToPixelGrid(true)
-		texture:SetTexelSnappingBias(0)
-	end
-end
+local Crisp = Q.Paint.Crisp
 
 -- Sizes a square texture to `size` units, rounded to whole screen pixels of its parent.
 local function SetSquare(texture, size)

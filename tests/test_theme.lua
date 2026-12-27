@@ -1809,7 +1809,7 @@ for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
 				named[name] = true
 			end
 		end
-		if code:find([[local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"]], 1, true) then
+		if code:find("local MEDIA = Q.MEDIA", 1, true) then
 			for name in code:gmatch('MEDIA %.%. "(%a+%d?)"') do
 				named[name] = true
 			end
@@ -1899,7 +1899,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 105 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 102 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

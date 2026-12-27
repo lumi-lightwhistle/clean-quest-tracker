@@ -13,25 +13,17 @@ local _, Q = ...
 local F = Q.Frame
 local min, max, floor, sin, cos, atan2, exp, abs, pi = math.min, math.max, math.floor, math.sin, math.cos, math.atan2, math.exp, math.abs, math.pi
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local TAU = 2 * pi
 
-local function RGB(hex)
-	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
-end
+local RGB = Q.RGB
 local WHITE, BLACK = RGB("ffffff"), RGB("000000")
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Numbers. All of them are pure: the same in, the same out. (FrameFocus.lua uses them as F.Ease.)
 ------------------------------------------------------------------------------------------------------------------------
-local function Clamp(x, low, high)
-	low, high = low or 0, high or 1
-	if x < low then
-		x = low
-	end
-	return x > high and high or x
-end
+local Clamp = F.Clamp
 
 local function Mix(one, other, share)
 	return one + (other - one) * share
@@ -342,6 +334,11 @@ function Canvas:Quad(layer, file, color, alpha, light, x1, y1, x2, y2, x3, y3, x
 	return piece
 end
 
+local function Way(dx, dy)
+	local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
+	return dx / length, dy / length
+end
+
 -- A line through points: `line` is { x, y, width, x, y, width ... }. Bend it after its points are set: that works out which way each
 -- joint is cut, at the angle between its two sides, so nothing lies double. A line that stays as it is needs that only once.
 local function Bend(line, points)
@@ -353,9 +350,7 @@ local function Bend(line, points)
 		local dx, dy = ex, ey
 		if index < last then
 			local a = index * 3 + 1
-			dx, dy = line[a + 3] - line[a], line[a + 4] - line[a + 1]
-			local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
-			dx, dy = dx / length, dy / length
+			dx, dy = Way(line[a + 3] - line[a], line[a + 4] - line[a + 1])
 		end
 		local x, y = dx, dy
 		if index > 0 and index < last then
@@ -384,9 +379,7 @@ local function Between(line, at, thin)
 		local bends, whole = line.bends, part < 0.5 and index or index + 1
 		dx, dy = bends[whole * 2 + 1], bends[whole * 2 + 2]
 	else
-		dx, dy = line[b] - line[a], line[b + 1] - line[a + 1]
-		local length = max(0.0001, (dx * dx + dy * dy) ^ 0.5)
-		dx, dy = dx / length, dy / length
+		dx, dy = Way(line[b] - line[a], line[b + 1] - line[a + 1])
 	end
 	return Mix(line[a], line[b], part), Mix(line[a + 1], line[b + 1], part), dy * half, dx * half
 end
@@ -452,36 +445,6 @@ local function MapCopy(stage, copy, mask)
 end
 
 -- Adventurer ------------------------------------------------------------------------------------------------------------
-
--- The Eastern Kingdoms' own shores, with a map-maker's sea lines running out from them.
-local SHORE, SHADE = RGB("e2ad66"), RGB("c98a45")
-local SHORE_FADE = 212 -- fainter up to here from the left, where the words are
-
-local function CoastLayer(stage, layer, file, u0, v0, share, color, alpha)
-	-- In two pieces: one that comes in from the left, and the rest.
-	local scale = max(stage.width / USUAL.w, stage.height / 377.8)
-	local w, h, left = USUAL.w * scale, 377.8 * scale, stage.width - USUAL.w * scale
-	local fade = SHORE_FADE * scale
-	for piece = 1, 5 do
-		local from, to = (piece - 1) / 4 * fade, piece / 4 * fade
-		local part = 0.45 + 0.55 * (piece - 0.5) / 4
-		if piece == 5 then
-			from, to, part = fade, w, 1
-		end
-		stage.top:Part(layer, file, u0 + share * from / w, u0 + share * to / w, v0, v0 + share, left + (from + to) / 2, h / 2, to - from, h,
-			nil, color, alpha * part)
-	end
-end
-
-EFFECTS.coast = { start = 0, still = 3, draw = function(stage, t)
-	CoastLayer(stage, 1, "FxCoastIn", 0, 0, 1, SHADE, 0.144)
-	CoastLayer(stage, 2, "FxCoastA", 0, 0, 0.5, SHORE, 0.594)
-	for index = 1, 7 do
-		local wave = (0.5 + 0.5 * cos((t / 5.4 - (index - 1) * 0.128) * TAU)) ^ 2.2
-		CoastLayer(stage, 2, index < 4 and "FxCoastA" or "FxCoastB", index % 2 * 0.5, floor(index % 4 / 2) * 0.5, 0.5, SHORE,
-			0.9 * (0.05 + 0.68 * wave) * (1 - (index - 1) / 8.2))
-	end
-end }
 
 -- A map's compass, let into the bottom corner: it turns as you do. Where the game doesn't say which way you face, it sways.
 local INK = RGB("e8b979")
@@ -1529,10 +1492,12 @@ local function Run()
 	end
 end
 
--- The effect that is on (Q.Effect), or nil where the list has nothing to have it on: Framed without a border and a background.
+-- The effect that is on (Q.Effect), or nil where the list has nothing to have it on: Framed without a border and a background, or no map
+-- behind the quests for one that plays with it.
 function F.EffectOn()
-	if F.ThemeArt() then
-		return Q.Effect()
+	local effect, strength, front = Q.Effect()
+	if effect and F.ThemeArt() and not (effect.maps and Q.MapStrength("questMap") <= 0) then
+		return effect, strength, front
 	end
 end
 
