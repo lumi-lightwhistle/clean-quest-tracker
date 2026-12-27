@@ -446,7 +446,10 @@ function Make.quest(self, line, part)
 		art:Draw(T.PoiStyle(), { complete = line.complete, untracked = line.untracked, focused = focused }, size)
 	end
 	-- What stands in for the quest where its untracked marker is put.
-	local quest = line.untracked and At(CreateFrame("Frame", nil, list), list, left + 28, 0, right - left - 28, 14)
+	local quest = line.untracked and At(CreateFrame("Frame", nil, list), list, left + 28, 0, right - left - 29, 14)
+	if quest then
+		quest.qcName = title
+	end
 	local markerSpot = quest and self:Spot("colorUntracked", right, -2.5, 10, 17.5)
 	table.insert(self.paints, function(look)
 		local db, color = Q.db, nil
@@ -472,10 +475,10 @@ function Make.quest(self, line, part)
 			T.PlaceMarker(quest, style and style ~= "dim" and 0 or nil, style)
 			local marker = quest.qcMarker
 			local width = marker and marker:GetWidth() or 0
-			title.stop = marker and right - width - 8 or right
+			title.stop = marker and right - width - 5 or right
 			if markerSpot then
 				markerSpot:SetShown(marker ~= nil)
-				At(markerSpot, over, right - width - 6, -2.5, width + 4, 17.5)
+				At(markerSpot, over, right - width - 3, -2.5, width + 4, 17.5)
 			end
 		end
 		local name = D.PreviewQuest(line[2])
@@ -484,6 +487,10 @@ function Make.quest(self, line, part)
 		end
 		local level = db.levels and ("[%d%s] "):format(line[3], db.questType and line.letter or "") or ""
 		local width = self:Write(title, line.pointed and self.hover and Lighter(color) or color, level, name)
+		if quest and quest.qcMarker then -- the name has its size only now
+			quest.qcMarker.qcRight = nil
+			T.PlaceTag(quest.qcMarker, quest, 0)
+		end
 		if badge then -- level with the name, as on the tracker (P.Place)
 			local middle, tall, room = Q.Party.Middle(title), badge:GetHeight(), right - title.stop
 			badge:SetPoint("RIGHT", list, "TOPLEFT", right - 1, -middle)

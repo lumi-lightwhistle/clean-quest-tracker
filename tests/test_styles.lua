@@ -399,7 +399,7 @@ do
 			badge:ShowStyle("pill")
 			local tall = P.BadgeHeight()
 			if tall <= last or tall < badge.label.font[2] + (kind == "text" and 2.5 or 1) or tall > 1.3 * size or badge.label.font[2] < 9
-				or math.abs(badge:GetHeight() - tall) > 0.51 or badge:GetWidth() < tall then
+				or math.abs(badge:GetHeight() - tall) * W.client.Tracker.PixelsPerUnit(badge) > 1.31 or badge:GetWidth() < tall then
 				off[#off + 1] = kind .. size
 			end
 			last = tall
@@ -441,6 +441,59 @@ do
 	check("P6 and after another scale its size is whole pixels again too", places == 2 and Whole(block.qcBadge:GetHeight()) and Whole(block.qcBadge:GetWidth())
 		and Whole(top + y), places .. " " .. block.qcBadge:GetHeight() * pixel)
 	P.Detach(block)
+
+	-- The finish: a nearly black centre and an outline darker at its foot; Teal rim's turns from gold to teal.
+	local plainest = {}
+	for _, style in ipairs(P.STYLES) do
+		badge:ShowStyle(style.key)
+		local pill, line, low = badge.pill, nil, nil
+		pill.TOP.SetColorTexture = function(_, r, g, b) line = { r, g, b } end
+		pill.BOTTOM.SetColorTexture = function(_, r, g, b) low = { r, g, b } end
+		badge:ShowStyle(style.key)
+		local shape = style.key ~= "plain"
+		if pill.TOP:IsShown() ~= shape or pill.fill:IsShown() ~= shape or (line ~= nil) ~= shape
+			or shape and (style.key == "rim" and not (line[1] > line[3] and low[3] > low[1]) or style.key ~= "rim" and low[1] >= line[1]) then
+			plainest[#plainest + 1] = style.key
+		end
+	end
+	local tip = W.client.Tracker.Shade({ r = 1, g = 0.5, b = 0 }, 1.2)
+	check("P8b a lighter shade of a bright colour stays a colour", tip.r == 1 and math.abs(tip.g - 0.6) < 1e-6 and tip.b == 0)
+	check("P8 every badge style but Plain has the icons' finish, and Teal rim's outline goes from gold to teal", #plainest == 0, table.concat(plainest, ", "))
+
+	-- The tags beside a name: the badge and the untracked marker (Spoken's button, the gaps and moved rows: test_rows.lua, K15).
+	local T, uneven, sizes = W.client.Tracker, {}, {}
+	for size = 10, 20 do
+		W.client.Set("fontSize", size)
+		for _, style in ipairs({ "badge", "outline", "eye", "dot" }) do
+			local quest = W.env.CreateFrame("Frame", nil, W.env.UIParent)
+			quest.id, quest.HeaderText = 8, block.HeaderText
+			quest.GetRight, quest.GetTop = block.GetRight, block.GetTop
+			if style == "badge" then
+				P.Attach(quest, { {} }, 2, 0)
+			else
+				T.PlaceMarker(quest, 0, style)
+			end
+			local tag = quest.qcBadge or quest.qcMarker
+			local right, up
+			function tag:SetPoint(_, _, _, across, above)
+				right, up = across, above
+			end
+			tag.qcRight = nil
+			T.PlaceTag(tag, quest, 0)
+			local per = T.PixelsPerUnit(tag)
+			local tall, down = tag:GetHeight() * per, (tag:GetHeight() / 2 - up - P.Middle(quest.HeaderText)) * per
+			sizes[size .. " " .. math.floor(tall + 0.5)] = true
+			if math.abs(tall / 2 - math.floor(tall / 2 + 0.5)) > 0.001 or math.abs(down) > 0.51 or math.abs(right * per) > 0.51 then
+				uneven[#uneven + 1] = style .. size
+			end
+		end
+	end
+	local tallest = 0
+	for _ in pairs(sizes) do
+		tallest = tallest + 1
+	end
+	check("P7 the party badge and every untracked marker are as tall as each other, on the middle of the name and flush with the right edge, at every text size",
+		#uneven == 0 and tallest == 11, tallest .. " " .. table.concat(uneven, ", "))
 	W.client.Set("fontSize", text)
 end
 

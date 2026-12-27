@@ -232,8 +232,16 @@ env.CreateFrame = function(kind, name, parent, template)
 	end
 	local frame = newFrame(kind, name)
 	frame.GetEffectiveScale = function() return 1 end
-	frame.SetPoint = function(self, _, _, _, _, y)
-		self.qcY, self.qcTimes = y, (self.qcTimes or 0) + 1
+	frame.SetSize = function(self, width, height)
+		self.wide, self.tall = width, height
+	end
+	frame.GetWidth = function(self) return self.wide or 0 end
+	frame.GetHeight = function(self) return self.tall or 0 end
+	frame.CreateFontString = function() -- its words have a width, so a tag is measured
+		return Thing({ GetStringWidth = function() return 40 end })
+	end
+	frame.SetPoint = function(self, _, _, _, x, y)
+		self.qcX, self.qcY, self.qcTimes = x, y, (self.qcTimes or 0) + 1
 	end
 	return frame
 end
@@ -334,6 +342,54 @@ local times = chip.qcTimes
 placeItems()
 check("K13c its row hasn't: it is left alone", chip.qcTimes == times, chip.qcTimes - times)
 WOW.combat = nil
+
+-- All three tags on one quest: the party badge, the untracked marker and Spoken's button.
+do
+	local was = { Q.Party.Members, T.SpokenShows, T.DressSpoken, Q.Get("markerStyle"), T.PaintDot }
+	T.PaintDot = function() end -- its picture has no parent here to be measured by
+	Q.Party.Members = function(questID)
+		if questID == 5 then
+			return { {} }, 2
+		end
+	end
+	T.SpokenShows = function(questID) return questID == 5 end
+	T.DressSpoken = function(block, offsetX)
+		local button = block.qcSpoken or env.CreateFrame("Button")
+		block.qcSpoken, button.qcRight = button, nil
+		button:SetSize(T.SPOKEN_SIZE, T.SPOKEN_SIZE)
+		T.PlaceTag(button, block, offsetX)
+	end
+	local pixel, wrong = 768 / 1440, {}
+	for _, style in ipairs({ "outline", "eye", "dot" }) do
+		Q.Set("markerStyle", style)
+		top = 700.3
+		T.Update()
+		local block = module:GetExistingBlock(5)
+		local badge, marker, spoken = block.qcBadge, block.qcMarker, block.qcSpoken
+		local function Gaps(when)
+			local edge = T.TAG_GAP -- the first ends at the row's own edge
+			for index, tag in ipairs({ badge, marker, spoken }) do
+				if math.abs(edge - tag.qcX - T.TAG_GAP) > pixel then
+					wrong[#wrong + 1] = ("%s %s gap %d: %.2f"):format(style, when, index, edge - tag.qcX)
+				end
+				edge = tag.qcX - tag:GetWidth()
+				local middle = tag:GetHeight() / 2 - tag.qcY
+				local on = (top + tag.qcY) / pixel
+				if math.abs(middle - Q.Party.Middle(block.HeaderText)) > 0.51 * pixel or math.abs(on - math.floor(on + 0.5)) > 1e-6 then
+					wrong[#wrong + 1] = ("%s %s place %d"):format(style, when, index)
+				end
+			end
+		end
+		Gaps("drawn")
+		top = 688.7
+		placeItems()
+		Gaps("moved")
+	end
+	check("K15 the tags beside a name have even gaps, one middle and whole pixels, also once their row has moved", #wrong == 0, table.concat(wrong, ", "))
+	Q.Party.Members, T.SpokenShows, T.DressSpoken, T.PaintDot = was[1], was[2], was[3], was[5]
+	Q.Set("markerStyle", was[4])
+	T.Update()
+end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- A quest first drawn in a fight: add-ons may only pass mouse buttons on to the game out of combat (T.WatchGoals)

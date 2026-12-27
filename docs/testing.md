@@ -361,7 +361,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest items while scrolling:** with a long list, by wheel and by the bar: an item comes and goes with its quest's name, never
       after it. One cut in half at the list's edge works where it shows; clicking or pointing just past the edge does nothing.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge is level with
-      the first line of its quest's name at text sizes 10, 13 and 20, its outline equally sharp on all sides, also after scrolling. It keeps the
+      the first line of its quest's name at text sizes 10, 13 and 20, its outline equally sharp on all sides, also after scrolling, and so are
+      the untracked tag and Spoken's play button beside it, with even gaps. It keeps the
       same colour whether one member or the whole party has the quest, in every badge style. With Badge label on
       Text too: the word and the number stand level in every style, and a quest's name keeps clear of them.
 - [ ] **No flicker while settings change.** With a long list on screen, look at the real tracker, not the window's: turn Collapse

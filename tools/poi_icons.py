@@ -19,7 +19,7 @@ averaged down, so edges are smooth and every piece is centred on the same point 
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
   centre (its theme's fill, or blue, when focused), shaded by the add-on.
 - PoiDot: the untracked dot (the Dot marker): a ring with a dot in its centre, flat white, 24x24.
-- PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
+- PoiPill, PoiPillHole: the rounded ends of the tags (untracked chip and eye, party badge), and the mask that keeps their outline one pixel wide.
 - PoiEye: the eye marker's crossed-out eye, white with a dark outline.
 With a preview folder, enlarged PNG copies (on grey) are written there too."""
 import math
@@ -203,8 +203,7 @@ def ring_dot():
     return compose([(cover, np.ones(3))])
 
 
-# The untracked chip's rounded ends (Tracker.lua): PoiPill is a disc filling its square, drawn half at each end of the
-# chip; PoiPillHole is its inverse (clear inside a disc 0.75 of its width, solid all round it, to the edges), used as a
+# The rounded ends of the untracked chip and the party badge (TrackerTags.lua): PoiPill is a disc filling its square, drawn half at each end; PoiPillHole is its inverse (clear inside a disc 0.75 of its width, solid all round it, to the edges), used as a
 # mask so the outline is the same thickness round the ends at any size. 32 texels, near the chip's 25 screen pixels.
 PILL_TEX, PILL_HOLE = 32, 0.75
 

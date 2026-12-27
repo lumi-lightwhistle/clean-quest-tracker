@@ -88,8 +88,8 @@ function T.DressSpoken(block, offsetX)
 		T.WatchPart(button)
 	end
 	button:SetFrameLevel(block:GetFrameLevel() + 3)
-	button:ClearAllPoints()
-	button:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX, -1)
+	button.qcRight = nil
+	T.PlaceTag(button, block, offsetX) -- its look is Spoken's own: only its place is ours
 	if button.qcQuestID ~= block.id then
 		button.soundData = nil
 		button.qcQuestID = block.id

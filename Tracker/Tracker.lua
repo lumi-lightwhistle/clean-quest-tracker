@@ -12,6 +12,7 @@
 --   TrackerItems.lua      secure quest item buttons
 --   TrackerTimers.lua     the time left on timed quests
 --   TrackerSpoken.lua     Spoken's play button
+--   TrackerTags.lua       the tags at the right of a name: their shape and place, and the untracked marker
 --   TrackerMotion.lua     animations: glide, fade, fold, completion glow
 --   TrackerHover.lua      the light behind the hovered quest, and clicks anywhere on it
 --   TrackerHighlight.lua  gold shading for the setting hovered in the settings window
@@ -25,7 +26,7 @@ Q.Tracker = T
 -- The item's border art draws a few pixels outside the button: ITEM_GAP clears it on the left, and ITEM_INSET keeps it
 -- inside the list on the right.
 local ITEM_SIZE, ITEM_GAP, ITEM_INSET = 26, 7, 3
-local SPOKEN_SIZE, SPOKEN_GAP = 14, 4
+local SPOKEN_SIZE = 14
 local ZONE_OFFSET_X = 18 -- room for the zone chevron
 local UNGROUPED_OFFSET_X = 6 -- where quest titles start (before the indent) when quests aren't grouped by zone
 -- Shared with the files beside this one.
@@ -545,162 +546,8 @@ T._internal = {
 }
 
 ------------------------------------------------------------------------------------------------------------------------
--- The untracked marker (Show untracked quests). Its colour is the theme's Untracked quests; its style a setting.
+-- Whole screen pixels, and what a quest is called
 ------------------------------------------------------------------------------------------------------------------------
--- In the order the settings window shows them.
-T.MARKER_STYLES = {
-	{ key = "outline", name = "Chip" },
-	{ key = "dot", name = "Dot" },
-	{ key = "eye", name = "Eye" },
-	{ key = "dim", name = "Dimmed title" },
-}
-local MARKER_KNOWN = {}
-for _, style in ipairs(T.MARKER_STYLES) do
-	MARKER_KNOWN[style.key] = true
-end
-
--- The marker's style, or nil while the marker is switched off (`evenOff`: the style all the same).
-function T.MarkerStyle(evenOff)
-	if not Q.Get("untrackedMarker") and not evenOff then
-		return nil
-	end
-	local style = Q.Get("markerStyle")
-	return MARKER_KNOWN[style] and style or "outline"
-end
-
-local CHIP_TEXT = "untracked"
--- The chip is a pill as tall as Spoken's play button, level with it. Its straight edges are solid lines a whole number
--- of screen pixels thick, on whole pixels (a border drawn from an image is one texel thick, which at most UI scales is
--- not a whole number of pixels, so one side looked softer than another; measured in game). Its round ends are a smooth
--- disc (Media\PoiPill), half at each end, with a disc-shaped hole masked out of it (PoiPillHole), so the outline round
--- the ends is exactly as thick as along the sides at any size. Its height is an even number of pixels, so the ends meet
--- the straight part on a whole pixel.
-local CHIP_HEIGHT = SPOKEN_SIZE
-local CHIP_FONT = 9
-local CHIP_PAD = 5 -- clear space either side of the text
-local CHIP_GAP = 4 -- between the marker and whatever sits right of it
-local CHIP_TEXT_Y = 0 -- the label's vertical nudge: none needed (measured in game: equal clear rows above and below)
-local CHIP_PIECES = { "top", "bottom", "fill", "capL", "capR", "endL", "endR" } -- see DrawChip
-local PILL = "Interface\\AddOns\\CleanQuestTracker\\Media\\PoiPill"
-local PILL_HOLE = PILL .. "Hole"
-local PILL_HOLE_SHARE = 0.75 -- the hole's width in PoiPillHole (PILL_HOLE in tools/poi_icons.py)
-
--- Outline: a small chip in the right-hand column, left of the party badge. It takes no mouse, so the mouse on it counts
--- as on the quest's goals (T.WatchGoals): it lights the quest and takes its clicks, without the title's tooltip.
-local function Chip(block)
-	local chip = block.qcChip
-	if not chip then
-		chip = CreateFrame("Frame", nil, block)
-		-- No two pieces overlap, so the see-through fill doesn't darken anywhere. Coloured in PlaceMarker, so a new
-		-- colour reaches chips that already exist.
-		for _, key in ipairs(CHIP_PIECES) do
-			chip[key] = chip:CreateTexture(nil, "BORDER")
-			Q.Paint.Crisp(chip[key])
-		end
-		chip.fill:SetDrawLayer("BACKGROUND")
-		chip.endL:SetDrawLayer("BACKGROUND")
-		chip.endR:SetDrawLayer("BACKGROUND")
-		for _, key in ipairs({ "capL", "capR", "endL", "endR" }) do
-			chip[key]:SetTexture(PILL)
-		end
-		chip.capL:SetTexCoord(0, 0.5, 0, 1)
-		chip.endL:SetTexCoord(0, 0.5, 0, 1)
-		chip.capR:SetTexCoord(0.5, 1, 0, 1)
-		chip.endR:SetTexCoord(0.5, 1, 0, 1)
-		-- The holes that leave only a ring of each end's outline (no masks: the ends' outline is left out).
-		if chip.CreateMaskTexture and chip.capL.AddMaskTexture then
-			for _, side in ipairs({ "L", "R" }) do
-				local hole = chip:CreateMaskTexture()
-				hole:SetTexture(PILL_HOLE, "CLAMP", "CLAMP")
-				Q.Paint.Crisp(hole)
-				chip["cap" .. side]:AddMaskTexture(hole)
-				chip["hole" .. side] = hole
-			end
-		end
-		chip.label = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		Q.Font(chip.label, CHIP_FONT)
-		chip.label:SetText(CHIP_TEXT)
-		-- The measured width includes the space after the last letter, so one unit less keeps the side gaps at CHIP_PAD.
-		chip.qcWidth = math.ceil(chip.label:GetStringWidth() or 0) + CHIP_PAD * 2 - 1
-		block.qcChip = chip
-	end
-	return chip
-end
-
-local CHIP_FILL, CHIP_LINE = 0.16, 0.7 -- the fill's and the outline's opacity
-local function ColourChip(chip, color)
-	chip.fill:SetColorTexture(color.r, color.g, color.b, CHIP_FILL)
-	chip.top:SetColorTexture(color.r, color.g, color.b, CHIP_LINE)
-	chip.bottom:SetColorTexture(color.r, color.g, color.b, CHIP_LINE)
-	chip.endL:SetVertexColor(color.r, color.g, color.b, CHIP_FILL)
-	chip.endR:SetVertexColor(color.r, color.g, color.b, CHIP_FILL)
-	local line = chip.holeL and CHIP_LINE or 0
-	chip.capL:SetVertexColor(color.r, color.g, color.b, line)
-	chip.capR:SetVertexColor(color.r, color.g, color.b, line)
-	chip.label:SetTextColor(color.r, color.g, color.b)
-end
-
--- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it) in a narrow slot.
-local MEDIA = Q.MEDIA
-local DOT_SLOT = 10 -- the slot's width
-local DOT_SIZE = 9 -- the dot's texture; the dot itself is 7/8 of it
-local function MarkerDot(block)
-	local dot = block.qcMarkerDot
-	if not dot then
-		dot = CreateFrame("Frame", nil, block)
-		dot.dot = T.NewDot(dot, "ARTWORK")
-		dot.dot:SetPoint("CENTER")
-		block.qcMarkerDot = dot
-	end
-	return dot
-end
-
--- Eye: a crossed-out eye (Media\PoiEye) in a square framed like Spoken's play button, the same size.
-local function MarkerEye(block)
-	local eye = block.qcMarkerEye
-	if not eye then
-		eye = CreateFrame("Frame", nil, block)
-		local back = eye:CreateTexture(nil, "BACKGROUND", nil, -1) -- the same back as Spoken's button (TrackerSpoken.lua)
-		back:SetPoint("TOPLEFT", 1, -1)
-		back:SetPoint("BOTTOMRIGHT", -1, 1)
-		back:SetColorTexture(0, 0, 0, 0.6)
-		local frame = eye:CreateTexture(nil, "BORDER")
-		frame:SetAllPoints()
-		if not (Q.HasAtlas("QuestLog-icon-ticksquare") and pcall(frame.SetAtlas, frame, "QuestLog-icon-ticksquare")) then
-			-- No atlas: a faint grey square behind the dark back, so a 1-unit edge shows round it.
-			frame:SetColorTexture(0.5, 0.5, 0.5, 0.6)
-			frame:SetDrawLayer("BACKGROUND", -2)
-		end
-		eye.glyph = eye:CreateTexture(nil, "ARTWORK")
-		eye.glyph:SetTexture(MEDIA .. "PoiEye")
-		eye.glyph:SetPoint("CENTER")
-		eye.glyph:SetSize(SPOKEN_SIZE - 1, SPOKEN_SIZE - 1)
-		block.qcMarkerEye = eye
-	end
-	return eye
-end
-
--- Room the marker takes in the right-hand column, gap included (a fainter name takes none).
-local function MarkerRoom(block, style)
-	if style == "outline" then
-		return math.max(Chip(block).qcWidth, CHIP_HEIGHT) + CHIP_GAP -- the pill is never narrower than tall
-	elseif style == "dot" then
-		return DOT_SLOT + CHIP_GAP
-	elseif style == "eye" then
-		return SPOKEN_SIZE + CHIP_GAP
-	end
-	return 0
-end
-
-local MARKER_FRAMES = { "qcChip", "qcMarkerDot", "qcMarkerEye" }
-local function HideMarkers(block)
-	for _, key in ipairs(MARKER_FRAMES) do
-		if block[key] then
-			block[key]:Hide()
-		end
-	end
-end
-
 -- Screen pixels per unit of `frame`. At most UI scales a unit is not a whole number of pixels.
 local function PixelsPerUnit(frame)
 	local _, height = GetPhysicalScreenSize()
@@ -717,113 +564,6 @@ local function SnapToPixels(frame, value, isLength)
 	return pixels / perUnit
 end
 T.PixelsPerUnit, T.SnapToPixels = PixelsPerUnit, SnapToPixels -- also for the quest icons' art (TrackerIcons.lua)
-
--- Lays out the pill, `h` units tall with an outline `t` units thick: a half disc of outline at each end (capL, capR),
--- with a hole masked out of it leaving `t` all round, and a half disc of fill inside it (endL, endR); between the ends,
--- the outline's top and bottom lines and the fill.
-local function DrawChip(chip, h, t)
-	local r = h / 2
-	for _, key in ipairs(CHIP_PIECES) do
-		chip[key]:ClearAllPoints()
-	end
-	chip.capL:SetPoint("TOPLEFT")
-	chip.capR:SetPoint("TOPRIGHT")
-	chip.endL:SetPoint("TOPLEFT", t, -t)
-	chip.endR:SetPoint("TOPRIGHT", -t, -t)
-	for _, side in ipairs({ "L", "R" }) do
-		chip["cap" .. side]:SetSize(r, h)
-		chip["end" .. side]:SetSize(r - t, h - 2 * t)
-		local hole = chip["hole" .. side]
-		if hole then
-			hole:ClearAllPoints()
-			hole:SetPoint("CENTER", chip, side == "L" and "LEFT" or "RIGHT", side == "L" and r or -r, 0)
-			hole:SetSize((h - 2 * t) / PILL_HOLE_SHARE, (h - 2 * t) / PILL_HOLE_SHARE)
-		end
-	end
-	chip.top:SetPoint("TOPLEFT", r, 0)
-	chip.top:SetPoint("TOPRIGHT", -r, 0)
-	chip.top:SetHeight(t)
-	chip.bottom:SetPoint("BOTTOMLEFT", r, 0)
-	chip.bottom:SetPoint("BOTTOMRIGHT", -r, 0)
-	chip.bottom:SetHeight(t)
-	chip.fill:SetPoint("TOPLEFT", r, -t)
-	chip.fill:SetPoint("BOTTOMRIGHT", -r, t)
-end
-
--- Shows the chip `offsetX` in from the block's right edge, level with Spoken's button (TrackerSpoken.lua). Its edges
--- are put on whole screen pixels so the outline is equally sharp all round (T.SnapChips keeps them there).
-local function PlaceChip(block, offsetX, color)
-	local chip = Chip(block)
-	ColourChip(chip, color)
-	local x, y = offsetX - CHIP_GAP, -1
-	local right, top = block:GetRight(), block:GetTop()
-	chip.qcOffset, chip.qcRight, chip.qcTop = offsetX, right, top
-	if right and top then
-		x = SnapToPixels(chip, right + x) - right
-		y = SnapToPixels(chip, top + y) - top
-	end
-	local perUnit = PixelsPerUnit(chip)
-	local height = math.max(2, 2 * math.floor(CHIP_HEIGHT * perUnit / 2 + 0.5)) / perUnit -- even, in whole pixels
-	chip:SetSize(math.max(SnapToPixels(chip, chip.qcWidth, true), height), height)
-	DrawChip(chip, height, SnapToPixels(chip, 1, true))
-	-- One screen pixel right of centre: measured in game, that leaves equal clear space either side of the letters and
-	-- their shadow (8 and 9 pixels when centred).
-	chip.label:ClearAllPoints()
-	chip.label:SetPoint("CENTER", 1 / PixelsPerUnit(chip), CHIP_TEXT_Y)
-	chip:SetFrameLevel(block:GetFrameLevel() + 3)
-	chip:ClearAllPoints()
-	chip:SetPoint("TOPRIGHT", block, "TOPRIGHT", x, y)
-	chip:Show()
-end
-
--- Shows the marker in `style` `offsetX` in from the block's right edge; a nil offset hides every marker. Remembers
--- what shows (block.qcMarker: the marker frame, or the title for a fainter name) for the settings' hover shading.
-local function PlaceMarker(block, offsetX, style)
-	HideMarkers(block)
-	block.qcMarker = style == "dim" and block.HeaderText or nil
-	if not offsetX then
-		return
-	end
-	local color = Q.Color("colorUntracked")
-	if style == "outline" then
-		PlaceChip(block, offsetX, color)
-		block.qcMarker = block.qcChip
-		return
-	end
-	local marker, width
-	if style == "dot" then
-		marker, width = MarkerDot(block), DOT_SLOT
-		T.PaintDot(marker.dot, DOT_SIZE, color)
-	elseif style == "eye" then
-		marker, width = MarkerEye(block), SPOKEN_SIZE
-		marker.glyph:SetVertexColor(color.r, color.g, color.b, 1)
-	else
-		return
-	end
-	marker:SetSize(width, SPOKEN_SIZE)
-	marker:SetFrameLevel(block:GetFrameLevel() + 3)
-	marker:ClearAllPoints()
-	marker:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX - CHIP_GAP, -1)
-	marker:Show()
-	block.qcMarker = marker
-end
-
--- The settings window's marker samples use the same code, on a frame standing in for a quest.
-T.PlaceMarker = PlaceMarker
-
--- Places the chips and party badges whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
-function T.SnapChips()
-	if not module then
-		return -- the frame is scrolled before there is a list
-	end
-	module:EnumerateActiveBlocks(function(block)
-		local chip = block.qcChip
-		if chip and chip:IsShown() and (chip.qcRight ~= block:GetRight() or chip.qcTop ~= block:GetTop()) then
-			PlaceChip(block, chip.qcOffset, Q.Color("colorUntracked"))
-		end
-		Q.Party.Place(block)
-	end)
-end
 
 -- The letter after the level, in Questie's style: D for dungeon quests, R for raid quests and + for group (Elite)
 -- quests. Other tags (PvP, class, escort...) get none here. Keys are the game's quest tag IDs (Enum.QuestTag).
@@ -1457,7 +1197,7 @@ function M:OnFreeBlock(block)
 	block.qcAnchor = nil -- the pool has cleared its anchors
 	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup = nil, nil, nil, nil
 	block.qcUntracked, block.qcMarker, block.qcLinesKept = nil, nil, nil
-	HideMarkers(block)
+	T.PlaceMarker(block)
 	T.HideSearchMarks(block)
 	T.DropHover(block)
 	T.StopMotion(block)
@@ -1634,7 +1374,7 @@ function M:QCQuest(quest, grouped)
 	-- marker, then Spoken's play button. Spoken shows only on quests its voice packs cover, so it goes last: its
 	-- coming and going never moves the badges, which line up on every quest without an item.
 	local right = 0
-	local spare = 0 -- the clear space already left of the last piece placed (each piece's own gap)
+	local spare = 0 -- the clear space already left of the last piece placed
 	local hasItem = T.QuestShowsItem(logIndex, isComplete)
 	block.qcItemIndex = hasItem and logIndex or nil
 	if hasItem then
@@ -1653,17 +1393,20 @@ function M:QCQuest(quest, grouped)
 	local markerStyle = quest.untracked and T.MarkerStyle() or nil
 	local chipX
 	if markerStyle and markerStyle ~= "dim" then
+		if right > 0 then
+			right = right + math.max(0, T.TAG_GAP - spare) -- at least TAG_GAP from whatever is right of it
+		end
 		chipX = -right
-		right = right + MarkerRoom(block, markerStyle)
-		spare = 0 -- the marker's gap is on its right
+		right = right + T.MarkerWidth(block, markerStyle) + T.TAG_GAP
+		spare = T.TAG_GAP
 	end
 	local spokenX
 	if T.SpokenShows(questID) then
 		if right > 0 then
-			right = right + math.max(0, SPOKEN_GAP - spare) -- at least SPOKEN_GAP from whatever is right of it
+			right = right + math.max(0, T.TAG_GAP - spare)
 		end
 		spokenX = -right
-		right = right + SPOKEN_SIZE + SPOKEN_GAP
+		right = right + SPOKEN_SIZE + T.TAG_GAP
 	end
 	if right > 0 then
 		block:AdjustRightEdgeOffset(-right)
@@ -1672,7 +1415,7 @@ function M:QCQuest(quest, grouped)
 	block.qcTitle, block.qcTitleHi = T.Title(questID, info, isComplete, markerStyle == "dim")
 	Q.Font(block.HeaderText, Q.Get("fontSize"), Q.TextEdge())
 	block:SetHeader(block.isHighlighted and block.qcTitleHi or block.qcTitle)
-	local measured = block.height > 0 and (not members or Q.Party.Measured())
+	local measured = block.height > 0 and (not members or Q.Party.Measured()) and (not chipX or markerStyle ~= "outline" or block.qcChip.title)
 	-- Flare once when a quest seen in progress turns complete (not for quests already complete at login).
 	local wasComplete = completeSeen[questID]
 	completeSeen[questID] = isComplete
@@ -1717,8 +1460,8 @@ function M:QCQuest(quest, grouped)
 	if hasItem then
 		block.height = math.max(block.height, ITEM_SIZE)
 	end
-	-- A row with a party badge is at least as tall as the badge plus a gap, so badges never touch the one above or below.
-	if members then
+	-- A row with a tag is at least as tall as the tag plus a gap, so tags never touch the one above or below.
+	if members or chipX then
 		block.height = math.max(block.height, Q.Party.MinRow())
 	end
 	-- Stretch short rows (a finished quest folded to its title) to hold the icon so neighbouring icons never overlap.
@@ -1732,7 +1475,7 @@ function M:QCQuest(quest, grouped)
 		return false
 	end
 	Q.Party.Attach(block, members, partySize, badgeX)
-	PlaceMarker(block, chipX, markerStyle)
+	T.PlaceMarker(block, chipX, markerStyle)
 	if spokenX then
 		T.DressSpoken(block, spokenX)
 	elseif block.qcSpoken then
