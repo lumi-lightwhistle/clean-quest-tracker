@@ -1,5 +1,15 @@
 # Decisions: icons
 
+## The add-on's own icon (27 Dec 2026)
+**Quill and needle**, a pair with Clean Quest Log: a thin aged-brass square with cut corners, stitched leather in it and a brass compass
+ring with four points. Here the leather is green and the compass needle lies across the ring; Clean Quest Log's is blue, with a cream
+quill on the same slant. The user: "Q should be the design language we go for". It replaced the bookmark and two lines, which both had.
+
+- Painted like the game's own item icons (seen as a reference, nothing copied): real, worn materials, one clear thing inside, a border and
+  a background. Turned down: smooth, glossy, rounded icons ("plastic ... Play-Doh") and a gold "!" set into a compass ("cartoonish").
+- `tools/make_icon.py` makes every size from `tools/art-src/addon-icon.webp`. `docs/icon-400.png` is CurseForge's picture, put there by
+  hand. Change one add-on's icon only together with the other's; the rest of the story is in Clean Quest Log's `docs/decisions/readme.md`.
+
 ## The title bar's buttons (26 Dec 2026)
 Asked for: better title bars and icons, then: "Add in our choices there as choices so the user can actually select their iconography then for each of the themes."
 Three sets to choose from on the Title bar page, and every module keeps its own choice. Each set has the module's own colours; Framed's are Original's.
