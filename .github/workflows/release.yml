@@ -3,7 +3,8 @@ name: Release
 # The Release button: Actions > Release > Run workflow (docs/RELEASING.md).
 # 1. Every check that needs no game, once more, on what ships.
 # 2. tools/release.py works out the version and changelog from the pull requests merged since the last release.
-# 3. The packager builds the zip and tools/zipcheck.py checks it.
+# 3. tools/game_versions.py puts today's WoW Forever versions in the .toc (CurseForge's tags), the packager builds the zip
+#    and tools/zipcheck.py checks it.
 # 4. Unless it is a dry run: the packager uploads to CurseForge, then the second job makes the tag and GitHub release.
 # The tag comes last on purpose: a run that fails before the upload has published nothing, so just run it again. The
 # second job is apart so "Re-run failed jobs" can repeat it without uploading to CurseForge twice.
@@ -83,6 +84,8 @@ jobs:
           # The packager reads "beta" from the tags on this commit, so a beta's tag would mark this release as one too.
           git tag --points-at HEAD | xargs -r git tag -d
           git tag "$TAG"
+      - name: The WoW Forever versions it is for (live, and the test realm's)
+        run: python tools/game_versions.py --write | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build the zip
         uses: BigWigsMods/packager@v2
         with:
@@ -98,10 +101,12 @@ jobs:
         run: |
           zip="CleanQuestTracker-$VERSION.zip"
           cp ".release/$zip" "$RUNNER_TEMP/out/"
-          interface=$(sed -n 's/^## Interface: \([0-9]*\).*/\1/p' CleanQuestTracker.toc)
-          # Add-on managers that install from GitHub read release.json (the packager's format).
-          printf '{"releases":[{"name":"Clean Quest Tracker","version":"%s","filename":"%s","nolib":false,"metadata":[{"flavor":"forever","interface":%s}]}]}\n' \
-            "$TAG" "$zip" "$interface" > "$RUNNER_TEMP/out/release.json"
+          # Add-on managers that install from GitHub read release.json (the packager's format): an entry for each version.
+          versions=$(sed -n 's/^## Interface: *//p' CleanQuestTracker.toc | tr -d ' \r' |
+            sed 's/[0-9][0-9]*/{"flavor":"forever","interface":&}/g')
+          [ -n "$versions" ]
+          printf '{"releases":[{"name":"Clean Quest Tracker","version":"%s","filename":"%s","nolib":false,"metadata":[%s]}]}\n' \
+            "$TAG" "$zip" "$versions" > "$RUNNER_TEMP/out/release.json"
       - name: Keep it on the run's page
         uses: actions/upload-artifact@v7
         with:

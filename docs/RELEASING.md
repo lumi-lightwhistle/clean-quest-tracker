@@ -31,6 +31,14 @@ How a change reaches players. The same way of working as Clean Quest Log.
 - `CHANGELOG.md` holds the versions up to 0.10.4 and no longer changes. The tool writes the full history into each zip,
   with a line between versions, and CurseForge shows it. The GitHub release shows that version's own lines.
 
+## Game versions
+- **Nothing by hand.** Each release looks up what is live and what is on the test realm (`tools/game_versions.py`) and writes it
+  in the zip's `## Interface`. The packager makes CurseForge's Supported Game Versions from that. The live version is always
+  in it. The line in the repository is what is used when the lookup gets no answer (the run then shows a warning).
+- **After a game patch.** A hotfix (the same 1.60.x) needs nothing. Nor does a new 1.60.x that was on the test realm when the
+  last release went out: it is in that release already. Otherwise release once more; with nothing new for players, give
+  the version by hand.
+
 ## When something fails
 Look at the run's page first: which step is red?
 - **Before "Upload to CurseForge":** nothing was published. Fix it and run the workflow again.
