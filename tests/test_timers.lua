@@ -1,5 +1,5 @@
--- The time left on timed quests (TrackerTimers.lua): which quests get a timer, room for the time beside its bar, a
--- steady countdown through redraws, and running out.
+-- The time left on timed quests (TrackerTimers.lua): which quests get a timer, its bar's place and length, a
+-- steady countdown through redraws, and running out. Its look and the bar beside the tracker are test_timer_bar.lua's.
 local check = TEST.check
 local Q, T = TEST.Q, TEST.T
 
@@ -21,22 +21,21 @@ end
 C_QuestLog.GetQuestTimers = function()
 	return listed
 end
+local savedGauge, savedHeight = Q.Frame.NewGauge, Q.Frame.GaugeHeight
+Q.Frame.GaugeHeight = function() return 18 end
+Q.Frame.NewGauge = function(owner)
+	return {
+		Layout = function(_, width) owner.wide = width end,
+		Set = function(_, left, total) owner.said, owner.left, owner.of = T.Clock(left), left, total end,
+	}
+end
 local function Timer()
-	local timer = { height = 20, Label = {}, Bar = {} }
+	local timer = { Label = { Hide = function(self) self.hidden = true end }, Bar = { Hide = function(self) self.hidden = true end } }
 	function timer:SetScript(_, fn) self.tick = fn end
 	function timer:SetParent(parent) self.parent = parent end
 	function timer:ClearAllPoints() end
-	function timer:SetPoint(_, anchor) self.anchor = anchor end
-	function timer:SetWidth(width) self.width = width end
-	function timer:GetWidth() return self.width end
-	function timer:GetTextColor() return 1, 1, 0 end
-	function timer.Label:SetText(text) self.text = text end
-	function timer.Label:GetStringWidth() return #self.text * 8 end
-	function timer.Label:SetTextColor(...) self.color = table.concat({ ... }, " ") end
-	function timer.Bar:SetWidth(width) self.width = width end
-	function timer.Bar:SetShown(shown) self.shown = shown end
-	function timer.Bar:SetMinMaxValues(_, most) self.most = most end
-	function timer.Bar:SetValue(value) self.value = value end
+	function timer:SetPoint(_, anchor, _, x) self.anchor, self.x = anchor, x end
+	function timer:SetSize(width, height) self.width, self.height = width, height end
 	return timer
 end
 local function Block(width)
@@ -61,13 +60,15 @@ check("I1 a quest without a timer gets none", Add(block, 1) == nil and block.hei
 
 allowed[1] = { 7200, 2935 }
 local timer = Add(block, 1)
-check("I2 a long time: the bar gives way to it", timer.Label.text == "01:11:05" and timer.Bar.width == 192 - 4 - 8 - 64
-	and timer.Bar.shown, timer.Bar.width)
-check("I2b the row grows by the timer, and it belongs to the quest", block.height == 13 + 20 + 3
-	and block.lastRegion == timer and timer.parent == block)
-allowed[1] = { 900, 235 }
+check("I2 its time on our own bar, Blizzard's out of the way", timer.said == "1:11:05" and timer.of == 7200 and timer.Bar.hidden
+	and timer.Label.hidden, timer.said)
+check("I2b the row grows by the bar and the room round it, and it belongs to the quest", block.height == 13 + 7 + 18 + 3
+	and block.lastRegion == timer and timer.parent == block, block.height)
+check("I3 with no goals it starts at the title's left and ends 8 short of the row", timer.x == 0 and timer.width == 252 and timer.wide == 252,
+	timer.width)
+block.usedLines = { { Dash = { IsShown = function() return true end, GetStringWidth = function() return 7 end } } }
 Add(block, 1)
-check("I3 a short time: the bar has its full length", timer.Label.text == "11:05" and timer.Bar.width == 128, timer.Bar.width)
+check("I3b with goals, where their words start", timer.x == 8 and timer.width == 244, timer.width)
 allowed[1] = { 900, 900 }
 check("I4 a time that is up: none", Add(block, 1) == nil)
 
@@ -76,33 +77,38 @@ check("I5 a finished quest the game lists no timer for: none", Add(block, 1, tru
 listed = { { questID = 1, questTimer = 290 } }
 local delivery = Block()
 timer = Add(delivery, 1, true)
-check("I6 a delivery, finished from the start, shows its time under the title", timer and timer.Label.text == "04:50"
+check("I6 a delivery, finished from the start, shows its time under the title", timer and timer.said == "4:50"
 	and timer.anchor == delivery.HeaderText)
 listed = { { questID = 2, questTimer = 1500 } }
 timer = Add(Block(), 2)
-check("I7 a total the game doesn't tell: the time alone, in white", timer.Label.text == "25:00" and timer.Bar.shown == false
-	and timer.Label.color == "1 1 1")
-allowed[2] = { 1600, 100 }
-timer = Add(Block(60), 2)
-check("I8 no room for a bar: the time alone", timer.Bar.shown == false and timer.width == 60)
+check("I7 a total the game doesn't tell: what there was at first counts as one", timer.said == "25:00" and timer.of == 1500)
+listed = { { questID = 2, questTimer = 1000 } }
+WOW.now = WOW.now + 499
+timer = Add(Block(), 2)
+check("I7b so its bar empties", timer.said == "16:40" and timer.of == 1500, timer.said .. " of " .. tostring(timer.of))
+listed = { { questID = 2, questTimer = 1800 } }
+timer = Add(Block(), 2)
+check("I7c and starts again with a new timer", timer.said == "30:00" and timer.of == 1800)
+allowed[2] = { 1800, 0 }
+listed = { { questID = 2, questTimer = 600 } }
+timer = Add(Block(), 2)
+check("I7d the game's two sources differ: the time its own timer box shows", timer.said == "10:00" and timer.of == 1800, timer.said)
+allowed[2] = nil
 local narrow = Block(180)
 narrow.rightEdgeOffset = -36
 timer = Add(narrow, 2)
-check("I8b the timer stops short of the item button and badge", timer.width == 144 and timer.Bar.width == 144 - 4 - 8 - 40,
-	timer.width .. " " .. timer.Bar.width)
+check("I8b it stops short of the item button and badge", timer.width == 180 - 36 - 8, timer.width)
 
 -- The timer's frame is used again for another quest: nothing of the one before stays.
 allowed[7], allowed[8] = { 4000, 100 }, { 3901, 0 }
 block = Block()
 timer = Add(block, 7)
-check("I8c plenty of time left is in yellow", timer.Label.color ~= "1 1 1" and timer.Bar.most == 4000, timer.Label.color)
 local before = timer.qcEnds
 timer = Add(block, 8)
-check("I8d the next quest has its own end and length", timer.qcEnds ~= before and timer.Bar.most == 3901
-	and timer.Bar.width == 192 - 4 - 8 - 64, timer.Bar.width)
+check("I8d the next quest has its own end and length", timer.qcEnds ~= before and timer.of == 3901 and timer.duration == 3901)
 listed = { { questID = 9, questTimer = 3900 } }
 timer = Add(block, 9)
-check("I8e and without a total, white and no bar", timer.Label.color == "1 1 1" and timer.Bar.shown == false)
+check("I8e and without a total, none of the last one's", timer.of == 3900 and timer.duration == 3900)
 
 -- Whole seconds from the game: a redraw half a second later must not move the end.
 allowed[3] = { 300, 0 }
@@ -116,11 +122,21 @@ allowed[3] = { 300, 200 }
 Add(block, 3)
 check("I9b but follows a real change", timer.qcEnds ~= ends)
 
+-- For the bar beside the tracker: all the game has, on the list or not.
+WOW.now = WOW.now + 1
+allowed[11], allowed[12], allowed[13] = { 900, 100 }, { 300, 250 }, { 300, 100 }
+listed = { { questID = 11, questTimer = 800 }, { questID = 12, questTimer = 50 }, { questID = 13, questTimer = 200 } }
+local all = {}
+for index, quest in ipairs(T.TimedQuests()) do
+	all[index] = quest.id .. ":" .. quest.ends - WOW.now .. "/" .. quest.total
+end
+check("I11 every timed quest, the soonest first", table.concat(all, " ") == "12:50/300 13:200/300 11:800/900", table.concat(all, " "))
+
 local redraws = 0
 T.CheckQuests = function() redraws = redraws + 1 end
 WOW.now = timer.qcEnds + 0.5
 timer.tick(timer, 0.2)
-check("I10 at the end it holds at nought", timer.Label.text == "00:00" and timer.Bar.value == 0 and redraws == 0)
+check("I10 at the end it holds at nought", timer.said == "0:00" and timer.left == 0 and redraws == 0)
 WOW.now = timer.qcEnds + 1.5
 timer.tick(timer, 0.2)
 timer.tick(timer, 0.2)
@@ -164,9 +180,42 @@ allowed[21] = nil
 WOW.now = WOW.now + 1
 listed = {}
 T.TakeSignature()
+
+-- Every running timer, whichever of the game's two sources has it, on the list or not (the bar beside the tracker).
+do
+	local entries, idFor, complete = C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestIDForLogIndex, C_QuestLog.IsComplete
+	C_QuestLog.GetNumQuestLogEntries = function() return 4 end
+	C_QuestLog.GetQuestIDForLogIndex = function(index) return ({ 0, 31, 32, 33 })[index] end
+	C_QuestLog.IsComplete = function(questID) return questID == 33 end
+	local function Timed()
+		WOW.now = WOW.now + 1
+		local said = {}
+		for _, quest in ipairs(T.TimedQuests()) do
+			said[#said + 1] = quest.id .. ":" .. math.floor(quest.ends - WOW.now + 0.5) .. "/" .. quest.total
+		end
+		return table.concat(said, " ")
+	end
+	allowed, listed = {}, {}
+	check("I15 no timers: none", Timed() == "", Timed())
+	listed = { { questID = 31, questTimer = 500 } }
+	check("I15b only in the game's list", Timed() == "31:500/500", Timed())
+	allowed[32] = { 300, 100 }
+	check("I15c only the quest itself tells", Timed() == "32:200/300 31:500/500", Timed())
+	allowed[33] = { 300, 200 }
+	check("I15d but not once it is finished", Timed() == "32:200/300 31:500/500", Timed())
+	listed[2] = { questID = 33, questTimer = 100 }
+	check("I15e unless the list has it: hand it in before it runs out", Timed() == "33:100/300 32:200/300 31:500/500", Timed())
+	listed[3] = { questID = 99, questTimer = 50 }
+	check("I15f one that isn't in the quest log counts too", Timed():find("^99:50/50 ") ~= nil, Timed())
+	C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetQuestIDForLogIndex, C_QuestLog.IsComplete = entries, idFor, complete
+	allowed, listed = {}, {}
+	T.TakeSignature()
+end
+
 WOW.now = WOW.now + 1
 C_QuestLog.GetQuestTimers = nil
 check("I12 a client without the list: no error", T.SignatureChanged() == false and select(2, T.SignatureChanged()) == true)
 
+Q.Frame.NewGauge, Q.Frame.GaugeHeight = savedGauge, savedHeight
 C_QuestLog.GetTimeAllowed, C_QuestLog.GetQuestTimers, SecondsToClock = savedAllowed, savedTimers, savedClock
 Q.db.theme = savedTheme

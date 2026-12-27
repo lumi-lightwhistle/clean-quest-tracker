@@ -5,7 +5,6 @@ local P = {}
 Q.Party = P
 
 local ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\PartyIcon"
-local ICON_SIZE = 13
 local FULL = { r = 1, g = 0.82, b = 0 }
 local GREY = { r = 0.55, g = 0.55, b = 0.55 }
 local measure
@@ -69,18 +68,19 @@ local function ShortName(name)
 	return type(name) == "string" and (name:match("^[^%-]+") or name) or nil
 end
 
--- Names (full and short) of players Questie says have the quest, or nil when Questie has nothing for it.
-local function QuestieNames(questID)
+-- Who Questie says has the quest, by their names, or nil.
+local function QuestiePlayers(questID)
 	local comms = QuestieComms()
-	if not comms then
-		return nil
+	if comms then
+		local ok, players = pcall(comms.GetQuest, comms, questID)
+		return ok and type(players) == "table" and players or nil
 	end
-	local ok, players = pcall(comms.GetQuest, comms, questID)
-	if not ok or type(players) ~= "table" then
-		return nil
-	end
+end
+
+-- Their names, full and short, or nil when Questie has nothing for it.
+local function QuestieNames(questID)
 	local names
-	for name in pairs(players) do
+	for name in pairs(QuestiePlayers(questID) or {}) do
 		if Readable(name) and type(name) == "string" then
 			names = names or {}
 			names[name] = true
@@ -94,14 +94,7 @@ end
 -- or nil when Questie has nothing from them. This is what lets the tooltip show progress for members too far away
 -- for the game's own party-progress data.
 local function QuestieObjectives(questID, member)
-	local comms = QuestieComms()
-	if not comms then
-		return nil
-	end
-	local ok, players = pcall(comms.GetQuest, comms, questID)
-	if not ok or type(players) ~= "table" then
-		return nil
-	end
+	local players = QuestiePlayers(questID) or {}
 	-- The full "Name-Realm" first, so two members who share a name on different realms can't be mixed up.
 	local exact = member.full and players[member.full]
 	if type(exact) == "table" then
@@ -329,25 +322,58 @@ local function Missing(members)
 	return missing
 end
 
-local function LabelSize()
-	return math.max(10, Q.db.fontSize - 1)
+-- The word that stands in the little person's place ("Party", in the game's language), or nil for the person.
+local function Word()
+	return Q.Get("partyStyle") == "text" and Q.Text("PARTY", "Party") or nil
 end
 
-local function Label(count)
-	if Q.db.partyStyle == "text" then
-		return ("[%d %s]"):format(count, Q.Text("PARTY", "party"))
+------------------------------------------------------------------------------------------------------------------------
+-- Sizes. All of the badge is a share of its quest's name, so it is as big beside small text as beside large
+-- (docs/decisions/party-badge.md).
+------------------------------------------------------------------------------------------------------------------------
+local SHARES = {
+	height = 1.15,
+	icon = 0.85, -- the little person's picture, which fills most of it
+	pad = 0.31, -- clear space at each end, beside the person and the number
+	gap = 0.15, -- between the person and the number
+	wordPad = 0.42, -- the same beside a word, and between it and the number
+	wordGap = 0.31,
+}
+local LABEL, LABEL_WORD = 0.92, 0.85 -- the number; with the word, both a little smaller
+local LEAST_LABEL, LEAST_ICON = 9, 8 -- as small as they can be read
+local HIGH = 0.035 -- the game sets letters this share of their size above the middle of their line
+
+local sizes = {}
+local function Sizes()
+	local title, written = Q.Get("fontSize"), Word() ~= nil
+	if sizes.title ~= title or sizes.written ~= written then
+		sizes.title, sizes.written = title, written
+		for key, share in pairs(SHARES) do
+			sizes[key] = share * title
+		end
+		sizes.label = math.max(LEAST_LABEL, math.floor((written and LABEL_WORD or LABEL) * title + 0.5))
+		sizes.height = math.max(sizes.height, sizes.label + (written and 2.5 or 1)) -- a word has letters that hang down
+		sizes.icon = math.max(LEAST_ICON, sizes.icon)
 	end
-	return tostring(count)
+	return sizes
+end
+
+-- How far under the top of a quest its badge has its middle: on the capitals of the first line of its name.
+function P.Middle(name)
+	return Q.Tracker.FirstLineHeight(name) / 2 - HIGH * Q.Get("fontSize")
+end
+
+function P.BadgeHeight()
+	return Sizes().height
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Badge styles. All but Plain draw the count in a small container, so it can't be mistaken for the zone's quest
 -- count. The containers are rounded images, nine-sliced so their corners keep their shape at any width. Every style
--- takes the Party badge colour from the Colours page, the same however many members share the quest.
+-- takes the theme's Party badge colour, the same however many members share the quest. Each has a little person before
+-- the number, or the word Party in its place and its colour (partyStyle).
 ------------------------------------------------------------------------------------------------------------------------
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
-local HEIGHT = 18
-local PAD_LEFT, PAD_RIGHT, ICON_GAP, SPLIT_ICON = 5, 6, 3, 18
+local MEDIA = Q.MEDIA
 local BADGE_GAP = 3 -- clear space kept between badges on neighbouring rows
 local SHAPES = {
 	round = { file = MEDIA .. "BadgeRound", edge = MEDIA .. "BadgeRoundEdge", margin = 6 },
@@ -360,12 +386,12 @@ local TEAL = { r = 0.247, g = 0.663, b = 0.788 }
 
 -- In the order the settings window shows them.
 P.STYLES = {
-	{ key = "pill", name = "Pill", note = "Soft fill, rounded ends" },
-	{ key = "chip", name = "Dark chip", note = "Quiet, with a faint edge" },
-	{ key = "solid", name = "Solid", note = "Filled, the most visible" },
-	{ key = "rim", name = "Forever rim", note = "Dark, with a teal rim light" },
-	{ key = "split", name = "Split", note = "Icon block and number" },
-	{ key = "plain", name = "Plain", note = "No container, as before" },
+	{ key = "pill", name = "Pill" },
+	{ key = "chip", name = "Dark chip" },
+	{ key = "solid", name = "Solid" },
+	{ key = "rim", name = "Teal rim" },
+	{ key = "split", name = "Split" },
+	{ key = "plain", name = "Plain" },
 }
 local KNOWN = {}
 for _, style in ipairs(P.STYLES) do
@@ -373,9 +399,10 @@ for _, style in ipairs(P.STYLES) do
 end
 
 local function CurrentStyle()
-	local key = Q.db and Q.db.badgeStyle
+	local key = Q.db and Q.Get("badgeStyle")
 	return KNOWN[key] and key or "pill"
 end
+P.Style = CurrentStyle
 
 local function Shade(color, amount)
 	return { r = color.r * amount, g = color.g * amount, b = color.b * amount }
@@ -401,7 +428,7 @@ local function TextWidth(text)
 		frame:Hide()
 		measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	end
-	Q.Font(measure, LabelSize(), Q.TextEdge())
+	Q.Font(measure, Sizes().label, Q.TextEdge())
 	measure:SetText(text)
 	return math.ceil(measure:GetStringWidth() or 0)
 end
@@ -412,11 +439,11 @@ end
 -- most four other members, so only 1 to 4 are measured. A zero (the font not ready yet) is never kept.
 local slotKey, slotWidth
 local function SlotWidth()
-	local key = LabelSize() .. Label(1) .. (Q.TextEdge() or "")
+	local key = Sizes().label .. (Q.TextEdge() or "")
 	if key ~= slotKey then
 		local widest = 0
 		for count = 1, 4 do
-			widest = math.max(widest, TextWidth(Label(count)))
+			widest = math.max(widest, TextWidth(count))
 		end
 		if widest <= 0 then
 			return slotWidth or 0
@@ -426,28 +453,53 @@ local function SlotWidth()
 	return slotWidth
 end
 
--- Whether that width is known yet.
+-- The word's, kept the same way.
+local wordKey, wordWidth
+local function WordWidth()
+	local word = Word()
+	local key = word and Sizes().label .. word .. (Q.TextEdge() or "")
+	if key and key ~= wordKey then
+		local width = TextWidth(word)
+		if width <= 0 then
+			return wordWidth or 0
+		end
+		wordKey, wordWidth = key, width
+	end
+	return wordWidth
+end
+
+-- Whether those widths are known yet.
 function P.Measured()
-	return SlotWidth() > 0
+	return SlotWidth() > 0 and (not Word() or WordWidth() > 0)
 end
 
 -- The shortest a quest's row may be, with a badge on it, so badges on neighbouring rows keep BADGE_GAP between them. A
 -- row of one line (a finished quest, or any quest folded by focus mode) is shorter than the badge, so stacked badges
 -- would otherwise touch or overlap. The distance between two badges' tops is a row's height plus the gap below it.
 function P.MinRow()
-	return HEIGHT + BADGE_GAP - (Q.db.questGap or 0)
+	return Sizes().height + BADGE_GAP - (Q.Get("questGap") or 0)
 end
 
 -- How wide the badge is. Every style and every count uses the Pill's width, so switching styles never moves the
 -- titles or the badge. The tracker reserves this much room so titles wrap clear of it.
 function P.BadgeWidth()
-	local textMode = Q.db.partyStyle == "text"
-	return PAD_LEFT + (textMode and 2 or ICON_SIZE + ICON_GAP) + SlotWidth() + PAD_RIGHT
+	local size = Sizes()
+	if Word() then
+		return size.wordPad + WordWidth() + size.wordGap + SlotWidth() + size.wordPad - 0.5
+	end
+	return size.pad + size.icon + size.gap + SlotWidth() + size.pad
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Tooltip
 ------------------------------------------------------------------------------------------------------------------------
+
+-- A line of the tooltip, and its text without colours when that can be read.
+local function TooltipLine(index)
+	local line = _G["GameTooltipTextLeft" .. index]
+	local text = line and Readable(line:GetText())
+	return line, text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or nil
+end
 
 -- The game's own party-progress tooltip lists each member close by with their objectives. Their names are recoloured to
 -- class colours afterwards so the list reads like the raid frames; members it leaves out are added after it.
@@ -459,10 +511,8 @@ local function RecolorNames(members)
 		end
 	end
 	for index = 1, GameTooltip:NumLines() do
-		local line = _G["GameTooltipTextLeft" .. index]
-		local text = line and Readable(line:GetText())
-		if text then
-			local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		local line, plain = TooltipLine(index)
+		if plain then
 			local class = classes[plain] or classes[plain:match("^([^%-]+)") or ""]
 			local color = ClassColor(class)
 			if color then
@@ -482,10 +532,8 @@ local function Listed(member, guids)
 	end
 	local unreadable = false
 	for index = 1, GameTooltip:NumLines() do
-		local line = _G["GameTooltipTextLeft" .. index]
-		local text = line and Readable(line:GetText())
-		if text then
-			local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		local line, plain = TooltipLine(index)
+		if plain then
 			if plain == member.name or plain == member.full or ShortName(plain) == member.name then
 				return true
 			end
@@ -629,43 +677,47 @@ end
 
 -- The layers every style draws from; each style shows the ones it needs.
 local function Build(badge)
-	badge:SetHeight(HEIGHT)
 	badge.fill = badge:CreateTexture(nil, "BACKGROUND")
 	badge.fill:SetAllPoints()
-	badge.edge = badge:CreateTexture(nil, "BORDER")
+	badge.edge = badge:CreateTexture(nil, "OVERLAY", nil, 6) -- over the letters, or the tail of a "y" breaks it
 	badge.edge:SetAllPoints()
 	badge.block = badge:CreateTexture(nil, "BORDER", nil, 1) -- Split: the icon's own block
 	badge.block:SetPoint("TOPLEFT")
 	badge.block:SetPoint("BOTTOMLEFT")
-	badge.block:SetWidth(SPLIT_ICON)
-	badge.rim = badge:CreateTexture(nil, "ARTWORK") -- Forever rim: the teal line along the bottom
-	badge.rim:SetHeight(1)
-	badge.rim:SetPoint("BOTTOMLEFT", 4, 1)
-	badge.rim:SetPoint("BOTTOMRIGHT", -4, 1)
+	badge.rim = badge:CreateTexture(nil, "OVERLAY", nil, 7) -- Forever rim: the teal line along the bottom
+	badge.rim:SetPoint("BOTTOMLEFT", 4, 0)
+	badge.rim:SetPoint("BOTTOMRIGHT", -4, 0)
 	badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 2)
 	badge.icon:SetTexture(ICON)
-	badge.icon:SetSize(ICON_SIZE - 1, ICON_SIZE - 1)
+	badge.word = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	badge.label = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 end
 
 -- Draws a badge for `count` party members in a style. It looks the same whatever the count: only the number changes.
 local function Paint(badge, count, style)
-	local textMode = Q.db.partyStyle == "text"
+	local written = Word()
 	local tint = Q.Color("colorBadge")
-	local fill, edge, block, rim, icon, label = badge.fill, badge.edge, badge.block, badge.rim, badge.icon, badge.label
+	local size, Snap = Sizes(), Q.Tracker.SnapToPixels
+	local fill, edge, block, rim, label = badge.fill, badge.edge, badge.block, badge.rim, badge.label
+	local icon, word = badge.icon, badge.word
 
-	-- Solid's number is dark on a light fill: a black outline would fill it in.
-	Q.Font(label, LabelSize(), style ~= "solid" and Q.TextEdge() or nil)
-	label:SetText(Label(count))
-	local width = P.BadgeWidth()
-	badge:SetWidth(width)
-	-- Centres this count's label in the shared width (a narrow "1" sits in the middle, not against the icon).
-	local nudge = math.floor((SlotWidth() - TextWidth(Label(count))) / 2)
+	-- Dark letters on a light fill take no edge: a black outline would fill them in, and a shadow smudge them.
+	Q.Font(label, size.label, style == "solid" and "FLAT" or Q.TextEdge())
+	label:SetText(count)
+	word:SetShown(written ~= nil)
+	if written then
+		Q.Font(word, size.label, (style == "solid" or style == "split") and "FLAT" or Q.TextEdge())
+		word:SetText(written)
+		word:ClearAllPoints()
+	end
+	local width = Snap(badge, P.BadgeWidth())
+	badge:SetSize(width, Snap(badge, size.height))
+	badge.perUnit = Q.Tracker.PixelsPerUnit(badge) -- what its sizes were made whole pixels for
 	fill:Hide()
 	edge:Hide()
 	block:Hide()
 	rim:Hide()
-	icon:SetShown(not textMode)
+	icon:SetShown(not written)
 	icon:ClearAllPoints()
 	label:ClearAllPoints()
 
@@ -674,68 +726,66 @@ local function Paint(badge, count, style)
 		SetShape(fill, style == "pill" and "pill" or "round")
 		fill:Show()
 	end
+	local function Edge(shape, r, g, b, alpha)
+		SetShape(edge, shape, true)
+		edge:SetVertexColor(r, g, b, alpha)
+		edge:Show()
+	end
 	if style == "pill" then
 		fill:SetVertexColor(tint.r, tint.g, tint.b, 0.18)
-		SetShape(edge, "pill", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.6)
-		edge:Show()
+		Edge("pill", tint.r, tint.g, tint.b, 0.6)
 	elseif style == "chip" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.82)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(1, 1, 1, 0.14)
-		edge:Show()
+		Edge("round", 1, 1, 1, 0.14)
 	elseif style == "solid" then
-		-- A gentle top-to-bottom shade; plain vertex colour where gradients aren't available.
+		-- A gentle top-to-bottom shade.
 		local top, bottom = tint, Shade(tint, 0.82)
-		local ok = CreateColor and pcall(fill.SetGradient, fill, "VERTICAL",
-			CreateColor(bottom.r, bottom.g, bottom.b, 1), CreateColor(top.r, top.g, top.b, 1))
-		if not ok then
-			fill:SetVertexColor(tint.r, tint.g, tint.b, 1)
-		end
+		Q.Paint.Gradient(fill, "VERTICAL", bottom.r, bottom.g, bottom.b, 1, top.r, top.g, top.b, 1)
 		iconColor, textColor = INK, INK
 	elseif style == "rim" then
 		fill:SetVertexColor(0.078, 0.063, 0.051, 0.9)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.35)
-		edge:Show()
+		Edge("round", tint.r, tint.g, tint.b, 0.35)
 		rim:SetColorTexture(TEAL.r, TEAL.g, TEAL.b, 0.75)
+		rim:SetHeight(Snap(badge, 0.8, true))
 		rim:Show()
 	elseif style == "split" then
 		fill:SetVertexColor(DARK.r, DARK.g, DARK.b, 0.85)
-		SetShape(edge, "round", true)
-		edge:SetVertexColor(tint.r, tint.g, tint.b, 0.5)
-		edge:Show()
-		if not textMode then
-			SetShape(block, "round")
-			block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
-			block:Show()
-		end
+		Edge("round", tint.r, tint.g, tint.b, 0.5)
+		SetShape(block, "round")
+		block:SetVertexColor(tint.r, tint.g, tint.b, 0.9)
+		block:Show()
 		iconColor = INK
 	end
 
 	icon:SetVertexColor(iconColor.r, iconColor.g, iconColor.b)
+	word:SetTextColor(iconColor.r, iconColor.g, iconColor.b)
 	label:SetTextColor(textColor.r, textColor.g, textColor.b)
-	-- Plain places its icon and number where the Pill does, just without the container.
+	icon:SetSize(size.icon, size.icon)
+	-- Letters sit high in their line and the person low in its picture; these bring both to the badge's middle.
+	local drop, lift = -HIGH * size.label, 0.02 * size.icon
+	local slot -- where the number's place starts; Plain has all of it where the Pill does, just without the container
 	if style == "split" then
-		icon:SetPoint("CENTER", block, "CENTER", 0, 0)
-		-- The number is centred in what the icon block leaves. The game font's digits sit about a pixel high in their
-		-- line (the line leaves room for letters that hang below), and its "1" has its ink to the right of its cell,
-		-- so both are pulled back to the box's centre.
-		local left = textMode and 0 or SPLIT_ICON
-		local inkX = (not textMode and count == 1) and -1 or 0
-		label:SetPoint("LEFT", left + math.floor((width - left - SlotWidth()) / 2) + nudge + inkX, -1)
-	elseif textMode then
-		label:SetPoint("LEFT", PAD_LEFT + 2 + nudge, 0)
+		local shut = Snap(badge, written and WordWidth() + 2 * (size.wordPad - 1.5) or size.icon + 4)
+		block:SetWidth(shut)
+		icon:SetPoint("CENTER", block, "CENTER", 0, lift)
+		word:SetPoint("CENTER", block, "CENTER", 0, drop)
+		slot = shut + (width - shut - SlotWidth()) / 2
+	elseif written then
+		word:SetPoint("LEFT", size.wordPad - 0.3, drop)
+		slot = size.wordPad + WordWidth() + size.wordGap
 	else
-		icon:SetPoint("LEFT", PAD_LEFT, 0)
-		label:SetPoint("LEFT", icon, "RIGHT", ICON_GAP + nudge, 0)
+		icon:SetPoint("LEFT", size.pad + 0.8 - 0.1 * size.icon, lift) -- its picture has clear space of its own at the sides
+		slot = size.pad + size.icon + size.gap
 	end
+	-- In the middle of the place that fits every count; the game font's "1" stands a touch left in its own.
+	label:SetPoint("CENTER", badge, "LEFT", slot + SlotWidth() / 2 + (count == 1 and 0.02 * size.label or 0), drop)
 end
 
 local hovered -- the badge under the mouse
 local function Create(block)
 	local badge = CreateFrame("Button", nil, block)
 	badge:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	badge:SetHitRectInsets(-2, 0, -BADGE_GAP / 2, -BADGE_GAP / 2) -- easier to hit than it is big: up to the name, and halfway to the next one
 	Build(badge)
 	local highlight = badge:CreateTexture(nil, "HIGHLIGHT")
 	highlight:SetAllPoints()
@@ -749,6 +799,7 @@ local function Create(block)
 		GameTooltip:Hide()
 	end)
 	badge:SetScript("OnClick", OnClick)
+	Q.Tracker.WatchPart(badge)
 	block.qcBadge = badge
 	return badge
 end
@@ -763,6 +814,30 @@ function P.CreatePreview(parent)
 	return preview
 end
 
+-- Level with the first line of its quest's name, and on whole screen pixels, so its outline is equally sharp all round. Again whenever its
+-- quest has moved or the tracker has another scale (T.SnapChips), which don't draw the quest again.
+function P.Place(block)
+	local badge, snap = block.qcBadge, Q.Tracker.SnapToPixels
+	if not badge or not badge:IsShown() then
+		return
+	end
+	if badge.perUnit ~= Q.Tracker.PixelsPerUnit(badge) then
+		Paint(badge, #badge.members, CurrentStyle())
+		badge.right = nil
+	end
+	local right, top = block:GetRight(), block:GetTop()
+	if right and badge.right == right and badge.top == top then
+		return
+	end
+	badge.right, badge.top = right, top
+	local x, y = badge.offsetX, badge:GetHeight() / 2 - P.Middle(block.HeaderText)
+	if right and top then
+		x, y = snap(badge, right + x) - right, snap(badge, top + y) - top
+	end
+	badge:ClearAllPoints()
+	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", x, y)
+end
+
 function P.Attach(block, members, size, offsetX)
 	if not members then
 		P.Detach(block)
@@ -773,9 +848,9 @@ function P.Attach(block, members, size, offsetX)
 	badge.questID, badge.members, badge.size = block.id, members, size
 	Paint(badge, count, CurrentStyle())
 	badge:SetFrameLevel(block:GetFrameLevel() + 3)
-	badge:ClearAllPoints()
-	badge:SetPoint("TOPRIGHT", block, "TOPRIGHT", offsetX, 2)
+	badge.offsetX, badge.right = offsetX, nil
 	badge:Show()
+	P.Place(block)
 end
 
 -- A quest event that changes nothing on the list can still be a member's progress, which an open tooltip lists.

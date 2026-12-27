@@ -9,12 +9,15 @@ Usage: python tools/prereview.py          about two seconds
   4. Highlight keys `hl = "x"` in the settings pages that nothing handles (a hover would shade nothing).
   5. Stale words   page names or phrases that older versions used, left in Lua comments or text.
   6. Docs          every file the docs, skills and workflows name by its path (`docs/testing.md`) exists.
-  7. Offline tests tests/run.lua, every suite listed there, and the checks the tools have of themselves.
+  7. Pictures      each is in Media once, and every large one compressed (tools/pictures.py).
+  8. Size          the pictures, the Lua and the longest file are within LIMITS, which only go down.
+  9. Offline tests tests/run.lua, every suite listed there, and the checks the tools have of themselves.
 Lua and the offline tests need Lua 5.1 (pip install lupa). The unread-settings check is a heuristic: a key named only in
 a comment counts as read. None of this can judge design, duplication or whether a comment is still true; that is the
 reviewer's job.
 """
 import re
+import struct
 import subprocess
 import sys
 from collections import defaultdict
@@ -25,8 +28,13 @@ import check_lua
 
 ROOT = Path(__file__).resolve().parent.parent
 STALE = {
-    **dict.fromkeys(("Text & bars", "Themes page", "Quests page", "Layout page", "Search page", "Animations page", "Extras page"),
+    **dict.fromkeys(("Text & bars", "Themes page", "Quests page", "Layout page", "Search page", "Animations page", "Extras page",
+                     "Theme & background", "Look page", "Quest style page", "Which quests page", "Size and place"),
                     "that page no longer exists (docs/decisions/settings.md lists the pages)"),
+    **dict.fromkeys(("Reset colours", "Reset this theme", "Put it all back"), "Changed settings puts things back, one or all at once"),
+    **dict.fromkeys(("OptionsTheme", "Show sections"), "it went with the old settings window"),
+    **dict.fromkeys(("Thin ring", "No ring", "Roomy", "Whole tracker", "All your changes", "First turn on"),
+                    "settings go by their usual terms again (UI/OptionsPages.lua)"),
     "Also match zone names": "the setting is called Search zone names too",
     "Show quest focus icons": "the setting is called Show quest icons",
     "Always show header icons": "the setting is called Always show the Quests bar's icons",
@@ -41,6 +49,9 @@ STALE = {
 # Lua that is not part of the add-on: tools, the offline tests and the in-game self-test add-on. Not in the .toc, and
 # the settings they name don't count as read.
 NOT_ADDON = ("tools/", "tests/", "Dev/")
+# How much there may be: MB of pictures, KB of Lua, lines of the longest file (26 Dec 2026; docs/rework.md, stage 6).
+LIMITS = {"pictures": 13.7, "code": 1130, "longest": 2100}
+LARGE = 128 * 128  # as in tools/pictures.py, which needs numpy and this doesn't
 # Settings read only through a loop over the defaults, or stored for the add-on's own bookkeeping.
 INTERNAL_KEYS = {"point", "x", "y", "schema", "legacyPosition"}
 # Settings whose hover has nothing in the tracker to shade (they change behaviour, not a visible part), on purpose.
@@ -136,6 +147,35 @@ def check_docs():
     return problems
 
 
+def check_media():
+    """No picture is in Media in both forms (the game would show the BLP and the other be dead weight), and no large one
+    is a TGA, which takes 4 times the room. The quest icons are: they are looked at up close."""
+    names = {p.name for p in (ROOT / "Media").iterdir()}
+    problems = [f"Media/{n} is there as a .blp too: delete the one its maker no longer writes"
+                for n in sorted(names) if n.endswith(".tga") and n[:-4] + ".blp" in names]
+    for name in sorted(n for n in names if n.endswith(".tga") and not n.startswith("Poi")):
+        with open(ROOT / "Media" / name, "rb") as picture:
+            width, height = struct.unpack("<HH", picture.read(16)[12:])
+        if width * height >= LARGE:
+            problems.append(f"Media/{name} is {width}x{height}: save it with tools/pictures.py, compressed")
+    return problems
+
+
+def check_size():
+    """The add-on doubled between 1.1.1 and the modules, a little at a time. When something new is worth more room than there
+    is, raise its limit in the same change and say so in the pull request; when something goes, lower it."""
+    lua = [path for folder in ("Core", "Tracker", "UI") for path in (ROOT / folder).glob("*.lua")]
+    pictures = sum(path.stat().st_size for path in (ROOT / "Media").iterdir()) / 2**20
+    # A line's end counts as one letter, whichever way this checkout has it.
+    texts = {path.name: path.read_text(encoding="utf-8") for path in lua}
+    code = sum(len(text.encode("utf-8")) for text in texts.values()) / 1024
+    name, longest = max(((name, text.count("\n")) for name, text in texts.items()), key=lambda one: one[1])
+    problems = [f"{what} {size:.{digits}f} {unit}, and the limit is {LIMITS[key]} (LIMITS, tools/prereview.py)"
+                for key, what, size, unit, digits in (("pictures", "Media is", pictures, "MB", 2), ("code", "the Lua is", code, "KB", 0),
+                                                      ("longest", f"{name} has", longest, "lines", 0)) if size > LIMITS[key]]
+    return problems, f"pictures {pictures:.1f} MB, Lua {code:.0f} KB, longest file {longest:,} lines"
+
+
 def run_tests():
     """Returns (problems, note): the add-on's offline tests, then each tool's test of itself, all at once."""
     tools = ["release.py", "game_versions.py", "zipcheck.py", "sync_game.py", "check_lua.py", "repomap.py", "commit_gate.py"]
@@ -177,6 +217,8 @@ def main():
         ("Highlight keys", check_highlight_keys(texts), None),
         ("Stale wording", check_stale(texts), None),
         ("Files the docs name", check_docs(), None),
+        ("Pictures", check_media(), None),
+        ("Size", *check_size()),
         ("Tests", check_suites() + test_problems, test_note),
     ]
     failed = 0

@@ -28,13 +28,16 @@ function Block:SetHeader()
 	self.height = 13
 	drawn = drawn .. self.id
 end
+function Block:GetHeight()
+	return self.height
+end
 function Block:GetExistingLine(key)
 	return self.usedLines[key]
 end
 function Block:GetLine(key)
 	local line = self.usedLines[key]
 	if not line then
-		line = Thing({ Text = Thing(), Dash = Thing(), objectiveKey = key })
+		line = Thing({ Text = Thing({ colorStyle = { r = 1, g = 1, b = 1 } }), Dash = Thing(), objectiveKey = key })
 		function line:SetState(state)
 			self.state = state
 		end
@@ -184,9 +187,15 @@ end
 Q.Active = function()
 	return true
 end
-Q.db.grouping, Q.db.showUntracked, Q.db.bars = false, false, false
+Q.db.grouping = false
+Q.db.showUntracked = false
+Q.Set("bars", false)
 for _, name in ipairs({ "SetContent", "SetSearchCount", "UpdateZoneTools" }) do
 	Q.Frame[name] = function() end
+end
+Q.Frame.GaugeHeight = function() return 18 end
+Q.Frame.NewGauge = function()
+	return Thing()
 end
 Q.Frame.ShowNoMatch = function(_, height)
 	return height
@@ -208,6 +217,7 @@ T.Pools.Acquire = function(_, template)
 			block[name] = method
 		end
 	end
+	block.template = template
 	return block, true
 end
 T.Pools.Release = function(block)
@@ -342,6 +352,34 @@ Expect("K14b when it is over, nothing is drawn again", "", T.OnCombatEnded)
 check("K14c but its row lets the other mouse buttons through", passed == 1, passed)
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Where the mouse is on a quest: all that lights up (T.FitMouse; how far that is: test_styles.lua)
+------------------------------------------------------------------------------------------------------------------------
+do
+	local row, sets, reach = module:GetExistingBlock(1), 0, ""
+	row.qcReach = nil
+	row.SetHitRectInsets = function(_, left, right, above, below)
+		sets, reach = sets + 1, ("%g %g %g %g"):format(left, right, above, below)
+	end
+	T.Update()
+	T.Update()
+	check("K17 the mouse is on a quest at its icon and margins too, told once", sets == 1
+		and reach == ("%g %g -2 -2"):format(1 - row.offsetX, 1 - Q.Frame.LIST_GAP), sets .. ": " .. reach)
+	local count = T.ItemCount
+	T.ItemCount = function() return 1 end
+	WOW.combat = true
+	Q.Set("questHover", "band")
+	T.Update()
+	local fight = sets
+	WOW.combat, T.ItemCount = nil, count
+	T.OnCombatEnded()
+	WOW.Advance(0.01)
+	WOW.RunTimers()
+	check("K17b not in a fight with a quest item on the list, whose row is protected then, but after it", fight == 1 and sets == 2, fight .. " " .. sets)
+	Q.Set("questHover", "card")
+	row.SetHitRectInsets = nil
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- Cut short
 ------------------------------------------------------------------------------------------------------------------------
 local title = T.Title
@@ -358,3 +396,188 @@ local gone, bar = { addedRegions = {} }, Thing()
 gone.addedRegions[bar], module.usedTimerBars[gone] = true, bar
 module:FreeUnusedTimerBars()
 check("K16 a timer let go is no longer its old quest's", gone.addedRegions[bar] == nil and module.usedTimerBars[gone] == nil)
+
+------------------------------------------------------------------------------------------------------------------------
+-- Finished quests: only their name, or their goals too
+------------------------------------------------------------------------------------------------------------------------
+do
+	local db = Q.db
+	local place = db.completeOrder
+	db.foldComplete, db.completeOrder = true, "none" -- where it is, not at the bottom
+	WOW.objectives[1] = { { 9, 9, true } }
+	WOW.complete[1] = true
+	local glow = T.Glow
+	T.Glow = function() end
+	local row = module:GetExistingBlock(1)
+	T.Update()
+	local plays = row.usedLines[1] and row.usedLines[1].state == LINE.Completing
+	row.usedLines[1].state = LINE.Faded -- the game's own has run
+	T.Update()
+	local gone = row.usedLines[1] == nil
+	db.foldComplete = false
+	T.Update()
+	local there = row.usedLines[1] and row.usedLines[1].state ~= LINE.Completing
+	db.foldComplete = true
+	T.Update()
+	check("K17c a quest's last goal plays its end, then goes", plays and gone, tostring(plays) .. " " .. tostring(gone))
+	check("K17d the setting brings goals back and takes them away at once, in the same row", there and row.usedLines[1] == nil
+		and module:GetExistingBlock(1) == row, tostring(there))
+	T.Glow, WOW.complete[1], db.foldComplete, db.completeOrder = glow, nil, Q.defaults.foldComplete, place
+	T.Update()
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Settings that leave the quests' own rows as they are (Q.NOT_ON_ROWS): changing one only lays the list out again
+------------------------------------------------------------------------------------------------------------------------
+-- Every setting read while a quest's row is drawn. Where the row goes is worked out again for the ones that stay too, so what
+-- is read for that alone (AnchorBlock) doesn't count.
+local read, drawing = {}, false
+local saved = Q.db
+Q.db = setmetatable({}, { __newindex = saved, __index = function(_, key)
+	if drawing then
+		read[key] = true
+	end
+	return saved[key]
+end })
+local get = Q.Get
+Q.Get = function(key) -- what a module has of its own
+	if drawing then
+		read[key] = true
+	end
+	return get(key)
+end
+local quest, anchor = module.QCQuest, module.AnchorBlock
+module.QCQuest = function(...)
+	drawing = true
+	local fits = quest(...)
+	drawing = false
+	return fits
+end
+module.AnchorBlock = function(...)
+	local was = drawing
+	drawing = false
+	local gap = anchor(...)
+	drawing = was
+	return gap
+end
+T.StyleZone = function(block) -- the headings are always drawn again
+	block.height = 20
+	T.RowDrawn(block.id, true)
+end
+Q.PaintEdge = function() end -- there are no fonts here
+Q.db.grouping = true
+Q.db.showUntracked = true
+Q.Set("bars", true)
+Q.Set("showFocusIcons", true)
+for _, theme in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
+	Q.SetTheme(theme)
+	Q.ReadLook()
+	T.Update()
+end
+Q.SetTheme("original")
+Q.ReadLook()
+T.Update()
+local wrong, seen = {}, 0
+for key in pairs(Q.NOT_ON_ROWS) do
+	wrong[#wrong + 1] = (read[key] or Q.defaults[key] == nil) and key or nil
+end
+for key in pairs(read) do
+	seen = seen + (Q.defaults[key] ~= nil and 1 or 0)
+end
+check("K17 no quest's row is drawn from a setting said to leave them alone", #wrong == 0, table.concat(wrong, " "))
+check("K17b which the settings that do change a row would fail", seen >= 5 and read.fontSize and read.questGap and read.poiSize, seen)
+module.QCQuest, module.AnchorBlock, Q.db = quest, anchor, saved
+T.Update()
+Q.ready, Q.Frame.Apply = true, function() end
+Q.Apply(true)
+Q.Set("zoneSize", Q.Get("zoneSize") + 1)
+Expect("K18 such a slider draws no quest", "", Q.Apply, true)
+drawn = ""
+Q.Set("spacing", Q.Get("spacing") + 1)
+Q.Apply(true)
+WOW.Advance(0.01)
+WOW.RunTimers()
+check("K18b and any other setting draws them all", #drawn == 6, drawn)
+drawn = ""
+Q.Set("zoneSize", Q.Get("zoneSize") + 1)
+Q.ApplySoon() -- dragged
+T.MarkDirty()
+T.RunQueued()
+check("K18c when all is to be drawn anyway while such a slider is dragged, all of it is", #drawn == 6, drawn)
+Q.Set("zoneSize", Q.Own("zoneSize"))
+Q.Set("spacing", Q.Own("spacing"))
+
+-- The quests stand where they do in Framed, whatever the icons are and whichever is focused, also under one that is only its title.
+local goals = WOW.objectives[1]
+WOW.objectives[1] = {}
+local off, kept = {}, true
+Q.SetTheme("framed")
+local framed = Q.Get("poiStyle")
+for _, theme in ipairs({ "framed", "adventurer", "thunder", "darnassus" }) do
+	for _, style in ipairs({ "game", "button" }) do
+		Q.SetTheme(theme)
+		Q.Set("poiStyle", style)
+		for _, focused in ipairs({ 1, 2 }) do
+			env.C_SuperTrack.GetSuperTrackedQuestID = function() return focused end
+			T.Update()
+			drawn = ""
+			T.Update(2) -- laid out again, every row kept: they stay where they are
+			kept = kept and drawn == ""
+			local first = module:GetExistingBlock(1)
+			local under, usual = -module:GetExistingBlock(2).qcAnchorY, -module:GetExistingBlock(3).qcAnchorY
+			if first.height ~= math.max(13, T.PoiMinRow()) or under ~= Q.Get("questGap") or usual ~= under then
+				off[#off + 1] = ("%s %s %d: %s high, %s and %s apart"):format(theme, style, focused, first.height, under, usual)
+			end
+		end
+	end
+end
+Q.SetTheme("framed")
+Q.Set("poiStyle", framed)
+check("K19 in a theme the quests stand as far apart as in Framed, with any icons", #off == 0, table.concat(off, "; "))
+check("K19c also when its row is kept as it was", kept)
+Q.SetTheme("original")
+T.Update()
+check("K19b without a theme the gap is the setting's", -module:GetExistingBlock(2).qcAnchorY == Q.Get("questGap"), module:GetExistingBlock(2).qcAnchorY)
+-- A quest's name is written at the size the setting says, in every module.
+local write, written, wrong = Q.Font, nil, {}
+Q.Font = function(text, size, ...)
+	local first = module:GetExistingBlock(1)
+	written = first and text == first.HeaderText and size or written
+	return write(text, size, ...)
+end
+for _, theme in ipairs({ "original", "framed", "adventurer", "thunder", "darnassus" }) do
+	Q.SetTheme(theme)
+	written = nil
+	T.Update()
+	if written ~= Q.Get("fontSize") then
+		wrong[#wrong + 1] = theme .. " " .. tostring(written)
+	end
+end
+Q.Font = write
+check("K19d a quest's name is as large as Text size says in every module", #wrong == 0, table.concat(wrong, ", "))
+Q.SetTheme("original")
+T.Update()
+-- In a theme a heading's band has as much room over it as under it; where nothing shows where it starts there is less.
+local log = WOW.log
+WOW.log = { { title = "Westfall", isHeader = true }, { questID = 1 }, { title = "Duskwood", isHeader = true }, { questID = 2 }, { questID = 3 } }
+local gaps, before = {}, nil
+for _, theme in ipairs({ "adventurer", "original" }) do
+	Q.SetTheme(theme)
+	T.Update()
+	local own, block = Q.Frame.ThemeSpacing(), module.firstBlock
+	local usual = theme == "original" and { Q.Frame.PlainSpacing().after, Q.Frame.PlainSpacing().zone } or { own.after, own.zone }
+	while block do
+		local heading = tostring(block.id):find("^qczone:") ~= nil
+		if block ~= module.firstBlock and (heading or before) then
+			gaps[#gaps + 1] = (-block.qcAnchorY == usual[heading and 1 or 2]) and "yes" or ("%s %s"):format(tostring(block.id), tostring(block.qcAnchorY))
+		end
+		before, block = heading, block.nextBlock
+	end
+	before = nil
+	gaps[#gaps + 1] = own.zone == (theme == "adventurer" and 11 or 8) and own.after == (theme == "adventurer" and 11 or 4) and "yes" or "room"
+end
+check("K20 the gaps round a zone's quests, with a theme and without", table.concat(gaps, " ") == "yes yes yes yes yes yes yes yes", table.concat(gaps, " "))
+WOW.log = log
+Q.SetTheme("original")
+T.Update()
+WOW.objectives[1] = goals

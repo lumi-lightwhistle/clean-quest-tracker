@@ -216,6 +216,9 @@ local function Run()
 		self.current = button
 		frame.SmartNavigationOnSelect(frame, button)
 	end
+	function nav:RemovePanelInfo()
+		Log("forget")
+	end
 	function nav.RefreshButtonGroups()
 		Log("refresh groups")
 	end
@@ -542,6 +545,7 @@ local function Run()
 	WOW.Fire("PLAYER_REGEN_DISABLED")
 	WOW.Fire("PLAYER_REGEN_DISABLED")
 	check("C42 combat starting gives the tracker back, once", Count("FrameHidden") == 1 and not Holds())
+	check("C61 and has the cursor forget it, which would look it over in the fight for each new row in it", Count("forget") == 1)
 
 	Press(left2)
 	Stub(Enum, "AddOnRestrictionType", { Combat = 0 })
@@ -609,7 +613,7 @@ local function Run()
 	host:Show()
 	check("C43 in combat: D-pad Up says so", Called("error You can't do that while in combat"))
 	check("C44 in combat: nothing calls the gamepad UI's wrapped functions", not Called("FrameShown")
-		and not Called("FrameHidden") and not Called("refresh groups") and not Called("target") and writes == before
+		and not Called("FrameHidden") and not Called("refresh groups") and not Called("forget") and not Called("target") and writes == before
 		and host.padOn == padOn and host.propagate == propagate)
 	Stub(_G, "InCombatLockdown", function()
 		return false

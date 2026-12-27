@@ -36,14 +36,13 @@ T.ZONE_TEMPLATE = ZONE_TEMPLATE
 local OTHER_ZONE = Q.OTHER_ZONE
 -- Quest icons. The icon is poiSize wide and its right edge sits POI_GAP left of the title. With an indent of 0 it
 -- starts POI_OVERHANG left of the list's edge, about where it was before the size became a setting. "Room" is how far
--- in the title starts at that point. TrackerPools.lua anchors the icon with POI_GAP.
-local POI_GAP = 7
-local POI_OVERHANG = 3
+-- in the title starts at that point. TrackerPools.lua anchors the icon with T.POI_GAP.
+local POI_GAP, POI_OVERHANG = 7, 3
 T.POI_GAP = POI_GAP
 
 -- The tracker controls both the buttons and the room kept for them, even with world map objectives hidden.
 function T.PoiShown()
-	return Q.db.showFocusIcons
+	return Q.Get("showFocusIcons")
 end
 
 -- Focus mode is on when the Super focus mode setting is on and the Quests bar's target button is lit.
@@ -69,7 +68,7 @@ end
 
 -- The icon's width in pixels: the setting, whole and never tiny. The one place that reads it.
 function T.PoiSize()
-	local size = tonumber(Q.db and Q.db.poiSize) or Q.defaults.poiSize
+	local size = tonumber(Q.db and Q.Get("poiSize")) or Q.defaults.poiSize
 	return math.floor(math.max(8, size) + 0.5)
 end
 
@@ -87,7 +86,7 @@ local POI_OVERLAP = 8
 -- The shortest a quest's row may be so icons do not run into each other: the distance between two icons' centres is a
 -- row's height plus the gap below it.
 function T.PoiMinRow()
-	return T.PoiSize() - POI_OVERLAP - (Q.db.questGap or 0)
+	return T.PoiSize() - POI_OVERLAP - (Q.Get("questGap") or 0)
 end
 
 local module, container -- also T.module and T.container once created
@@ -123,7 +122,7 @@ local function Darken(color, amount)
 end
 local TITLE_DIM = 0.6 -- a dimmed title's share of its colour
 
--- A title colour as the Dimmed title marker shows it (also used by the settings window's sample).
+-- A title colour as the marker "A fainter name" shows it (also used by the settings window's sample).
 function T.DimTitle(color)
 	return Darken(color, TITLE_DIM)
 end
@@ -202,9 +201,10 @@ end
 -- Watched quests (and, with Show untracked quests on, the rest of the log), grouped by quest-log zone
 ------------------------------------------------------------------------------------------------------------------------
 -- Also returns each log entry's info by log index, so one redraw reads the log once: C_QuestLog.GetInfo builds a
--- fresh table per call (about 2 KB each).
+-- fresh table per call (about 4 KB each). The third result is false when the game wouldn't say of one.
 local function ReadZones()
 	local zones, infos, header = {}, {}
+	local whole = true
 	Q.BeginZoneScan()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
@@ -216,10 +216,10 @@ local function ReadZones()
 				zones[info.questID] = header
 			end
 		else
-			header = nil
+			header, whole = nil, false
 		end
 	end
-	return zones, infos
+	return zones, infos, whole
 end
 
 local function Displayable(questID, info)
@@ -347,11 +347,20 @@ end
 -- One record per watched quest (and, with Show untracked quests on, per untracked one). The zone comes from the quest
 -- log; when a header is folded in the log the last zone seen for that quest is used, so folding the log never moves
 -- quests into "Other Quests".
--- With Show untracked quests on (Quest list page, or right-click the Quests bar), every other quest the log lists follows,
+-- With Show untracked quests on (or right-click the Quests bar), every other quest the log lists follows,
 -- marked `untracked`, in log order: the game tracks T.MAX_WATCHES at most, so this is how the rest can be seen.
-local function Collect()
+-- version: of the log and the watch list as they are now (T.ListVersion), when that is known. A goal that moves on changes neither, so the
+-- list that was made from the same ones is still right but for what is finished; with `anew` it is made again all the same.
+local kept -- { version, the list }
+local function Collect(version, anew)
 	local db = Q.db
-	local zones, infos = ReadZones()
+	if version and not anew and kept and kept.version == version then
+		for _, quest in ipairs(kept.list) do
+			quest.complete = C_QuestLog.IsComplete(quest.id) and true or false
+		end
+		return kept.list
+	end
+	local zones, infos, whole = ReadZones()
 	local list, seen = {}, {}
 	local function Add(questID, logIndex, info, untracked)
 		if not Displayable(questID, info) then
@@ -397,6 +406,7 @@ local function Collect()
 		end
 	end
 	Rank(list)
+	kept = version and whole and { version = version, list = list } or nil
 	return list
 end
 
@@ -445,6 +455,7 @@ local function SortFinished(quests)
 	end)
 end
 
+local sortKeys = {} -- [a zone's name] = where the client's alphabet puts it
 local function Group(list)
 	local db = Q.db
 	if not db.grouping then
@@ -472,12 +483,12 @@ local function Group(list)
 		-- Use the client's alphabetical order for the displayed names, including accented letters.
 		-- If any lookup fails, compare plain labels for the entire sort.
 		if collate then
-			local ok, key = pcall(collate, group.label, strength)
-			if ok and Q.Readable(key) and type(key) == "string" then
-				group.sortKey = key
-			else
-				collate = nil
+			if not sortKeys[group.label] then
+				local ok, key = pcall(collate, group.label, strength)
+				sortKeys[group.label] = ok and Q.Readable(key) and type(key) == "string" and key or nil
 			end
+			group.sortKey = sortKeys[group.label]
+			collate = group.sortKey and collate
 		end
 	end
 	local here = T.CurrentZone(names)
@@ -527,20 +538,21 @@ T._internal = {
 	Collect = Collect,
 	SortFinished = SortFinished,
 	Group = Group,
+	sortKeys = sortKeys,
 	goneAt = goneAt,
 	sessionRanks = sessionRanks,
 	OTHER_ZONE = OTHER_ZONE,
 }
 
 ------------------------------------------------------------------------------------------------------------------------
--- The untracked marker (Show untracked quests). Its colour is the Colours page's Untracked marker; its style a setting.
+-- The untracked marker (Show untracked quests). Its colour is the theme's Untracked quests; its style a setting.
 ------------------------------------------------------------------------------------------------------------------------
 -- In the order the settings window shows them.
 T.MARKER_STYLES = {
-	{ key = "outline", name = "Chip", note = "A small labelled pill" },
-	{ key = "dot", name = "Dot", note = "A small dot beside the title" },
-	{ key = "eye", name = "Eye button", note = "A crossed-out eye in a square" },
-	{ key = "dim", name = "Dimmed title", note = "The title is shown fainter" },
+	{ key = "outline", name = "Chip" },
+	{ key = "dot", name = "Dot" },
+	{ key = "eye", name = "Eye" },
+	{ key = "dim", name = "Dimmed title" },
 }
 local MARKER_KNOWN = {}
 for _, style in ipairs(T.MARKER_STYLES) do
@@ -549,11 +561,11 @@ end
 
 -- The marker's style, or nil while the marker is switched off (`evenOff`: the style all the same).
 function T.MarkerStyle(evenOff)
-	local db = Q.db or Q.defaults
-	if not db.untrackedMarker and not evenOff then
+	if not Q.Get("untrackedMarker") and not evenOff then
 		return nil
 	end
-	return MARKER_KNOWN[db.markerStyle] and db.markerStyle or "outline"
+	local style = Q.Get("markerStyle")
+	return MARKER_KNOWN[style] and style or "outline"
 end
 
 local CHIP_TEXT = "untracked"
@@ -583,10 +595,7 @@ local function Chip(block)
 		-- colour reaches chips that already exist.
 		for _, key in ipairs(CHIP_PIECES) do
 			chip[key] = chip:CreateTexture(nil, "BORDER")
-			if chip[key].SetSnapToPixelGrid then
-				chip[key]:SetSnapToPixelGrid(true)
-				chip[key]:SetTexelSnappingBias(0)
-			end
+			Q.Paint.Crisp(chip[key])
 		end
 		chip.fill:SetDrawLayer("BACKGROUND")
 		chip.endL:SetDrawLayer("BACKGROUND")
@@ -603,10 +612,7 @@ local function Chip(block)
 			for _, side in ipairs({ "L", "R" }) do
 				local hole = chip:CreateMaskTexture()
 				hole:SetTexture(PILL_HOLE, "CLAMP", "CLAMP")
-				if hole.SetSnapToPixelGrid then
-					hole:SetSnapToPixelGrid(true)
-					hole:SetTexelSnappingBias(0)
-				end
+				Q.Paint.Crisp(hole)
 				chip["cap" .. side]:AddMaskTexture(hole)
 				chip["hole" .. side] = hole
 			end
@@ -635,7 +641,7 @@ local function ColourChip(chip, color)
 end
 
 -- Dot: the untracked dot (TrackerIcons.lua: a ring with a dot in it) in a narrow slot.
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local DOT_SLOT = 10 -- the slot's width
 local DOT_SIZE = 9 -- the dot's texture; the dot itself is 7/8 of it
 local function MarkerDot(block)
@@ -649,7 +655,7 @@ local function MarkerDot(block)
 	return dot
 end
 
--- Eye button: a crossed-out eye (Media\PoiEye) in a square framed like Spoken's play button, the same size.
+-- Eye: a crossed-out eye (Media\PoiEye) in a square framed like Spoken's play button, the same size.
 local function MarkerEye(block)
 	local eye = block.qcMarkerEye
 	if not eye then
@@ -674,7 +680,7 @@ local function MarkerEye(block)
 	return eye
 end
 
--- Room the marker takes in the right-hand column, gap included (Dimmed title takes none).
+-- Room the marker takes in the right-hand column, gap included (a fainter name takes none).
 local function MarkerRoom(block, style)
 	if style == "outline" then
 		return math.max(Chip(block).qcWidth, CHIP_HEIGHT) + CHIP_GAP -- the pill is never narrower than tall
@@ -771,7 +777,7 @@ local function PlaceChip(block, offsetX, color)
 end
 
 -- Shows the marker in `style` `offsetX` in from the block's right edge; a nil offset hides every marker. Remembers
--- what shows (block.qcMarker: the marker frame, or the title for Dimmed title) for the settings' hover shading.
+-- what shows (block.qcMarker: the marker frame, or the title for a fainter name) for the settings' hover shading.
 local function PlaceMarker(block, offsetX, style)
 	HideMarkers(block)
 	block.qcMarker = style == "dim" and block.HeaderText or nil
@@ -805,13 +811,17 @@ end
 -- The settings window's marker samples use the same code, on a frame standing in for a quest.
 T.PlaceMarker = PlaceMarker
 
--- Places the chips whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
+-- Places the chips and party badges whose quest has moved again: a quest that hasn't changed isn't drawn again when it moves.
 function T.SnapChips()
+	if not module then
+		return -- the frame is scrolled before there is a list
+	end
 	module:EnumerateActiveBlocks(function(block)
 		local chip = block.qcChip
 		if chip and chip:IsShown() and (chip.qcRight ~= block:GetRight() or chip.qcTop ~= block:GetTop()) then
 			PlaceChip(block, chip.qcOffset, Q.Color("colorUntracked"))
 		end
+		Q.Party.Place(block)
 	end)
 end
 
@@ -858,7 +868,7 @@ end
 -- Finished titles use the player's completion colour. For active quests, use the difficulty that Forever's quest
 -- log assigns to this quest ID. The numeric quest level is only for the optional prefix, with the quest's type letter
 -- (Show quest type) inside its brackets: [60D].
--- Returns normal and hover text. Search matches are marked in the name, never in the level. `dim` (the Dimmed title
+-- Returns normal and hover text. Search matches are marked in the name, never in the level. `dim` (the fainter name
 -- marker of an untracked quest) darkens both.
 function T.Title(questID, info, isComplete, dim)
 	local db = Q.db
@@ -871,7 +881,7 @@ function T.Title(questID, info, isComplete, dim)
 	local color, highlight
 	if isComplete then
 		color = Q.CompleteColor()
-	elseif db.difficulty and GetDifficultyColor then
+	elseif Q.Get("difficulty") and GetDifficultyColor then
 		local difficulty = T.Rating(questID)
 		if difficulty and Q.HasThemeColor("difficulty" .. difficulty) then
 			color = Q.Color("difficulty" .. difficulty)
@@ -922,11 +932,11 @@ local function PaintLines(block)
 end
 
 -- Acquires the line first so its font size is right before Blizzard measures the text. Lines without a colour of
--- their own use the Objectives colour from the Colours page.
+-- their own use the colour for what to do.
 local function AddLine(block, key, text, dashStyle, color)
 	local line = block:GetLine(key)
-	Q.Font(line.Text, Q.db.fontSize, Q.TextEdge())
-	Q.Font(line.Dash, Q.db.fontSize, Q.TextEdge())
+	Q.Font(line.Text, Q.Get("fontSize"), Q.TextEdge())
+	Q.Font(line.Dash, Q.Get("fontSize"), Q.TextEdge())
 	line = block:AddObjective(key, text, nil, true, dashStyle, color or Q.Color("colorObjective"))
 	PaintDash(line)
 	return line
@@ -956,8 +966,8 @@ local function AddBar(block, line, key, done, total)
 		block.qcBars[key] = bar
 	end
 	bar.qcUsed = true
-	bar:SetHeight(Q.db.barHeight)
-	local gap = Q.db.barGap or 2
+	bar:SetHeight(Q.Get("barHeight"))
+	local gap = Q.Get("barGap") or 2
 	block:AddCustomRegion(bar, 0, -gap)
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -gap)
@@ -1171,19 +1181,10 @@ local function OpenQuestMenu(block)
 			end)
 		end
 		if block.qcUntracked then
-			-- Shown by Show untracked quests: offer to track it instead. The game refuses silently once it tracks its
-			-- maximum, so the entry says so and is greyed out then.
-			local full = C_QuestLog.GetNumQuestWatches() >= T.MAX_WATCHES
-			local label = TRACK_QUEST or "Track quest"
-			if full then
-				label = T.WatchLimitLabel(label)
-			end
-			local track = root:CreateButton(label, function()
+			-- Shown by Show untracked quests: offer to track it instead.
+			T.TrackEntry(root, TRACK_QUEST or "Track quest", function()
 				C_QuestLog.AddQuestWatch(questID)
 			end)
-			if full and track and track.SetEnabled then
-				track:SetEnabled(false)
-			end
 		elseif not (QuestUtil and QuestUtil.CanRemoveQuestWatch) or QuestUtil.CanRemoveQuestWatch() then
 			root:CreateButton(OBJECTIVES_STOP_TRACKING or "Stop tracking", function()
 				C_QuestLog.RemoveQuestWatch(questID)
@@ -1385,9 +1386,10 @@ function T._internal.ClickHeader(block, mouseButton)
 	M:OnBlockHeaderClick(block, mouseButton)
 end
 
-function M:OnBlockHeaderEnter(block)
+local Enter = Q.InDrawnLook(function(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block).reverse)
+		Q.Frame.HoverThemeZone(block)
 		return
 	end
 	if block.qcTitleHi then
@@ -1395,9 +1397,13 @@ function M:OnBlockHeaderEnter(block)
 	end
 	PaintLines(block)
 	T.ShowHover(block)
-	if block.qcOnGoals then
-		return
-	end
+end)
+function M:OnBlockHeaderEnter(block)
+	Enter(block)
+end
+
+-- The tooltip of a quest whose title the mouse rests on (T.ShowHover).
+function T.TitleTooltip(block)
 	-- Blizzard also fires an EventRegistry event here. It is left out on purpose: firing it from add-on code would run
 	-- other listeners tainted.
 	if IsInGroup() and GameTooltip.SetQuestPartyProgress then
@@ -1417,9 +1423,10 @@ function M:OnBlockHeaderEnter(block)
 	end
 end
 
-function M:OnBlockHeaderLeave(block)
+local Leave = Q.InDrawnLook(function(block)
 	if block.qcZone then
 		T.PaintZone(block, T.ZoneColor(block))
+		Q.Frame.HoverThemeZone(block)
 		return
 	end
 	if block.qcTitle then
@@ -1430,6 +1437,9 @@ function M:OnBlockHeaderLeave(block)
 	if not block.qcOnGoals then
 		GameTooltip:Hide()
 	end
+end)
+function M:OnBlockHeaderLeave(block)
+	Leave(block)
 end
 
 function M:OnFreeBlock(block)
@@ -1446,7 +1456,7 @@ function M:OnFreeBlock(block)
 	block.qcItemIndex = nil
 	block.qcAnchor = nil -- the pool has cleared its anchors
 	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup = nil, nil, nil, nil
-	block.qcUntracked, block.qcMarker = nil, nil
+	block.qcUntracked, block.qcMarker, block.qcLinesKept = nil, nil, nil
 	HideMarkers(block)
 	T.HideSearchMarks(block)
 	T.DropHover(block)
@@ -1479,8 +1489,10 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 			if isComplete then
 				if not db.foldComplete then
 					line = AddLine(block, index, text, hideDash, done)
-				elseif moves then
-					line = nil -- folded at once: the line is not added, so it is released at the end of this layout
+				elseif moves or block.qcLinesKept then
+					-- Folded at once, also when it is the setting that changed and not the quest: the line is not added, so it is
+					-- released at the end of this layout.
+					line = nil
 				elseif line and line.state ~= S.Faded then
 					line = AddLine(block, index, text, hideDash, done)
 					if not line.state or line.state == S.Present then
@@ -1520,7 +1532,7 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 					if bar and GetQuestProgressBarPercent then
 						bar:SetPercent(GetQuestProgressBarPercent(questID))
 					end
-				elseif db.bars then
+				elseif Q.Get("bars") then
 					local objective = objectives and objectives[index]
 					local required = objective and objective.numRequired or 0
 					local fulfilled = objective and objective.numFulfilled or 0
@@ -1541,6 +1553,7 @@ function M:QCObjectives(block, questID, logIndex, isComplete, isSequenced, isExi
 			end
 		end)
 	end
+	block.qcLinesKept = isComplete and not db.foldComplete or nil
 	return completing
 end
 
@@ -1604,7 +1617,7 @@ function M:QCQuest(quest, grouped)
 	local showWaypoint = isSuperTracked
 		or (QuestMapFrame_GetFocusedQuestID and QuestMapFrame_GetFocusedQuestID() == questID)
 	local isSequenced = IsQuestSequenced and IsQuestSequenced(questID) or false
-	T.RowsStart(questID)
+	T.RowsStart(questID, logIndex, quest.untracked)
 	local block, isExisting = self:GetBlock(questID)
 	T.WatchGoals(block)
 	local folded = Folded(questID)
@@ -1657,7 +1670,7 @@ function M:QCQuest(quest, grouped)
 	end
 
 	block.qcTitle, block.qcTitleHi = T.Title(questID, info, isComplete, markerStyle == "dim")
-	Q.Font(block.HeaderText, db.fontSize, Q.TextEdge())
+	Q.Font(block.HeaderText, Q.Get("fontSize"), Q.TextEdge())
 	block:SetHeader(block.isHighlighted and block.qcTitleHi or block.qcTitle)
 	local measured = block.height > 0 and (not members or Q.Party.Measured())
 	-- Flare once when a quest seen in progress turns complete (not for quests already complete at login).
@@ -1735,7 +1748,7 @@ end
 function M:LayoutContents()
 	self:WatchMoney(false)
 	local db = Q.db
-	local list = Collect()
+	local list = Collect(self.qcListVersion, self.qcAnew)
 	self.qcCount, self.qcTotal = #list, #list
 	-- Focus mode needs the focused quest to be in the list; otherwise nothing is folded.
 	focusID = nil
@@ -1782,10 +1795,17 @@ function M:LayoutContents()
 		self.qcCount = shown
 	end
 	-- Blizzard's module puts one fixed gap (fromBlockOffsetY) above every block. Setting it just before each block
-	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment.
+	-- gives zone headings and quests their own gaps; GetBlock and LayoutBlock both read it at that moment. With a theme, a
+	-- border or a background the headings are bands, which touch each other and the title, with room above and below the quests between them.
+	local spacing = Q.Frame.Spacing()
+	self.fromHeaderOffsetY = -6
+	if Q.Frame.ThemeArt() then
+		self.fromHeaderOffsetY = groups[1] and groups[1].name and 0 or -spacing.zone
+	end
+	local open = false -- the zone above shows its quests
 	for _, group in ipairs(groups) do
 		if group.name then
-			self.fromBlockOffsetY = -db.zoneGap
+			self.fromBlockOffsetY = -(open and spacing.after or spacing.folded)
 			local block = self:GetBlock("qczone:" .. group.name, ZONE_TEMPLATE)
 			block.offsetX = ZONE_OFFSET_X
 			self:AnchorBlock(block)
@@ -1795,12 +1815,19 @@ function M:LayoutContents()
 			end
 		end
 		if not (group.name and db.collapsed[group.name] and not searching) then
-			self.fromBlockOffsetY = -db.questGap
+			self.fromBlockOffsetY = -spacing.zone
 			for _, quest in ipairs(group.quests) do
 				if not self:QCQuest(quest, group.name ~= nil) then
 					return
 				end
+				self.fromBlockOffsetY = -spacing.quest
 			end
+			open = true
+		else
+			for _, quest in ipairs(group.quests) do
+				T.RowAway(quest.id)
+			end
+			open = false
 		end
 	end
 end
@@ -1810,14 +1837,15 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 T._internal.LayoutContents = M.LayoutContents
 T._internal.QCQuest = M.QCQuest
+T._internal.HoverStart, T._internal.HoverEnd = M.OnBlockHeaderEnter, M.OnBlockHeaderLeave
 -- Where quest titles start. With quest icons off, the indent (indent) counts from the zone name, so 0 lines titles
 -- up under it; without zones it counts from a small margin. With icons on, the icon comes first and the title follows
 -- it: the indent (poiIndent, kept separately) is the space from the list's left edge to the icon.
 function T.QuestOffset(grouped)
 	if T.PoiShown() then
-		return T.PoiRoom() + (tonumber(Q.db.poiIndent) or 0)
+		return T.PoiRoom() + (tonumber(Q.Get("poiIndent")) or 0)
 	end
-	return (grouped and ZONE_OFFSET_X or UNGROUPED_OFFSET_X) + Q.db.indent
+	return (grouped and ZONE_OFFSET_X or UNGROUPED_OFFSET_X) + Q.Get("indent")
 end
 
 -- Redraws come in three sizes, and at most once a frame: the largest asked for. A whole list takes thousands of calls to
@@ -1851,13 +1879,16 @@ function T.CheckQuests()
 	Queue(CHECK)
 end
 
--- For what changes the list itself: a quest coming or going, zones folding, a goal's animation finishing.
-function T.MarkChanged()
+-- For what changes the list itself: a quest coming or going, zones folding, a goal's animation finishing. `instant` skips
+-- the glide for that redraw (settings changes, resizing).
+function T.MarkChanged(instant)
+	if instant == true then
+		instantNext = true
+	end
 	Queue(CHANGED)
 end
 
--- For what changes how quests are drawn, which T.CheckQuests doesn't look at: settings, sizes, searching. `instant` skips
--- the glide for that redraw (settings changes, resizing).
+-- For what changes how quests are drawn, which T.CheckQuests doesn't look at: settings, sizes, searching.
 function T.MarkDirty(instant)
 	if instant == true then
 		instantNext = true
@@ -1880,6 +1911,11 @@ function T.Update(size)
 		Q.Frame.SetContent(0, 0)
 		return
 	end
+	queued = size -- drawn along with a change that was still to come, not instead of it
+	if Q.ApplyOwed() then
+		return
+	end
+	queued = nil
 	local changed, readable = T.SignatureChanged()
 	if size == CHECK and readable and not changed then
 		Q.Party.RefreshTooltip()
@@ -1894,45 +1930,39 @@ function T.Update(size)
 		T.RowsStart()
 	end
 	container.isCollapsed = Q.db.minimized and true or false
-	module.lineSpacing = Q.db.spacing
+	module.lineSpacing = Q.Get("spacing")
 	local instant = instantNext
 	instantNext = false
 	local before = not instant and not Q.db.minimized and Motion.On() and T.Snapshot() or nil
 	T.HoldGlide()
+	module.qcListVersion, module.qcAnew = readable and T.ListVersion() or nil, size == ALL
 	module:Update(100000, false)
+	module.qcListVersion = nil
 	T.ApplySearchMarks()
 	local count = module.qcCount or 0
 	-- A search with no matches shows a single "No quests match" line instead of an empty list.
 	local height = Q.Frame.ShowNoMatch(T.SearchActive() and count == 0, module:GetContentsHeight())
 	-- The frame hides only when no quests are tracked at all, never because a search matched nothing.
 	local total = module.qcTotal or count
-	Q.Frame.SetContent(height, total)
+	Q.Frame.SetContent(height, total, T.EndsFolded(), instant)
+	T.LayoutTheme()
+	local row = module.firstBlock
+	while row do
+		T.FitHover(row)
+		row = row.nextBlock
+	end
+	T.FitMouse(module.firstBlock)
 	Q.Frame.SetSearchCount(count, total)
 	Q.Frame.UpdateZoneTools()
 	T.RestoreFaded()
 	T.PlaceItems() -- by where the rows end up, so before they start gliding there
+	Q.Frame.ReachQuest()
 	T.Glide(before)
 	if T.HighlightActive() then
 		T.ApplyHighlight()
 	end
 	Q.Party.RefreshTooltip()
 	T.TakeSignature(readable)
-end
-
--- Rebuilds every block from scratch, for settings that change what a block is made of.
-function T.Rebuild()
-	if not module or InCombatLockdown() then
-		T.MarkDirty()
-		return
-	end
-	local blocks = {}
-	module:EnumerateActiveBlocks(function(block)
-		blocks[#blocks + 1] = block
-	end)
-	for _, block in ipairs(blocks) do
-		module:ForceRemoveBlock(block)
-	end
-	T.MarkDirty()
 end
 
 -- A fight is starting, and nothing is locked yet: what is still moving goes to its place, since the rows can't be moved
@@ -1946,14 +1976,13 @@ end
 function T.OnCombatEnded()
 	T.ApplyNativeVisibility()
 	T.WatchLateGoals()
+	T.PlaceItems() -- those out of view went as the fight started, and quests drawn in it had to wait for theirs
 	if T.waitingForCombat then
 		Queue(T.waitingForCombat)
 		T.waitingForCombat = nil
 		T.DimItems(false)
 	else
-		-- What changed in combat is drawn already; only the item buttons had to wait.
-		T.PlaceItems()
-		T.CheckQuests()
+		T.CheckQuests() -- what changed in combat is drawn already
 	end
 end
 

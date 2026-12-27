@@ -35,10 +35,12 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   `PLAYER_REGEN_ENABLED`.
 - **Show something new on a quest's row without reading it in `Tracker/TrackerWatch.lua` too:** a quest event draws only
   what differs there, so the row wouldn't follow it (`docs/agents/quirks.md`, Redraws).
+- **Place, show or colour a texture with the game's own calls when it is painted through `Q.Paint`** (`Core/Paint.lua`): that remembers
+  what it said last. Every gradient goes through it too (`docs/agents/quirks.md`).
 - **Read a value that may be secret** without `Q.Readable` or `issecretvalue`; wrap risky API calls in `pcall`.
 - **Edit** `CHANGELOG.md` (history up to 0.10.4; PR titles make the rest) or the `.toc`'s `Version: dev`.
-- **Add a Lua or XML file without listing it in the `.toc`** with its folder (`Tracker\X.lua`). New files need a full game
-  restart to load; edits need only `/reload`.
+- **Add a Lua or XML file without listing it in the `.toc`** with its folder (`Tracker\X.lua`). `/reload` loads new files too;
+  restart the game only if one is missing.
 - **Change what a saved value means without bumping `Q.SCHEMA`** and adding a migration in `Core/Core.lua`.
 - **Open Blizzard's menus, dialogs, map or chat from add-on code while `Q.GamepadUI()` is true:** it taints the
   gamepad interface (#57). Go through `F.OpenMenu`, `F.Confirm`, `T.ShowOnMap` and `T.LinkQuest`.
@@ -49,11 +51,14 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
 - Root is the add-on: `CleanQuestTracker.toc`; Lua in `Core/` (settings, presets, migrations, themes, backgrounds, events,
   helpers), `Tracker/` (the quest list and its parts, party badges, progress bars), `UI/` (frame, search box,
   controller navigation, settings window); textures in `Media/`. Files share state through namespaces on the add-on
-  table: `Q`, `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`.
-- Settings window: `UI/Options.lua` draws it, `UI/OptionsPages.lua` lists what each page holds, `UI/OptionsSearch.lua`
-  finds settings from that list. Add or move a setting in the pages file, with a name that reads on its own (the side
-  column's Show sections switch is the one exception, drawn in `Options.lua`); a setting nothing reads fails
-  `prereview.py`.
+  table: `Q`, `Q.Tracker` (T), `F`, `P`, `O`. Settings live in `Q.db`, defaults in `Q.defaults`; each module (Original, Framed,
+  the themes) keeps its own of the ones that make up a look, sizes and spacing too, so read those with `Q.Get` and `Q.Color` and save them with `Q.Set` (`Core/Themes.lua`).
+- Settings window: `UI/Options.lua` draws it, with the modules along its top (`UI/OptionsShelf.lua`), the tracker at its left
+  (`UI/OptionsSample.lua`), the pages' lines (`UI/OptionsRows.lua`) and small pictures (`UI/OptionsPictures.lua`); `UI/OptionsMotion.lua` is how it moves and answers the mouse
+  (springs, page turns, presses), and `UI/OptionsGamepad.lua` goes through it with a controller, over all that takes a press there. `UI/OptionsPages.lua` lists what each page holds, and `UI/OptionsSearch.lua` finds settings from
+  that list. What is changed there is a draft (`Core/Draft.lua`): only the window's own tracker shows it until the bar at its foot saves it
+  (`UI/OptionsSave.lua`). All the window runs is run in the draft, so make its frames with `O.CreateFrame` and wrap other callbacks in
+  `O.Own`. Add or move a setting in the pages file, with a name that reads on its own; a setting nothing reads fails `prereview.py`.
 - Everything else (files, functions, line numbers): `python tools/repomap.py`.
 
 ## Open when needed
@@ -62,5 +67,6 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   interface or shell scripts.
 - `docs/agents/workflow.md`: tools, branches and worktrees, trying a change in game, token-saving habits.
 - `docs/RELEASING.md`: pull request to players, and what to do when a release fails.
+- `docs/rework.md`: the rework under way: its stages, the causes still to fix, what is slow in the game and how to measure it.
 - `docs/decisions/<area>.md`: what was picked and why (themes, backgrounds, hover, the settings pages, README). Read before changing a look.
 - `docs/testing.md`: the three test layers (offline, `/cqttest`, manual checklist) and which change needs which.

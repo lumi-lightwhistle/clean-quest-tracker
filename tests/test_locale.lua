@@ -173,11 +173,22 @@ do
 		local pixels = line * scale * 1440 / 768
 		check("heading line is " .. case[2] .. " whole pixels at scale " .. scale, math.abs(pixels - case[2]) < 1e-6, pixels)
 	end
-	local size = math.max(db.zoneSize, db.fontSize + 1)
+	local size = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1)
 	for _, name in ipairs({ "海加尔山", "Mount Hyjal" }) do
 		T.StyleZone(block, { name = "Hyjal", label = name, quests = {} })
 		check("size and measure the new heading " .. name, font.label == name and font.height == size and block.height == size + 7)
 	end
+	-- In a border it stands on a band, which has the lines: as tall as that, and without its own.
+	local rule, was = nil, db.border
+	function block.qcRule:SetShown(shown) rule = shown end
+	db.border = true
+	Q.ReadLook()
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("a heading in a border is a band", block.height == Q.Frame.ThemeSpacing().band and block.height > size + 7 and rule == false, block.height)
+	db.border = was
+	Q.ReadLook()
+	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
+	check("and without one it has its own line again", block.height == size + 7 and rule == true, block.height)
 	local rowDrawn, measured = T.RowDrawn, nil
 	T.RowDrawn = function(_, has) measured = has end
 	T.StyleZone(block, { name = "Hyjal", label = "Mount Hyjal", quests = {} })
@@ -198,27 +209,17 @@ check("L4 unknown and ambiguous names stay intact", Q.ZoneLabel(Q.LogZone("Custo
 	and Q.ZoneKey("La Masacre") == "La Masacre")
 check("L5 a secret area uses Blizzard's bundled name", Q.ZoneLabel("zone:33") == "Schlingendorntal")
 check("L6 no concatenated English grammar", Q.ZoneLabel(Q.OTHER_ZONE) == "Anderes")
-check("L7 client terms on the settings page", O.PAGES[1].name == "Allgemein" and O.ZoneLanguageLabel("auto"):find("Deutsch"))
-local spec
-for _, section in ipairs(O.PAGES[1].groups) do
-	if section[1] == "Sprache" then
-		spec = section[3][1]
-	end
-end
-check("L8 selector is in General", spec and spec.k == "zoneLanguage")
-local rows = {}
-O.ZoneLanguageMenu({
-	CreateTitle = function() end,
-	CreateButton = function(_, text, run) rows[#rows + 1] = { text = text, run = run } end,
-}, spec)
-check("L9 automatic and ten localized choices", #rows == 11)
+local spec = O.SETTINGS.zoneLanguage
+local choices = O.Options(spec)
+check("L7 the game's language and ten others to choose from, each by its own name", #choices == 11 and choices[1][1] == "auto"
+	and choices[2][2] == Q.LocaleName(Q.ZoneLocales[1]))
 local choose = {}
 for index, code in ipairs(Q.ZoneLocales) do
-	choose[code] = rows[index + 1].run
+	choose[code] = function() O.Set(spec, choices[index + 1][1]) end
 	choose[code]()
 	check("L10 " .. code .. " uses the right column", db.zoneLanguage == code and Q.ZoneLabel(elwynn) == expected[code])
 end
-rows[1].run()
+O.Set(spec, "auto")
 check("L11 auto restored without changing folds", db.zoneLanguage == "auto" and db.collapsed[elwynn])
 
 wow.log = {
@@ -247,6 +248,7 @@ end }
 groups = I.Group(I.Collect())
 check("L15a client collation uses displayed headings and keeps current first", groups[1].name == here
 	and groups[2].name == westfall and groups[3].label == "Guerrier" and groups[4].name == Q.OTHER_ZONE)
+wipe(Q.Tracker._internal.sortKeys) -- a key the client gave once is kept
 env.C_Intl.GetSortKey = function(label) return label == "Guerrier" and "restricted" or "z" end
 groups = I.Group(I.Collect())
 check("L15b a secret sort key restores plain sorting", groups[2].label == "Guerrier")

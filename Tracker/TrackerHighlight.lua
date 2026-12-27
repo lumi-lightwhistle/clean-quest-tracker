@@ -11,6 +11,7 @@ local ZONE_OFFSET_X = T.ZONE_OFFSET_X
 local HL_COLOR = { r = 1, g = 0.82, b = 0, a = 0.3 }
 local highlightKey
 local overlay, overlayTextures = nil, {}
+local strength = 1 -- how much of the shading shows, as the settings window fades it in and out
 
 local function Shade(index)
 	local texture = overlayTextures[index]
@@ -60,17 +61,40 @@ local function Strip(index, block, left, right)
 	return 1
 end
 function SHADERS.qg(block, index)
-	return not block.qcZone and Band(index, block, Q.db.questGap, 0) or 0
+	return not block.qcZone and Band(index, block, Q.Get("questGap"), 0) or 0
 end
 function SHADERS.zg(block, index)
-	return block.qcZone and Band(index, block, Q.db.zoneGap, 0, -ZONE_OFFSET_X) or 0
+	return block.qcZone and Band(index, block, Q.Get("zoneGap"), 0, -ZONE_OFFSET_X) or 0
+end
+-- Over a zone's first quest, and as much under its last one, where a heading follows it or the list ends (`last`). In the plain list the room over
+-- it is counted from the heading's line down, and what is under it is part of the next heading's room, as some of it is in a theme whose
+-- headings show no edge (F.PlainSpacing, F.ThemeSpacing).
+function SHADERS.zp(block, index, last)
+	local before, plain, pad = block.qcAnchor, not Q.Frame.ThemeArt(), Q.Get("zonePad")
+	local between = before and before.id and block.qcAnchorY and (before.qcZone == nil) ~= (block.qcZone == nil)
+	local gap, used = between and -block.qcAnchorY or 0, 0
+	local function Under(quest, tall)
+		local texture = Shade(index + used)
+		texture:SetPoint("TOPLEFT", quest, "BOTTOMLEFT")
+		texture:SetPoint("BOTTOMRIGHT", quest, "BOTTOMRIGHT", 0, -tall)
+		used = used + 1
+	end
+	if between and block.qcZone then
+		Under(before, plain and math.min(gap, pad) or math.max(gap, pad))
+	elseif between then
+		used = Band(index, block, gap + (plain and Q.Frame.UNDER_LINE or 0), 0)
+	end
+	if last and not block.qcZone and Q.db.grouping then
+		Under(block, math.min(pad, Q.Frame.ListFoot(nil, false)))
+	end
+	return used
 end
 function SHADERS.lg(block, index)
 	if block.qcZone or not next(block.usedLines or {}) then
 		return 0
 	end
 	local top = -(block.HeaderText:GetHeight() or 0)
-	return Band(index, block, top, top - math.max(Q.db.spacing, 1))
+	return Band(index, block, top, top - math.max(Q.Get("spacing"), 1))
 end
 function SHADERS.ind(block, index)
 	if block.qcZone then
@@ -110,12 +134,7 @@ end
 function SHADERS.done(block, index)
 	return (not block.qcZone and block.qcComplete) and Around(index, block.HeaderText) or 0
 end
--- The icon of quests shown by Show untracked quests (the Untracked icon colour).
-function SHADERS.untrackedPoi(block, index)
-	local button = block.poiButton
-	return (not block.qcZone and block.qcUntracked and button and button:IsShown()) and Around(index, button, 1) or 0
-end
--- The untracked marker beside a title (or the title itself, for Dimmed title); with the marker off, the title.
+-- The untracked marker beside a title (or the title itself, for a fainter name); with the marker off, the title.
 function SHADERS.untrackedMarker(block, index)
 	if block.qcZone or not block.qcUntracked then
 		return 0
@@ -159,6 +178,7 @@ function T.ApplyHighlight()
 		overlay = CreateFrame("Frame", nil, container)
 		overlay:SetAllPoints()
 		overlay:SetFrameLevel(container:GetFrameLevel() + 40)
+		overlay:SetAlpha(strength)
 	end
 	for _, texture in ipairs(overlayTextures) do
 		texture:Hide()
@@ -167,10 +187,15 @@ function T.ApplyHighlight()
 	if not shader or not module then
 		return
 	end
-	local used = 0
+	local used, followed = 0, {}
+	module:EnumerateActiveBlocks(function(block)
+		if block.qcAnchor and block:IsVisible() then
+			followed[block.qcAnchor] = true
+		end
+	end)
 	module:EnumerateActiveBlocks(function(block)
 		if block:IsVisible() then
-			used = used + shader(block, used + 1)
+			used = used + shader(block, used + 1, not followed[block])
 		end
 	end)
 end
@@ -185,4 +210,12 @@ function T.SetHighlight(key)
 		frameKey = key
 	end
 	Q.Frame.SetHighlight(frameKey)
+end
+
+function T.FadeHighlight(alpha)
+	strength = alpha
+	if overlay then
+		overlay:SetAlpha(alpha)
+	end
+	Q.Frame.FadeHighlight(alpha)
 end

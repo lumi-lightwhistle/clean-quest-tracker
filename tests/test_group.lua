@@ -60,7 +60,13 @@ local function Sorted(sort, position)
 	local ok, err = pcall(SortFinished, quests)
 	return ok and ids(quests) or err
 end
-check("D1 off by default", Q.defaults.questSort == "none")
+do
+	local before = TEST.Client({ schema = 8, zoneGap = 10 }, function() end)
+	local now = TEST.Client(nil, function() end)
+	check("D0 a list from before there was a choice stays in its order", before.db.questSort == "none" and before.db.completeOrder == "none"
+		and now.db.questSort == "easy" and now.db.completeOrder == "bottom", before.db.questSort .. " " .. now.db.questSort)
+end
+check("D1 a new player has the easiest first and what is finished at the bottom", Q.defaults.questSort == "easy" and Q.defaults.completeOrder == "bottom")
 check("D2 off: tracked order", Sorted("none", "none") == "1,2,3,4,5,6", Sorted("none", "none"))
 check("D3 easiest first; a quest without a rating counts as fair", Sorted("easy", "none") == "2,4,6,1,5,3", Sorted("easy", "none"))
 check("D4 hardest first; equals keep the tracked order", Sorted("hard", "none") == "3,1,5,6,4,2", Sorted("hard", "none"))

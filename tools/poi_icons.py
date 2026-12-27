@@ -1,27 +1,26 @@
 """Draws the quest icon art the add-on draws itself (Tracker/TrackerIcons.lua) into Media/Poi*.tga. Run from the
-repository root (needs numpy, and Pillow for the previews):
+repository root (needs numpy and Pillow):
 
     python tools/poi_icons.py [preview-folder]
 
 Everything is drawn from exact shapes (circles, boxes and outlines, as vector art is) at 16 times the size and
 averaged down, so edges are smooth and every piece is centred on the same point to a fraction of a texel. Files:
-- PoiIcons: the Clean and Glyph only styles' art, four 64x64 cells side by side. Each cell is the 32-unit square the
+- PoiIcons: Clean's ring and Glyph only's marks, four 64x64 cells side by side. Each cell is the 32-unit square the
   game's quest icon art fills (2 texels a unit; the button's visible ring is 20 units, 40 texels), centred on (32, 32):
-  1. the gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
+  1. Clean's gold ring (43.2 texels across: 1.08 times the button), with a thin dark line either side;
   2. the three dots, gold with a dark outline, like the game's;
   3. the three dots of a focused icon, flat white with no outline: the add-on gives them each style's dark colour
-     (LIT_DOTS and LitTint in TrackerIcons.lua);
+     (LIT, GLYPH_DOTS and LitTint in TrackerIcons.lua);
   4. the "?", traced from the game's own and gold with a dark outline.
-  Glyphs leave even space inside the ring (inside the gold 33.6 texels across, 31.2 inside its dark line; the dots 27.8 wide, the "?" 25 tall).
   Glyph only draws them 1.25 times larger, still fewer screen pixels than texels, so never blurred by enlarging.
   The others are coloured, not white: the add-on greys and tints them for the untracked blue, as it does the game's
   own art.
+- PoiMarks: the same dots and "?" for Clean: bigger, the dots closer together (the cell of the ring is empty).
 - PoiDiscFill: a white disc in the same 64 square, reaching the middle of the ring's gold: the Clean style's dark
-  centre (soft gold, or blue, when focused), shaded by the add-on.
-- PoiDot: the untracked dot (the Dot marker, and the corner of Moonglow's focused untracked icon): a ring with a dot in its
-  centre, flat white, 24x24.
+  centre (its theme's fill, or blue, when focused), shaded by the add-on.
+- PoiDot: the untracked dot (the Dot marker): a ring with a dot in its centre, flat white, 24x24.
 - PoiPill, PoiPillHole: the untracked chip's rounded ends, and the mask that keeps its outline one pixel wide.
-- PoiEye: the Eye button marker's crossed-out eye, white with a dark outline.
+- PoiEye: the eye marker's crossed-out eye, white with a dark outline.
 With a preview folder, enlarged PNG copies (on grey) are written there too."""
 import math
 import os
@@ -68,13 +67,13 @@ def compose(layers):
     """Layers of (coverage, colour: one or per sample), bottom first, each painted over the last. Returns rgba texels
     with straight alpha (the colour is coverage-weighted, so edges don't darken or lighten)."""
     n = layers[0][0].shape[0]
-    rgb = np.zeros((n, n, 3))
+    rgb = np.zeros((n, n, 3))  # times alpha
     alpha = np.zeros((n, n))
     for cover, colour in layers:
         colour = np.broadcast_to(colour, (n, n, 3))
         rgb = rgb * (1 - cover[..., None]) + colour * cover[..., None]
         alpha = alpha * (1 - cover) + cover
-    premul = down(rgb * alpha[..., None])
+    premul = down(rgb)
     a = down(alpha)
     out = np.where(a[..., None] > 0, premul / np.maximum(a, 1e-9)[..., None], 0)
     return np.concatenate([out, a[..., None]], axis=2)
@@ -90,7 +89,7 @@ def vertical(y, top, bottom, y0, y1):
 # ---------------------------------------------------------------------------------------------------------------------
 RING_OUT = 21.6  # 1.08 times the button's 20 units, as a radius in texels
 RING_LINE = 1.2  # the dark line outside and inside the gold
-RING_GOLD = 3.6  # the gold band
+RING_GOLD = 2.8  # the gold band
 FILL_R = RING_OUT - RING_LINE - RING_GOLD / 2  # the centre reaches the middle of the gold
 
 
@@ -107,18 +106,18 @@ def ring():
 DOT_R, DOT_LINE, DOT_STEP = 3.4, 1.3, 9.2  # each dot's radius, its outline, and the distance between centres
 
 
-def dots(lit):
+def dots(lit, dot_r=DOT_R, dot_line=DOT_LINE, dot_step=DOT_STEP):
     x, y = grid()
     layers = []
     if not lit:
         edge = np.zeros_like(x)
         for i in (-1, 0, 1):
-            edge = np.maximum(edge, disc(x, y, C + i * DOT_STEP, C, DOT_R + DOT_LINE))
+            edge = np.maximum(edge, disc(x, y, C + i * dot_step, C, dot_r + dot_line))
         layers.append((edge, OUTLINE))
     body = np.zeros_like(x)
     for i in (-1, 0, 1):
-        body = np.maximum(body, disc(x, y, C + i * DOT_STEP, C, DOT_R + (0.4 if lit else 0)))
-    colour = LIT_DOT if lit else vertical(y, GOLD_TOP, GOLD_BOTTOM, C - DOT_R, C + DOT_R)
+        body = np.maximum(body, disc(x, y, C + i * dot_step, C, dot_r + (0.4 if lit else 0)))
+    colour = LIT_DOT if lit else vertical(y, GOLD_TOP, GOLD_BOTTOM, C - dot_r, C + dot_r)
     layers.append((body, colour))
     return compose(layers)
 
@@ -163,17 +162,25 @@ def smooth_union(a, b, k):
     return b * (1 - h) + a * h - k * h * (1 - h)
 
 
-def question():
+def question(scale=Q_SCALE, line=Q_LINE):
     x, y = grid()
-    ox, oy = (x - C) / Q_SCALE + Q_CENTRE[0], (y - C) / Q_SCALE + Q_CENTRE[1]
+    ox, oy = (x - C) / scale + Q_CENTRE[0], (y - C) / scale + Q_CENTRE[1]
     r = Q_ROUND
     bar = sd_box(ox, oy, 12, 9, 20, 12, 1.5 + r)
     arm = sd_box(ox, oy, 12, 10, 15, 13.3, 1.0 + r * 0.5)
     dot = sd_box(ox, oy, 13, 19, 18, 22, 1.0 + r * 0.4)
     d = smooth_union(smooth_union(bar, arm, 0.6 + r), sd_poly(ox, oy, Q_RIGHT), 0.9 + r)
-    d = np.minimum(d, dot) * Q_SCALE  # in texels
-    top, bottom = (C + (v - Q_CENTRE[1]) * Q_SCALE for v in (Q_TOP, Q_BOTTOM))
-    return compose([((d <= Q_LINE).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
+    d = np.minimum(d, dot) * scale  # in texels
+    top, bottom = (C + (v - Q_CENTRE[1]) * scale for v in (Q_TOP, Q_BOTTOM))
+    return compose([((d <= line).astype(float), OUTLINE), ((d <= 0).astype(float), vertical(y, GT, GB, top, bottom))])
+
+
+# Clean's marks: the "?" 1.35 times Glyph only's cell's, the dots as much bigger but closer together, in cells 1.25 times as wide.
+MARK_DOTS, MARK_Q, MARK_Q_LINE = (4.6 / 1.25, 1.5 / 1.25, 11.6 / 1.25), Q_SCALE * 1.35 / 1.25, 1.8 / 1.25
+
+
+def marks():
+    return np.concatenate([np.zeros((CELL, CELL, 4)), dots(False, *MARK_DOTS), dots(True, *MARK_DOTS), question(MARK_Q, MARK_Q_LINE)], axis=1)
 
 
 def white_disc(r, n=CELL):
@@ -242,6 +249,7 @@ def eye():
 def textures():
     return {
         "PoiIcons": np.concatenate([ring(), dots(False), dots(True), question()], axis=1),
+        "PoiMarks": marks(),
         "PoiDiscFill": white_disc(FILL_R),
         "PoiDot": ring_dot(),
         "PoiPill": pill(),

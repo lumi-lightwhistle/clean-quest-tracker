@@ -14,6 +14,7 @@
 --                  made from the numbers, GetQuestLogLeaderBoard
 -- WOW.superTracked the focused quest's ID (0 for none)
 -- WOW.combat       true while in combat
+-- WOW.hand         { x, y, down, keys }: the cursor, whether the left mouse button is down, and [key] = true for keys that are
 -- WOW.Fire(event, ...) sends an event to every stub frame that registered it.
 -- WOW.RunTimers()  runs every C_Timer.After callback that is due (and any they add that are due), earliest first.
 --                  C_Timer.NewTicker never fires.
@@ -39,12 +40,14 @@ WOW = {
 	secret = {}, -- [value] = true: issecretvalue(value) says it can't be read
 	objectives = {}, -- [questID] = { { fulfilled, required, finished }, ... }
 	superTracked = 0, -- the focused quest
+	hand = { x = 0, y = 0, keys = {} },
 }
 
 function WOW.Reset()
 	WOW.watches, WOW.log, WOW.complete, WOW.zone, WOW.maps = {}, {}, {}, {}, {}
 	WOW.timers, WOW.secret, WOW.printed = {}, {}, {}
 	WOW.objectives, WOW.superTracked = {}, 0
+	WOW.hand = { x = 0, y = 0, keys = {} }
 end
 
 function WOW.Advance(seconds)
@@ -87,6 +90,26 @@ function methods:HookScript(handler, fn)
 			old(...)
 		end
 		return fn(...)
+	end
+end
+-- A texture takes three masks: a fourth is an error in the game, which stops whatever was being drawn.
+function methods:AddMaskTexture(mask)
+	local masks = rawget(self, "_masks") or {}
+	self._masks = masks
+	for _, one in ipairs(masks) do
+		if one == mask then
+			return
+		end
+	end
+	assert(#masks < 3, "AddMaskTexture(): the texture already has the maximum number of mask textures (3)")
+	masks[#masks + 1] = mask
+end
+function methods:RemoveMaskTexture(mask)
+	for index, one in ipairs(rawget(self, "_masks") or {}) do
+		if one == mask then
+			table.remove(self._masks, index)
+			return
+		end
 	end
 end
 function methods:RegisterEvent(event)
@@ -143,7 +166,7 @@ Frame.__index = function(_, key)
 			return NewFrame(key:sub(7))
 		end
 	end
-	if key:sub(1, 2) == "qc" then
+	if key:find("^%l") then
 		return nil -- the add-on's own fields, unset until it sets them
 	end
 	return function() end
@@ -164,10 +187,39 @@ function WOW.Fire(event, ...)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Mouse and keyboard
+------------------------------------------------------------------------------------------------------------------------
+function GetCursorPosition()
+	return WOW.hand.x, WOW.hand.y
+end
+function IsMouseButtonDown()
+	return WOW.hand.down or false
+end
+function IsKeyDown(key)
+	return WOW.hand.keys[key] or false
+end
+function IsShiftKeyDown()
+	return WOW.hand.keys.SHIFT or false
+end
+function IsControlKeyDown()
+	return WOW.hand.keys.CTRL or false
+end
+function IsAltKeyDown()
+	return WOW.hand.keys.ALT or false
+end
+function GetCurrentKeyBoardFocus() end
+
+------------------------------------------------------------------------------------------------------------------------
 -- Time and timers
 ------------------------------------------------------------------------------------------------------------------------
 function GetTime()
 	return WOW.now
+end
+
+-- The clock for measuring, in ms. WOW.work: how long everything of ours is to take.
+function debugprofilestop()
+	WOW.worked = (WOW.worked or 0) + (WOW.work or 0)
+	return WOW.now * 1000 + WOW.worked
 end
 
 C_Timer = {}
@@ -346,6 +398,9 @@ end
 function GetRealmName()
 	return WOW.player.realm
 end
+function UnitFactionGroup()
+	return "Alliance"
+end
 function UnitExists(unit)
 	return unit == "player"
 end
@@ -365,6 +420,7 @@ ObjectiveTrackerLineFont = {}
 function ObjectiveTrackerLineFont:GetFont()
 	return "Fonts\\FRIZQT__.TTF", 12, ""
 end
+ObjectiveTrackerHeaderFont, GameFontDisableSmall = ObjectiveTrackerLineFont, ObjectiveTrackerLineFont
 function hooksecurefunc() end
 function RegisterStateDriver() end
 function UnregisterStateDriver() end

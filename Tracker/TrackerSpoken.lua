@@ -85,6 +85,7 @@ function T.DressSpoken(block, offsetX)
 		back:SetPoint("BOTTOMRIGHT", -1, 1)
 		back:SetColorTexture(0, 0, 0, 0.6)
 		block.qcSpoken = button
+		T.WatchPart(button)
 	end
 	button:SetFrameLevel(block:GetFrameLevel() + 3)
 	button:ClearAllPoints()

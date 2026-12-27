@@ -10,7 +10,7 @@ local FRAME = 1 / 60
 ------------------------------------------------------------------------------------------------------------------------
 -- A list of rows: "A" is a zone heading, "a1" a quest in it
 ------------------------------------------------------------------------------------------------------------------------
-local scrolled, itemPlacings, items = 0, 0, 0
+local scrolled, chipsSnapped, items = 0, 0, 0
 local LIST_TOP = 700
 local contents = { GetTop = function() return LIST_TOP + scrolled end }
 local module = { ContentsFrame = contents, GetTop = contents.GetTop }
@@ -37,7 +37,7 @@ end
 
 T.module = module
 Q.Frame.ScrollOffset = function() return scrolled end
-T.PlaceItems = function() itemPlacings = itemPlacings + 1 end
+T.SnapChips = function() chipsSnapped = chipsSnapped + 1 end
 T.ItemCount = function() return items end
 
 -- Lays the list out as T.Update does. Headings are 20 high with 10 above them, quests 30 with 4.
@@ -316,9 +316,9 @@ end
 Layout("A a1 a2 B b1 C", true)
 Layout("A B b1 C")
 Tick()
-itemPlacings = 0
+chipsSnapped = 0
 T.FinishGlide()
-check("C1 a fight puts the rows in their places at once", InPlace() and itemPlacings == 1)
+check("C1 a fight puts the rows in their places at once", InPlace() and chipsSnapped == 1)
 Layout("A a1 a2 B b1 C", true)
 Layout("A B b1 C")
 local held = blocks.B:GetTop()

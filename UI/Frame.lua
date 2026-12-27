@@ -16,21 +16,23 @@ local SCROLL_THUMB = { r = 0.85, g = 0.67, b = 0.3 }
 local SCROLL_RAIL = { r = 0.65, g = 0.5, b = 0.2 }
 local MIN_WIDTH, MAX_WIDTH = 220, 700
 local MIN_HEIGHT, MAX_HEIGHT = 120, 1200
--- The frame's own colours: the Quests title, its icons and controls, and an icon that is on. A theme has its own of each
--- (Core/Themes.lua, by the names in brackets).
+-- The frame's own colours: the Quests title, and the unlock controls. A theme has its own (Core/Themes.lua, by the name in brackets).
 local GOLD = { r = 1, g = 0.82, b = 0 } -- (title)
 local TITLE_FONT = "ObjectiveTrackerHeaderFont"
 local EDGE = { r = 0.85, g = 0.69, b = 0.29 } -- (icon)
-local BRIGHT = { r = 1, g = 0.93, b = 0.55 } -- (iconLit)
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
-local ICON_SIZE = 18 -- header icons share one size and centre line
+local MEDIA = Q.MEDIA
+local ICON_SIZE = 18 -- header buttons share one size and centre line
+local ART_SIZE = 22.5 -- how wide the picture on one is drawn, its shadow included
 local ICON_GAP = 5 -- space between neighbouring header icons
+F.BUTTON_STEP = ICON_SIZE + ICON_GAP -- from one to the next
 local GUARD_MARGIN = 6 -- how far the click guards reach past the outer icons
 
-local host, header, scroll, content, slider, strip, grip
+local host, header, view, wheel, scroll, sheet, content, slider, strip, grip -- view: where the list shows, wheel: where the mouse wheel turns it; scroll goes further out at times (PlaceView)
 local unlockEdges = {} -- the outline shown while unlocked
 local controls = {}
 local contentHeight, questCount = 0, 0
+local reach, beside = 0, 0 -- how far the list is seen past its left side, and how much of that isn't the list's for the mouse (F.PlaceList)
+local above = 0 -- how far it is seen over its first row (PlaceView)
 local sizing, moving, syncing = false, false, false
 local rolling = false -- minimising with motion: the list stays drawn while the frame rolls up
 
@@ -40,9 +42,14 @@ local function Tone(key, usual)
 	return Q.HasThemeColor(key) and Q.Color(key) or usual
 end
 
-local function Clamp(value, low, high)
-	return math.max(low, math.min(high, value))
+local function Clamp(x, low, high) -- from 0 to 1 without those
+	low, high = low or 0, high or 1
+	if x < low then
+		x = low
+	end
+	return x > high and high or x
 end
+F.Clamp = Clamp
 
 -- Layout calls that move or size the frame are refused in combat once a secure item button sits inside it.
 local function Locked()
@@ -59,6 +66,15 @@ local function MinWidth()
 	return MIN_WIDTH + F.ExtraRight()
 end
 
+-- How wide it is, and how tall at most: as set, within what fits. What is saved stays as the player set it.
+local function Width()
+	return Clamp(Q.db.width, MinWidth(), MAX_WIDTH)
+end
+
+local function MaxHeight()
+	return Clamp(Q.db.maxHeight, MIN_HEIGHT, MAX_HEIGHT)
+end
+
 function F.TooltipAnchor()
 	local point = Q.db and Q.db.point or "TOPRIGHT"
 	return point:find("RIGHT") and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
@@ -69,10 +85,10 @@ function F.IsExpanded()
 end
 
 function F.ViewBounds()
-	if not scroll then
+	if not view then
 		return nil, nil
 	end
-	return scroll:GetTop(), scroll:GetBottom()
+	return view:GetTop(), view:GetBottom()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -87,38 +103,34 @@ local function ApplyPosition()
 	host:SetPoint(db.point, UIParent, db.point, db.x / scale, db.y / scale)
 end
 
+-- Saves where it is, in the screen's units: from the nearer of its top corners.
+local function KeepCorner(left, right, top)
+	local db, width = Q.db, UIParent:GetWidth()
+	if (left + right) / 2 > width / 2 then
+		db.point, db.x = "TOPRIGHT", right - width
+	else
+		db.point, db.x = "TOPLEFT", left
+	end
+	db.y = top - UIParent:GetHeight()
+end
+
 -- Version 0.5 saved TOPLEFT offsets from the screen's bottom-left. Converted once to the nearest top corner.
 local function ConvertLegacyPosition()
 	local db = Q.db
 	local old = db.legacyPosition
 	db.legacyPosition = nil
-	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
 	local scale = old.scale or 1
-	local left, top = old.x * scale, old.y * scale
-	local right = left + (old.width or db.width) * scale
-	if (left + right) / 2 > width / 2 then
-		db.point, db.x = "TOPRIGHT", right - width
-	else
-		db.point, db.x = "TOPLEFT", left
-	end
-	db.y = top - height
+	local left = old.x * scale
+	KeepCorner(left, left + (old.width or db.width) * scale, old.y * scale)
 end
 
 function F.SavePosition()
-	local db = Q.db
 	local left, right, top = host:GetLeft(), host:GetRight(), host:GetTop()
 	if not (left and right and top) then
 		return
 	end
 	local ratio = host:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	left, right, top = left * ratio, right * ratio, top * ratio
-	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-	if (left + right) / 2 > width / 2 then
-		db.point, db.x = "TOPRIGHT", right - width
-	else
-		db.point, db.x = "TOPLEFT", left
-	end
-	db.y = top - height
+	KeepCorner(left * ratio, right * ratio, top * ratio)
 	ApplyPosition()
 	F.PlaceGrip()
 end
@@ -127,13 +139,26 @@ end
 -- Scrolling
 ------------------------------------------------------------------------------------------------------------------------
 local HEIGHT_TWEEN = "qc-host-height"
+local endsFolded = false -- the last row is a zone's heading
+local under = 0 -- how far the list goes on below the frame's foot, to the border
+
+-- How far the frame goes past the last row.
+local function Foot()
+	return F.ListFoot(F.BackdropLook(), endsFolded)
+end
 
 -- How far the list can scroll. While the frame eases to a new height it counts as there already: measured on the way, a
 -- list that is going to fit would flash its scrollbar, and one that isn't would jump.
 local function ScrollRange()
 	local height = Q.Motion.Target(HEIGHT_TWEEN)
-	local view = height and height - HEADER_HEIGHT or scroll:GetHeight() or 0
-	return math.max(0, contentHeight + 8 - view)
+	local tall = height and height - HEADER_HEIGHT or (view:GetHeight() or under) - under
+	return math.max(0, contentHeight + Foot() - tall)
+end
+
+-- The room under the list when it doesn't fill the frame.
+function F.SpareRoom()
+	local height = Q.Motion.Target(HEIGHT_TWEEN) or host:GetHeight()
+	return math.max(0, height - HEADER_HEIGHT - contentHeight - Foot())
 end
 
 -- How far it is scrolled.
@@ -141,26 +166,61 @@ function F.ScrollOffset()
 	return scroll and scroll:GetVerticalScroll() or 0
 end
 
--- `gliding`: a step of a wheel glide, which places the quest item buttons once at its end instead.
+-- The light round a focused icon goes further than the list, and would end in a straight line there. So the list is seen `reach` past its left
+-- side and, with nothing round the tracker, up to LIGHT over its first row and under its last: less as a row comes near that end of the
+-- view, scrolled or on a frame that is still growing, and nothing once it is there. The mouse wheel has a frame of its own: a scroll frame with
+-- SetHitRectInsets is cut off at those as well.
+local LIGHT = 26 -- the largest icon's light
+local OVER = 6 -- the room over the first row
+local placed = {}
+
+local function PlaceView()
+	local down = 0
+	above = 0
+	if F.ListLoose() then
+		local value, foot = scroll:GetVerticalScroll() or 0, Foot()
+		local room = host:GetHeight() - HEADER_HEIGHT - contentHeight + value -- under the last row
+		above = LIGHT * Clamp(1 - value / OVER, 0, 1)
+		down = LIGHT * Clamp(room / math.max(1, foot), 0, 1)
+	end
+	if not Q.Paint.Changed(placed, reach, beside, above, down) then
+		return
+	end
+	scroll:SetPoint("TOPLEFT", view, -reach, above)
+	scroll:SetPoint("BOTTOMRIGHT", view, 0, -down)
+	wheel:SetPoint("TOPLEFT", view, beside - reach, 0)
+	content:SetPoint("TOPLEFT", reach, -above)
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight() + above)
+end
+
+-- `gliding`: a step of a wheel glide, which puts the badges on whole pixels once at its end instead.
 local function ScrollTo(value, gliding)
 	if Locked() then
 		return
 	end
 	value = Clamp(value, 0, ScrollRange())
 	scroll:SetVerticalScroll(value)
+	PlaceView()
+	F.TitleScrolled(value)
+	F.LineMapsScrolled(ScrollRange() - value)
 	if math.abs((slider:GetValue() or 0) - value) > 0.5 then
 		syncing = true
 		slider:SetValue(value)
 		syncing = false
 	end
 	if not gliding then
-		Q.Debounce("placeItems", 0.05, Q.Tracker.PlaceItems)
+		Q.Debounce("snapChips", 0.05, Q.Tracker.SnapChips)
 	end
 end
 
 -- Each wheel notch glides 40px; notches that come quickly add up, so the glide heads for their combined target. While
 -- the list can't move (combat with an item button showing) the wheel does nothing, as before.
 local SCROLL_TWEEN = "qc-list-scroll"
+
+-- The wheel's glide is on its way.
+function F.Scrolling()
+	return Q.Motion.Target(SCROLL_TWEEN) ~= nil
+end
 
 local function GlideStep(value)
 	ScrollTo(value, true)
@@ -175,7 +235,7 @@ function F.Scroll(delta)
 	-- A glide's target can lie past the end if the list got shorter meanwhile; start from inside the range.
 	local base = Clamp(Q.Motion.Target(SCROLL_TWEEN) or from, 0, range)
 	local target = Clamp(base - delta * 40, 0, range)
-	Q.Motion.Tween(SCROLL_TWEEN, from, target, Q.Motion.SCROLL, GlideStep, Q.Tracker.PlaceItems)
+	Q.Motion.Tween(SCROLL_TWEEN, from, target, Q.Motion.SCROLL, GlideStep, Q.Tracker.SnapChips)
 end
 
 -- A region inside the list, top and bottom in the list's own units.
@@ -194,7 +254,7 @@ function F.InView(region)
 		return false
 	end
 	local top, bottom = Span(region)
-	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	local viewTop, viewBottom = F.ViewBounds()
 	return top ~= nil and viewTop ~= nil and top <= viewTop + 0.5 and bottom >= viewBottom - 0.5
 end
 
@@ -208,7 +268,7 @@ function F.ScrollIntoView(region)
 	end
 	Q.Tracker.FinishGlide() -- go by where the region is going, not where it has got to
 	local top, bottom = Span(region)
-	local viewTop, viewBottom = scroll:GetTop(), scroll:GetBottom()
+	local viewTop, viewBottom = F.ViewBounds()
 	if not (top and viewTop) then
 		return
 	end
@@ -227,30 +287,70 @@ function F.ScrollIntoView(region)
 	end
 end
 
+-- Glides a row of the list to near the top of the view, if it isn't all in sight, and calls `done` there. By its place in the layout: before the
+-- rows start gliding, and as tall as the view is going to be.
+local HEADROOM = 34 -- over it: its zone's name
+
+function F.GlideTo(row, done)
+	local top, bottom = Span(row)
+	local viewTop = F.ViewBounds()
+	if not (top and viewTop) or Locked() then
+		return
+	end
+	local range, current = ScrollRange(), scroll:GetVerticalScroll()
+	local from, to = viewTop - top, viewTop - bottom
+	local tall = contentHeight + Foot() - range
+	local target = (from < 0 or to > tall) and Clamp(current + from - HEADROOM, 0, range) or current
+	Q.Motion.Tween(SCROLL_TWEEN, current, target, Q.Motion.On() and Q.Motion.SCROLL * 1.75 or 0, GlideStep, function()
+		Q.Tracker.SnapChips()
+		done()
+	end)
+end
+
 local function UpdateScroll()
 	content:SetHeight(math.max(contentHeight, 1))
+	sheet:SetSize(content:GetWidth() + reach, content:GetHeight() + above)
 	local range = ScrollRange()
 	slider:SetMinMaxValues(0, range)
 	slider:SetShown(range > 1 and not Q.db.minimized)
-	scroll:EnableMouseWheel(range > 1)
+	wheel:EnableMouseWheel(range > 1)
 	ScrollTo(scroll:GetVerticalScroll())
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Height
 ------------------------------------------------------------------------------------------------------------------------
+-- How much of the list shows; a theme's art behind it follows.
+local function FadeList(alpha)
+	scroll:SetAlpha(alpha)
+	F.FollowList()
+end
+
+local function ShowList(shown)
+	scroll:SetShown(shown)
+	wheel:SetShown(shown)
+	F.FollowList()
+end
+
 -- Ends a minimise roll: the list is hidden for real and the tracker catches up.
 local function FinishRoll()
 	if not rolling then
 		return
 	end
 	rolling = false
-	scroll:SetAlpha(1)
-	scroll:SetShown(not Q.db.minimized)
+	FadeList(1)
+	ShowList(not Q.db.minimized)
 	Q.Tracker.MarkChanged()
 end
 
--- Eases the frame to its new height when it was already on screen and locked; otherwise sets it at once.
+-- The list's view ends at the frame's foot, or `under` below it. A minimised frame is less tall than its bar (F.BarHeight), and a view
+-- can't be less than nothing.
+local function PlaceFoot(height)
+	view:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, -math.max(under, HEADER_HEIGHT + 1 - height))
+	PlaceView()
+end
+
+-- Brings the frame to its new height: at once, or on its way there over a moment (`animate`).
 local function SetHostHeight(height, animate)
 	if Q.Motion.Target(HEIGHT_TWEEN) == height then
 		return
@@ -263,6 +363,7 @@ local function SetHostHeight(height, animate)
 			return
 		end
 		host:SetHeight(value)
+		PlaceFoot(value)
 	end, function()
 		-- A fight that began meanwhile keeps the frame, and the list in it, as it is: all of this waits for its end.
 		if Locked() then
@@ -270,13 +371,13 @@ local function SetHostHeight(height, animate)
 			return
 		end
 		UpdateScroll()
-		-- Item buttons are only placed inside the visible area, which has just changed.
-		Q.Tracker.PlaceItems()
+		Q.Tracker.PlaceItems() -- a minimised list has none
 		FinishRoll()
 	end)
 end
 
-function F.Layout()
+-- `instant`: its rows are at once in their new places (Tracker.lua, T.Update), so its height is too.
+function F.Layout(instant)
 	if not host or sizing then
 		return
 	end
@@ -285,8 +386,9 @@ function F.Layout()
 		return
 	end
 	local db = Q.db
-	-- An open search keeps the frame up even when nothing matches, so the box stays reachable.
-	local empty = not Q.Active() or (questCount == 0 and not F.SearchOpen())
+	-- An open search keeps the frame up even when nothing matches, so the box stays reachable; so does a timed quest that isn't on the list,
+	-- whose bar stands beside it.
+	local empty = not Q.Active() or (questCount == 0 and not F.SearchOpen() and #Q.Tracker.TimedQuests() == 0)
 	if empty and db.locked then
 		Q.Motion.Finish(HEIGHT_TWEEN)
 		Q.Motion.Stop(SCROLL_TWEEN)
@@ -297,28 +399,30 @@ function F.Layout()
 	host:Show()
 	local height
 	if not db.locked then
-		height = db.maxHeight
+		height = MaxHeight()
 	elseif db.minimized then
-		height = HEADER_HEIGHT
+		height = F.BarHeight(F.BackdropLook())
 	elseif db.autoHeight then
-		height = math.min(HEADER_HEIGHT + contentHeight + 8, db.maxHeight)
+		height = math.min(HEADER_HEIGHT + contentHeight + Foot(), MaxHeight())
 	else
-		height = db.maxHeight
+		height = MaxHeight()
 	end
 	local top = host:GetTop()
 	if top and top - 4 > HEADER_HEIGHT then
 		height = math.min(height, top - 4)
 	end
-	SetHostHeight(math.max(HEADER_HEIGHT, height), wasShown and db.locked)
-	scroll:SetShown(not db.minimized or rolling)
+	SetHostHeight(db.minimized and db.locked and height or math.max(HEADER_HEIGHT, height), wasShown and db.locked and not instant)
+	ShowList(not db.minimized or rolling)
 	UpdateScroll()
 	F.UpdateReadout()
 	F.PaintTitle()
+	F.CheckTimers(true)
 end
 
-function F.SetContent(height, count)
-	contentHeight, questCount = height or 0, count or 0
-	F.Layout()
+-- folded: the list ends with a zone's heading. instant: as for F.Layout.
+function F.SetContent(height, count, folded, instant)
+	contentHeight, questCount, endsFolded = height or 0, count or 0, folded or false
+	F.Layout(instant)
 end
 
 -- With motion, minimising fades the list while the frame rolls up under the header, and the tracker is told only
@@ -332,7 +436,7 @@ function F.SetMinimized(minimized)
 		rolling = true
 		Q.Motion.Tween(scroll, scroll:GetAlpha(), 0, duration, function(alpha)
 			-- A fight that begins meanwhile keeps the list there (SetHostHeight), item buttons and all, so it must be seen.
-			scroll:SetAlpha(Locked() and 1 or alpha)
+			FadeList(Locked() and 1 or alpha)
 		end)
 		F.Layout()
 		return
@@ -343,9 +447,7 @@ function F.SetMinimized(minimized)
 	Q.Tracker.MarkChanged()
 	F.Layout()
 	if not minimized then
-		Q.Motion.Tween(scroll, fromAlpha, 1, duration, function(alpha)
-			scroll:SetAlpha(alpha)
-		end)
+		Q.Motion.Tween(scroll, fromAlpha, 1, duration, FadeList)
 	end
 end
 
@@ -597,7 +699,7 @@ local function ShowPopup(owner, titles, rows)
 end
 
 -- Opens a right-click menu that generator(owner, root) fills with MenuUtil's calls (the ones Recorder lists). Drawn as
--- the add-on's popup, it returns the rows and titles it recorded (the offline tests read them).
+-- the add-on's popup, it returns the rows and titles it recorded (the offline tests read them), else the game's menu.
 function F.OpenMenu(owner, generator)
 	if Q.GamepadUI() then
 		local root, rows, titles = Recorder()
@@ -606,7 +708,7 @@ function F.OpenMenu(owner, generator)
 		return rows, titles
 	end
 	if MenuUtil and MenuUtil.CreateContextMenu then
-		MenuUtil.CreateContextMenu(owner, generator)
+		return MenuUtil.CreateContextMenu(owner, generator)
 	end
 end
 
@@ -656,7 +758,77 @@ local function PlaceGuards()
 	right:SetPoint("RIGHT", header.minimize, "LEFT")
 end
 
+-- The icons on them: a set of the player's choice (titleIcons), which every module has in its own colours. Each is a picture made by
+-- tools/title_icons.py, with the signs of SIGNS side by side, at rest and under them lit: under the mouse, or on. As both are in one
+-- file, the mouse never waits for a picture.
+F.TITLE_ICONS = {
+	{ key = "polished", name = "Polished", file = "TitlePolished" },
+	{ key = "soft", name = "Soft", file = "TitleSoft" },
+	{ key = "run", name = "Running colours", file = "TitleRun" },
+}
+F.TITLE_ART_SIZE = ART_SIZE
+local TITLE_COLORS = { adventurer = "Adventurer", thunder = "Thunder", darnassus = "Darnassus" } -- the plain tracker's, framed or not: Original
+local SIGNS = { pin = 0, expand = 1, collapse = 2, search = 3, focus = 4, cog = 5, lock = 6, unlock = 7, minus = 8, plus = 9 }
+local SHEET = { width = 1024, height = 256, cell = 80, left = 12, top = 12, across = 100, down = 128 }
+
+-- The set in use. One this version doesn't know gives way to the first.
+function F.TitleIcons()
+	local key = Q.Get("titleIcons")
+	for _, set in ipairs(F.TITLE_ICONS) do
+		if set.key == key then
+			return set
+		end
+	end
+	return F.TITLE_ICONS[1]
+end
+
+-- Puts `sign` on `texture`, in the look in use. Also for the tracker in the settings window.
+function F.DrawTitleIcon(texture, sign, lit)
+	local left, top = SHEET.left + SIGNS[sign] * SHEET.across, SHEET.top + (lit and SHEET.down or 0)
+	texture:SetTexture(MEDIA .. F.TitleIcons().file .. (TITLE_COLORS[Q.ThemeKey()] or "Original"))
+	texture:SetTexCoord(left / SHEET.width, (left + SHEET.cell) / SHEET.width, top / SHEET.height, (top + SHEET.cell) / SHEET.height)
+end
+
+-- A button's `sign`, lit while the mouse is on it or what it turns on is `on`.
+local DrawSign = Q.InDrawnLook(function(button)
+	F.DrawTitleIcon(button.icon, button.sign, button.over or button.on)
+end)
+
+local function SetSign(button, sign, on)
+	button.sign, button.on = sign, on or false
+	DrawSign(button)
+end
+
+-- Gives a button its picture, which answers the mouse: lit under it, and a little lower while it is pressed.
+local function DressButton(button, sign)
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(ART_SIZE, ART_SIZE)
+	icon:SetPoint("CENTER")
+	button.icon = icon
+	SetSign(button, sign)
+	local function Answer(over)
+		return function()
+			if button.over ~= over then
+				button.over = over
+				DrawSign(button)
+			end
+			icon:SetPoint("CENTER", 0, 0)
+		end
+	end
+	button:HookScript("OnEnter", Answer(true))
+	button:HookScript("OnLeave", Answer(false))
+	button:HookScript("OnHide", Answer(false))
+	button:HookScript("OnMouseDown", function(_, which)
+		icon:SetPoint("CENTER", 0, which == "LeftButton" and -1 or 0) -- the others do nothing
+	end)
+	button:HookScript("OnMouseUp", function()
+		icon:SetPoint("CENTER", 0, 0)
+	end)
+end
+F._internal = { DressButton = DressButton, SetSign = SetSign } -- for the offline tests
+
 -- Header icons appear on hover. One that shows an active state (unlocked, zone focus, focus mode) stays visible while active.
+local onBar -- runs while they are up for the mouse
 local function ShowControls(show)
 	for _, button in ipairs(controls) do
 		local available = not button.available or button.available()
@@ -671,6 +843,8 @@ local function ShowControls(show)
 		button:EnableMouse(visible and true or false)
 	end
 	PlaceGuards()
+	F.TitleHover(show)
+	onBar:SetShown(show and header:IsMouseOver() and true or false)
 end
 
 local function HeaderLeave()
@@ -679,23 +853,13 @@ local function HeaderLeave()
 	end
 end
 
-local function HeaderButton(texture, fallback, size, tooltip, onClick)
+local function HeaderButton(sign, tooltip, onClick)
 	local button = CreateFrame("Button", nil, header)
-	button:SetSize(size, size)
+	button:SetSize(ICON_SIZE, ICON_SIZE)
 	-- Clickable across the bar's full height and halfway into the gap on each side, so neighbouring icons meet and a
 	-- click just off one still uses it. Above the click guards, which catch what's left.
-	button:SetHitRectInsets(-ICON_GAP / 2, -ICON_GAP / 2, -(HEADER_HEIGHT - size) / 2, -(HEADER_HEIGHT - size) / 2)
+	button:SetHitRectInsets(-ICON_GAP / 2, -ICON_GAP / 2, -(HEADER_HEIGHT - ICON_SIZE) / 2, -(HEADER_HEIGHT - ICON_SIZE) / 2)
 	button:SetFrameLevel(header:GetFrameLevel() + 2)
-	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetAllPoints()
-	if HasAtlas(texture) then
-		icon:SetAtlas(texture)
-	else
-		icon:SetTexture(fallback)
-	end
-	icon:SetVertexColor(EDGE.r, EDGE.g, EDGE.b)
-	button.icon = icon
-	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	button:SetScript("OnEnter", function(self)
 		ShowControls(true)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -707,20 +871,19 @@ local function HeaderButton(texture, fallback, size, tooltip, onClick)
 		HeaderLeave()
 	end)
 	button:SetScript("OnClick", onClick)
+	DressButton(button, sign)
 	controls[#controls + 1] = button
 	return button
 end
 
--- For header icons built in other files (the search icon, FrameSearch.lua): same size, tint and hover behaviour.
-function F.HeaderButton(texture, tooltip, onClick)
-	return HeaderButton("", texture, ICON_SIZE, tooltip, onClick)
-end
+-- Also for the search icon (FrameSearch.lua).
+F.HeaderButton = HeaderButton
 
 function F.ShowControls(show)
 	ShowControls(show)
 end
 
--- Right-click the Quests bar: Show untracked quests (also on the Quest list page), the lock, and the settings window.
+-- Right-click the Quests bar: Show untracked quests (also in the settings), the lock, and the settings window.
 local function OpenHeaderMenu(owner)
 	F.OpenMenu(owner, function(_, root)
 		root:CreateTitle("Clean Quest Tracker")
@@ -745,27 +908,8 @@ local function CreateHeader()
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	header:SetHeight(HEADER_HEIGHT)
+	header:SetFrameLevel(host:GetFrameLevel() + 3) -- over a theme's bands (FrameTheme.lua) and the list
 	header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-	-- A theme's line under the title, in the place of the game's artwork (PaintLook).
-	header.themeLine = header:CreateTexture(nil, "BACKGROUND")
-	header.themeLine:SetPoint("TOPLEFT", 6.5, -21.4)
-	header.themeLine:SetPoint("TOPRIGHT", -6.5, -21.4)
-	header.themeLine:SetHeight(6)
-	header.themeLine:Hide()
-
-	local art = header:CreateTexture(nil, "BACKGROUND")
-	header.art = art
-	if HasAtlas("UI-QuestTracker-Secondary-Objective-Header") then
-		art:SetAtlas("UI-QuestTracker-Secondary-Objective-Header")
-		art:SetPoint("TOPLEFT", -10, 0)
-		art:SetPoint("BOTTOMRIGHT", 10, 0)
-	else
-		art:SetPoint("BOTTOMLEFT", 4, 1)
-		art:SetPoint("BOTTOMRIGHT", -4, 1)
-		art:SetHeight(1)
-		art:SetColorTexture(EDGE.r, EDGE.g, EDGE.b, 0.5)
-	end
 
 	local title = header:CreateFontString(nil, "ARTWORK", TITLE_FONT)
 	title:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
@@ -776,17 +920,7 @@ local function CreateHeader()
 	local minimize = CreateFrame("Button", nil, header)
 	minimize:SetSize(16, 16)
 	minimize:SetPoint("RIGHT", -2, 0)
-	minimize.normal = minimize:CreateTexture(nil, "ARTWORK")
-	minimize.normal:SetAllPoints()
-	minimize.pushed = minimize:CreateTexture(nil, "ARTWORK")
-	minimize.pushed:SetAllPoints()
-	minimize:SetNormalTexture(minimize.normal)
-	minimize:SetPushedTexture(minimize.pushed)
-	if HasAtlas("ui-questtrackerbutton-yellow-highlight") then
-		minimize:SetHighlightAtlas("ui-questtrackerbutton-yellow-highlight", "ADD")
-	else
-		minimize:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	end
+	DressButton(minimize, "minus")
 	minimize:SetScript("OnClick", function()
 		F.SetMinimized(not Q.db.minimized)
 	end)
@@ -796,7 +930,7 @@ local function CreateHeader()
 		return Q.db.locked and Q.Text("UNLOCK_FRAME", "Unlock to move and resize")
 			or Q.Text("LOCK_FRAME", "Lock position and size")
 	end
-	local lock = HeaderButton("", MEDIA .. "Locked", ICON_SIZE, LockTip, function()
+	local lock = HeaderButton("lock", LockTip, function()
 		Q.SetLocked(not Q.db.locked)
 		GameTooltip:SetText(LockTip())
 	end)
@@ -810,7 +944,7 @@ local function CreateHeader()
 	local function Grouped()
 		return Q.db and Q.db.grouping
 	end
-	local focus = HeaderButton("", MEDIA .. "FocusZone", ICON_SIZE, function()
+	local focus = HeaderButton("pin", function()
 		if Q.db.focusZone then
 			return "Show all zones again"
 		end
@@ -834,7 +968,7 @@ local function CreateHeader()
 	local function ExpandTip()
 		return Q.Tracker.AllExpanded() and "Collapse all zones" or "Expand all zones"
 	end
-	local expand = HeaderButton("", MEDIA .. "ExpandAll", ICON_SIZE, ExpandTip, function()
+	local expand = HeaderButton("expand", ExpandTip, function()
 		Q.Tracker.ToggleAll()
 		F.UpdateHeader()
 	end)
@@ -845,8 +979,7 @@ local function CreateHeader()
 	-- The magnifying glass and its box, right of the arrows (FrameSearch.lua).
 	F.CreateSearch(header)
 
-	-- Drawn in the same flat style as the padlock and pin, so it takes the same gold tint and size.
-	local cog = HeaderButton("", MEDIA .. "Settings", ICON_SIZE, function()
+	local cog = HeaderButton("cog", function()
 		local settings = Q.Text("SETTINGS")
 		return settings and ("Clean Quest Tracker · " .. settings) or "Clean Quest Tracker settings"
 	end, function()
@@ -855,7 +988,7 @@ local function CreateHeader()
 	cog:SetPoint("RIGHT", lock, "LEFT", -ICON_GAP, 0)
 	header.cog = cog
 
-	-- Focus mode button: shown only while Super focus mode (Quest style page) is on; stays visible and bright while focus
+	-- Focus mode button: shown only while the Focus mode button is on in the settings; stays visible and bright while focus
 	-- mode is lit.
 	local function FocusTip()
 		if Q.Tracker.FocusModeOn() then
@@ -863,7 +996,7 @@ local function CreateHeader()
 		end
 		return "Focus mode: fold every quest but the one you focus"
 	end
-	local target = HeaderButton("", MEDIA .. "FocusTarget", ICON_SIZE, FocusTip, function()
+	local target = HeaderButton("focus", FocusTip, function()
 		Q.Tracker.ToggleFocusMode()
 		F.UpdateHeader()
 		GameTooltip:SetText(FocusTip())
@@ -877,6 +1010,11 @@ local function CreateHeader()
 	end
 	header.target = target
 
+	-- What lies over the bar (the minimize button, a menu) has the mouse, and leaving from there the bar isn't told: while its icons are up
+	-- it looks for itself, or they would stay, and the number of quests that makes way for them would be gone.
+	onBar = CreateFrame("Frame", nil, header)
+	onBar:Hide()
+	onBar:SetScript("OnUpdate", HeaderLeave)
 	header:SetScript("OnEnter", function()
 		ShowControls(true)
 	end)
@@ -900,19 +1038,22 @@ local function CreateHeader()
 		guard:SetScript("OnLeave", HeaderLeave)
 		header[side] = guard
 	end
+	F.CreateTitlePlate(header)
 	ShowControls(false)
 end
 
--- Settings highlight for the parts of the frame itself: the focus mode button or the search box. Other keys clear
+-- Settings highlight for the parts of the frame itself: the focus mode button, the title or the search box. Other keys clear
 -- it. (The settings for the whole frame, its size, theme, background and border, shade nothing: they change the whole frame, which is plain
 -- to see.)
 local highlight
+local highlightAlpha = 1
 function F.SetHighlight(key)
 	if not host then
 		return
 	end
 	if not highlight then
 		highlight = CreateFrame("Frame", nil, host)
+		highlight:SetAlpha(highlightAlpha)
 		highlight:SetAllPoints()
 		highlight:SetFrameLevel(host:GetFrameLevel() + 60)
 		highlight.fill = highlight:CreateTexture(nil, "OVERLAY")
@@ -927,13 +1068,20 @@ function F.SetHighlight(key)
 		else
 			highlight.fill:Hide()
 		end
-	elseif key == "search" then
-		local region = F.SearchRegion()
+	elseif key == "search" or key == "title" then
+		local region = key == "title" and header.title or F.SearchRegion()
 		highlight.fill:SetPoint("TOPLEFT", region, "TOPLEFT", -3, 3)
 		highlight.fill:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 3, -3)
 		highlight.fill:Show()
 	else
 		highlight.fill:Hide()
+	end
+end
+
+function F.FadeHighlight(alpha)
+	highlightAlpha = alpha
+	if highlight then
+		highlight:SetAlpha(alpha)
 	end
 end
 
@@ -944,51 +1092,35 @@ function F.UpdateZoneTools()
 		return
 	end
 	local expand = header.expand
-	expand.icon:SetTexture(MEDIA .. (Q.Tracker.AllExpanded() and "CollapseAll" or "ExpandAll"))
+	SetSign(expand, Q.Tracker.AllExpanded() and "collapse" or "expand")
 	if GameTooltip:IsOwned(expand) then
 		GameTooltip:SetText(Q.Tracker.AllExpanded() and "Collapse all zones" or "Expand all zones")
 	end
 end
 
--- The Quests title in the theme that is on. Also after each layout: on Original the title follows the text size Edit Mode
+-- The Quests title in its colour and text edge. Also after each layout: on the plain tracker the title follows the text size Edit Mode
 -- gives the game's tracker by itself, but another text edge cuts that link, so there it catches up here.
 function F.PaintTitle()
-	local title, gold = header.title, Tone("title", GOLD)
+	local title, color = header.title, Q.Color("colorHead")
 	local alpha = title:GetAlpha() -- 0 while the search box is open
-	Q.PaintEdge(title, TITLE_FONT)
+	Q.PaintEdge(title, TITLE_FONT, "titleEdge")
 	title:SetJustifyH("CENTER")
-	title:SetTextColor(gold.r, gold.g, gold.b)
+	title:SetTextColor(color.r, color.g, color.b)
 	title:SetAlpha(alpha)
 end
 
 -- Paints the frame's own pieces for the theme that is on, or back as they were made: the Quests bar, the scrollbar and
--- the unlock controls. The icons that show a state (pin, focus mode, padlock) get theirs from F.UpdateHeader after this.
+-- the unlock controls. The buttons get their icons from F.UpdateHeader after this.
 local function PaintLook()
 	local look = Q.Look()
-	local gold, edge = Tone("title", GOLD), Tone("icon", EDGE)
-	for _, button in ipairs(controls) do
-		button.icon:SetVertexColor(edge.r, edge.g, edge.b)
-	end
+	local edge = Tone("icon", EDGE)
 	F.PaintTitle()
-	header.art:SetShown(not look)
-	header.themeLine:SetShown(look ~= nil)
-	if look then
-		header.themeLine:SetTexture(MEDIA .. "MoonHeaderLine")
-	end
-	-- The game's minimise button is yellow art; a theme greys and tints it.
-	for _, texture in ipairs({ header.minimize.normal, header.minimize.pushed, header.minimize:GetHighlightTexture() }) do
-		texture:SetDesaturated(look ~= nil)
-		if look then
-			texture:SetVertexColor(gold.r, gold.g, gold.b)
-		else
-			texture:SetVertexColor(1, 1, 1)
-		end
-	end
-	local bar, rail = look and edge or SCROLL_THUMB, look and edge or SCROLL_RAIL
+	F.PaintTitlePlate()
+	local bar, rail = Tone("rule", SCROLL_THUMB), Tone("rule", SCROLL_RAIL)
 	slider:GetThumbTexture():SetVertexColor(bar.r, bar.g, bar.b, look and 0.75 or 0.9)
 	slider.rail:SetColorTexture(rail.r, rail.g, rail.b, look and 0.18 or 0.25)
 	strip.line:SetColorTexture(edge.r, edge.g, edge.b, 0.8)
-	local label = Tone("title", strip.labelColor)
+	local label = Tone("fold", strip.labelColor)
 	strip.label:SetTextColor(label.r, label.g, label.b)
 	for _, texture in ipairs(unlockEdges) do
 		texture:SetColorTexture(edge.r, edge.g, edge.b, 0.7)
@@ -996,36 +1128,25 @@ local function PaintLook()
 	F.PaintSearch()
 end
 
-function F.UpdateHeader()
+F.UpdateHeader = Q.InDrawnLook(function()
 	local db = Q.db
 	local title = header.title
 	-- Always centred, clear of the icons on both sides.
+	local style = F.TitleStyle()
 	title:ClearAllPoints()
-	title:SetPoint("LEFT", 50, 0)
+	title:SetPoint("LEFT", 50 + (style and F.ExtraRight() or 0), 0)
 	title:SetPoint("RIGHT", -50 - F.ExtraRight(), 0)
-	local edge, bright = Tone("icon", EDGE), Tone("iconLit", BRIGHT)
-	local focusColor = db.focusZone and bright or edge
-	header.focus.icon:SetVertexColor(focusColor.r, focusColor.g, focusColor.b)
-	local modeColor = Q.Tracker.FocusModeOn() and bright or edge
-	header.target.icon:SetVertexColor(modeColor.r, modeColor.g, modeColor.b)
+	SetSign(header.focus, "pin", db.focusZone)
+	SetSign(header.target, "focus", Q.Tracker.FocusModeOn())
+	SetSign(header.lock, db.locked and "lock" or "unlock", not db.locked) -- unlocked it is lit, and kept on screen
+	SetSign(header.minimize, db.minimized and "plus" or "minus")
+	SetSign(header.cog, "cog")
+	SetSign(header.find, "search")
 	F.UpdateZoneTools()
 	F.PlaceSearch()
-	local minimize = header.minimize
-	local atlas = db.minimized and "ui-questtrackerbutton-secondary-expand" or "ui-questtrackerbutton-secondary-collapse"
-	if HasAtlas(atlas) then
-		minimize.normal:SetAtlas(atlas)
-		minimize.pushed:SetAtlas(HasAtlas(atlas .. "-pressed") and atlas .. "-pressed" or atlas)
-	else
-		minimize.normal:SetTexture(db.minimized and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-		minimize.pushed:SetTexture(db.minimized and "Interface\\Buttons\\UI-PlusButton-Down" or "Interface\\Buttons\\UI-MinusButton-Down")
-	end
-	-- Locked: closed padlock in the header gold. Unlocked: open padlock, brighter, and kept on screen.
-	local lockIcon = header.lock.icon
-	lockIcon:SetTexture(MEDIA .. (db.locked and "Locked" or "Unlocked"))
-	local color = db.locked and edge or bright
-	lockIcon:SetVertexColor(color.r, color.g, color.b)
 	ShowControls(header:IsMouseOver())
-end
+	F.TitleScrolled(scroll and scroll:GetVerticalScroll() or 0)
+end)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Unlocked mode: move strip, resize grip, outline. With Background or Border on, the strip floats just above the panel,
@@ -1048,6 +1169,7 @@ local function StopGestures()
 		host:StopMovingOrSizing()
 		local wasSizing = sizing
 		moving, sizing = false, false
+		Q.Options.Dragging(false)
 		if wasSizing then
 			Q.db.width = math.floor(host:GetWidth() + 0.5)
 			Q.db.maxHeight = math.floor(host:GetHeight() + 0.5)
@@ -1096,6 +1218,7 @@ local function CreateUnlockControls()
 		if mouseButton == "LeftButton" and not InCombatLockdown() then
 			moving = true
 			host:StartMoving()
+			Q.Options.Dragging(true)
 		end
 	end)
 	strip:SetScript("OnMouseUp", StopGestures)
@@ -1130,8 +1253,9 @@ local function CreateUnlockControls()
 		if mouseButton == "LeftButton" and not InCombatLockdown() then
 			GameTooltip:Hide()
 			sizing = true
-			host:SetHeight(Q.db.maxHeight)
+			host:SetHeight(MaxHeight())
 			host:StartSizing(self.corner)
+			Q.Options.Dragging(true)
 		end
 	end)
 	grip:SetScript("OnMouseUp", StopGestures)
@@ -1215,7 +1339,7 @@ local function PlaceUnlocked(unlocked)
 	strip:ClearAllPoints()
 	strip.box:SetShown(framed) -- before Paint, which hides the corners of a square box
 	if framed then
-		local lift = reach + STRIP_FLOAT
+		local lift = reach - F.BackdropLook().drop + STRIP_FLOAT
 		strip:SetPoint("BOTTOMLEFT", host, "TOPLEFT", -reach, lift)
 		strip:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", reach, lift)
 		strip.box:Paint(math.min(STRIP_RADIUS, radius), fill, { edge.r, edge.g, edge.b, STRIP_EDGE_ALPHA })
@@ -1237,6 +1361,21 @@ local function PlaceUnlocked(unlocked)
 	F.PlaceGrip()
 end
 
+-- Lets the list be seen `past` units further to the left, where its view would cut off the light round a focused icon. The list itself stays
+-- where it is. `apart`: how much of that the mouse isn't on the list in.
+function F.PlaceList(past, apart)
+	apart = apart or 0
+	if not scroll or math.abs(past - reach) < 0.01 and apart == beside then
+		return
+	end
+	if Locked() then
+		F.pending = true
+		return
+	end
+	reach, beside = past, apart
+	PlaceView()
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Build and apply
 ------------------------------------------------------------------------------------------------------------------------
@@ -1250,34 +1389,46 @@ function F.Create()
 	if host.SetDontSavePosition then
 		host:SetDontSavePosition(true)
 	end
-	host:SetSize(Q.db.width, HEADER_HEIGHT)
+	host:SetSize(Width(), HEADER_HEIGHT)
 	F.host = host
 
-	-- The dark panel, its corners and padding, and the bronze border (FrameBorder.lua).
+	-- The dark panel, its corners and padding, and the border (FrameBorder.lua).
 	F.CreateBackdrop(host)
 
 	CreateHeader()
 
+	view = CreateFrame("Frame", nil, host)
+	view:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT)
+	view:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0) -- it ends at the scrollbar; the list itself stops the gap before it
 	scroll = CreateFrame("ScrollFrame", nil, host)
-	scroll:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT)
-	scroll:SetPoint("BOTTOMRIGHT", -SCROLLBAR_WIDTH, 0) -- it clips at the scrollbar; the list itself stops the gap before it
+	scroll:SetAllPoints(view)
 	scroll:SetClipsChildren(true)
-	scroll:SetScript("OnMouseWheel", function(_, delta)
+	scroll:SetFrameLevel(host:GetFrameLevel() + 2) -- over a theme's bands
+	wheel = CreateFrame("Frame", nil, host)
+	wheel:SetAllPoints(view)
+	wheel:SetScript("OnMouseWheel", function(_, delta)
 		F.Scroll(delta)
 	end)
-	content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(Q.db.width - SCROLLBAR_WIDTH - F.LIST_GAP, 1)
-	scroll:SetScrollChild(content)
+	sheet = CreateFrame("Frame", nil, scroll)
+	content = CreateFrame("Frame", nil, sheet)
+	content:SetPoint("TOPLEFT")
+	content:SetSize(Width() - SCROLLBAR_WIDTH - F.LIST_GAP, 1)
+	sheet:SetSize(content:GetSize())
+	scroll:SetScrollChild(sheet)
 	-- Quests only flow again at a new width. The height changes on every frame while the list grows or shrinks, and then
-	-- only the scroll bar and the item buttons have to follow.
+	-- only the scroll bar has to follow.
 	local listWidth
 	scroll:SetScript("OnSizeChanged", function(_, width)
+		if sizing then
+			PlaceView() -- no row under the list as the grip makes it shorter
+		end
+		width = width and width - reach
 		if width and width > F.LIST_GAP and (not listWidth or math.abs(width - listWidth) > 0.01) then
 			listWidth = width
 			content:SetWidth(width - F.LIST_GAP)
 			Q.Tracker.MarkDirty(true)
 		elseif sizing then
-			Q.Debounce("placeItems", 0.05, Q.Tracker.PlaceItems) -- the rest follows once the grip is let go
+			Q.Debounce("snapChips", 0.05, Q.Tracker.SnapChips) -- the rest follows once the grip is let go
 		elseif slider and not Locked() then
 			UpdateScroll()
 		end
@@ -1285,6 +1436,7 @@ function F.Create()
 	F.content = content
 
 	slider = CreateFrame("Slider", nil, host)
+	slider:SetFrameLevel(host:GetFrameLevel() + 3)
 	slider:SetOrientation("VERTICAL")
 	slider:SetWidth(SCROLLBAR_WIDTH)
 	slider:SetPoint("TOPRIGHT", 0, -HEADER_HEIGHT - 4)
@@ -1313,6 +1465,8 @@ function F.Create()
 	slider:Hide()
 
 	CreateUnlockControls()
+	F.CreateTheme(host, header, scroll, HEADER_HEIGHT)
+	F.CreateLineMaps(host, scroll, view)
 	-- For the controller set-up (FrameGamepad.lua), which says which of these the gamepad cursor can reach.
 	F.parts = { header = header, strip = strip, grip = grip }
 	host:SetScript("OnSizeChanged", function()
@@ -1328,12 +1482,27 @@ function F.Create()
 		-- The frame can't be resized in the fight either: half way it would cut the list short, or leave it half minimised.
 		Q.Motion.Finish(scroll)
 		Q.Motion.Finish(HEIGHT_TWEEN)
+		Q.Motion.Finish(SCROLL_TWEEN) -- nor can the list be scrolled on
+		Q.Tracker.KeepSeenItems() -- by what is in view now that all of it stands still
 	end)
 
 	if Q.db.legacyPosition then
 		ConvertLegacyPosition()
 	end
 	host:Hide()
+end
+
+-- The background's panel, as dark as it is set; while unlocked one always shows, so the frame's full size is visible while
+-- moving and resizing.
+local function PaintPanel(unlocked)
+	local darkness = F.Darkness()
+	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
+	-- With a border or a background the list is cut off at that, as the bands behind it are.
+	local reach = F.ThemeUnder(F.BackdropLook())
+	if reach ~= under then
+		under = reach
+		PlaceFoot(host:GetHeight())
+	end
 end
 
 function F.Apply()
@@ -1344,22 +1513,21 @@ function F.Apply()
 		F.pending = true
 		return
 	end
+	local before = Q.TakeLook()
+	if before and before.theme ~= Q.ThemeKey() then
+		F.ForgetFocus() -- what is still playing on a quest is the last module's
+	end
 	local db = Q.db
-	db.width = Clamp(db.width, MinWidth(), MAX_WIDTH)
 	host:SetResizeBounds(MinWidth(), MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
-	db.maxHeight = Clamp(db.maxHeight, MIN_HEIGHT, MAX_HEIGHT)
 	host:SetScale(db.scale)
-	host:SetWidth(db.width)
+	host:SetWidth(Width())
 	ApplyPosition()
 	local unlocked = not db.locked
-	-- The Background switch shows the dark panel at its chosen darkness; while unlocked it always shows, so the frame's
-	-- full size is visible while moving and resizing.
-	local darkness = db.backdrop and db[Q.OpacityKey()] or 0
-	F.PaintBackdrop(unlocked and math.max(darkness, 0.35) or darkness)
+	PaintPanel(unlocked)
 	PaintLook()
 	PlaceUnlocked(unlocked)
 	F.UpdateHeader()
-	F.Layout()
+	F.Layout(true)
 end
 
 function F.OnCombatEnded()

@@ -13,6 +13,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Quest item buttons are secure.** No layout moves while they are on screen in combat; catch up on
   `PLAYER_REGEN_ENABLED`. They must be registered for both `AnyUp` and `AnyDown`: the client fires a secure action
   on whichever half the `ActionButtonUseKeyDown` CVar picks (down by default), so `AnyUp` alone does nothing.
+  Each quest keeps its button for as long as it is on the list, cut off by the list's view like its words. Placed only once a
+  scroll had ended, and only when wholly in view, they popped in up to half a second late. As a fight starts those less than
+  half in view are let go (`T.KeepSeenItems`), or an item nobody sees would hold the list still.
 - **Scale animations stretch on a moving row.** Blizzard's check-mark flash on an objective line scales the check and
   a glow; if the row moves while it plays, the game draws them stretched and oversized. So a quest that moves as it
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
@@ -28,7 +31,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Most quest events change nothing**: opening the quest log, a coin or a party member's kill sends several, and a full
   redraw is thousands of calls. So an event only looks (`T.CheckQuests`), a change to the list lays it out again and
   draws the quests that changed (`T.MarkChanged`), and only settings, sizes and searching draw everything
-  (`T.MarkDirty`). What a look compares is in `Tracker/TrackerWatch.lua`: **anything new that a quest's row shows must
+  (`T.MarkDirty`; a slider no row is drawn from is marked `light` in `UI/OptionsPages.lua` and only lays the list out). What a look compares is in `Tracker/TrackerWatch.lua`: **anything new that a quest's row shows must
   be read there too**, or the row won't follow it (`tests/test_redraws.lua`). The list's height eases frame by frame, so
   its `OnSizeChanged` must not redraw at the same width.
 - **The game's quest log is slow to open**: `QuestMapFrame_OpenToQuestDetails` shows the map and builds the whole quest
@@ -39,7 +42,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `C_QuestLog.GetQuestTimers` lists what is running, and is what WoW Forever's own Quest Timers box shows. That box sits
   on Blizzard's tracker and is hidden with it (Blizzard's timer bars are off in Forever). A quest that is only a
   delivery counts as finished the moment it is accepted, so "not for finished quests" hides its timer
-  (`Tracker/TrackerTimers.lua`).
+  (`Tracker/TrackerTimers.lua`). There is no event for a timer: Blizzard's box rereads the list on QUEST_LOG_UPDATE and PLAYER_ENTERING_WORLD.
+  We reread both sources each second, whatever the list is doing (`F.CheckTimers`), and the list's time goes before the quest's own.
+- **Colouring a texture undoes its `SetAlpha`** (seen in game 2026-12-26): a gradient or a colour carries its own alpha, so one set before is gone
+  at the next painting. Put it in the colour, or hide the texture (`PaintFill`, `UI/FrameTimer.lua`). The offline renderer doesn't show this.
 - **New watches go to the front of the watch list** (checked in game 2026-11-20): `C_QuestLog.AddQuestWatch` puts the
   quest at index 1, so the newest tracked quest is first, and re-adding a list in its old order reverses it (re-add
   from last to first to restore it). The game can drop a quest and re-add it, so `Rank` in `Tracker/Tracker.lua` keeps
@@ -105,6 +111,18 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `OnSmartNavFocus`; `FocusGamepad` comes last. So note the cursor only while focused, and place it in `OnSmartNavFocus`
   yourself. The gamepad UI only scrolls a list while searching for a neighbour, so the D-pad jumps are set row to row
   (and left to right along the Quests bar) and the list scrolls to the selected quest itself (`F.ScrollIntoView`).
+- **"Interface action failed because of an AddOn" in chat as a fight starts or goes on:** the cursor (`SmartNavigation`) hooks
+  `CreateFrame`, and for each frame made inside a panel it remembers it looks the whole panel over again
+  (`RefreshButtonGroups`), which is refused for add-on code in combat. `FrameHidden` doesn't make it forget the panel:
+  call the wrapped `SmartNavigation:RemovePanelInfo(frame)` right after it (`GiveBack` in `UI/FrameGamepad.lua`). It also
+  hooks a panel's `OnHide` for good with a call that is refused in combat, so hiding the tracker itself in a fight, after it
+  was reached with the D-pad once, can still print the line.
+- **The settings window (`UI/OptionsGamepad.lua`)** is never handed over itself: that looking over would hold the game up for every
+  row a page makes, and the game would hook scripts on frames made with `O.CreateFrame`, whose `SetScript` and `HookScript` are the
+  add-on's. The manager gets a plain frame (`pad`) that is never hidden, with one plain button that lies on whatever the
+  cursor is on; the D-pad and A come through `pad`'s own `OnGamePadButtonDown`. What it can stop at is all that goes through `M.Watch`
+  (so `M.Press`, `D.Pick`, `D.Button`), so new settings are reached by themselves. Something else gets `M.Stop(frame)`; a cover that
+  takes the mouse gets `M.Cover(frame, cover)`, a part that cuts off what is on it `M.Area(frame)`.
 - **The Shortcuts bar** shows while both *target* modifiers are held (`GAMEPADLEFTTARGETMODIFIER` and
   `GAMEPADRIGHTTARGETMODIFIER`, in binding context `GamepadModeInGameCore`). On this client's defaults those are the
   shoulder buttons, LB and RB; the triggers (LT and RT) are the other modifiers and bring up the crossbar. Only while
@@ -116,6 +134,11 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   fail silently. `GAME_PAD_BUTTON_DOWN` is not an event on this client; a frame with `EnableGamePadButton` sees
   presses (see above). With the gamepad interface on, the first line typed after Enter opens chat is often lost.
 
+## The game's colour wheel (`ColorPickerFrame`)
+- Read in Blizzard's code (Dec 2026): it calls `swatchFunc` as it opens, with the colour it was given a hair off for rounding,
+  so a first call is no pick (`O.OpenWheel` in `UI/Options.lua`). Esc and a click anywhere beside it count as Cancel. It is
+  one of the game's own dialogs, so not while `Q.GamepadUI()` is true.
+
 ## Secrets and party data
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in
   `pcall`.
@@ -123,47 +146,84 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `C_QuestLog.IsUnitOnQuest`, then tooltip party data, then Questie's comms. Debug with `/cqt party`.
 
 ## Loading and saved settings
-- **New files (Lua or `.tga`) need a full game restart.** Edits to existing files need only `/reload`.
+- **`/reload` loads new files too,** Lua named in the `.toc` and pictures alike (seen with `.tga` on 24 Dec 2026). If one is missing or a
+  bright green box, restart the game.
 - **`Q.SCHEMA`** must be bumped whenever a saved value changes meaning, with a migration that keeps the player's
   layout. A player who changes nothing must see the same tracker as before.
 - **The `.toc` is the load order.** CI fails if a Lua or XML file is missing from it or it lists one that doesn't exist.
 
 ## Textures and fonts
-- TGAs: 32-bit, stored bottom-up (descriptor 8), white with alpha so the game can tint them. Exception: the border
-  flourish and crest (`Media/BorderCorner*`, `BorderCrest*`) are coloured per finish by `tools/border.py`, since each
-  holds several colours (keep them in step with `FINISHES` in `UI/FrameBorder.lua`), and so are most of the Moonglow
-  theme's pictures (`Media/Moon*`, by `tools/moonglow.py`) and the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`); their docstrings say which are white.
+- **Small pictures are TGAs, large ones BLPs.** The game keeps a TGA in memory as it is, 4 bytes a pixel; a BLP compressed the way the
+  game's own art is takes 1, or half of one with nothing see-through, on disk and in memory. From 128 x 128 pixels up `tools/pictures.py`
+  writes BLPs; under that a picture's edges matter more than its few KB, so it stays exact, and so do the quest icons. Name a picture in Lua
+  without its ending. (Seen loading in this client on 25 Dec 2026, DXT5 and DXT1, after a `/reload`.)
+- **The game's calls are cheap, our Lua isn't.** Moving, colouring or cutting a texture costs about 0.0002 ms a call (25 Dec 2026), so saving a
+  few is worth nothing if it takes a table and four comparisons to do it. What costs is work done again for every piece on every frame.
+- TGAs: 32-bit, stored bottom-up (descriptor 8). Pictures are white with alpha so the game can tint them. In colours of their own:
+  the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`), the title bar's icons and backgrounds (`Media/Title*`, by `tools/title_icons.py` and `tools/title_bars.py`; what Original's titles are made of, by `tools/title_styles.py`) and the ground behind the settings window's tracker (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
+- **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
+  it. A picture on a sibling of the same level hid all of the settings window's tracker: give the clipping frame the higher level.
+- **The pictures in the themes' title bars are the game's own files, used by number** (`UI/FrameTheme.lua`): cropped with
+  `SetTexCoord`, tinted with `SetDesaturation` and `SetVertexColor`, which can only darken (it stops at 1). Our repo holds no copy, only a blur of each, 64 x 8 pixels, for the frosted glass (`tools/title_bars.py`).
+- **To colour a picture that is dark itself** (the stone of Original's titles, `UI/FrameTitle.lua`), lay it over itself with `ADD`: each copy adds what a tint can't, over 1.
+- **A zone's map comes in 12 files of 256 pixels** (`C_Map.GetMapArtLayerTextures`; the map is 1002 x 668 of that), blank parchment under
+  names and all. What was explored is more files over it (`C_MapExplorationInfo.GetExploredMapTextures`), whose last column and row are cut
+  to the next power of two, and which lap over each other. So a half see-through map shows the parchment through the explored part, which
+  takes the colours and names off it: explored parts are drawn more solid, and darker by as much (`Solidity` in `UI/FrameMap.lua`). Cities have
+  no such parts. The outer 24 pixels are torn paper. A few parts are marked `isDrawOnTopLayer`: Blizzard's map draws those over the rest.
+- **Zones differ in how light their map is,** from 0.33 to 0.64, so each has its own numbers in `Core/ZoneArt.lua`. A vertex colour can only
+  darken: a map that has to be lighter than it is gets a second, added layer (`SetBlendMode("ADD")`).
+- **A line thinner than two screen pixels blurs or vanishes at some scales.** The line under a theme's title is drawn in the middle of a
+  taller picture whose height is an odd number of screen pixels (`Crisp` in `UI/FrameTheme.lua`).
+- **`SetSnapToPixelGrid(true)` didn't put the themes' lines on whole pixels** (25 Dec 2026, textures with masks): the client drew each where
+  its row fell, so the same line was one row thick under one zone and two under the next. A line on a row is therefore a whole number
+  of screen pixels high and has the same colour all the way down (`PlaceLine`): that covers as many rows of them wherever it lies.
 - **A gradient is vertex colour, so it stays on a texture:** a texture that a theme shades with `SetGradient` and
-  Original paints flat needs `SetVertexColor(1, 1, 1, 1)` in between.
+  the plain tracker paints flat needs `SetVertexColor(1, 1, 1, 1)` in between (`Paint.Flat` does).
+- **What is drawn again and again goes through `Core/Paint.lua`,** which remembers on the texture what was said last and tells the game only
+  what is new. The panel, its border, the title and the bars are gone over on every frame that the list's height eases; said in full each time,
+  that was 400 to 700 calls a frame. A texture painted there is painted there only: a `Hide` or `SetPoint` beside it is forgotten.
 - **Don't count on an animation on a hidden texture:** Blizzard stops and restarts its own on hiding, so ours may stand
   still there and never finish. Give the group to a shown frame, aim it with `SetTarget`, and make the texture unlit
   instead.
 - **A picture scrolls by `TextureCoordTranslation`,** whose offset is added to the texture coordinates: 1 across moves what
   you see one whole picture left, 1 down moves it up. It only wraps with `SetTexture(file, "REPEAT", "REPEAT")` and only
-  loops without a jump by whole pictures, which `tests/test_theme.lua` checks (`UI/FrameSky.lua`).
+  loops without a jump by whole pictures. Nothing of ours does since the moving backgrounds went (27 Dec 2026; the last code is in git at 39f87da).
 - **Make that animation in XML, not Lua.** `CreateAnimation("TextureCoordTranslation")` gives a bare animation without
-  `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too). Ours come
-  from the templates in `UI/FrameSky.xml`, one for each direction.
+  `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too).
+- **The effects are drawn from a moment, not animated** (`UI/FrameEffects.lua`, `UI/FrameFocus.lua`): each is a function of the time that
+  says where its pictures are, so any moment can be drawn by itself (the settings' pictures, a still with animations off), and
+  a frame only sets what changed. What turns or bends is one picture with its corners moved (`SetVertexOffset`), whose anchor stays put.
+- **Two see-through pictures fading into each other flicker:** half of each is darker or lighter than either. A film's next frame comes in
+  over the last one, which stays solid until it is covered (`Canvas:Film`).
+- **A texture takes three masks. A fourth is an error,** which the game doesn't show, and whatever was being drawn stops there: Windmill after
+  Distant thunder left the settings page half updated. `tests/wow.lua` counts them, and E4d in `test_effects.lua` puts every effect after every
+  other. A mask works on textures of other frames too.
+- **A frame on a parent with no point yet has no size,** so what is worked out from its size as it is made comes to nothing. Give a grid its
+  place before filling it: the Effects tab's pictures were blank until then.
+- **A light that fades is one picture (`FxRamp`), not steps:** eight bands of the same colour showed as stripes.
+- **`GetPlayerFacing` is nil in dungeons and raids.** The compass sways by itself there.
 - **A mask hides what is outside it only with `CLAMPTOBLACKADDITIVE`** for both wraps, and there is no sign that masks
   can be sliced, so the panel's rounded pictures are seven pieces with a circle on each corner.
 - **A colour table's `reverse` needs a `reverse` of its own.** Blizzard's lines swap to `reverse` when the mouse arrives
   and again when it leaves (`Q.Color` links the two).
-- **The list clips at its own left edge and at the scrollbar** (`F.Create`'s scroll frame), so light round a quest icon is
-  cut there. Keep a glow faint by then (`MOON.halo` in `Tracker/TrackerIcons.lua`). On the right the list stops
+- **The list's scroll frame cuts off what goes past it,** and the light round a focused icon goes further than the list. So the scroll frame does
+  too: at the left out to the border, or 14 units with nothing round the tracker (`F.PlaceList`), and there also over the first row and under the
+  last while no row is at that end (`PlaceView`). Where the list itself shows is `view`: go by that (`F.ViewBounds`), not by the scroll frame. **Never give that scroll frame `SetHitRectInsets`:** in the game the light then ended just there
+  (26 Dec 2026; gone once it was taken away), however far out the frame went. The mouse wheel has a frame of its own (`wheel`). On the right the list stops
   `F.LIST_GAP` before the clip, which is all the room there is behind a quest (`Tracker/TrackerHover.lua`).
-- **Quest icon art.** The Blizzard's original style (`game`) is the game's own icon (atlas names read from the POI button template in game:
+- **Quest icon art.** Blizzard's style (`game`) is the game's own icon (atlas names read from the POI button template in game:
   disc `UI-QuestPoi-QuestNumber`, `-SuperTracked` when focused; dots `Quest-In-Progress-Icon-yellow`, `-Brown` on a
   lit icon; "?" `UI-QuestIcon-TurnIn-Normal`; glows `UI-QuestPoi-OuterGlow` and `-InnerGlow`). Measured on the
   template: button 20 units (the visible ring), disc and glyph art 32, glow 64. The game's own dots sit a little high
   in their disc, and its 32-texel art was too coarse to be sharp in our styles, so Clean (`button`) and Glyph only use
-  our own art (`Media/PoiIcons`, four cells: ring, dots, focused dots, "?"), drawn from exact shapes by
+  our own art (`Media/PoiIcons`, four cells: ring, dots, focused dots, "?"; `PoiMarks`, the same but bigger, for marks with a ring round them), drawn from exact shapes by
   `tools/poi_icons.py` in the same 32-unit square and centred to a fraction of a texel. Its "?" is traced from the
   game's own (read texel by texel in game) so it keeps the game's look; the user rejected a monoline "?" and the
   game font's "?". (The minimap's own ring, `MiniMap-TrackingBorder`, was tried first: its gold sits off-centre with a
   dark shadow baked in below and right, which showed outside the ring.) Untracked quests use the same art with
-  `SetDesaturated(true)` and the Untracked icon colour. The focused dots' cell is white, because a vertex colour can
-  only darken: `LIT_DOTS` and `LitTint` colour it. The untracked dot (a ring with a dot in it), the chip's round
+  `SetDesaturated(true)` and the Untracked quests colour. The focused dots' cell is white, because a vertex colour can
+  only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
@@ -182,23 +242,48 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   and the list. Redone after every restyle (a hook on the button's own `UpdateButtonStyle`: focusing another quest
   restyles the old one without a redraw), hover, press and add animation, and set both ways on every redraw since
   the pool reuses buttons. Each part's own alpha is saved and given back, and a button never hidden is never touched,
-  so the default Blizzard's original style is exactly the game's. Never touch the shared POI mixin.
+  so Blizzard's style is exactly the game's. Never touch the shared POI mixin.
 - Round shapes use circle masks or nine-slice. Overlapping see-through pieces stack visibly, so use solid premixed
   colours.
 - The game font (Friz) has no bold, and the OUTLINE flag adds a dark edge. Fake bold with a same-colour shadow
   offset by 1px.
-- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL); `tools/badges.py`, `tools/border.py`, `tools/moonglow.py`
-  and `tools/backgrounds.py` use it.
+- `tools/img.py` is a pure-Python TGA/PNG writer (no PIL), for the small pictures; `tools/pictures.py` writes the large ones.
 
 ## Look and settings window
-Modern WoW Forever: warm charcoal, bronze (accent #DCA77F), a little teal (the settings window's rim, and the lit
-line under the search box while typing). Style reference: EllesmereUI's Forever theme (`STYLE` table in
+Modern WoW Forever: warm charcoal and bronze. The settings window is nearly neutral, with gold (#F2C14E) only for what is chosen and
+the colours of the module in use round it (`UI/OptionsShelf.lua`). Style reference: EllesmereUI's Forever theme (`STYLE` table in
 `AddOns\EllesmereUI\EllesmereUI.lua`).
 - **A plain left click takes the keyboard from every edit box** but the one clicked, as the button goes down (Blizzard's
   `ClearCurrentKeyboardFocus`), before the `OnClick` of what was clicked. So a list that hides in `OnEditFocusLost`
   swallows the click on its rows: hide it there only when the mouse isn't on it (`UI/OptionsSearch.lua`).
 - **A scroll frame's own range can be a frame late** after its child's height changes. To open a page and scroll it at once,
-  work the range out from the two heights (`ScrollRange` in `UI/Options.lua`).
+  work the range out from the two heights (`ScrollRange` in `UI/Frame.lua`; the settings pages roll themselves, `O.NewPage`).
+- **`SetPropagateKeyboardInput` is barred in combat** (found for Clean Quest Log, Dec 2026). So a frame that listens to keys and
+  passes on the ones it doesn't want must stop listening (`EnableKeyboard(false)`) as combat starts, on `PLAYER_REGEN_DISABLED`,
+  while `InCombatLockdown()` is still false (`Listen` in `UI/Options.lua`).
+- **A frame isn't told when the mouse leaves by way of something on it:** its `OnLeave` comes as the mouse goes to the button or menu over it, while `IsMouseOver` is
+  still true, and no more after that. The title bar looks for itself while its buttons are up (`onBar` in `UI/Frame.lua`).
+- **A quest's place for the mouse is larger than its row** (`SetHitRectInsets` in `T.FitMouse`, `Tracker/TrackerHover.lua`), so don't go by the row's
+  own edges for it. With an item button on it the row is protected: set it only where rows are moved (`T.Update`).
+- **`IsMouseOver` doesn't know of `SetHitRectInsets`:** a button whose place for the mouse is larger than it looks has to give it the
+  same offsets (`M.Reach` and `M.Over` in `UI/OptionsMotion.lua`).
+- **`OnTextChanged` comes with the next picture** after `SetText`, and for a hidden box only once it shows again. So whatever goes by an emptied search is told
+  at once (`Put` in `UI/OptionsSearch.lua`), and the game's own telling of the same text, a picture later, is let go by (`told`): else it counts as new
+  typing. The offline window's boxes are as late as the game's.
+- **The game has a few menu frames and uses them again:** one kept from `F.OpenMenu` can be another button's by now. Ask it (`menu:GetOwnerRegion()`).
+- **`SetClipsChildren` clips only what is in child frames,** not the frame's own textures and words.
+- **How the settings window moves (`UI/OptionsMotion.lua`): one clock, and one mover for each thing.** What comes, goes or changes places among lines
+  goes through `M.Rows`: a line that would pass through another goes first and comes back in its place. Two of something that take each other's place
+  (`M.Turn`, the two of `Pair` in `UI/OptionsSample.lua`): the old one stays solid until the new one covers it, never both half seen. What stands on
+  screen while something is held (`M.taken`) stops where it is. Closed, all of it arrives and nothing sets off (`M.Awake`). Don't add a timer, an
+  `AnimationGroup` or an `OnUpdate` of your own for a move: two of them at once is what flickered.
+- **A line of a page is made when it comes into view** (`item.there`), the rest one thing a picture while nothing goes on (`Ahead` in `O.NewPage`). So `row.frame`
+  and `row.tiles` may not be there yet: `page:Bring(id)` has it in view first. A line out of view isn't kept up to date; it is brought up to date as it comes back.
+- **What the settings window changes is a draft (`Core/Draft.lua`):** `Q.db` and the look are exchanged while something of the window's runs (`Q.InDraft`), and back
+  after it. A handler set with the game's own `CreateFrame`, a timer or a callback of the game's that isn't wrapped in `O.Own` runs outside it, and would change
+  the saved settings. What does something to the real tracker from the window goes through `Q.InSaved` (`Q.Apply` does by itself).
+- **A change that can't be drawn yet** (a fight with an item button, a slider being dragged) leaves the tracker in the look it was drawn in. Whatever paints
+  a part of it meanwhile goes through `Q.InDrawnLook` (`Core/Themes.lua`), or that part alone is in the new one.
 
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.

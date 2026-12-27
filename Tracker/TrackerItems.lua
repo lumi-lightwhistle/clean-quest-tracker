@@ -3,12 +3,15 @@
 local _, Q = ...
 local T = Q.Tracker
 
--- The client refuses UseQuestLogSpecialItem from add-on code, so item buttons are a fixed pool of secure buttons.
+-- The client refuses UseQuestLogSpecialItem from add-on code, so item buttons are secure buttons.
 -- Their attributes can only change out of combat, which is why the list holds its layout in combat while one is shown.
-local ITEM_POOL = 30
+--
+-- A quest on the list keeps its button (block.qcItem), in view or not: the view cuts it off at its edges like the words beside it, clicks
+-- too, so scrolling has nothing to place. Only as a fight starts do those out of view go (T.KeepSeenItems).
 local HasAtlas = Q.HasAtlas
 local items, itemsInUse = {}, 0
-local holder -- parks unused buttons off screen
+local free = {} -- those no quest has
+local holder -- parks them off screen
 
 local function Holder()
 	if not holder then
@@ -50,9 +53,14 @@ function Item:UpdateCooldown()
 	end
 end
 
--- Attribute writes are protected on a secure button, so this only runs out of combat.
+-- Attribute writes are protected on a secure button, so this only runs out of combat. Every layout asks for it, seldom with anything new.
 function Item:SetUp(questLogIndex)
 	local link, texture, charges = GetQuestLogSpecialItemInfo(questLogIndex)
+	local readable = Q.Readable(link) and Q.Readable(texture)
+	if readable and questLogIndex == self.questLogIndex and link == self.qcLink and texture == self.qcPicture and charges == self.charges then
+		return
+	end
+	self.qcLink, self.qcPicture = readable and link or nil, readable and texture or nil
 	self.questLogIndex = questLogIndex
 	self.charges = charges
 	self.rangeTimer = -1
@@ -107,6 +115,7 @@ end
 function Item:OnShow()
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")
 	self:RegisterEvent("BAG_UPDATE_COOLDOWN")
+	self:UpdateCooldown()
 end
 
 function Item:OnHide()
@@ -173,6 +182,7 @@ local function CreateItem()
 	button:SetScript("OnHide", Item.OnHide)
 	button:SetScript("OnEnter", Item.OnEnter)
 	button:SetScript("OnLeave", Item.OnLeave)
+	T.WatchPart(button)
 	button:Hide()
 	items[#items + 1] = button
 	return button
@@ -193,73 +203,78 @@ function T.DimItems(dim)
 	end
 end
 
-function T.ReleaseItems(fromIndex)
-	for index = fromIndex or 1, #items do
-		local button = items[index]
-		if button.qcBlock then
-			button:Hide()
-			button:SetAttribute("item", nil)
-			button.questLogIndex = nil
-			button.qcBlock = nil
-			-- Its anchor goes too: a row that a secure button is anchored to can't be moved in combat, nor can the list
-			-- it is in, even while the button is hidden.
-			button:ClearAllPoints()
-			button:SetParent(Holder())
+local function Release(button)
+	button.qcBlock.qcItem = nil
+	button:Hide()
+	button:SetAttribute("item", nil)
+	button.questLogIndex, button.qcLink, button.qcPicture, button.qcBlock = nil, nil, nil, nil
+	-- Its anchor goes too: a row that a secure button is anchored to can't be moved in combat, nor can the list
+	-- it is in, even while the button is hidden.
+	button:ClearAllPoints()
+	button:SetParent(Holder())
+	free[#free + 1] = button
+	itemsInUse = itemsInUse - 1
+end
+
+-- All, or those `keep` says no to.
+function T.ReleaseItems(keep)
+	for _, button in ipairs(items) do
+		if button.qcBlock and not (keep and keep(button.qcBlock)) then
+			Release(button)
 		end
-	end
-	if not fromIndex then
-		itemsInUse = 0
 	end
 end
 
--- Gives each quest that has an item, and is fully inside the visible area, the next button. Anything scrolled out of
--- view is hidden, never just clipped, so it cannot take a click. The buttons only out of combat; the untracked chips
--- (T.SnapChips) always.
+local function Attach(block)
+	local button = table.remove(free) or CreateItem()
+	button:SetParent(block)
+	button:SetFrameLevel(block:GetFrameLevel() + 4)
+	button:SetPoint("TOPRIGHT", block, "TOPRIGHT", -T.ITEM_INSET, 1)
+	button:SetAlpha(1)
+	button.qcBlock, block.qcItem = block, button
+	itemsInUse = itemsInUse + 1
+	return button
+end
+
+local function HasItem(block)
+	return block.qcItemIndex and block:IsVisible()
+end
+
+-- After each layout: each quest that has an item gets its button, out of combat only.
 function T.PlaceItems()
 	local module = T.module
-	if module then
-		T.SnapChips() -- this runs whenever quests have moved, and the untracked chips follow that too
-	end
+	T.SnapChips()
 	if InCombatLockdown() or not module then
 		return
 	end
-	local used = 0
-	if Q.Active() and Q.Frame.IsExpanded() then
-		local viewTop, viewBottom = Q.Frame.ViewBounds()
-		local block = module.firstBlock
-		while block and used < ITEM_POOL do
-			if block.qcItemIndex and block:IsVisible() then
-				local top = block:GetTop()
-				local visible = top and (not viewTop or (top <= viewTop + 0.5 and top - T.ITEM_SIZE >= viewBottom - 0.5))
-				if visible then
-					used = used + 1
-					local button = items[used] or CreateItem()
-					button:SetParent(block)
-					button:SetFrameLevel(block:GetFrameLevel() + 4)
-					button:ClearAllPoints()
-					button:SetPoint("TOPRIGHT", block, "TOPRIGHT", -T.ITEM_INSET, 1)
-					button:SetUp(block.qcItemIndex)
-					button.qcBlock = block
-					button:SetAlpha(1)
-					button:Show()
-				end
-			end
-			block = block.nextBlock
+	local shown = Q.Active() and Q.Frame.IsExpanded()
+	T.ReleaseItems(shown and HasItem)
+	local block = shown and module.firstBlock
+	while block do
+		if HasItem(block) then
+			local button = block.qcItem or Attach(block)
+			button:SetUp(block.qcItemIndex)
+			button:Show()
 		end
+		block = block.nextBlock
 	end
-	T.ReleaseItems(used + 1)
-	itemsInUse = used
 	-- The buttons may now belong to other quests: the controller's cursor and D-pad jumps follow (FrameGamepad.lua).
 	Q.Frame.GamepadRefresh()
 end
 
--- The item button a quest has on screen, if any (for the controller's D-pad jumps).
+local function Seen(block)
+	local viewTop, viewBottom = Q.Frame.ViewBounds()
+	local top = block:GetTop()
+	return top and (not viewTop or math.min(viewTop, top + 1) - math.max(viewBottom, top + 1 - T.ITEM_SIZE) >= T.ITEM_SIZE / 2)
+end
+
+-- A fight is starting, nothing is locked yet: a button holds the list still until it is over, so only quests whose item is at least half in
+-- view keep theirs. The others get theirs back afterwards (T.OnCombatEnded).
+function T.KeepSeenItems()
+	T.ReleaseItems(Seen)
+end
+
+-- The item button a quest has, if any (for the controller's D-pad jumps).
 function T.ItemButtonFor(block)
-	for index = 1, itemsInUse do
-		local button = items[index]
-		if button.qcBlock == block and button:IsShown() then
-			return button
-		end
-	end
-	return nil
+	return block.qcItem
 end

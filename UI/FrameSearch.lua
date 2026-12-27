@@ -3,12 +3,12 @@
 -- A magnifying glass sits right of the zone tools (or first, without zones). Clicking it grows a box out of the icon
 -- while the Quests title fades. Typing filters the list (TrackerSearch.lua). Clicking away or Enter keeps the filter
 -- and gives the box a quieter resting look; clicking it again carries on typing. Esc, the X, or leaving the box empty
--- clears the search and closes the box. Motion follows the Animation speed setting.
+-- clears the search and closes the box. Motion follows the Animations setting.
 
 local _, Q = ...
 local F = Q.Frame
 
-local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
+local MEDIA = Q.MEDIA
 local ICON_SIZE = 18
 local EDIT_HEIGHT = 20 -- the text field inside the box (the box itself is as tall as the bar)
 local BOX_RIGHT = 68 -- the box stops short of the cog and padlock (and the target button, when on)
@@ -46,11 +46,12 @@ local function Duration()
 	return Q.Motion.Duration()
 end
 
-local function Solid(parent, layer, color, alpha)
-	local texture = parent:CreateTexture(nil, layer)
+local function Solid(parent, layer, color, alpha, sublevel)
+	local texture = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel)
 	texture:SetColorTexture(color[1], color[2], color[3], alpha or 1)
 	return texture
 end
+F.Solid = Solid
 
 -- Where the box (and the icon under it) starts: after the pin and arrows, or first when zones are off.
 local function LeftOffset()
@@ -110,11 +111,11 @@ end
 -- The box is a well sitting on the bar's rule, with no underline of its own. Typing: the well is at full depth and the
 -- lit line is teal. Resting (filter kept, not typing): the well is faded, the line turns bronze and the text
 -- turns bronze; the band stays.
-local function Paint()
+local Paint = Q.InDrawnLook(function()
 	local focused = edit:HasFocus()
 	local text = edit:GetText() or ""
 	local accent, typing = Tones()
-	icon:SetVertexColor(accent[1], accent[2], accent[3])
+	icon:SetVertexColor(unpack(accent))
 	box.fill:SetAlpha(focused and 1 or WELL_REST_ALPHA)
 	for _, edge in ipairs(box.edges) do
 		edge:SetColorTexture(accent[1], accent[2], accent[3], 0.16)
@@ -126,11 +127,11 @@ local function Paint()
 		PaintLine(focused and typing or accent)
 	end
 	local color = focused and INK or accent
-	edit:SetTextColor(color[1], color[2], color[3])
+	edit:SetTextColor(unpack(color))
 	placeholder:SetShown(focused and text == "")
 	clear:SetShown(text ~= "")
 	count:SetShown(text ~= "")
-end
+end)
 
 function F.CloseSearch()
 	if not open then
@@ -179,10 +180,10 @@ function F.PlaceSearch()
 	local find = header.find
 	find:ClearAllPoints()
 	find:SetPoint("LEFT", LeftOffset(), 0)
-	-- The box is as tall as the bar, so its bottom edge is the bar's own rule.
+	-- The box is as tall as the bar, so its bottom edge is the bar's own rule, or the line from edge to edge just under it.
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", header, "TOPLEFT", LeftOffset() - 2, 0)
-	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, 0)
+	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, -F.ThemeLineDrop())
 	-- The text field keeps its full width while the box grows open around it (the box clips it). If it grew with the
 	-- box, letters typed straight after the click would scroll the text sideways, and the game doesn't scroll it back,
 	-- so "or" could show as "r".
@@ -221,7 +222,7 @@ function F.ShowNoMatch(show, height)
 		noMatch:SetPoint("TOPLEFT", 26, -8)
 		noMatch:SetPoint("RIGHT", F.content, "RIGHT", -8, 0)
 	end
-	Q.ZoneFont(noMatch, Q.db.fontSize, Q.TextEdge(), GameFontHighlight)
+	Q.ZoneFont(noMatch, Q.Get("fontSize"), Q.TextEdge(), GameFontHighlight)
 	local color = Q.Color("colorObjective")
 	noMatch:SetTextColor(color.r, color.g, color.b, 0.8)
 	local typed = F.TypedText(edit)
@@ -353,7 +354,7 @@ end
 
 function F.CreateSearch(parent)
 	header = parent
-	local find = F.HeaderButton(MEDIA .. "Search", function()
+	local find = F.HeaderButton("search", function()
 		return Q.Text("SEARCH", "Search quests")
 	end, F.OpenSearch)
 	-- The box takes the icon's place while it's open.
@@ -406,7 +407,7 @@ function F.CreateSearch(parent)
 	icon:SetTexture(MEDIA .. "Search")
 	icon:SetSize(13, 13)
 	icon:SetPoint("LEFT", 4, 0)
-	icon:SetVertexColor(ACCENT[1], ACCENT[2], ACCENT[3])
+	icon:SetVertexColor(unpack(ACCENT))
 	box:SetScript("OnMouseDown", F.OpenSearch)
 	box:SetScript("OnLeave", HeaderLeave)
 

@@ -69,9 +69,8 @@ end
 -- Same as ObjectiveTrackerQuestPOIBlockMixin:GetPOIButton / CheckAndReleasePOIButton, with a private button pool.
 local poiPool
 local POI_NATIVE_SIZE = 32 -- the template's own size
-local POI_GAP = T.POI_GAP -- between the icon and the title (set in Tracker.lua, which also sizes the room for the icon)
 
--- The icon's size is a setting (Size & spacing page). Scaling rather than resizing keeps every texture layer in the template in
+-- The icon's size is a setting (Quest icons page). Scaling rather than resizing keeps every texture layer in the template in
 -- proportion.
 local function PoiScale()
 	return T.PoiSize() / POI_NATIVE_SIZE
@@ -94,6 +93,7 @@ local function BlockGetPOIButton(self, style)
 			button.GetQuestClassification = PoiQuestClassification
 		end
 		button:SetParent(self)
+		T.WatchPart(button)
 		button:SetQuestID(self.poiQuestID)
 		self.poiButton = button
 		self:SetExtraAddAnimation(button.AddAnim)
@@ -110,14 +110,14 @@ local function BlockGetPOIButton(self, style)
 end
 
 -- Height of the first line of the title (a long title wraps, and the icon belongs beside its first line).
-local function FirstLineHeight(text)
+function T.FirstLineHeight(text)
 	local height = text:GetStringHeight() or 0
 	local lines = text.GetNumLines and text:GetNumLines() or 1
 	if lines and lines > 1 then
 		height = height / lines
 	end
 	-- An unmeasured title reads as 0 high; use the text size so the icon is not pinned to the top edge.
-	return height > 0 and height or (Q.db.fontSize or Q.defaults.fontSize)
+	return height > 0 and height or (Q.Get("fontSize") or Q.defaults.fontSize)
 end
 
 -- Same as ObjectiveTrackerQuestPOIBlockMixin:AddPOIButton, except the icon is centred on the title's first line.
@@ -135,7 +135,7 @@ local function BlockAddPOIButton(self)
 	local scale = button:GetScale()
 	button:ClearAllPoints()
 	-- Offsets count in the button's own (scaled) units.
-	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -POI_GAP / scale, -(FirstLineHeight(self.HeaderText) / 2) / scale)
+	button:SetPoint("RIGHT", self.HeaderText, "TOPLEFT", -T.POI_GAP / scale, -(T.FirstLineHeight(self.HeaderText) / 2) / scale)
 	button:SetPingWorldMap(nil)
 end
 

@@ -13,6 +13,7 @@ C_ClassColor
 C_Intl
 C_Item
 C_Map
+C_MapExplorationInfo
 C_PlayerInfo
 C_QuestInfoSystem
 C_QuestLog
@@ -26,6 +27,7 @@ ChatEdit_GetActiveWindow
 ChatEdit_InsertLink
 ChatFrameUtil
 ChatFrame_OpenChat
+ColorPickerFrame
 Constants
 CooldownFrame_Set
 CreateColor
@@ -43,6 +45,7 @@ GameFontHighlightSmall
 GameTooltip
 GamepadMainActionBarFrame
 GamepadMode
+GetCurrentKeyBoardFocus
 GetCursorPosition
 GetDifficultyColor
 GetLocale
@@ -51,6 +54,7 @@ GetMoneyString
 GetNumQuestLeaderBoards
 GetNumSubgroupMembers
 GetPhysicalScreenSize
+GetPlayerFacing
 GetQuestLink
 GetQuestLogLeaderBoard
 GetQuestLogRequiredMoney
@@ -69,10 +73,15 @@ HideUIPanel
 InCombatLockdown
 InputIconTextureSetUtility
 InputUtil
+IsAltKeyDown
+IsControlKeyDown
 IsInGroup
+IsKeyDown
 IsModifiedClick
+IsMouseButtonDown
 IsQuestLogSpecialItemInRange
 IsQuestSequenced
+IsShiftKeyDown
 IsUnitOnQuest
 MAX_WATCHABLE_QUESTS
 MenuUtil
@@ -126,12 +135,14 @@ UISpecialFrames
 USE
 UnitClass
 UnitExists
+UnitFactionGroup
 UnitGUID
 UnitName
 UnregisterStateDriver
 WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL
 _G
 assert
+debugprofilestop
 error
 geterrorhandler
 getmetatable
