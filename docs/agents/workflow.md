@@ -9,7 +9,8 @@
   its sections and functions with their lines. A name: where it is defined and used.
 - `sync_game.py`: what differs between this checkout and the installed add-on; `--apply PATH ...` copies those files,
   `--all` everything.
-- `release.py`, `zipcheck.py`: the next version and changelog, and the check of the zip (`docs/RELEASING.md`).
+- `release.py`, `game_versions.py`, `zipcheck.py`: the next version and changelog, the game versions it is for, and the
+  check of the zip (`docs/RELEASING.md`).
 - `runtests.py`: only the offline tests (`tests/run.lua`), with Lua 5.1 or the `lupa` package; exit 77 without either.
 - `commit_gate.py`: Claude Code hook that blocks `git commit` while `prereview.py` fails. Needs `python` on the path.
 - `zone_names.py`: rebuilds `Core/ZoneNames.lua` from the game's data; the daily Zone names workflow runs it.

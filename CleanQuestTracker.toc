@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: Clean Quest Tracker
 ## Notes: Quest tracker with zone groups, party counts, progress bars and a resizable frame.
 ## Author: Jack

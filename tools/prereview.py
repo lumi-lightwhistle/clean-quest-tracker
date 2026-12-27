@@ -138,7 +138,7 @@ def check_docs():
 
 def run_tests():
     """Returns (problems, note): the add-on's offline tests, then each tool's test of itself, all at once."""
-    tools = ["release.py", "zipcheck.py", "sync_game.py", "check_lua.py", "repomap.py", "commit_gate.py"]
+    tools = ["release.py", "game_versions.py", "zipcheck.py", "sync_game.py", "check_lua.py", "repomap.py", "commit_gate.py"]
     commands = [["tools/runtests.py"], ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"]]
     commands += [["tools/" + tool, "--self-test"] for tool in tools]
 
