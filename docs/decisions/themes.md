@@ -158,7 +158,8 @@ module of sorts ... modules that we work with and can design for."
 - **Each is a module with settings of its own,** all of how the tracker looks, sizes and spacing too (schema 13; `settings.md`, "Modules, always in view").
 - **It is still the plain tracker that is drawn** (`Q.Look()` is nil): its icons, colours and backgrounds are Original's to choose from, and nothing is drawn twice.
 - **Nobody's tracker changes.** Whoever had a border or a background on Original is on Framed after the update, with all of their settings, and Original is without
-  either. (Since 26 Dec Original has no settings for them at all: `title.md`.)
+  either. (Since 26 Dec Original has no settings for them at all: `title.md`.) Since 27 Dec the room round a zone's quests stays too where Quest spacing was set by hand,
+  and a border or background turned on in a visit back to 1.1.1 moves to Framed as well.
 
 ## The themes' effects (24 Dec 2026)
 Asked for: "a plethora" of moving effects for the background of each theme, from the game's lore and unlike each other, behind the words or

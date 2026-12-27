@@ -29,7 +29,7 @@
   lossless sources in `tools/art-src/effects`. Its docstring has every picture's size and cells; `UI/FrameEffects.lua` counts on them.
 - `zone_pictures.py`: the pictures of battlegrounds and new dungeons that the game has neither a map nor a painting of (`python tools/zone_pictures.py Media`;
   needs numpy and Pillow), from `tools/art-src/zone-pictures.webp`. `Core/ZoneArt.lua` has them by number.
-- `scene.py`: the picture of the game world on the Look page (`python tools/scene.py Media`; needs Pillow), cut from
+- `scene.py`: the picture of the game world behind the settings window's tracker (`python tools/scene.py Media`; needs Pillow), cut from
   `tools/art-src/scene.webp`.
 - `hover.py`: the light behind a hovered quest (`python tools/hover.py Media`; needs numpy).
 

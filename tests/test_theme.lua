@@ -567,14 +567,14 @@ do
 	local _, client = Loaded({}, Q.SCHEMA)
 	for _, theme in ipairs(MODULES) do
 		client.SetTheme(theme)
-		client.SetAll({ fontSize = 15, colorZone = "8fc4ea", border = true })
+		client.SetAll({ fontSize = 15, colorZone = "8fc4ea", border = theme ~= "original" })
 	end
 	client.db.schema, client.db.moonglowNote = 8, nil -- 1.1.1 writes its own number, and nothing of the modules
 	local _, back = Loaded(client.db, 8)
 	local lost = {}
 	for _, theme in ipairs(MODULES) do
 		back.SetTheme(theme)
-		if back.Get("fontSize") ~= 15 or back.Get("colorZone") ~= "8fc4ea" or back.Get("border") ~= true then
+		if back.Get("fontSize") ~= 15 or back.Get("colorZone") ~= "8fc4ea" or back.Get("border") ~= (theme ~= "original") then
 			lost[#lost + 1] = theme
 		end
 	end
@@ -589,7 +589,37 @@ do
 			broken[#broken + 1] = name
 		end
 	end
+	-- A setting of the wrong kind is as it comes, and the rest of the file stays; so it is with the file's own numbers.
+	for key, value in pairs(Q.defaults) do
+		local other = key == "colorZone" and "colorHead" or "colorZone"
+		for _, wrong in ipairs({ {}, type(value) == "string" and 5 or "junk" }) do
+			local fine, saved = pcall(Loaded, { [key] = wrong, [other] = "8fc4ea" }, Q.SCHEMA)
+			if not fine or type(saved[key]) ~= type(value) or saved[other] ~= "8fc4ea" then
+				broken[#broken + 1] = key
+			end
+		end
+	end
+	for _, wrong in ipairs({ {}, true, "junk" }) do
+		for name, numbers in pairs({ schema = { wrong, Q.SCHEMA }, modules = { Q.SCHEMA, wrong }, back = { 8, wrong }, both = { wrong, wrong } }) do
+			local fine, saved = pcall(Loaded, { modulesSchema = numbers[2], fontSize = 15, opacity = 0.3, themes = { thunder = { changes = { fontSize = 16 } } } }, numbers[1])
+			if not fine or saved.fontSize ~= 15 or saved.schema ~= Q.SCHEMA or saved.modulesSchema ~= Q.SCHEMA or saved.themes.thunder.changes.fontSize ~= 16
+				or name ~= "both" and saved.theme ~= "original" then
+				broken[#broken + 1] = name .. " " .. type(wrong)
+			end
+		end
+	end
 	check("M17b a damaged file costs only what is damaged", #broken == 0, table.concat(broken, ", "))
+
+	-- In 1.1.1 again the player turns a border or a background on: Original has no settings for those, so it is Framed on the way back.
+	local visits = {}
+	for _, case in ipairs({ { border = true }, { backdrop = true, background = "embers", opacity = 0.4 }, { border = true, themes = { framed = { changes = { fontSize = 16 } } } } }) do
+		case.modulesSchema, case.theme = Q.SCHEMA, "original"
+		local saved, visit = Loaded(case, 8)
+		visits[#visits + 1] = table.concat({ saved.theme, tostring(saved.border or saved.backdrop), visit.Get("background"), visit.Get("fontSize"),
+			visit.Resolve("framed").fontSize }, " ")
+	end
+	check("M17c a border or a background from a visit to 1.1.1 isn't left on Original", table.concat(visits, ", ")
+		== "framed false plain 13 13, framed false plain 13 13, original false plain 13 16", table.concat(visits, ", "))
 	local odd = {}
 	for _, theme in ipairs(MODULES) do
 		Q.WithLook(Q.Resolve(theme), function()

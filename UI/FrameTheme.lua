@@ -1075,6 +1075,15 @@ local function Pad()
 	return Q.db.grouping and Q.Get("zonePad") + (F.Sunken() and SHADE or 0) or PAD
 end
 
+-- Under the last quest: where nothing shows where the next heading starts, without what quests far apart have over the first (Q.MoveToFramed).
+local function Seen()
+	return Q.Look() or F.Sunken() or Q.MapStrength("headMap") > 0
+end
+local function PadUnder()
+	local pad = Pad()
+	return Seen() and pad or pad - math.max(0, math.min(pad, Q.Get("questGap")) - Q.defaults.zonePad)
+end
+
 -- The same in the plain list (Original), whose headings stand on a line of their own: over the first it is counted from that line, and under
 -- the last one Zone spacing is there already. So there it is what is more than PAD that comes on top, or more than the quests are apart:
 -- those of who had them further apart from before there was a padding stay where they were (Q.PadOriginal).
@@ -1085,7 +1094,7 @@ end
 
 -- How far the frame goes past the last quest: the last zone's room under it.
 local function Foot()
-	return FOOT + (F.ThemeArt() and Pad() - PAD or PlainMore())
+	return FOOT + (F.ThemeArt() and PadUnder() - PAD or PlainMore())
 end
 
 -- How far the frame goes past the last row of its list. folded: that is a zone's heading, whose band then ends at the border.
@@ -1104,9 +1113,8 @@ local MORE = { band = 0.3, zone = 0.3, after = 0.7 } -- how much of what is more
 function F.ThemeSpacing()
 	local gap = math.max(4, Q.Get("zoneGap"))
 	local more = math.max(0, gap - GAP.usual)
-	local seen, pad = Q.Look() or F.Sunken() or Q.MapStrength("headMap") > 0, Pad()
 	return { band = math.max(Q.Get("zoneSize"), Q.Get("fontSize") + 1) + math.min(gap, GAP.usual) + GAP.band + MORE.band * more,
-		zone = pad + MORE.zone * more, after = (seen and pad or math.max(0, pad - GAP.bare)) + MORE.after * more,
+		zone = Pad() + MORE.zone * more, after = math.max(0, PadUnder() - (Seen() and 0 or GAP.bare)) + MORE.after * more,
 		folded = 0, quest = Q.Get("questGap") }
 end
 

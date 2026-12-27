@@ -165,6 +165,16 @@ WOW.log[#WOW.log + 1] = { questID = 5 }
 check("W21f a quest came: read again", Reads() > 0 and Reads() == 0)
 WOW.log[#WOW.log] = nil
 check("W21g and went", Reads() > 0 and Reads() == 0)
+local count = C_QuestLog.GetNumQuestWatches
+WOW.log[1].title = "Another zone"
+C_QuestLog.GetNumQuestWatches = function()
+	error("refused")
+end
+local refused = select(2, T.SignatureChanged())
+C_QuestLog.GetNumQuestWatches = count
+check("W21k a change the game refused to have read to the end: read again as soon as it can be", refused == false and Reads() > 0 and Reads() == 0)
+WOW.log[1].title = "Westfall"
+Reads()
 db.showUntracked = true
 check("W21h Show untracked: read again", Reads() > 0 and #select(2, Reads()) > 2)
 db.showUntracked = false

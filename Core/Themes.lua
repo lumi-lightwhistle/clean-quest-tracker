@@ -564,8 +564,7 @@ local function Changed(saved)
 	return all
 end
 
--- For settings from before Framed (Core.lua, Migrate): a plain tracker with a border or a background is that now, just as it was, and
--- Original is without either again.
+-- For settings from before Framed (Core.lua, Migrate): a plain tracker with a border or a background is that now, just as it was.
 function Q.MoveToFramed(saved)
 	if not (saved.border or saved.backdrop) then
 		return
@@ -579,6 +578,11 @@ function Q.MoveToFramed(saved)
 		if value ~= StartThen("framed", key) then
 			changes[key] = value
 		end
+	end
+	-- A zone's first quest stood as far under the heading as Quest spacing is: set by hand, it stays there.
+	local gap = tonumber(saved.questGap) or Q.defaults.questGap
+	if saved.zonePad == nil and gap ~= Q.defaults.questGap and saved.preset ~= "compact" then
+		changes.zonePad = math.min(20, gap)
 	end
 	saved.themes = type(saved.themes) == "table" and saved.themes or {}
 	saved.themes.framed = { changes = changes }
@@ -622,8 +626,8 @@ function Q.MoveMapSwitches(saved)
 	end
 end
 
--- Until schema 15 Original could have a border and a background too. Framed is what has those: one that had is that now, unless the player
--- already has a Framed of their own, and Original is without them.
+-- Until schema 15 Original could have a border and a background too. One that had is Framed now, unless the player already has a Framed of
+-- their own.
 function Q.PlainOriginal(saved)
 	if type(saved.themes) == "table" and saved.themes.framed then
 		saved.border, saved.backdrop = false, false
@@ -759,7 +763,7 @@ function Q.SwapLevelAndMarker(saved)
 		local entry = type(themes[theme]) == "table" and themes[theme] or {}
 		local changes = type(entry.changes) == "table" and entry.changes or {}
 		for _, key in ipairs({ "levels", "questType" }) do
-			if theme == saved.theme and (saved.modulesSchema or saved.schema or 1) >= 13 then -- before that there was one
+			if theme == saved.theme and saved.modulesSchema >= 13 then -- before that there was one
 				saved[key] = changes[key]
 			end
 			changes[key] = nil

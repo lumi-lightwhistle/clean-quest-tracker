@@ -106,7 +106,8 @@ Gone: the Theme page, the list of Changed settings (the count on each tab says i
 - The real tracker takes a module's change in one picture, frame and list together; in a fight all of it waits, and all of it follows when the fight ends.
 - In the window the old look stays until the new one covers it; names and words are never half seen. Only the pages, a line opening, and lines that change
   places move; a try with the mouse and a click are at once.
-- What a player changed in the modules survives going back to 1.1.1 for a while (`modulesSchema`), and a damaged file costs only what is damaged.
+- What a player changed in the modules survives going back to 1.1.1 for a while (`modulesSchema`), and a damaged file costs only what is damaged: a value of the wrong kind, in a module or not,
+  is as it comes (27 Dec).
 **The search is in the module** (the same day; asked: "How do we make it apparent to the user ... what module it is that they're searching the settings in and within?").
 Three ways as pictures; picked: **B, the box inside the module's panel** ("Build it"), over the open page, saying "Search Darnassus" or "Search Tracker settings".
 - What was found comes in two parts, each saying what it changes: the module's own ("Changes only Darnassus"), then Tracker settings ("The same in every module").

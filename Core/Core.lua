@@ -510,7 +510,8 @@ local function MigrateFromWords(saved)
 end
 
 local function Migrate(saved)
-	local schema = saved.schema or 1
+	local modules = tonumber(saved.modulesSchema)
+	local schema = tonumber(saved.schema) or modules or 1
 	if schema < Q.SCHEMA and next(saved) ~= nil then
 		if schema < 2 then
 			MigrateFrom05(saved)
@@ -577,9 +578,10 @@ local function Migrate(saved)
 		if schema < 11 then
 			MigrateFromWords(saved)
 		end
-		-- What the modules hold has a number of its own: a version from before them writes its own `schema` when a player goes back to it for a
-		-- while, but leaves this one and the modules alone, and these steps would then write over what was changed in them.
-		local modules = saved.modulesSchema or schema
+		-- What the modules hold has a number of its own: a version from before them, gone back to for a while, writes its own `schema` but leaves
+		-- this one and the modules alone, and these steps would then write over them.
+		modules = modules or schema
+		saved.modulesSchema = modules
 		if modules < 12 then
 			Q.MoveToFramed(saved)
 		end
@@ -589,9 +591,7 @@ local function Migrate(saved)
 		if modules < 14 then
 			Q.MoveMapSwitches(saved)
 		end
-		if modules < 15 then
-			Q.PlainOriginal(saved)
-		end
+		Q.PlainOriginal(saved) -- always: 1.1.1 can put a border or a background on it again
 		if modules < 16 then
 			Q.MoveMapStarts(saved)
 		end
@@ -624,9 +624,7 @@ local function Migrate(saved)
 		if modules < 27 then
 			Q.SplitEdge(saved)
 		end
-		if modules < 28 then
-			Q.DropBackgrounds(saved)
-		end
+		Q.DropBackgrounds(saved) -- and one that is gone
 		saved.preset = nil -- until schema 13; it is read from the sizes now (Q.PresetName)
 	end
 	-- Schema 7 uses IDs. Recheck raw headings on every load as a later data update may now know them.
@@ -653,7 +651,7 @@ local function LoadSettings()
 		db.questSort, db.completeOrder = db.questSort or "none", db.completeOrder or "none"
 	end
 	for key, value in pairs(Q.defaults) do
-		if db[key] == nil then
+		if type(db[key]) ~= type(value) then -- not there yet, or damaged
 			db[key] = value
 		end
 	end

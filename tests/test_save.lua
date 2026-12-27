@@ -878,6 +878,20 @@ do
 	end
 	check("D15g from before Original had padding, all of it stays where it was, or gets the 1 more it starts with now", table.concat(stays, ", ") == "1 more under 8 comfortable, 1 more under 8 comfortable, 1 more under 8 comfortable, "
 		.. "0 5 custom, 0 3 custom, 0 15 custom, 0 20 custom, -3 20 custom, 0 5 compact", table.concat(stays, ", "))
+	-- The same for who had a border or a background, and is on Framed now: over a zone's first quest and under its last. Not with a preset's Quest
+	-- spacing, which has the preset's padding.
+	local framed = {}
+	for _, case in ipairs({ { 4, "custom" }, { 12, "custom" }, { 20, "custom" }, { 26, "custom" }, { 0, "custom" }, { 2, "compact", Tight() } }) do
+		local saved = { schema = 8, border = true, questGap = case[1], preset = case[2] }
+		for key, value in pairs(case[3] or {}) do
+			saved[key] = value
+		end
+		local opened = Window(saved)
+		local own = opened.client.Frame.Spacing()
+		framed[#framed + 1] = opened.client.ThemeKey() .. " " .. own.zone .. " " .. own.after .. " " .. opened.client.Get("zonePad")
+	end
+	check("D15k from before Framed, Quest spacing set by hand leaves the room round a zone's quests as it was", table.concat(framed, ", ")
+		== "framed 8 4 8, framed 12 4 12, framed 20 4 20, framed 20 4 20, framed 0 0 0, framed 5 1 5", table.concat(framed, ", "))
 	local seven = {}
 	for _, case in ipairs({ { 24, 7 }, { 24, 6 }, { 25, 7 } }) do
 		seven[#seven + 1] = Window({ schema = case[1], modulesSchema = case[1], zonePad = case[2] }).client.Get("zonePad")

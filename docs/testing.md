@@ -109,7 +109,7 @@ five seconds: paste it, then click a quest (at 60 frames a second a frame is 17 
 Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
-      Automatic with the quest log. Fold a zone and switch Heading language (Zone headings page). Check a city, a dungeon,
+      Automatic with the quest log. Fold a zone and switch Heading language (General page). Check a city, a dungeon,
       a class heading, the current-zone pin, the zone menu, a partial tracking message and the themes' pictures.
       Search a displayed zone with The tracker's search finds zones too on. Check accented letters, Cyrillic and East Asian text
       in the heading, edit box and highlight. Titles and objectives should keep the client language. Verify
@@ -229,7 +229,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       words follow, at once (the Quests title and the quest count; zone names and their numbers; quests, goals and party badges), and the
       game's own without a theme leaves no trace of the others. Each theme keeps its own after switching and /reload. Who had chosen an outline
       before the update has it on all three. Bold headings (Zone headings page): still bold with a shadow, and dimmed with an outline. A zone name in another
-      script (Heading language, Zone headings page) shows letters, not boxes, in all three.
+      script (Heading language, General page) shows letters, not boxes, in all three.
 - [ ] **Zone style** (Background page, in the card Zones, in Framed and in each theme). Sunken: the quests lie lower than the headings, the shadow has no hard edge or seam, and the edge of the next heading
       is as strong under each zone, at any UI scale. The last open zone runs into the border. Fold and open zones: the shadow goes with the quests, and the line under the heading comes back. With
       zone maps on and off, very round corners, scrolled, minimised and back, a zone of one quest. No background: the setting waits, and it looks Flat. Flat in Framed has
@@ -253,7 +253,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
       its switch and its rim with it. In the preview click a zone's name (Zone headings opens), beside the name (this card) and between the quests' words (this card at the top, the effects under it); icons, words, bars and
       the badge lead where they did. Before any map is on, General has "New: zone maps" at the top: Show me opens the card, the
       cross closes it, and after either it stays away, also after a `/reload`.
-- [ ] **Zone maps** (Zone headings page, on Original and on Framed). Switch on Heading map and Quest map: each zone's map stands on its heading's line, runs on
+- [ ] **Zone maps** (Background page, on Original and on Framed). Switch on Heading map and Quest map: each zone's map stands on its heading's line, runs on
       behind its quests and has no hard edge but the lines: between two closed zones it fills the room from line to line, at any Zone spacing. Fold and open a zone: its map goes and comes with the quests. Point at a folded zone: its map comes up. Scroll a
       long list: the maps go under the title and fade out at the foot. Search, minimise and open, group quests by zone off and on, and fold a zone in combat.
 - [ ] **Backgrounds** (Background page, on Framed). It offers None, Plain dark and Charcoal; a theme its own as well. Take each, and Opacity from 100% down over dark ground, grass

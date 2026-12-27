@@ -131,7 +131,6 @@ local function Read()
 	T.RecheckSpoken()
 	local focused, opened = Chosen()
 	Begin(list)
-	list.stale = nil
 	-- Focus mode folds every quest but the focused one, so a change of focus changes the list.
 	Add(T.FocusModeOn() and focused or 0)
 	Add(Q.db.showUntracked)
@@ -161,8 +160,8 @@ local function Read()
 		end
 	end
 	Finish()
-	if list.stale then
-		version = version + 1
+	if list.stale then -- also from a read that failed on its way here
+		version, list.stale = version + 1, nil
 	end
 	for questID, logIndex in pairs(watched) do
 		ReadQuest(questID, logIndex, nil, focused, opened)
