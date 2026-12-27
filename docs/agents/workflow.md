@@ -17,7 +17,8 @@
 - `measure/run.py`: what each thing the tracker does asks of the game, counted offline; the size of everything; and the timing kit for the
   running game. How to use them for a before and after: `docs/rework.md`, Measuring again.
 - `pictures.py`: how a picture is saved, for the scripts below: a large one compressed (BLP), a small one as an exact TGA.
-- `img.py`, `make_icon.py`, `search_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
+- `make_icon.py`: the add-on's own icon, for the game, the README and CurseForge (`python tools/make_icon.py`; needs numpy and Pillow).
+- `img.py`, `search_icon.py`, `tick_icon.py`, `poi_icons.py` (quest icon styles' art, and the untracked markers' dot, pill ends and eye; needs numpy and Pillow): image drawing for `Media/` and `docs/`.
 - `border.py`: the rounded corners of the border and the background, and a soft glow (`python tools/border.py Media`).
 - `theme_art.py`: the shades, light and lines of the themes (`python tools/theme_art.py Media`; needs numpy). The pictures in
   their title bars are the game's own files, not ours.
