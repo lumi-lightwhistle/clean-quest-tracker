@@ -14,7 +14,7 @@ local ELSEWHERE = {
 	hideBlizzard = "the game's own tracker", partyShare = "a click on a badge", searchZones = "the tracker's own search",
 	questHover = "a quest under the mouse", alwaysShowIcons = "the title bar under the mouse", superFocus = "the title bar under the mouse",
 	animSpeed = "how it all moves", effect = "a moving scene", effectPlace = "a moving scene", effectStrength = "a moving scene",
-	backgroundSpeed = "a moving picture", focusEffect = "it plays once", zoneLanguage = "the game's names, which are made up here",
+	focusEffect = "it plays once", zoneLanguage = "the game's names, which are made up here",
 	headMap = "the game's maps, of which there are none here", questMap = "the game's maps, of which there are none here",
 }
 -- What is tried on the real tracker, since the one in the window can't show it.
@@ -89,7 +89,7 @@ local function Ready(theme)
 	if theme == "original" then
 		W.client.SetAll({ titleStyle = "band", effect = "none", showHeadMap = true, showQuestMap = true }) -- a style that has a colour
 	else
-		W.client.SetAll({ backdrop = true, background = theme == "framed" and "embers" or theme, border = true, effect = "none",
+		W.client.SetAll({ backdrop = true, background = "plain", border = true, effect = "none",
 			framedTitle = "point", showHeadMap = true, showQuestMap = true }) -- with one on, what it is made of has a line too
 	end
 	W.Show()
@@ -120,17 +120,6 @@ local function EachLine(W, visit)
 				end
 			end
 			local row = spec and spec.kind ~= "button" and W.Row(spec.id)
-			if spec and spec.id == "questMap" and client.PictureBehind() then -- waits for a background without a picture
-				W.Page("background")
-				if O.Applies(O.SETTINGS.background) then
-					W.Click(W.Choice("background", "plain"))
-					W.Click(O.bar.save)
-				else
-					client.Set("backdrop", false)
-				end
-				W.Page(page.id)
-				row = W.Row(spec.id)
-			end
 			if row and O.Applies(spec) then
 				if row.body and not row.body.always then
 					W.Open(spec.id)
@@ -612,43 +601,6 @@ do -- what is only there under the mouse
 		wrong[#wrong + 1] = (not lit or Differs(picture, Picture(W))) and id or nil
 	end
 	check("E5c pointing at a line shows what is only there under the mouse, and it goes again", #wrong == 0, table.concat(wrong, " "))
-end
-do -- a moving picture
-	local wrong = {}
-	for _, background in ipairs({ "embers", "stardust" }) do
-		local W = Ready("framed")
-		W.real.Set("background", background)
-		W.O.Refresh()
-		W.Settle(1)
-		local moving, seen = Running(W), {}
-		W.O.Toggle()
-		W.Settle()
-		seen[1] = Running(W) == 0
-		W.O.Toggle()
-		W.Settle()
-		seen[2] = Running(W) == moving
-		W.Page("general")
-		W.Click(W.Row("animSpeed").signs[1])
-		seen[3] = W.client.db.animSpeed == "off" and Running(W) == 0
-		W.Click(W.O.bar.save)
-		W.O.Toggle()
-		W.Settle()
-		W.O.Toggle()
-		W.Settle()
-		seen[4] = Running(W) == 0
-		W.Click(W.Row("animSpeed").signs[2])
-		seen[5] = Running(W) == moving
-		W.Page("background")
-		W.client.Set("backgroundSpeed", 0)
-		W.O.Refresh()
-		W.Settle()
-		seen[6] = Running(W) == 0
-		for index = 1, 6 do
-			wrong[#wrong + 1] = (moving == 0 or not seen[index]) and background .. " " .. index or nil
-		end
-	end
-	check("E6 a moving picture moves there while the window is open, also the second time, and stands still with Animations Off", #wrong == 0,
-		table.concat(wrong, ", "))
 end
 do -- a moving scene, and what plays on a quest
 	local W = Ready("darnassus")

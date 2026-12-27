@@ -160,8 +160,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **The game's calls are cheap, our Lua isn't.** Moving, colouring or cutting a texture costs about 0.0002 ms a call (25 Dec 2026), so saving a
   few is worth nothing if it takes a table and four comparisons to do it. What costs is work done again for every piece on every frame.
 - TGAs: 32-bit, stored bottom-up (descriptor 8). Pictures are white with alpha so the game can tint them. In colours of their own:
-  the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), the backgrounds' (`Media/Sky*`, by
-  `tools/backgrounds.py`, and `Media/Moon*`, by `tools/stars.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`), the title bar's icons and backgrounds (`Media/Title*`, by `tools/title_icons.py` and `tools/title_bars.py`; what Original's titles are made of, by `tools/title_styles.py`) and the Look page's (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
+  the themes' light and lines (`Media/Theme*`, by `tools/theme_art.py`), some of the effects' (`Media/Fx*`, by `tools/effects_art.py`), the title bar's icons and backgrounds (`Media/Title*`, by `tools/title_icons.py` and `tools/title_bars.py`; what Original's titles are made of, by `tools/title_styles.py`) and the Look page's (`Media/Scene`, by `tools/scene.py`); their docstrings say which are white.
 - **A frame that clips its children (`SetClipsChildren`) is drawn as one, at its own level,** whatever the levels of what is in
   it. A picture on a sibling of the same level hid all of the Look page's tracker: give the clipping frame the higher level.
 - **The pictures in the themes' title bars are the game's own files, used by number** (`UI/FrameTheme.lua`): cropped with
@@ -189,10 +188,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   instead.
 - **A picture scrolls by `TextureCoordTranslation`,** whose offset is added to the texture coordinates: 1 across moves what
   you see one whole picture left, 1 down moves it up. It only wraps with `SetTexture(file, "REPEAT", "REPEAT")` and only
-  loops without a jump by whole pictures, which `tests/test_theme.lua` checks (`UI/FrameSky.lua`).
+  loops without a jump by whole pictures. Nothing of ours does since the moving backgrounds went (27 Dec 2026; the last code is in git at 39f87da).
 - **Make that animation in XML, not Lua.** `CreateAnimation("TextureCoordTranslation")` gives a bare animation without
-  `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too). Ours come
-  from the templates in `UI/FrameSky.xml`, one for each direction.
+  `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too).
 - **The effects are drawn from a moment, not animated** (`UI/FrameEffects.lua`, `UI/FrameFocus.lua`): each is a function of the time that
   says where its pictures are, so any moment can be drawn by itself (the settings' pictures, a still with animations off), and
   a frame only sets what changed. What turns or bends is one picture with its corners moved (`SetVertexOffset`), whose anchor stays put.

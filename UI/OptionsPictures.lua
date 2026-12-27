@@ -29,8 +29,7 @@ function PICTURES.background(tile, choice, width, height)
 		O.Scene(tile.face, 0.33, 0.59, 0.62, 0.814) -- the game's world: ferns beside the path
 		return
 	end
-	tile.art = At(F.BackgroundSample(tile.face, width, height), tile.face, 0, 0)
-	tile.art:ShowStyle(choice)
+	At(F.BackgroundSample(tile.face, width, height), tile.face, 0, 0):ShowStyle(choice)
 end
 
 -- An effect is a piece of a whole tracker with it on: { x, y, width } of its list, in the tracker's own units. Those on a quest you click
@@ -97,7 +96,7 @@ function PICTURES.border(tile, choice, width, height)
 		end
 		drawn = now
 		local trying = O.Values(O.SETTINGS.borderFinish, choice)
-		for key, value in pairs({ backdrop = true, background = background, backgroundStrength = 1, pictureOpacity = 1, opacity = 1,
+		for key, value in pairs({ backdrop = true, background = background, pictureOpacity = 1, opacity = 1,
 			borderWeight = 2.5, cornerSize = 10 }) do
 			trying[key] = value
 		end
@@ -190,8 +189,7 @@ function PICTURES.zoneMap(tile, choice, width, height, scale)
 		At(small.window, tile.face, 0, -up, width, height + up + MAPS_DOWN)
 		small.room = (height + up + MAPS_DOWN) / scale
 		-- With no background a border is what gives headings their bands (F.ThemeArt); else it only takes room.
-		return O.UsualLook({ border = not Q.Get("backdrop") and Q.Get("border"), showHeadMap = choice ~= "questMap", showQuestMap = choice ~= "headMap",
-			background = choice ~= "headMap" and Q.PictureBehind() and "plain" or nil })
+		return O.UsualLook({ border = not Q.Get("backdrop") and Q.Get("border"), showHeadMap = choice ~= "questMap", showQuestMap = choice ~= "headMap" })
 	end, MAPPED, 0, 0, width, height)
 end
 
@@ -393,7 +391,7 @@ function O.ColorSample(parent, spec, width, height, on)
 	local shows = CreateFrame("Frame", nil, parent)
 	shows:SetSize(width, height)
 	local ground = At(F.BackgroundSample(shows, width, height), shows, 0, 0)
-	local front = CreateFrame("Frame", nil, shows) -- over the ground and what moves on it
+	local front = CreateFrame("Frame", nil, shows) -- over the ground
 	front:SetAllPoints()
 	front:SetFrameLevel(shows:GetFrameLevel() + 12)
 	shows.Ground = D.RoundOff(front, 4, on)

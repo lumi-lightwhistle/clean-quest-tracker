@@ -84,7 +84,7 @@ local LIGHTER = 0.35 -- how much whiter the words of a quest under the mouse are
 -- else in a look is for the lines on them.
 local PANEL, ART = {}, { titlePicture = true, framedTitle = true, framedFill = true, headMap = true, showHeadMap = true, questMap = true, showQuestMap = true, effect = true, effectStrength = true, effectPlace = true,
 	focusEffect = true }
-for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "backgroundStrength", "backgroundSpeed", "border",
+for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "border",
 	"borderFinish", "borderWeight", "cornerSize", "padding", "framedTitle" }) do
 	PANEL[key] = true
 end
@@ -1216,13 +1216,9 @@ function Sample:DrawPanel(one)
 	one.backdrop:Read(F.Darkness())
 	one.solid = one.backdrop.look.darkness
 	self:PlacePanel(one)
-	if self.open then
-		one.backdrop:Move()
-	end
 end
 
-function Sample:RestPanel(one)
-	one.backdrop:Rest()
+function Sample:RestPanel() -- nothing on it moves
 end
 
 -- The list stays where it is and the panel reaches out from it by the padding, as on the tracker.
@@ -1239,23 +1235,9 @@ function Sample:PlacePanel(one)
 	end
 end
 
--- Moves its background as fast as the settings have it, or holds it still. The other one only dissolves, and rests once it has.
-function Sample:MoveBackground()
-	for _, one in ipairs(self.panel) do
-		if one == self.panel.top then
-			one.backdrop:Move()
-		elseif Q.BackgroundSpeed() <= 0 then
-			one.backdrop:Rest()
-		end
-	end
-end
-
 -- Stops what moves on it, while it is out of sight. The next Paint sets it going again.
 function Sample:Rest()
 	self.resting = true
-	for _, one in ipairs(self.panel) do
-		one.backdrop:Rest()
-	end
 	if self.focus then
 		self.focus:Stop()
 	end
@@ -1353,9 +1335,6 @@ function Sample:Paint(look, more)
 		self:In(look, function()
 			self.dress:Go(look, DressKey(look))
 		end)
-	end
-	if self.open and moves then
-		Q.WithLook(look, self.MoveBackground, self)
 	end
 	if from then
 		self:Blend(from)

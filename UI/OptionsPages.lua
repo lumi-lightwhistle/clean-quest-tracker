@@ -66,11 +66,6 @@ local function NotPlain()
 	return not Plain()
 end
 
--- Without a theme there are pictures to choose from, some of them moving: whether one of those is on.
-local function Pictured()
-	return NotPlain() and not Themed() and Q.Get("backdrop") and Q.Background().layers ~= nil
-end
-
 -- What can be chosen from a list of looks ({ key, name, theme }) with the theme that is on, after `first`.
 local function OfTheme(_, entry)
 	return not entry.theme or entry.theme == Q.ThemeKey()
@@ -174,7 +169,7 @@ O.SETTINGS = {
 				values[darkness] = Q.Own(darkness)
 			end
 			return values
-		end, words = "wallpaper panel animated sky transparent off" },
+		end, words = "wallpaper panel transparent off plain solid tone gray" },
 	opacity = { kind = "slider", name = "Opacity", shown = NotPlain, long = "Background opacity",
 		line = function()
 			if not Q.Get("backdrop") then
@@ -183,7 +178,7 @@ O.SETTINGS = {
 			return "0% is fully transparent, 100% is solid"
 		end,
 		keys = { "opacity", "pictureOpacity" }, min = 0, max = 1, step = 0.01, format = Percent,
-		key = function() -- kept apart for Plain dark and for pictures
+		key = function() -- kept apart for the plain ones and for a theme's own
 			return Q.OpacityKey()
 		end,
 		get = function()
@@ -230,14 +225,7 @@ O.SETTINGS = {
 		words = "background picture headings behind zones strength opacity transparent off" },
 	questMap = { kind = "slider", name = "Quest map",
 		line = "The zone's map behind its quests", keys = { "questMap", "showQuestMap" }, switch = "showQuestMap", min = 0.05, max = 1, step = 0.01, format = Percent,
-		needs = function()
-			return O.WaitsFor("grouping") or Q.PictureBehind() and "Requires the Plain dark background" or nil
-		end, follow = true, words = "background picture zones behind strength opacity transparent off" },
-	backgroundStrength = { kind = "slider", name = "Picture intensity", long = "Background intensity", shown = Pictured, line = "How strongly the picture shows",
-		min = LIMITS.backgroundStrength[1], max = LIMITS.backgroundStrength[2], step = 0.01, format = Percent, follow = true,
-		words = "background picture strength fade faint bright visible" },
-	backgroundSpeed = { kind = "slider", name = "Picture speed", long = "Background speed", shown = Pictured, line = "How fast the picture moves. 0% is still",
-		min = 0, max = 2, step = 0.01, format = Percent, needs = "animSpeed", words = "picture movement animated animation motion still slow fast" },
+		needs = "grouping", follow = true, words = "background picture zones behind strength opacity transparent off" },
 
 	-- Border
 	borderFinish = { kind = "pictures", name = "Border style", leads = true, shown = NotPlain, keys = { "borderFinish", "border" },
@@ -554,8 +542,8 @@ O.PAGES = {
 		"colorHead", "titleEdge", CARD, "titleIcons" } },
 	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background",
 		{ block = "Zones" }, "zoneStyle", { maps = "Maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
-		"opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" }, called = { zoneStyle = "Style" },
-		pinned = { "opacity", "effectStrength", "backgroundStrength", "backgroundSpeed" } },
+		"opacity", "effectStrength" }, called = { zoneStyle = "Style" },
+		pinned = { "opacity", "effectStrength" } },
 	{ id = "border", group = MODULE, column = 1, name = "Border", rows = { "borderFinish", CARD, "borderWeight", "cornerSize", "padding" } },
 	{ id = "colours", group = MODULE, column = 1, name = "Colours", overview = true, rows = {
 		{ side = "Title bar", line = "Above the list", "colorHead" },

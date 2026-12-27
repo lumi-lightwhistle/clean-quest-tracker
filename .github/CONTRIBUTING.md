@@ -10,7 +10,7 @@ The repository root is the add-on folder. `CleanQuestTracker.toc` lists the load
 |---|---|
 | `Core/` | Settings, defaults, presets, migrations, themes, backgrounds and events |
 | `Tracker/` | The quest list and its parts: zones, pools, quest items, motion, search, progress bars and party detection |
-| `UI/` | The tracker frame (with its moving backgrounds and borders), the search box, controller navigation and the settings window |
+| `UI/` | The tracker frame (with its backgrounds, effects and borders), the search box, controller navigation and the settings window |
 | `Media/` | Textures |
 | `tools/` | Dev scripts (not shipped) |
 | `tests/` | Offline regression tests, run in CI (not shipped) |

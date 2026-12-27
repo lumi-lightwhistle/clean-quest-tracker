@@ -15,7 +15,7 @@ local MEDIA = "Interface\\AddOns\\CleanQuestTracker\\Media\\"
 local PANEL = { 0.03, 0.04, 0.06 }
 
 -- The ranges of the sliders for these settings (the settings window reads them from here).
-F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 0, 14 }, borderWeight = { 1, 4 }, backgroundStrength = { 0.1, 1 } }
+F.BACKDROP_LIMITS = { padding = { 0, 16 }, cornerSize = { 0, 14 }, borderWeight = { 1, 4 } }
 
 -- The padding and rounded corners belong to the background and the border, so they apply only while one shows.
 function F.Framed()
@@ -134,13 +134,13 @@ local function SetRing(texture, corner, ratio)
 end
 
 -- Fills a piece of the panel that runs from `from` to `to` (shares of the panel's height), as a background shades it from top to
--- bottom. The plain panel stays one flat colour, exactly as before themes.
+-- bottom. A plain one is one flat colour.
 local function FillPanel(texture, colors, alpha, from, to)
-	if colors == PLAIN then
-		Paint.Flat(texture, PANEL[1], PANEL[2], PANEL[3], alpha)
+	local top, bottom = colors.top, colors.bottom
+	if top == bottom then
+		Paint.Flat(texture, top[1], top[2], top[3], alpha)
 		return
 	end
-	local top, bottom = colors.top, colors.bottom
 	local r, g, b = bottom[1] - top[1], bottom[2] - top[2], bottom[3] - top[3]
 	Paint.Shade(texture, "VERTICAL", top[1] + r * to, top[2] + g * to, top[3] + b * to, alpha,
 		top[1] + r * from, top[2] + g * from, top[3] + b * from, alpha)
@@ -378,15 +378,20 @@ function F.ReadShape(look)
 	return look
 end
 
+-- What fills the panel for a background.
+local function Colors(background)
+	return background.top and background or PLAIN
+end
+
 -- `darkness` is the panel's opacity (0 hides it).
 function Backdrop:Read(darkness)
 	local look = F.ReadShape(self.look)
 	local shown = look.shown
-	-- The chosen background colours the panel; the panel shown only while unlocked stays plain. Its pictures show in full
-	-- at their default darkness or more, and fade with the panel below that.
+	-- The chosen background colours the panel; the panel shown only while unlocked stays Plain dark. A theme's light shows in full
+	-- at its default darkness or more, and fades with the panel below that.
 	look.background = Q.Background()
-	look.colors = shown and look.background.layers and look.background or PLAIN
-	look.sky = look.colors ~= PLAIN and Setting("backgroundStrength") * math.min(1, darkness / Q.defaults.pictureOpacity) or 0
+	look.colors = shown and Colors(look.background) or PLAIN
+	look.sky = shown and look.background.light and math.min(1, darkness / Q.defaults.pictureOpacity) or 0
 	look.darkness = darkness
 end
 
@@ -403,9 +408,7 @@ function Backdrop:Layout(x0, y0, width, height)
 	local radius = math.min(look.radius, width / 2, height / 2)
 	self:PaintPanel(x0, y0, width, height, radius)
 	self:PaintLine(x0, y0, width, height, radius)
-	if self == own then
-		F.LayoutSky(self.owner, look.background, x0, y0, width, height, radius, look.sky)
-	elseif self.sky or look.sky > 0 then
+	if self.sky or look.sky > 0 then
 		self.sky = self.sky or F.NewSky(self.owner)
 		self.sky:Layout(look.background, x0, y0, width, height, radius, look.sky)
 	end
@@ -418,23 +421,6 @@ function Backdrop:Box(width, height, radius, weight)
 	local look = self.look
 	look.darkness, look.colors, look.radius, look.border, look.layers, look.stops = 0.92, BOX, radius, true, LAYERS[weight], F.BorderMetal()
 	self:Layout(0, 0, width, height)
-end
-
--- For a sample: moves its background as fast as the settings have it, or stops it. The tracker's own moves by itself
--- (FrameSky.lua).
-function Backdrop:Move()
-	local speed = Q.BackgroundSpeed()
-	if speed <= 0 then
-		self:Rest()
-	elseif self.sky then
-		self.sky:Move(speed)
-	end
-end
-
-function Backdrop:Rest()
-	if self.sky then
-		self.sky:Stop()
-	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -450,11 +436,12 @@ local strip -- { header, middle, left, right, corners = { top-left, top-right, a
 local stripAlpha = 0
 
 -- The strip's colour inside a frame: the panel's top colour lifted a little, and more opaque than the panel, so the bar stays
--- solid over a bright world even when the panel is faint.
+-- solid over a bright world even when the panel is faint. Charcoal's is darker than the panel instead: lifted, it would be too light for the box.
 local function StripColor(colors, darkness)
 	local top = colors.top
+	local toned = colors ~= PLAIN and not colors.light
 	local function Lift(value)
-		return math.min(1, value * 1.6 + 6 / 255)
+		return toned and value * 0.62 or math.min(1, value * 1.6 + 6 / 255)
 	end
 	return Lift(top[1]), Lift(top[2]), Lift(top[3]), math.max(0.72, math.min(0.93, darkness + 0.3))
 end
@@ -615,7 +602,7 @@ function F.BackgroundSample(parent, width, height)
 	owner:SetSize(WINDOW.width, WINDOW.height)
 	local fill = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
 	fill:SetAllPoints()
-	local sky = F.NewSky(owner, false, true)
+	local sky = F.NewSky(owner, true)
 	local wanted, drawn
 	local function Draw()
 		if drawn == wanted or not sample:IsVisible() then
@@ -623,8 +610,8 @@ function F.BackgroundSample(parent, width, height)
 		end
 		drawn = wanted
 		local background = Q.FindBackground(wanted)
-		owner:SetPoint("TOPLEFT", 0, background.view or 0)
-		FillPanel(fill, background.layers and background or PLAIN, 1, 0, 1)
+		owner:SetPoint("TOPLEFT")
+		FillPanel(fill, Colors(background), 1, 0, 1)
 		sky:Layout(background, 0, 0, WINDOW.width, WINDOW.height, 0, 1)
 	end
 	sample:SetScript("OnShow", Draw)
@@ -632,17 +619,6 @@ function F.BackgroundSample(parent, width, height)
 		wanted = key
 		Draw()
 	end
-	function sample:Hover(on)
-		local speed = Q.BackgroundSpeed()
-		if on and speed > 0 then
-			sky:Move(speed)
-		elseif sky.moving then
-			sky:Hold()
-		end
-	end
-	sample:SetScript("OnHide", function() -- the mouse never leaves a picture when the window closes under it
-		sample:Hover(false)
-	end)
 	return sample
 end
 

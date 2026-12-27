@@ -5,7 +5,6 @@ local QUESTS = 35
 local LOOKS = {
 	{ "Nothing round it" },
 	{ "Panel and border", nil, { backdrop = true, border = true, background = "plain" } },
-	{ "Clouds", nil, { backdrop = true, border = true, background = "clouds" } },
 	{ "Adventurer", "adventurer" },
 	{ "Thunder Bluff", "thunder" },
 	{ "Darnassus", "darnassus" },

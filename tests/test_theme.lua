@@ -54,7 +54,7 @@ check("M1 a new player has no theme on", Q.defaults.theme == "original" and Q.TH
 Q.Set("colorZone", "abcdef")
 check("M2 the plain tracker draws the player's own settings", Q.Look() == nil and Same(Q.Color("colorZone"), "abcdef")
 	and db.colorZone == "abcdef" and Q.TextEdge() == nil and Q.OpacityKey() == "opacity" and not Q.HasThemeColor("zoneShade"))
-check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background backgroundSpeed backgroundStrength badgeStyle bandColor "
+check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background badgeStyle bandColor "
 	.. "barGap barHeight barStyle bars boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorTitle "
 	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect fontSize framedFill framedTitle headMap "
 	.. "indent markerStyle opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle pressedColor questGap questHover questMap scrollColor showFocusIcons showHeadMap showQuestMap spacing "
@@ -185,7 +185,7 @@ end
 Q.SetTheme("adventurer")
 Q.SetAll({ colorZone = "cc2211", colorBar = "cc2211" })
 local counts = { Count("adventurer") }
-Q.SetAll({ difficulty = false, colorTitle = "cc2211", backdrop = true, background = "embers", border = true, borderFinish = "dark" })
+Q.SetAll({ difficulty = false, colorTitle = "cc2211", backdrop = true, background = "charcoal", border = true, borderFinish = "dark" })
 counts[2] = Count("adventurer")
 counts[3] = Count("original")
 check("M10o changes are counted as the player makes them: a colour or by difficulty is one, as is a background or none",
@@ -200,7 +200,7 @@ local reset = Count("adventurer") .. " " .. Hex(Q.Color("colorZone")) .. " " .. 
 check("M10p all of it can be put back, in that theme only", reset == "0 of them colours: 0 ffd100 lamplight true abcdef", reset)
 Q.PutBack(Q.ChangedSince(before))
 check("M10q and that can be undone", Count("adventurer") == "5 of them colours: 3" and Same(Q.Color("colorTitle"), "cc2211")
-	and Q.Get("background") == "embers" and Q.Get("borderFinish") == "dark", Count("adventurer"))
+	and Q.Get("background") == "charcoal" and Q.Get("borderFinish") == "dark", Count("adventurer"))
 Q.SetTheme("original")
 Q.SetAll({ poiStyle = "button", backdrop = true })
 Q.Set("fontSize", 15)
@@ -364,11 +364,11 @@ local function Loaded(settings, schema)
 	return client.db, client
 end
 local shown, in_use = Loaded({ bgTheme = "moonglow", backdrop = true, opacity = 0.6, colorZone = "ffd100" })
-check("M13 the first Moonglow background, where it showed, is the night sky now", shown.theme == "framed" and shown.bgTheme == nil
-	and in_use.Get("background") == "stardust" and shown.schema == Q.SCHEMA and in_use.Get("opacity") == 0.6 and in_use.Get("colorZone") == "ffd100"
+check("M13 the first Moonglow background, where it showed, is the plain dark one now", shown.theme == "framed" and shown.bgTheme == nil
+	and in_use.Get("background") == "plain" and shown.schema == Q.SCHEMA and in_use.Get("opacity") == Q.defaults.pictureOpacity and in_use.Get("colorZone") == "ffd100"
 	and in_use.Get("pictureOpacity") == Q.defaults.pictureOpacity and in_use.Get("backdrop") == true and shown.moonglowNote == nil)
 local _, chosen = Loaded({ bgTheme = "moonglow", backdrop = true, border = true, opacity = 0.3 }, 6)
-check("M13b also from older versions, with a darkness and border the player chose", chosen.Get("background") == "stardust"
+check("M13b also from older versions, with a darkness and border the player chose", chosen.Get("background") == "plain"
 	and chosen.Get("pictureOpacity") == 0.3 and chosen.Get("opacity") == 0.3 and chosen.Get("border") == true)
 local hidden = Loaded({ bgTheme = "moonglow", backdrop = false })
 check("M14 one that never showed changes nothing", hidden.background == Q.defaults.background and hidden.bgTheme == nil)
@@ -444,22 +444,26 @@ do
 	check("M15m the other titles stay", other.Get("framedTitle") == "point")
 end
 
--- Until schema 18 there were seven more backgrounds.
+-- Until schema 28 there were backgrounds that moved, and until schema 18 seven more.
 do
 	local wrong = {}
-	for _, key in ipairs({ "firelight", "golddust", "fireflies", "sunset", "milkyway", "northern", "wisps" }) do
-		for schema, saved in pairs({ [17] = { theme = "framed", themes = { framed = { changes = { background = key, pictureOpacity = 0.4, fontSize = 15 } } } },
+	local GONE = { "firelight", "golddust", "fireflies", "sunset", "milkyway", "northern", "wisps", "embers", "golden", "leaves", "stardust", "elune", "turning",
+		"clouds", "moonwell", "snow" }
+	for _, key in ipairs(GONE) do
+		for schema, saved in pairs({ [27] = { theme = "framed", themes = { framed = { changes = { background = key, pictureOpacity = 0.4, fontSize = 15, backgroundSpeed = 0.5,
+			backgroundStrength = 0.6 } } } }, [17] = { theme = "framed", themes = { framed = { changes = { background = key, pictureOpacity = 0.4, fontSize = 15 } } } },
 			[10] = { background = key, backdrop = true, pictureOpacity = 0.4, fontSize = 15 } }) do -- 1.1.1
 			local _, client = Loaded(saved, schema)
 			client.SetTheme("framed")
-			if not client.Get("backdrop") or client.Get("background") ~= "plain" or client.Get("opacity") ~= 0.4 or client.Get("fontSize") ~= 15 or client.PictureBehind() then
+			if not client.Get("backdrop") or client.Get("background") ~= "plain" or client.Get("opacity") ~= 0.4 or client.Get("fontSize") ~= 15
+				or client.db.themes.framed.changes.backgroundSpeed or client.db.backgroundStrength then
 				wrong[#wrong + 1] = key .. " " .. schema
 			end
 		end
 	end
 	check("M15n a background that is gone is the plain dark one, as dark as it was", #wrong == 0, table.concat(wrong, ", "))
 	wrong = {}
-	for _, key in ipairs({ "firelight", "golddust", "fireflies", "sunset", "milkyway", "northern", "wisps" }) do
+	for _, key in ipairs(GONE) do
 		for _, plain in ipairs({ 0.6, 0.3 }) do -- as 1.1.1 saves it: every setting, changed or not
 			local _, client = Loaded({ background = key, backdrop = true, border = plain == 0.6, opacity = plain, pictureOpacity = 0.84 }, 8)
 			if client.ThemeKey() ~= "framed" or client.Get("background") ~= "plain" or client.Get("opacity") ~= 0.84 then
@@ -473,8 +477,8 @@ do
 	client.SetTheme("darnassus")
 	check("M15o one whose darkness wasn't changed is as dark as it comes, and a theme has its own again", framed == 0.93 and client.Background().theme == "darnassus"
 		and client.Get("pictureOpacity") == 0.5)
-	local _, kept = Loaded({ theme = "framed", themes = { framed = { changes = { background = "moonwell", pictureOpacity = 0.5 } } } }, 17)
-	check("M15p the others stay", kept.Get("background") == "moonwell" and kept.Get("opacity") == 0.93)
+	local _, kept = Loaded({ theme = "framed", themes = { framed = { changes = { background = "charcoal", opacity = 0.5 } } } }, 27)
+	check("M15p Charcoal stays", kept.Get("background") == "charcoal" and kept.Get("opacity") == 0.5)
 end
 
 -- Until schema 19 only the words of a hovered quest brightened unless the player chose otherwise. 1.0.0 to 1.1.1 (schema 8) saved that for
@@ -622,7 +626,7 @@ local function Player(theme, more)
 	end
 	return settings
 end
-local AS_LEFT = "embers shadow true true aged 2.5 12 0.45 abcdef 123456 glyph true false"
+local AS_LEFT = "plain shadow true true aged 2.5 12 0.45 abcdef 123456 glyph true false"
 local moon, client = From100(Player("moonglow"))
 local shows = Shows(client, LEFT)
 check("M13c a Moonglow player from 1.0.0 has their plain tracker as they left it", client.ThemeKey() == "framed" and client.Look() == nil
@@ -636,7 +640,7 @@ check("M13e everyone else from 1.0.0 sees no change and gets no line", client.Th
 -- What was a plain tracker with a border or a background is Framed; Original has its colours still, and neither of the two.
 client.SetTheme("original")
 shows = Shows(client, LEFT)
-check("M13n and Original is without a border and a background again", shows == "embers shadow false false aged 2.5 12 0.45 abcdef 123456 glyph true false"
+check("M13n and Original is without a border and a background again", shows == "plain shadow false false aged 2.5 12 0.45 abcdef 123456 glyph true false"
 	and client.Frame.ThemeArt() == nil, shows)
 plain, client = Loaded(Player("thunder", { borderWeight = 2.5, themes = { thunder = { changes = { padding = 9 }, base = {} } } }), 11)
 shows = client.ThemeKey() .. " " .. client.Get("padding") .. " " .. tostring(plain.border)
@@ -681,15 +685,15 @@ wrong = {}
 for _, key in ipairs({ "themeBackground", "themeTextEdge", "rounded", "colorUntrackedIcon", "borderFlourish", "borderCrest", "flourishSize" }) do
 	wrong[#wrong + 1] = (gone[key] ~= nil or Q.defaults[key] ~= nil) and key or nil
 end
--- From 1.1.1 (schema 10), where the border's thickness and a picture's speed were a few words.
+-- From 1.1.1 (schema 10), where the border's thickness was a few words.
 local numbers = {}
-for _, words in ipairs({ { "fine", "still" }, { "standard", "slow" }, { "heavy", "normal" }, { "sparkly", "lively" } }) do
-	plain, client = Loaded({ borderWeight = words[1], backgroundSpeed = words[2], showSections = false, theme = "adventurer",
-		themes = { adventurer = { changes = { borderWeight = words[1] }, base = { backgroundSpeed = words[2] } } } }, 10)
-	numbers[#numbers + 1] = plain.borderWeight .. " " .. plain.backgroundSpeed .. " " .. client.Get("borderWeight") .. " " .. tostring(plain.showSections)
+for _, word in ipairs({ "fine", "standard", "heavy", "sparkly" }) do
+	plain, client = Loaded({ borderWeight = word, backgroundSpeed = "slow", showSections = false, theme = "adventurer",
+		themes = { adventurer = { changes = { borderWeight = word }, base = { backgroundSpeed = "slow" } } } }, 10)
+	numbers[#numbers + 1] = plain.borderWeight .. " " .. tostring(plain.backgroundSpeed) .. " " .. client.Get("borderWeight") .. " " .. tostring(plain.showSections)
 end
-check("M13m thickness and speed are numbers, for the plain tracker and in each theme; a word that isn't known is as it comes",
-	table.concat(numbers, ", ") == "1.5 0 1.5 nil, 2.5 0.5 2.5 nil, 3.5 1 3.5 nil, " .. Q.defaults.borderWeight .. " 2 2.5 nil", table.concat(numbers, ", "))
+check("M13m thickness is a number, for the plain tracker and in each theme; a word that isn't known is as it comes",
+	table.concat(numbers, ", ") == "1.5 nil 1.5 nil, 2.5 nil 2.5 nil, 3.5 nil 3.5 nil, " .. Q.defaults.borderWeight .. " nil 2.5 nil", table.concat(numbers, ", "))
 -- Until 1.1.1 with Framed (schema 12) text, icons, bars, badge and spacing were the same in every look, and a theme kept what it took over
 -- from Original the first time it was put on. Now each module has all of its own: nobody's tracker may look different for it.
 local SIZES = { fontSize = 16, zoneSize = 19, levels = false, questHover = "card", showFocusIcons = false, poiSize = 30, bars = false,
@@ -739,15 +743,13 @@ check("M13j the settings that went leave nothing behind", #wrong == 0, table.con
 -- Backgrounds (Core/Backgrounds.lua)
 ------------------------------------------------------------------------------------------------------------------------
 Fresh()
-check("M17 a new player has the plain panel", Q.defaults.background == "plain" and Q.defaults.backgroundSpeed == 1
-	and Q.defaults.backgroundStrength == 1 and not Q.FindBackground("plain").layers)
-Q.Set("background", "embers")
+check("M17 a new player has the plain panel", Q.defaults.background == "plain" and not Q.FindBackground("plain").light)
+Q.Set("background", "charcoal")
 local own = Q.Background().key .. " " .. Q.OpacityKey()
 Q.SetTheme("adventurer")
-Q.Set("background", "moonwell")
 own = own .. " " .. Q.Background().key .. " " .. Q.OpacityKey()
 Q.SetTheme("original")
-check("M18 the plain tracker and a theme remember their own", own == "embers pictureOpacity moonwell pictureOpacity" and Q.Background().key == "embers", own)
+check("M18 the plain tracker and a theme remember their own", own == "charcoal opacity lamplight pictureOpacity" and Q.Background().key == "charcoal", own)
 Q.Set("background", "plain")
 own = Q.Background().key .. " " .. Q.OpacityKey()
 Q.Set("background", "sparkly")
@@ -763,9 +765,8 @@ own = own .. " " .. Q.Background().key
 Q.SetTheme("thunder")
 own = own .. " " .. Q.Background().key .. " " .. #Q.BackgroundsOf(Q.ThemeKey())
 Q.SetTheme("original")
-check("M19c a theme's own background shows in that theme only, and is all it offers beside Plain dark", own
-	== "plain lamplight 2 plain plains 2" and #Q.BackgroundsOf("original") == #Q.BACKGROUNDS - #Q.THEMES + 2
-	and #Q.BackgroundsOf("framed") == #Q.BackgroundsOf("original"), own)
+check("M19c a theme's own background shows in that theme only, and is all it offers beside the plain ones", own
+	== "plain lamplight 3 plain plains 3" and #Q.BackgroundsOf("framed") == 2, own)
 Q.Set("borderFinish", "bluff")
 own = F.BorderFinish()
 Q.SetTheme("thunder")
@@ -776,50 +777,55 @@ own = own .. " " .. F.BorderFinish()
 Q.Set("borderFinish", "sparkly")
 own = own .. " " .. F.BorderFinish()
 check("M19d the blue-green border comes with Thunder Bluff; the others are for all", own == "polished bluff silver polished", own)
-check("M19b the darkness of one that isn't on can be asked too", Q.OpacityKey(Q.FindBackground("moonwell")) == "pictureOpacity")
+check("M19b the darkness of one that isn't on can be asked too", Q.OpacityKey(Q.FindBackground("grove")) == "pictureOpacity")
 
--- The scrolling animations, which the client only makes from XML: each template moves the way its name says.
-local file = assert(io.open(ROOT .. "/UI/FrameSky.xml", "rb"))
-local xml = file:read("*a")
-file:close()
-local templates, misnamed = {}, {}
-for name, u, v in xml:gmatch('<AnimationGroup name="(%w+)".-offsetU="(%-?%d+)" offsetV="(%-?%d+)"') do
-	templates[name] = true
-	if name ~= F.ScrollTemplate({ tonumber(u), tonumber(v) }) then
-		misnamed[#misnamed + 1] = name
+-- The plain ones are one flat colour with Plain dark's Opacity. A theme's own has a light, which only it brings, and nothing moves.
+do
+	local wrong, seen = {}, {}
+	for _, background in ipairs(Q.BACKGROUNDS) do
+		Q.SetTheme(background.theme or "framed")
+		Q.SetAll({ backdrop = true, background = background.key })
+		local flat = background.top == background.bottom
+		local fine = not seen[background.key] and background.name and Q.Background() == background and (background.light ~= nil) == (background.theme ~= nil)
+			and flat == not background.theme and Q.OpacityKey() == (flat and "opacity" or "pictureOpacity")
+		seen[background.key] = true
+		seen[#seen + 1] = background.key
+		wrong[#wrong + 1] = not fine and background.key or nil
 	end
+	check("M20 the backgrounds: one of each theme's own, and two plain ones", #wrong == 0
+		and table.concat(seen, " ") == "lamplight plains grove plain charcoal", table.concat(wrong, " ") .. " / " .. table.concat(seen, " "))
+	Fresh()
 end
 
--- A picture that repeats has to move by whole pictures, or it would jump each time round.
-local seen, broken = {}, {}
-for _, background in ipairs(Q.BACKGROUNDS) do
-	local fine = not seen[background.key] and background.name
-	seen[background.key] = true
-	for _, layer in ipairs(background.layers or {}) do
-		local move = layer.move
-		fine = fine and (layer.art or layer.glow) and #background.layers <= 6 and (not move or layer.tile and move[1] % 1 == 0
-			and move[2] % 1 == 0 and move[3] > 0 and (layer.tile == "both" or move[2] == 0))
-		if move then
-			local template = F.ScrollTemplate(move)
-			fine = fine and templates[template] ~= nil
-			templates[template] = templates[template] and "used"
+-- The light under a theme's title lies over the whole panel once, whatever its corners, and goes with the theme (UI/FrameSky.lua).
+do
+	local host, made, wrong = CreateFrame("Frame"), {}, {}
+	function host:CreateTexture()
+		local piece = CreateFrame("Texture")
+		function piece:SetTexture(file) self.file = file end
+		function piece:SetAlpha(alpha) self.light = alpha end
+		made[#made + 1] = piece
+		return piece
+	end
+	local sky = F.NewSky(host)
+	for _, radius in ipairs({ 0, 14 }) do
+		sky:Layout(Q.FindBackground("grove"), 4, 6, 300, 400, radius, 0.5)
+		local covered, shown = 0, 0
+		for _, piece in ipairs(made) do
+			if piece:IsShown() then
+				shown = shown + 1
+				covered = covered + piece.paintWidth * piece.paintHeight
+				wrong[#wrong + 1] = not (piece.file:find("ThemeLightD", 1, true) and math.abs(piece.light - 0.1225) < 1e-9) and piece.file .. " " .. piece.light or nil
+			end
 		end
+		wrong[#wrong + 1] = not (math.abs(covered - 300 * 400) < 0.5 and shown == (radius > 0 and 7 or 1)) and radius .. ": " .. covered .. " in " .. shown or nil
 	end
-	for _, sprite in ipairs(background.sprites or {}) do
-		fine = fine and sprite.art and sprite.size and (sprite.turn or sprite.at and sprite.fall)
+	sky:Layout(Q.FindBackground("charcoal"), 4, 6, 300, 400, 14, 1)
+	for index, piece in ipairs(made) do
+		wrong[#wrong + 1] = piece:IsShown() and "left " .. index or nil
 	end
-	if not fine then
-		broken[#broken + 1] = background.key
-	end
+	check("M20b a theme's light covers its panel once, and a plain background has none", #made == 7 and #wrong == 0, table.concat(wrong, ", "))
 end
-check("M20 every background can be drawn", #Q.BACKGROUNDS == 13 and #broken == 0, table.concat(broken, ", "))
-for name, used in pairs(templates) do
-	if used ~= "used" then
-		misnamed[#misnamed + 1] = name .. " (unused)"
-	end
-end
-check("M20b the scrolling templates are named for the way they move, and all used", next(templates) and #misnamed == 0,
-	table.concat(misnamed, ", "))
 
 ------------------------------------------------------------------------------------------------------------------------
 -- What draws a theme (UI/FrameTheme.lua)
@@ -1221,16 +1227,6 @@ do
 		check("M21zb an effect on a quest is told where the arrow points, and forgets it once it is off", not none and plain
 			and table.concat(noted, ", ") == "true 57 true, nil 57 false" and forgot == 1, table.concat(noted, ", ") .. " / " .. forgot)
 	end
-	check("M21za a picture and a quest map are never on at once", (function()
-		Q.SetTheme("framed")
-		Q.SetAll({ showHeadMap = true, showQuestMap = true, background = "embers" })
-		local head, quest = Q.MapStrength("headMap"), Q.MapStrength("questMap")
-		Q.Set("background", "plain")
-		local plain = Q.MapStrength("questMap")
-		db.themes.framed = nil
-		Q.SetTheme("original")
-		return head == 0.6 and quest == 0 and plain == 0.25
-	end)())
 end
 -- The count on a heading with a map has a shade of its own under it.
 do
@@ -1606,18 +1602,6 @@ do
 end
 C_MapExplorationInfo = savedExplored
 
-local speeds = {}
-for _, speed in ipairs({ 0, 0.5, 1, 2 }) do
-	Q.Set("backgroundSpeed", speed)
-	speeds[#speeds + 1] = Q.BackgroundSpeed()
-end
-Q.Set("backgroundSpeed", 2)
-local animSpeed = db.animSpeed
-db.animSpeed = "off"
-speeds[#speeds + 1] = Q.BackgroundSpeed()
-db.animSpeed = animSpeed
-check("M21 Picture speed at 0% and Animations Off hold it still", table.concat(speeds, " ") == "0 0.5 1 2 0", table.concat(speeds, " "))
-
 ------------------------------------------------------------------------------------------------------------------------
 -- Hovering a quest (Tracker/TrackerHover.lua)
 ------------------------------------------------------------------------------------------------------------------------
@@ -1796,7 +1780,7 @@ do
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Pictures: every Moon*, Theme*, Sky*, Hover* and Fx* picture the code names is there, and every one named after MEDIA
+-- Pictures: every Theme*, Hover* and Fx* picture the code names is there, and every one named after MEDIA
 ------------------------------------------------------------------------------------------------------------------------
 local missing, named = {}, {}
 for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
@@ -1804,7 +1788,7 @@ for line in io.lines(ROOT .. "/CleanQuestTracker.toc") do
 	if path:match("%.lua$") then
 		local file = assert(io.open(ROOT .. "/" .. path, "rb"))
 		local code = file:read("*a")
-		for _, kind in ipairs({ "Moon", "Theme", "Sky", "Hover", "Fx" }) do
+		for _, kind in ipairs({ "Theme", "Hover", "Fx" }) do
 			for name in code:gmatch('[\\"](' .. kind .. '%u%a+%d?)"') do
 				named[name] = true
 			end
@@ -1899,7 +1883,7 @@ for name in pairs(named) do
 		missing[#missing + 1] = name
 	end
 end
-check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 105 and #missing == 0,
+check("M16 every picture the themes, backgrounds, hover and settings draw is in Media", count == 86 and #missing == 0,
 	count .. " named, missing " .. table.concat(missing, ", "))
 
 db.themes = savedThemes

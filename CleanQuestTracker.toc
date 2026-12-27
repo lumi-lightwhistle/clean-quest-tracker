@@ -43,7 +43,6 @@ UI\FrameLineMap.lua
 UI\FrameTitle.lua
 UI\FrameEffects.lua
 UI\FrameFocus.lua
-UI\FrameSky.xml
 UI\FrameSky.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua

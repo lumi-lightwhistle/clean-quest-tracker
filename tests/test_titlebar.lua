@@ -257,11 +257,11 @@ do
 		and client.Get("borderFinish") == "silver" and client.Get("backdrop") == true and client.Get("fontSize") == 15)
 	client.SetTheme("original")
 	check("TB21 and Original has neither", client.Get("border") == false and client.Get("backdrop") == false)
-	client = Loaded({ backdrop = true, border = false, background = "embers", opacity = 0.6 })
-	local bare = client.Get("border") == false and client.Get("backdrop") == true and client.Get("background") == "embers" and client.Get("opacity") == 0.6
+	client = Loaded({ backdrop = true, border = false, background = "charcoal", opacity = 0.6 })
+	local bare = client.Get("border") == false and client.Get("backdrop") == true and client.Get("background") == "charcoal" and client.Get("opacity") == 0.6
 	client.Set("border", true)
 	check("TB21b a background without a border is just that in Framed, and a border can still be put on it", client.ThemeKey() == "framed" and bare
-		and client.Get("border") == true and client.Get("background") == "embers")
+		and client.Get("border") == true and client.Get("background") == "charcoal")
 	client = Loaded({ backdrop = true, border = false, schema = 7 })
 	check("TB21c from the first versions too", client.ThemeKey() == "framed" and client.Get("border") == false and client.Get("backdrop") == true)
 	client = Loaded({ border = true, backdrop = true, fontSize = 15, themes = { framed = { changes = { fontSize = 11 } } } })
@@ -303,7 +303,7 @@ do
 		and O.Applies(O.SETTINGS.background))
 	W.Module("original")
 	local wrong = {}
-	for _, id in ipairs({ "background", "opacity", "backgroundStrength", "borderFinish", "borderWeight", "cornerSize", "padding" }) do
+	for _, id in ipairs({ "background", "opacity", "borderFinish", "borderWeight", "cornerSize", "padding" }) do
 		wrong[#wrong + 1] = O.Applies(O.SETTINGS[id]) and id or nil
 	end
 	check("TB36 and Original no border and no background, only the zone maps", #wrong == 0 and O.items.background.button:IsVisible() and not O.items.border.button:IsVisible(),
