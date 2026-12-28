@@ -477,12 +477,29 @@ do
 	W.Settle(1)
 	check("ME39 and they can be answered", not W.Bubble() and W.real.db.toldNews == 1)
 
-	W = Opened(nil, { still = true })
-	W.Until(W.Bubble)
-	W.Settle(0.5)
-	local acts = #W.actor.acts
-	x = W.Where()
-	check("ME40 without animations it is simply there, with all of its words", math.abs(x - 1887) < 0.5 and acts == 1 and W.Text(W.V.NEWS[3][2]))
-	W.Click(W.Button("Not now"))
-	check("ME41 and gone", not W.scene:IsVisible())
+	-- Its whole visit with Animation speed Off, against that with it on: where it is, what it does, and how much of its words shows.
+	local function Visit(still)
+		local own, seen, flown = Opened(nil, { still = still }), {}, 0
+		own.Until(own.Where)
+		local function Note()
+			local at, high, size = own.Where()
+			local words = own.Bubble() and own.Bubble().words
+			seen[#seen + 1] = ("%.2f %.2f %.2f %d %.2f %.2f"):format(at or 0, high or 0, size or 0, #own.actor.acts, words and words[1]:GetAlpha() or 0, words and words[7]:GetAlpha() or 0)
+			flown = math.max(flown, at and math.abs(at - 1887) or 0)
+		end
+		for _ = 1, 70 do
+			Note()
+			own.Settle(0.1)
+		end
+		own.Click(own.Button("Not now"))
+		for _ = 1, 30 do
+			Note()
+			own.Settle(0.1)
+		end
+		return table.concat(seen, "\n"), flown, own.scene:IsVisible()
+	end
+	local with, _, there = Visit(false)
+	local without, flown, still = Visit(true)
+	check("ME40 with Animation speed Off it flies in and off all the same", flown > 300, flown)
+	check("ME41 and every moment of its visit is as for everybody else", with == without and not there and not still)
 end

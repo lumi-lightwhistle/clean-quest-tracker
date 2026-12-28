@@ -5,7 +5,8 @@
 --
 -- It comes when nothing else is going on: a while after you are in the world, out of a fight, not in a dungeon, the tracker on screen. A fight sends it
 -- away: it comes again after it, unless it had said it all by then. Whoever doesn't answer is left alone after a minute. A new player isn't told: to them
--- all of it is new. That it was told (`toldNews`, the number of the news) is no setting: Reset all settings leaves it.
+-- all of it is new. Animation speed is the tracker's own and changes nothing here: it is the same for everybody. That it was told (`toldNews`, the
+-- number of the news) is no setting: Reset all settings leaves it.
 
 local _, Q = ...
 local V, F, O = Q.Messenger, Q.Frame, Q.Options
@@ -26,7 +27,7 @@ local CALM = 8 -- seconds without anything else before it comes
 local AGAIN = 30 -- the same, once a fight has sent it away
 local PATIENCE = 60 -- how long it waits for an answer, once all is said
 local LOAD = 10 -- how long its model may take: without it the words come alone
-local FADE = 0.3 -- how it comes and goes for who has animations off
+local FADE = 0.3 -- how it goes where it hadn't landed yet
 
 local Ramp = V.Ramp
 
@@ -272,8 +273,7 @@ local step -- what it is at: "loads", "comes" (and then stands there) or "goes"
 local clock = 0 -- seconds of that
 local spoken, saying = 0, 0 -- when its first word comes, and how long all of them take
 local idle = 0 -- seconds since the last word that nobody was at the bubble
-local still = false -- without animations
-local fades = false -- it goes by fading where it is: without animations, or as it hadn't landed yet
+local fades = false -- it goes by fading where it is, as it hadn't landed yet
 local Wait -- below
 
 local function Creature()
@@ -315,7 +315,7 @@ function Leave(why)
 	if why or step == "comes" and clock > spoken + saying then
 		Q.db.toldNews = V.NEWS.number
 	end
-	fades = still or not here.staged or step ~= "comes" or clock < spoken - 0.5
+	fades = not here.staged or step ~= "comes" or clock < spoken - 0.5
 	step, clock = "goes", 0
 	bubble:EnableMouse(false)
 	if why == "show" then
@@ -358,7 +358,7 @@ local function Step(elapsed)
 			V.ClearStage(true)
 		end
 		step, clock = "comes", 0
-		spoken = here.staged and not still and creature.speaks or 0
+		spoken = here.staged and creature.speaks or 0
 	end
 	if step == "goes" then
 		local over = fades and FADE or creature.gone
@@ -382,11 +382,7 @@ local function Step(elapsed)
 	end
 	if here.staged then
 		here.alpha = Ramp(clock, 0, FADE)
-		if still then
-			creature.Stay(here.alpha)
-		else
-			creature.Come(clock)
-		end
+		creature.Come(clock)
 	end
 	local now = clock - spoken
 	if now < 0 then
@@ -394,7 +390,7 @@ local function Step(elapsed)
 	end
 	bubble:Show()
 	bubble:SetAlpha(1 - (1 - Ramp(now, 0, 0.22)) ^ 3)
-	Say(still and 1000 or now - 0.2)
+	Say(now - 0.2)
 	idle = (now < saying or bubble:IsMouseOver() or O.IsOpen()) and 0 or idle + elapsed
 	if idle > PATIENCE then
 		Leave("late")
@@ -411,9 +407,7 @@ local function Come()
 	if not bubble then
 		CreateBubble()
 	end
-	still = not Q.Motion.On()
 	saying = Write(Creature()) + 0.2
-	saying = still and 0 or saying
 	bubble:EnableMouse(true)
 	bubble.no.words:SetText("Not now")
 	bubble:Hide()

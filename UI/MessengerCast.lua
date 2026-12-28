@@ -218,19 +218,12 @@ local owl = {
 local comes = V.Way({ { -573, 45 }, { -365, 5 }, { -184, 22 }, { -53, 42 }, { 11, 26 }, { 0, 0 } })
 local goes = V.Way({ { 0, 0 }, { -19, 25 }, { -126, 19 }, { -285, 33 }, { -466, 67 }, { -619, 94 } })
 local COMING = { { 0, FLY }, { 2.25, LAND }, { 3.75, REST, 1 } }
-local STAYING = { { 0, REST, 1 } }
 local GOING = { { 0, RISE }, { 0.95, FLY, 0, 1.1, 0.15 } }
 
 function owl.Come(now)
 	local x, y = comes(1 - (1 - Ramp(now, 0, 2.8)) ^ 1.7)
 	V.Pose(x, y, Mix(18, 132, Soft(now, 1.2, 2.6)), Mix(0.6, 1, Soft(now, 0, 1.2)), Ramp(now, 0, 0.35))
 	V.Act(COMING, now)
-end
-
--- It is simply there, or gone: for who has animations off. `alpha`: how much of it.
-function owl.Stay(alpha)
-	V.Pose(0, 0, 132, 1, alpha)
-	V.Act(STAYING, 0)
 end
 
 function owl.Go(now)

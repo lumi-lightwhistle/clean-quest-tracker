@@ -17,14 +17,15 @@ of them to be available"), the owl built first: "Build the owl, but allow us to 
 - **It stays while they are followed** ("only disappear if they've clicked on like not now or okay, got it, or show me"): Not now reads Got it from then on. The settings open clear of it and its words where the screen has room.
 - **Show me opens General with a card for each,** whatever was told before; opened in any other way the window still has one at a time (`settings.md`).
 - **It waits for a calm moment:** out of a fight, not in a dungeon, the settings closed, the tracker locked and on screen. A fight sends it away, and it comes again unless it had said it all. Nobody at it for a minute: it
-  goes, for good. New players aren't told. Without animations it fades in where it stands.
+  goes, for good. New players aren't told. It comes the same way for everybody: Animation speed
+  is for the tracker itself, and changes nothing here ("This is a standalone thing").
 - **It stands** on the tracker's edge, and on the word "Quests" where there is none (Original). Its words go beside the tracker where there is no room over it, or the minimap.
 
 ## The next update's news
 `V.NEWS` in `UI/Messenger.lua`: the next `number`, `who`, and what is new. A card for each: `news` in `UI/OptionsPages.lua` and `NEWS` in `UI/OptionsChanges.lua`. `/cqt messenger` has it come at once, to look at it.
 
 ## The other four
-Each is an entry in `V.CAST` (`UI/MessengerCast.lua`) with a `Come`, a `Stay` and a `Go`; their films, with every movement and time, are in the user's design library (`2026-12-28-messenger`, the scripts by their names).
+Each is an entry in `V.CAST` (`UI/MessengerCast.lua`) with a `Come` and a `Go`; their films, with every movement and time, are in the user's design library (`2026-12-28-messenger`, the scripts by their names).
 The game gives a creature without colours of its own by a display number (`SetModelByCreatureDisplayID`), which `V.SetStage` has to learn with the first of them. What stands beside one (the egg, the letter, the bomb) is an actor more.
 
 | Who | Hello | Goodbye | Display | Model | What it does | Needs |
