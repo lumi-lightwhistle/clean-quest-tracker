@@ -442,6 +442,35 @@ do
 		and Whole(top + y), places .. " " .. block.qcBadge:GetHeight() * pixel)
 	P.Detach(block)
 
+	-- The number stands close to the word or the person, a "1" as close as any other, with as much clear space at both ends.
+	local loose = {}
+	for _, kind in ipairs({ "text", "icon" }) do
+		W.client.Set("partyStyle", kind)
+		for size = 10, 20 do
+			W.client.Set("fontSize", size)
+			local lead, number, wide = {}, {}, {}
+			for count = 1, 2 do
+				P.Attach(block, count == 1 and { {} } or { {}, {} }, 2, -4)
+				local tag = block.qcBadge
+				local first = kind == "text" and tag.word or tag.icon
+				function first:SetPoint(_, across) lead[count] = across end
+				function tag.label:SetPoint(_, _, _, across) number[count] = across end
+				P.Attach(block, count == 1 and { {} } or { {}, {} }, 2, -4)
+				wide[count] = tag:GetWidth()
+				first.SetPoint, tag.label.SetPoint = nil, nil
+			end
+			local letters = block.qcBadge.label.font[2]
+			local moved, nearer = lead[2] and lead[1] - lead[2], (number[2] - lead[2]) - (number[1] - lead[1])
+			if wide[1] ~= wide[2] or math.abs(moved - 0.13 * letters) > 0.01 or math.abs(nearer - 0.11 * letters) > 0.01 then
+				loose[#loose + 1] = kind .. size
+			end
+		end
+	end
+	check("P6b a \"1\" stands as close to the word as the other numbers, and what it leaves over goes to both ends", #loose == 0, table.concat(loose, ", "))
+	W.client.Set("fontSize", 13)
+	W.client.Set("partyStyle", "text")
+	P.Detach(block)
+
 	-- The finish: a nearly black centre and an outline darker at its foot; Teal rim's turns from gold to teal.
 	local plainest = {}
 	for _, style in ipairs(P.STYLES) do

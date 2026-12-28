@@ -335,12 +335,13 @@ local SHARES = {
 	height = 1.15,
 	icon = 0.85, -- the little person's picture, which fills most of it
 	pad = 0.31, -- clear space at each end, beside the person and the number
-	gap = 0.15, -- between the person and the number
-	wordPad = 0.42, -- the same beside a word, and between it and the number
-	wordGap = 0.31,
+	gap = 0.06, -- between the person and the number
+	wordPad = 0.4, -- the same beside a word, and between it and the number
+	wordGap = 0.14,
 }
 local LABEL, LABEL_WORD = 0.92, 0.85 -- the number; with the word, both a little smaller
 local LEAST_LABEL, LEAST_ICON = 9, 8 -- as small as they can be read
+local THIN = { before = 0.11, after = 0.15 } -- the game's digits all have the same room, and a "1" stands in it with this share of its size more clear at each side
 local HIGH = 0.035 -- the game sets letters this share of their size above the middle of their line
 
 local sizes = {}
@@ -409,9 +410,9 @@ local function TextWidth(text)
 	return math.ceil(measure:GetStringWidth() or 0)
 end
 
--- Room for the widest label the badge can show at the current size and mode. Digits aren't all the same width in the
--- game font ("1" is narrower than "2"), so sizing the badge to its own count would make badges differ in size and the
--- layout shift whenever a count changed. Every badge uses this width, with its number centred in it. A party has at
+-- Room for the widest label the badge can show at the current size and mode. Sizing the badge to its own count
+-- would make badges differ in size, and what stands beside them would no longer line up from quest to quest. Every badge uses this width; round
+-- a "1", which is thinner (THIN), the clear space is the same at both ends of the badge. A party has at
 -- most four other members, so only 1 to 4 are measured. A zero (the font not ready yet) is never kept.
 local slotKey, slotWidth
 local function SlotWidth()
@@ -715,9 +716,11 @@ local function Paint(badge, count, style)
 	icon:SetSize(size.icon, size.icon)
 	-- Letters sit high in their line and the person low in its picture; these bring both to the badge's middle.
 	local drop, lift = -HIGH * size.label, 0.02 * size.icon
+	local before, after = count == 1 and THIN.before * size.label or 0, count == 1 and THIN.after * size.label or 0
+	local shift = (before + after) / 2 -- what a "1" leaves over goes to both ends
 	local slot -- where the number's place starts; Plain has all of it where the Pill does, just without the container
 	if style == "split" then
-		local shut = Snap(badge, written and WordWidth() + 2 * (size.wordPad - 1.5) or size.icon + 4)
+		local shut = Snap(badge, written and WordWidth() + 2 * (size.wordPad - 1.9) or size.icon + 4)
 		local line, round = Snap(badge, 1, true), height / 2 -- inside the outline, square where it meets the number's part
 		blockEnd:SetPoint("TOPLEFT", line, -line)
 		blockEnd:SetSize(round - line, height - 2 * line)
@@ -730,16 +733,15 @@ local function Paint(badge, count, style)
 		end
 		icon:SetPoint("CENTER", badge, "LEFT", shut / 2, lift)
 		word:SetPoint("CENTER", badge, "LEFT", shut / 2, drop)
-		slot = shut + (width - shut - SlotWidth()) / 2
+		slot = shut + (width - shut - SlotWidth() + after - before) / 2 - 0.4 -- a touch off the round end
 	elseif written then
-		word:SetPoint("LEFT", size.wordPad - 0.3, drop)
-		slot = size.wordPad + WordWidth() + size.wordGap
+		word:SetPoint("LEFT", size.wordPad - 0.3 + shift, drop)
+		slot = size.wordPad + shift + WordWidth() + size.wordGap - before
 	else
-		icon:SetPoint("LEFT", size.pad + 0.8 - 0.1 * size.icon, lift) -- its picture has clear space of its own at the sides
-		slot = size.pad + size.icon + size.gap
+		icon:SetPoint("LEFT", size.pad + 0.8 - 0.1 * size.icon + shift, lift) -- its picture has clear space of its own at the sides
+		slot = size.pad + shift + size.icon + size.gap - before
 	end
-	-- In the middle of the place that fits every count; the game font's "1" stands a touch left in its own.
-	label:SetPoint("CENTER", badge, "LEFT", slot + SlotWidth() / 2 + (count == 1 and 0.02 * size.label or 0), drop)
+	label:SetPoint("CENTER", badge, "LEFT", slot + SlotWidth() / 2, drop)
 end
 
 local hovered -- the badge under the mouse
