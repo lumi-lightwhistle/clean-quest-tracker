@@ -86,6 +86,7 @@ IsShiftKeyDown
 IsUnitOnQuest
 MAX_WATCHABLE_QUESTS
 MenuUtil
+Minimap
 Mixin
 OBJECTIVES_SHOW_QUEST_MAP
 OBJECTIVES_STOP_TRACKING
@@ -138,6 +139,7 @@ UnitClass
 UnitExists
 UnitFactionGroup
 UnitGUID
+UnitIsDeadOrGhost
 UnitName
 UnregisterStateDriver
 WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL

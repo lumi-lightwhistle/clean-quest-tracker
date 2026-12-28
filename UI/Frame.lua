@@ -1503,6 +1503,26 @@ function F.Create()
 	host:Hide()
 end
 
+-- Where a visitor can stand on the tracker (Messenger.lua), in the screen's units: near the end of its top edge, at the left one with `left`, or on the word
+-- itself where there is no edge. And the tracker's own left and right side. nil while it isn't on screen.
+local PERCH_IN = 53 -- from the end of the edge
+local CAPITAL = 0.35 -- from the middle of the word to the top of its letters, for a size of 1
+function F.Perch(left)
+	local from, to, top = host and host:GetLeft(), host and host:GetRight(), host and host:GetTop()
+	if not (from and to and top) or not host:IsVisible() then
+		return nil
+	end
+	local scale = host:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	from, to, top = from * scale, to * scale, top * scale
+	local edge = F.TopEdge()
+	if edge then
+		return left and from + PERCH_IN or to - PERCH_IN, top + edge * scale - 2, from, to
+	end
+	local x, y = header.title:GetCenter()
+	local _, size = header.title:GetFont()
+	return x * scale, (y + CAPITAL * size) * scale - 1.5, from, to
+end
+
 -- The background's panel, as dark as it is set; while unlocked one always shows, so the frame's full size is visible while
 -- moving and resizing.
 local function PaintPanel(unlocked)

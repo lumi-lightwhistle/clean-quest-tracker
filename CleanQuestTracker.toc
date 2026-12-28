@@ -62,3 +62,5 @@ UI\OptionsShelf.lua
 UI\OptionsSave.lua
 UI\OptionsGamepad.lua
 UI\Options.lua
+UI\MessengerCast.lua
+UI\Messenger.lua

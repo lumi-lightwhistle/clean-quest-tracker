@@ -296,6 +296,13 @@ the colours of the module in use round it (`UI/OptionsShelf.lua`). Style referen
 - **A change that can't be drawn yet** (a fight with an item button, a slider being dragged) leaves the tracker in the look it was drawn in. Whatever paints
   a part of it meanwhile goes through `Q.InDrawnLook` (`Core/Themes.lua`), or that part alone is in the new one.
 
+## The game's 3D scenes (`ModelScene`, Dec 2026, from Blizzard's code; not all seen in the game yet)
+- A positive camera pitch looks down. An actor's position is taken times its scale. `Project3DPointTo2D` answers from the scene's lower left corner, in pixels: divide by the scene's effective scale. It can answer nothing.
+- What the camera's field of view spans is written nowhere: `Aim` in `UI/MessengerCast.lua` measures it.
+- **A model loads only while its scene is on screen** (seen 28 Dec 2026: the messenger's words came without the owl). Show the scene with its own alpha at 0, wait for `IsLoaded`, then show it.
+- Some models (the owl, 4225490) take neither the scene's light nor its fog: `SetDesaturation` is all that changes their colour, and it leaves their ribbons. `SetParticleOverrideScale` doesn't reach ribbons either.
+- `SetModelByFileID` shows only models that have their colours in them; a creature that chooses its colours needs its display number.
+
 ## Windows and shell
 - Heredocs mangle backslashes in Lua paths (`\\`): write Python edit scripts to a file first.
 - Windows refuses to rename or delete a folder this session (or the app) is using.

@@ -534,6 +534,15 @@ function F.BackdropLook()
 	return own.look
 end
 
+-- How far over the frame's top its line or its panel goes, in the frame's units; nil where neither is seen, or the title stands over them.
+function F.TopEdge()
+	local look = own and own.look
+	if not look or look.drop > 0 or not (look.border or look.shown and look.darkness > 0) then
+		return nil
+	end
+	return look.pad + (look.border and look.outside or 0)
+end
+
 -- Lays every piece out for the frame's current size. Runs after each setting change and whenever the frame resizes.
 function F.LayoutBackdrop()
 	if not own then

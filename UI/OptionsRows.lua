@@ -1282,7 +1282,9 @@ end
 -- The ground of a card, as tall as what stands on it (page.moves). Its corners lie over that too: a line is lit as far as the card goes.
 -- The one with what is new stands out: a gold line and a soft light outside it, which slowly breathe together. They are brightest first, and
 -- stay so without animations. The light is one line round the next, each fainter: it reaches less far than the gap between two cards.
-local LIGHT = { reach = 7, strength = 0.32, falls = 1.6, seconds = 3, line = 0.5, glow = 0.31 } -- the last two: how much of each is left at its faintest
+-- Any other card has it for a while, once somebody was sent to it (page:Point): `left` is for how long still, in seconds.
+local LIGHT = { reach = 7, strength = 0.32, falls = 1.6, seconds = 3, line = 0.5, glow = 0.31, -- those two: how much of each is left at its faintest
+	points = 9, fades = 0.6 } -- seconds: how long it points somebody to a card, and how long the end of that takes
 local function LightUp(ground, rim)
 	local glow, line = CreateFrame("Frame", nil, ground), CreateFrame("Frame", nil, rim)
 	glow:SetAllPoints()
@@ -1297,9 +1299,29 @@ local function LightUp(ground, rim)
 	local at = 0
 	glow:SetScript("OnUpdate", function(_, elapsed)
 		at = Q.Motion.On() and (at + elapsed / LIGHT.seconds) % 1 or 0
-		local share = 0.5 + 0.5 * math.cos(2 * math.pi * at)
-		line:SetAlpha(LIGHT.line + (1 - LIGHT.line) * share)
-		glow:SetAlpha(LIGHT.glow + (1 - LIGHT.glow) * share)
+		local share, all = 0.5 + 0.5 * math.cos(2 * math.pi * at), 1
+		if glow.left then
+			glow.left = glow.left - elapsed
+			if glow.left <= 0 then
+				glow:Hide()
+				return
+			end
+			all = Q.Motion.On() and math.min(1, glow.left / LIGHT.fades) or 1
+		end
+		line:SetAlpha((LIGHT.line + (1 - LIGHT.line) * share) * all)
+		glow:SetAlpha((LIGHT.glow + (1 - LIGHT.glow) * share) * all)
+	end)
+	function glow:Point()
+		at, self.left = 0, LIGHT.points
+		line:Show()
+		self:Show()
+	end
+	glow:SetScript("OnHide", function() -- its time is over, or its page is left
+		if glow.left then
+			glow.left = nil
+			glow:Hide()
+			line:Hide()
+		end
 	end)
 	return line, glow
 end
@@ -1318,6 +1340,14 @@ local function MakeCard(card, inner)
 		D.Ring(rim, CARD.round, 1):Color(C.line)
 	end
 	card.frame = ground
+	function card:Point()
+		if not card.news then
+			if not card.glow then
+				card.line, card.glow = LightUp(ground, rim)
+			end
+			card.glow:Point()
+		end
+	end
 	function card:Refresh() end
 end
 
@@ -1446,12 +1476,11 @@ local function MakeNews(page, news)
 	Say(frame, 14.5, X + NEWS.wide + 18, middle + NAME - 7.2, 1, entry.news, C.ink)
 	Say(frame, 13, X + NEWS.wide + 18, middle + UNDER - 6.5, 1, entry.line, C.soft)
 	news.show = D.Button(frame, R - 132, middle - 16, 92, 32, "Show me", function()
-		O.Told(entry)
-		O.OpenPart(entry.part)
+		O.FollowNews(entry.part)
 	end, nil, nil, C.gold)
 	news.close = D.Closer(frame, R - CATCH, middle - CATCH / 2, CATCH, 13, function()
 		M.Wait() -- the cards under it come up to where the mouse is
-		O.Told(entry)
+		O.Told(entry.part)
 	end)
 	function news:Refresh()
 		picture.paint()
@@ -1776,6 +1805,23 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 	function page:Bring(id, first)
 		page.to = Reach(page.rows[id], nil, first)
 		Send()
+	end
+
+	-- Lights the card a setting is on for a while: somebody was sent to it, and sees where to look.
+	function page:Point(id)
+		M.After("point", 0.15, function() -- by then it is made
+			if head.page ~= page or not frame:IsVisible() then
+				return
+			end
+			local row = page.rows[id]
+			for _, item in ipairs(page.items) do
+				for _, one in ipairs(item.card and item.frame and item.items or {}) do
+					if one == row or row and one == row.pair then
+						item:Point()
+					end
+				end
+			end
+		end)
 	end
 
 	-- What is on it, from the top down.

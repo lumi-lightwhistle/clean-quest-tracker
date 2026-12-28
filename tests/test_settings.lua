@@ -1055,7 +1055,7 @@ do
 	W.Tracker()
 	W.Page("general")
 	check("S30e and is gone after it", not News(W) and W.Text("Enable the tracker"))
-	check("S30f who has one on isn't told", select(2, Opened({ schema = Q.SCHEMA, showQuestMap = true, toldAlso = true })) == nil)
+	check("S30f who has one on isn't told", select(2, Opened({ schema = Q.SCHEMA, showQuestMap = true, toldAlso = true, toldBars = true })) == nil)
 	check("S30g a new player is", select(2, Opened({ toldAlso = true })) ~= nil)
 	-- What is newer comes first, and never two at a time.
 	W, news = Opened({ schema = Q.SCHEMA })

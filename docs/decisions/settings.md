@@ -10,7 +10,7 @@ it is: `also-here.md`.
 - **The card of what is new is lit** (28 Dec 2026: "can we make that box more noticeable? Maybe like a very, very subtle pulse with ... a golden ring around it or something like that ... maybe a different background"). Picked: **C**, a warm
   ground, a thin gold line, a soft light outside it and Show me in gold. Line and light breathe together, three seconds for one breath; without animations they stay lit. For every such card, and gone with it. Shown and not
   picked: A, only the gold line; B, the line and the ground.
-- **News one at a time:** the newest that isn't told yet, the next one when the window is opened again. Zone maps' card is otherwise as it was.
+- **News one at a time:** the newest that isn't told yet, the next one when the window is opened again. All of it at once only from the messenger's Show me (`messenger.md`). Zone maps' card is otherwise as it was.
 
 ## Undo and Redo in the bar at the foot (26 Dec 2026)
 Asked for: "Whenever we undo a change, which might be by accident, like, is there a redo? ... we probably should remove the undo and any logic it has there on the top right ... The undo should
