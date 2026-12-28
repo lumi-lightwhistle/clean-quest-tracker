@@ -47,6 +47,7 @@ UI\FrameTitle.lua
 UI\FrameEffects.lua
 UI\FrameFocus.lua
 UI\FrameSky.lua
+UI\FrameSearchBox.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua
 UI\OptionsMotion.lua

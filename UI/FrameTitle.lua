@@ -567,11 +567,16 @@ function F.CreateTitlePlate(bar)
 	end)
 end
 
+-- The button that folds the list: clear of the style's edge, and in its usual place in the search box, which has none of that.
+F.PlaceFoldButton = Q.InDrawnLook(function()
+	header.minimize:SetPoint("RIGHT", -2 - F.TitleInset() * (1 - back), 0)
+end)
+
 -- In the look that is drawn (Frame.lua, PaintLook).
 function F.PaintTitlePlate()
 	local style = F.TitleStyle()
 	plate:Paint(style, style and F.TitleColor(style))
-	header.minimize:SetPoint("RIGHT", -2 - F.TitleInset(), 0)
+	F.PlaceFoldButton()
 	F.CountQuests()
 end
 
@@ -643,6 +648,7 @@ function F.DimTitlePlate(share)
 	back = share
 	if plate then
 		plate:To("dim", share)
+		F.PlaceFoldButton()
 		F.PlaceLogCount()
 	end
 end

@@ -234,6 +234,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   only darken: `LIT`, `GLYPH_DOTS` and `LitTint` colour it. The untracked dot (a ring with a dot in it), the chip's round
   ends and the Eye marker's glyph are drawn by the same script. No dark outline on our blue pieces: the user
   rejected a black-edged dot and then a light-rimmed one.
+- **Ask for an atlas by its plain name when it has one.** The files also list versions of it (`-c60`, Forever's own, and `-2x`), but the game picks one itself and says it doesn't
+  know those names: `common-search-border-left` gives file 8086476, `common-search-border-left-c60` gives nothing (asked in game, 28 Dec 2026). Ask the game before you build on a name from a
+  list: `/run print(C_Texture.GetAtlasInfo("name"))`. Some art has only the `-c60` name, as `Talents-Background-c60` in Blizzard's own code.
 - **SetAtlas keeps an earlier SetTexCoord** on a texture that showed part of a file before, so a reused texture
   switched back to an atlas showed a blank crop. Reset the coordinates first (`Atlas` in `Tracker/TrackerIcons.lua`).
 - **Small art is soft unless pixel-snapped.** This client doesn't snap textures to the screen's pixel grid

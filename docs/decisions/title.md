@@ -17,6 +17,15 @@ module. Eight rounds of pictures; built the same day ("None, build the rest"). I
 - **A list that is scrolled gets a shade from the title,** in every style.
 - **A count of all quests in the log, tracked or not ("23/40"), at the right in every module,** on for everyone; the switch is under Tracker settings. It makes way for the
   buttons and the search box, is orange with two places left and red when the log is full, and isn't drawn where it would touch the title.
+- **The search box is the game's own, over the whole bar** (28 Dec 2026): "rather than just being a random bar". While a search is open it takes the place of the title, whatever
+  its style, and of the buttons: a bronze rim with cut corners (`common-search-border-*`), a little wider than the list. **A thin blue line along its foot while you type** ("That must stay"), without a glow, and the glass as at rest (a light over the foot and a lit glass were "very luminescent ... it should just be normal"); the
+  title's gold once the search is kept. "One style which does it for them all", not something fitted into each style. The button that folds the list stays in it, and a
+  right-click on it opens the bar's menu. In code: `UI/FrameSearchBox.lua`. Framed and the themes keep the well in their bar; Framed with nothing round it has this one.
+  Then, once seen in the game (28 Dec 2026): the frame "slightly bronzer", the blue "stronger ... as if it actually is a part of the frame where it's strong in the center",
+  and the ground behind the frame and out to its edges, where a black box had stopped short of both sides and its shade lay over the frame's top. So the ground is the frame's own
+  picture in black, and the light, blue or gold, is on the whole foot of the frame, in its two shades: even in the middle, gone before the corners, still without a glow.
+  Not picked, over four rounds: the word in the title's place, a soft band, a pressed-in field, two lights without a box, coloured glass, a charcoal plate, and Clean Quest
+  Log's own rounded box in blue.
 - **In the three themes the count has the colour of the title and a gentle shadow** (26 Dec 2026): on their pictures it was hard to read. Framed and Original "could probably do
   without it". Wanted "gentle, like almost like the user doesn't know it's there": a light shade that grows slowly from 40 units before the number to its end, half dark at most,
   and a faint soft edge round the figures, which keeps red readable on Adventurer's map. Shorter shades as dark as the first were "even more harsh": steeper. One switch for both, Quest count

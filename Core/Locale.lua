@@ -249,28 +249,33 @@ function Q.ZoneLabel(key)
 	return AreaName(id) or Text(names[client]) or header or names[column.enUS]
 end
 
--- The tracker's own font with an outline, made once: SetFont could add one too, but would leave a single font file, and
--- names in the other scripts would show as boxes. nil if the client can't make it; those names then keep their shadow.
+-- One of the game's fonts in another size or with an outline, made once: SetFont could do that too, but would leave a single font file, and
+-- words in the other scripts would show as boxes. `size` nil: its own. nil if the client can't make it.
 local ALPHABETS = { "roman", "korean", "simplifiedchinese", "traditionalchinese", "russian" }
-local outlined
-local function OutlinedFamily()
-	if outlined == nil then
+local families = {}
+function Q.FontFamily(name, base, size, flags, vertical)
+	if families[name] == nil then
 		local ok, family = pcall(function()
 			local members = {}
 			for index, alphabet in ipairs(ALPHABETS) do
-				local file, height = ObjectiveTrackerLineFont:GetFontObjectForAlphabet(alphabet):GetFont()
-				members[index] = { alphabet = alphabet, file = file, height = height, flags = "OUTLINE" }
+				local file, height = base:GetFontObjectForAlphabet(alphabet):GetFont()
+				members[index] = { alphabet = alphabet, file = file, height = size or height, flags = flags }
 			end
-			local made = CreateFontFamily("CleanQuestTrackerOutlinedFont", members)
+			local made = CreateFontFamily(name, members)
 			made:SetJustifyH("LEFT")
-			made:SetJustifyV("TOP")
+			made:SetJustifyV(vertical)
 			made:SetShadowOffset(1, -1)
 			made:SetShadowColor(0, 0, 0, 1)
 			return made
 		end)
-		outlined = ok and family or false
+		families[name] = ok and family or false
 	end
-	return outlined or nil
+	return families[name] or nil
+end
+
+-- The tracker's own with an outline. Without it those names keep their shadow.
+local function OutlinedFamily()
+	return Q.FontFamily("CleanQuestTrackerOutlinedFont", ObjectiveTrackerLineFont, nil, "OUTLINE", "TOP")
 end
 
 -- A zone can be in a different script from the rest of the interface. Size the inherited font family in

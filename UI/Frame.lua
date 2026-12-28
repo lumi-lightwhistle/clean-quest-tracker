@@ -829,17 +829,23 @@ local function DressButton(button, sign)
 end
 F._internal = { DressButton = DressButton, SetSign = SetSign } -- for the offline tests
 
--- Header icons appear on hover. One that shows an active state (unlocked, zone focus, focus mode) stays visible while active.
+-- Header icons appear on hover. One that shows an active state (unlocked, zone focus, focus mode) stays visible while active. They all make
+-- way for a search box that takes the whole bar (FrameSearch.lua), and are gone once they have faded: a controller goes by what is shown.
 local onBar -- runs while they are up for the mouse
 local function ShowControls(show)
+	local covered = F.SearchCovers()
 	for _, button in ipairs(controls) do
 		local available = not button.available or button.available()
-		local visible = available and (show or Q.db.alwaysShowIcons or (button.keepVisible and button.keepVisible()))
-		button:SetShown(available)
+		local visible = available and not covered and (show or Q.db.alwaysShowIcons or (button.keepVisible and button.keepVisible()))
+		button:SetShown(available and not (covered and button:GetAlpha() <= 0))
 		local alpha = visible and 1 or 0
 		if Q.Motion.Target(button) ~= alpha then
 			Q.Motion.Tween(button, button:GetAlpha(), alpha, available and Q.Motion.Duration() * 0.8 or 0, function(value)
 				button:SetAlpha(value)
+			end, function()
+				if F.SearchCovers() then
+					button:Hide()
+				end
 			end)
 		end
 		button:EnableMouse(visible and true or false)
@@ -878,7 +884,7 @@ local function HeaderButton(sign, tooltip, onClick)
 	return button
 end
 
--- Also for the search icon (FrameSearch.lua).
+-- Also for the search (FrameSearch.lua).
 F.HeaderButton = HeaderButton
 
 function F.ShowControls(show)
@@ -904,6 +910,8 @@ local function OpenHeaderMenu(owner)
 		end)
 	end)
 end
+
+F.OpenHeaderMenu = OpenHeaderMenu
 
 local function CreateHeader()
 	header = CreateFrame("Button", nil, host)

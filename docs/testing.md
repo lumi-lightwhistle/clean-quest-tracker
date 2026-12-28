@@ -248,6 +248,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Original's title** (Title bar page). Go through the five styles, and a few colours with Band, Scroll and Pressed: the colours open by themselves, and each style keeps its own. In each
       style: the mouse on the title and off again, scroll the list, search, minimise, make it narrow and wide, unlock. The word stays in the middle, the short line runs out smoothly, and Line
       is one sharp line wherever the tracker stands, at any scale. The count is right after taking and handing in a quest, goes for the buttons and comes back, and shows in every module. As Alliance and as Horde, look at Faction.
+- [ ] **Original's search box.** In each Title style: click the glass. The game's bronze box grows out of it over the whole bar, blue along its foot; the title and the buttons are gone,
+      and the button at the right still folds the list. Type, press Enter: gold. Click it: blue again. Right-click it: the bar's menu. The X, Esc and an empty box close it and all is
+      back. The same unlocked, with Always show buttons on, on a narrow tracker, on snow, in a fight, with animations off, and with another module chosen while it is open.
 - [ ] **Border and background, on Framed.** Turn a border on, then a background, then each off again, also by only pointing at one: with either on, the line under each heading goes
       from edge to edge, a folded zone at the end sits on the bottom, and nothing is behind "Quests"; with both off it is the plain tracker again. Both trackers
       agree. Then with both on: search, minimise, scroll a long list, fold zones, unlock and resize: nothing goes past the border.
