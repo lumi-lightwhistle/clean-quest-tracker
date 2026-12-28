@@ -1503,10 +1503,35 @@ function F.Create()
 	host:Hide()
 end
 
--- Where a visitor can stand on the tracker (Messenger.lua), in the screen's units: near the end of its top edge, at the left one with `left`, or on the word
--- itself where there is no edge. And the tracker's own left and right side. nil while it isn't on screen.
+-- Where a visitor can stand on the tracker (Messenger.lua), in the screen's units: near the end of its top edge, at the left one with `left`. Where there is
+-- no edge, at the same end of the list's first row, or else on the word Quests. Then the tracker's own left and right side, and whether it has an edge.
+-- nil while it isn't on screen.
 local PERCH_IN = 53 -- from the end of the edge
-local CAPITAL = 0.35 -- from the middle of the word to the top of its letters, for a size of 1
+local CAPITAL = 0.35 -- from the middle of a word to the top of its letters, for a size of 1
+
+-- On the first row, as it is with the list not scrolled: the visitor stays where it is while the list goes by. On the letters of its name at the left, and
+-- on the line under a zone's at the right.
+local function RowPerch(left, from, to)
+	local module = Q.Tracker.module
+	local row = module and not Q.db.minimized and module:IsVisible() and module.firstBlock
+	local name = row and row:IsVisible() and row.HeaderText
+	local start, high, begin = view:GetTop(), content:GetTop(), name and name:GetLeft()
+	if not (start and high and begin and name:GetTop()) then
+		return nil
+	end
+	local scale = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local gone = (high - start) * host:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	if left then
+		local _, size = name:GetFont()
+		local y = name:GetTop() - Q.Tracker.FirstLineHeight(name) / 2 + CAPITAL * size
+		return math.min(from + PERCH_IN, (begin + name:GetStringWidth() / 2) * scale), y * scale - gone - 1.5 -- a short name: on its middle
+	end
+	local line = row.qcZone and row.qcRule
+	if line and line:IsShown() and line:GetTop() then
+		return to - PERCH_IN, line:GetTop() * scale - gone
+	end
+end
+
 function F.Perch(left)
 	local from, to, top = host and host:GetLeft(), host and host:GetRight(), host and host:GetTop()
 	if not (from and to and top) or not host:IsVisible() then
@@ -1516,11 +1541,15 @@ function F.Perch(left)
 	from, to, top = from * scale, to * scale, top * scale
 	local edge = F.TopEdge()
 	if edge then
-		return left and from + PERCH_IN or to - PERCH_IN, top + edge * scale - 2, from, to
+		return left and from + PERCH_IN or to - PERCH_IN, top + edge * scale - 2, from, to, true
 	end
-	local x, y = header.title:GetCenter()
+	local x, y = RowPerch(left, from, to)
+	if x then
+		return x, y, from, to, false
+	end
+	x, y = header.title:GetCenter()
 	local _, size = header.title:GetFont()
-	return x * scale, (y + CAPITAL * size) * scale - 1.5, from, to
+	return x * scale, (y + CAPITAL * size) * scale - 1.5, from, to, false
 end
 
 -- The background's panel, as dark as it is set; while unlocked one always shows, so the frame's full size is visible while

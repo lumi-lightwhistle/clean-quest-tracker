@@ -15,7 +15,7 @@ local function Opened(saved, options)
 	W.at = { from = options.from or 1700, to = (options.from or 1700) + 240, y = options.y or 700, shown = true }
 	Q.Frame.Perch = function(left)
 		if W.at.shown then
-			return left and W.at.from + 53 or W.at.to - 53, W.at.y, W.at.from, W.at.to
+			return left and W.at.from + 53 or W.at.to - 53, W.at.y, W.at.from, W.at.to, not options.plain
 		end
 	end
 	env.UIParent.GetWidth, env.UIParent.GetHeight = function() return WIDE end, function() return TALL end
@@ -452,6 +452,15 @@ do
 	local left, bottom, wide, tall = W.Rect(W.Bubble())
 	local x = W.Where()
 	check("ME33 without room over the tracker its words are beside it", left + wide <= 1700 and bottom + tall <= TALL and math.abs(x - 1753) < 0.5, left + wide .. ", " .. bottom + tall)
+	for side, from in pairs({ right = 1700, left = 60 }) do
+		W = Opened(nil, { plain = true, from = from })
+		W.Until(W.Bubble)
+		W.Settle(6)
+		left, bottom, wide, tall = W.Rect(W.Bubble())
+		x = W.Where()
+		check("ME67 without an edge its words are always beside the tracker, down from where it stands: " .. side, math.abs(bottom + tall - 700) < 0.5
+			and (side == "right" and left + wide <= 1700 and math.abs(x - 1753) < 0.5 or side == "left" and left >= 300 and math.abs(x - 247) < 0.5), left .. ", " .. x)
+	end
 	local map = { IsVisible = function() return true end, GetEffectiveScale = function() return 1 end, GetLeft = function() return 1760 end,
 		GetRight = function() return 1980 end, GetTop = function() return 1090 end, GetBottom = function() return 760 end }
 	W = Opened(nil, { minimap = map })

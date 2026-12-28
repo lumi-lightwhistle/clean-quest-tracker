@@ -228,10 +228,10 @@ local function OnMinimap(left, bottom, right, top)
 	return left < map:GetRight() * scale and right > map:GetLeft() * scale and bottom < map:GetTop() * scale and top > map:GetBottom() * scale
 end
 
--- Finds the place. Over the tracker, beside the creature, is where its words belong; where there is no room, or the minimap, they go beside the tracker, on
--- the side that has the screen's middle, and the creature to that end of it. Returns false while the tracker isn't on screen.
+-- Finds the place. On a frame's edge its words belong over the tracker, beside the creature; where there is no room, or the minimap, and always where there
+-- is no edge, they go beside the tracker, on the side that has the screen's middle, and the creature to that end of it. Returns false while the tracker isn't on screen.
 local function Place(creature)
-	local x, y, from, to = F.Perch(false)
+	local x, y, from, to, edge = F.Perch(false)
 	if not x then
 		return false
 	end
@@ -243,7 +243,7 @@ local function Place(creature)
 	end
 	local w, h = bubble:GetSize()
 	local corner, foot = x - side * creature.beside, y + creature.over
-	local beside = foot + h > tall - 4 or OnMinimap(left and corner or corner - w, foot, left and corner + w or corner, foot + h)
+	local beside = not edge or foot + h > tall - 4 or OnMinimap(left and corner or corner - w, foot, left and corner + w or corner, foot + h)
 	if beside then
 		x, y = F.Perch(not left)
 	end

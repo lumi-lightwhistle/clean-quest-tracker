@@ -109,7 +109,7 @@ five seconds: paste it, then click a quest (at 60 frames a second a frame is 17 
 Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Messenger** (`UI/Messenger.lua`, `UI/MessengerCast.lua`): `/cqt messenger` on Original and on a look with a frame. Seen in the game 28 Dec 2026 on Original, but for a fight, the tracker at the left, and looks with a frame. The owl is white with a hint of teal, and whole, about twice as tall as the title bar, and lands with its claws on the
-  edge (on Original on the word "Quests"), without a jump as it lands or takes off. Both buttons; Show me has three cards. Each
+  edge (on Original on the first zone's name, its words down the side, and it stays put while the list is scrolled; on the word "Quests" with the list folded away), without a jump as it lands or takes off. Both buttons; Show me has three cards. Each
   piece of news as a link: the settings open clear of the owl and its words, the right card is lit for a while, the owl stays, and Got it sends it away. A fight while it is there. The tracker at the left of the screen, and right under its top. Animation speed Off: it comes just the same.
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
       Automatic with the quest log. Fold a zone and switch Heading language (General page). Check a city, a dungeon,
