@@ -68,6 +68,8 @@ O.LINES = {
 	{ "quest", 97986, 57, rate = 2, complete = true },
 	{ "goal", "Skeletal Flayer", 8, 8, complete = true }, -- there while finished quests aren't only their name
 	{ "quest", 5846, 58, rate = 2, untracked = true, letter = "D" },
+	{ "also" }, -- with Quests from other zones on, and then this one is no longer in its own (`visitor`)
+	{ "quest", 6028, 52, rate = 1, complete = true, visitor = 618 },
 	{ "zone", 139, closed = true, count = 2 },
 	{ "zone", 618, closed = true, count = 1 },
 }
@@ -92,7 +94,7 @@ end
 -- Of those, what the lines stand by: they go to the border, and the last heading ends at it; and a heading with a map has more room over it.
 local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true, framedTitle = true, showHeadMap = true }
 -- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
-local LINE_KEYS = { "grouping", "currentFirst", "questSort", "completeOrder", "foldComplete", "showUntracked", "levels", "questType",
+local LINE_KEYS = { "grouping", "currentFirst", "alsoHere", "questSort", "completeOrder", "foldComplete", "showUntracked", "levels", "questType",
 	"party", "zoneLanguage", "searchStyle", "colorSearch", "questCount", "countShade", "alwaysShowIcons", "superFocus" }
 -- The small pictures are of the usual tracker: they show a look, and not the sizes and gaps the player gave theirs.
 local USUAL = {}
@@ -425,10 +427,27 @@ function Make.zone(self, line, part)
 		rule:SetWidth(self.last - left - 2)
 		count:SetText(part.count)
 		Tint(count, Q.Color("colorCount"), "zoneEdge")
-		rule:SetShown(not F.ThemeArt()) -- else a heading is a band (Sample:Dress)
+		rule:SetShown(not (F.ThemeArt() or line.unseen)) -- in those a heading is a band (Sample:Dress)
+		name:SetAlpha(line.unseen and 0 or 1) -- where a picture's edge would cut it
 		rule:SetColorTexture(color.r, color.g, color.b, T.RULE_ALPHA)
 	end)
 	return name
+end
+
+function Make.also(self)
+	local line = T.NewAlsoLine(self.list)
+	line:SetPoint("LEFT", self.list, "TOPLEFT", self.left, 0)
+	line:SetPoint("RIGHT", self.list, "TOPLEFT", self.right, 0)
+	self.texts[#self.texts + 1] = line.words -- its colour goes over into another look's with the rest
+	local spot, over = self:Spot("alsoHere", 0, 0, 1, 18), self.over
+	table.insert(self.paints, function()
+		line:Draw()
+		if spot then
+			local wide = math.ceil(line.words:GetStringWidth()) + 16
+			At(spot, over, (self.left + self.right - wide) / 2, -9, wide, 18)
+		end
+	end)
+	return line.words
 end
 
 function Make.quest(self, line, part)
@@ -630,8 +649,15 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 		elseif part.kind == "quest" then
 			quest = part
 			quest.goals = {}
-			if group then
+			if group and line.visitor then
+				group.visitor = quest
+			elseif group then
 				group.quests[#group.quests + 1] = quest
+			end
+		elseif part.kind == "also" then
+			quest = nil
+			if group then
+				group.also = part
 			end
 		elseif part.kind == "goal" then
 			quest.goals[#quest.goals + 1] = part
@@ -724,16 +750,31 @@ function Sample:Arrange()
 		end
 		groups = { all }
 	end
+	local visitor -- the quest from another zone, while the setting for those is on; a picture is only of what is in it
+	for _, group in ipairs(groups) do
+		visitor = visitor or (not self.open or db.alsoHere) and group.visitor
+	end
 	wipe(self.zones)
 	for _, group in ipairs(groups) do
 		local quests = Sorted(group.quests)
 		if group.zone then
 			local zone = group.zone
+			if visitor and group.visitor == visitor then
+				quests[#quests + 1] = visitor
+			end
 			zone.count = zone.line.count or #quests
-			Add(zone)
-			self.zones[#self.zones + 1] = { row = zone.row, rule = zone.rule, open = zone.open, name = "zone:" .. zone.line[2], here = zone.line.here }
+			if visitor and visitor.line.visitor == zone.line[2] then
+				zone.count = zone.count - 1
+			end
+			if zone.count > 0 then
+				Add(zone)
+				self.zones[#self.zones + 1] = { row = zone.row, rule = zone.rule, open = zone.open, name = "zone:" .. zone.line[2], here = zone.line.here }
+			end
 		end
 		for _, quest in ipairs(quests) do
+			if quest == visitor then
+				Add(group.also)
+			end
 			Add(quest)
 			for _, goal in ipairs(quest.goals) do
 				if not (goal.line.complete and db.foldComplete) then
@@ -776,6 +817,10 @@ function Sample:Rows()
 			ys[index] = y + (theme and (tall - height) / 2 or 0)
 			part.top, part.tall = y - ys[index], tall
 			y, open, first = y + tall, part.open, true
+		elseif part.kind == "also" then
+			EndQuest()
+			y = y + T.ALSO_ROOM
+			ys[index] = y + gaps.quest - T.ALSO_MIDDLE
 		elseif part.kind == "quest" then
 			EndQuest()
 			if not first then

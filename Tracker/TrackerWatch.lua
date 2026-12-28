@@ -18,7 +18,8 @@ local T = Q.Tracker
 --
 -- It runs on every quest event and once a second, so it makes no throwaway tables: C_QuestLog.GetInfo and
 -- GetQuestObjectives build a fresh table per call (about 80 KB a second with a full log, which showed as tens of MB in
--- the add-on memory list). The calls used here return plain values, but for the game's short list of running timers, and
+-- the add-on memory list). The calls used here return plain values, but for the game's short list of running timers and,
+-- after an event, its list of the quests here (TrackerHere.lua), and
 -- the records are reused.
 ------------------------------------------------------------------------------------------------------------------------
 local rows = {} -- [questID] = its record: the values, `n` how many, `stale` when the row must be drawn again
@@ -134,6 +135,7 @@ local function Read()
 	-- Focus mode folds every quest but the focused one, so a change of focus changes the list.
 	Add(T.FocusModeOn() and focused or 0)
 	Add(Q.db.showUntracked)
+	Add(T.HereVersion()) -- which quests of other zones can be done here
 	-- Edit Mode's text size: headings take it until laid out again, and any words that follow it change height.
 	local size = select(2, ObjectiveTrackerLineFont:GetFont())
 	Add(size)

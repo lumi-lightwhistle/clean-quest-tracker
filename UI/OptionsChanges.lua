@@ -121,14 +121,40 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- What is new, until the player has seen it
 ------------------------------------------------------------------------------------------------------------------------
--- Whether the zone maps are still to be told of: not once that was followed or closed, for good, nor where one is on already.
-function O.IsNews()
-	return not (Q.db.toldMaps or Q.Get("showHeadMap") or Q.Get("showQuestMap"))
+-- By the setting it leads to: the mark that it was told of, and whether that is on already.
+local NEWS = {
+	alsoHere = { "toldAlso", function()
+		return Q.db.alsoHere
+	end },
+	headMap = { "toldMaps", function()
+		return Q.Get("showHeadMap") or Q.Get("showQuestMap")
+	end },
+}
+local told = false -- one of them, since the window was opened: the next one waits until it is again
+
+-- Whether this one (O.PAGES, `news`) is still to be told of: not once it was followed or closed, for good, nor where it is on already, and only
+-- one at a time, the first on the page.
+function O.IsNews(entry)
+	if told then
+		return false
+	end
+	for _, row in ipairs(O.PAGE.general.rows) do
+		local news = type(row) == "table" and row.news and NEWS[row.part]
+		if news and not (Q.db[news[1]] or news[2]()) then
+			return row == entry
+		end
+	end
+	return false
 end
 
-function O.Told()
-	Q.db.toldMaps = true -- no setting, so it is saved at once (Draft.lua)
+function O.Told(entry)
+	Q.db[NEWS[entry.part][1]] = true -- no setting, so it is saved at once (Draft.lua)
+	told = true
 	O.Refresh()
+end
+
+function O.NewsAgain()
+	told = false
 end
 
 ------------------------------------------------------------------------------------------------------------------------

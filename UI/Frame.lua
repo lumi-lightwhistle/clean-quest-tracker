@@ -12,6 +12,7 @@ Q.Frame = F
 local HEADER_HEIGHT = 26
 local SCROLLBAR_WIDTH = 8
 F.LIST_GAP = 4 -- room between the quest list and the scrollbar; the light behind a hovered quest reaches into it
+F.LIST_END = F.LIST_GAP + SCROLLBAR_WIDTH -- from there to the tracker's right side
 local MIN_WIDTH, MAX_WIDTH = 220, 700
 local MIN_HEIGHT, MAX_HEIGHT = 120, 1200
 -- The frame's own colours: the Quests title, and the unlock controls. A theme has its own (Core/Themes.lua, by the name in brackets).

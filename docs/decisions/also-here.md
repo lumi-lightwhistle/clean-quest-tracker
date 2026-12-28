@@ -1,0 +1,19 @@
+# Decisions: quests from other zones ("Also here")
+
+## Under your zone, after a thin line (26 to 28 Dec 2026)
+Asked for: "you're in a zone, right? And you have a quest for there, but it might not be in that zone in the tracker because the quest is associated with like another zone". Picked from pictures: "B5B is fine",
+in the themes with "the words also here the same color as what the quest text is in the title bar as default"; for dungeon quests that aren't finished: "Leave them out"; then "build it".
+
+- **They come under the zone you're in, after its own quests,** and leave their own heading, whose count goes down (at none it goes). They keep the sort order among themselves.
+- **"Also here" once, over the first of them:** centred, a size smaller than the quests, a line of at most one unit at each side, full beside the words and gone at the list's edges. In the themes words and
+  line have the title's colour; in Original and Framed the words are grey and the line has the zone headings' colour. With no quests of the zone's own there is no line: there is nothing to tell them from.
+- **No name of the other zone.** A new player reads "Stratholme" under a quest in Western Plaguelands as one more thing to work out.
+- **They stay until you leave the zone,** also when their goal there is done: nothing moves away under your eyes.
+- **Dungeon quests stay under their dungeon until they are finished,** then come to the zone they are handed in. Inside a dungeon, raid or battleground nothing comes in.
+- **They count as your zone's while they are there:** they fold with it, and Track zone and Untrack zone in its right-click menu take them in.
+- **In a city, all on its map counts as in the city** ("Fix the cities", 28 Dec 2026): the game gives hand-ins at the edge of Thunder Bluff and Darnassus to Mulgore and Teldrassil. Elsewhere
+  the game's border decides: a band round it would find a few more and list far more in the wrong zone.
+- **From the game alone,** no other add-on needed: `Tracker/TrackerHere.lua`; what the game answers is in `docs/agents/quirks.md`.
+- Where its setting is: `settings.md`.
+
+Shown and not picked: the zone's name small under or beside each title; a heading or panel of its own; the words at the left; no line, only the words; a mark on the icon.

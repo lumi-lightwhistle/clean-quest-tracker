@@ -16,6 +16,12 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   Each quest keeps its button for as long as it is on the list, cut off by the list's view like its words. Placed only once a
   scroll had ended, and only when wholly in view, they popped in up to half a second late. As a fight starts those less than
   half in view are let go (`T.KeepSeenItems`), or an item nobody sees would hold the list still.
+- **Which quests can be done in a zone** comes from `C_QuestLog.GetQuestsOnMap(map)` for the zone's own map, whichever map is open and with its
+  Quest Objectives off too (checked 26 Dec 2026). It also names places just over the border (`C_Map.GetMapInfoAtPosition` says whose they are), and
+  for some dungeons, not all, a quest's place is the door. Inside a dungeon it has nothing. A quest has one place at a time: its goal's, then the
+  hand-in's. The places come from the server, a moment late: `QUEST_POI_UPDATE` (`Tracker/TrackerHere.lua`).
+  Its border is rough: of 5,519 hand-ins asked in the game (28 Dec 2026) it gave about 200 to the zone next door, most in Thunder Bluff and Darnassus, so all on
+  a city's own map counts as in the city (of about 1,090 hand-ins there, 10 are really outside).
 - **Scale animations stretch on a moving row.** Blizzard's check-mark flash on an objective line scales the check and
   a glow; if the row moves while it plays, the game draws them stretched and oversized. So a quest that moves as it
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
@@ -174,7 +180,9 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Zones differ in how light their map is,** from 0.33 to 0.64, so each has its own numbers in `Core/ZoneArt.lua`. A vertex colour can only
   darken: a map that has to be lighter than it is gets a second, added layer (`SetBlendMode("ADD")`).
 - **A line thinner than two screen pixels blurs or vanishes at some scales.** The line under a theme's title is drawn in the middle of a
-  taller picture whose height is an odd number of screen pixels (`Crisp` in `UI/FrameTheme.lua`).
+  taller picture whose height is an odd number of screen pixels (`Crisp` in `UI/FrameTheme.lua`). Measured in the
+  game's own screenshots (28 Dec 2026, 80 places a fortieth of a pixel apart, at seven scales): snapped, a line of one pixel or 1.25 is missing at some of
+  them. With `SetSnapToPixelGrid(false)` one pixel is one row of them everywhere (the line in `Tracker/TrackerHere.lua`).
 - **`SetSnapToPixelGrid(true)` didn't put the themes' lines on whole pixels** (25 Dec 2026, textures with masks): the client drew each where
   its row fell, so the same line was one row thick under one zone and two under the next. A line on a row is therefore a whole number
   of screen pixels high and has the same colour all the way down (`PlaceLine`): that covers as many rows of them wherever it lies.

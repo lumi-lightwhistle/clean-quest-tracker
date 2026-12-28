@@ -146,6 +146,11 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Sort order** (Tracker settings, Sorting page): compare unfinished quests by the colour of their names (Quest titles on By
       difficulty) and then level. Try both directions with grouping on and off. Recently tracked restores tracked order. Finished quests
       still go to the top or bottom when set to. Level up: the order follows the new colours.
+- [ ] **Quests from other zones** (Tracker settings, Sorting page; off at first): switch it on with a quest listed under another zone that is done or
+      handed in where you are. It moves to your zone, after the zone's own, under "Also here", and the counts of both zones follow. Finish its goal
+      there: it stays until you leave the zone, and is back under its own then. A dungeon's quests stay under the dungeon until they are finished;
+      inside a dungeon nothing moves. In Darnassus or Thunder Bluff a quest handed in at the city's edge comes too. Fold your zone: the line goes with it. Hand one in with another below it: the line stays where it is. The mouse on "Also here" says what it is, and a click opens the
+      setting. Look at it in Original, Framed and a theme. General tells of it once ("New: quests from other zones"), on a card with a gold line and a light that breathe slowly.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Level before names
       (Quest text page) without the type drops the letter, and on its first choice the level too; hovering the setting shades the titles.
