@@ -467,6 +467,10 @@ O.SETTINGS = {
 	currentFirst = { kind = "switch", name = "Current zone first", short = "Your zone at the top of the list", hl = "first", line = "Moves the zone you're in to the top of the list",
 		needs = "grouping",
 		words = "order sort" },
+	alsoHere = { kind = "switch", name = "Quests from other zones", hl = "also",
+		line = "Those you can do in your zone, listed under \"Also here\"",
+		more = "They go back to their own zone when you leave",
+		needs = "grouping", words = "also here current zone elsewhere hand in different region" },
 	completeOrder = { kind = "steps", name = "Completed quests", long = "Completed quest position", hl = "done",
 		line = "Where quests go once they are ready to hand in",
 		options = { { "top", "Top" }, { "none", "With the rest" }, { "bottom", "Bottom" } },
@@ -548,6 +552,7 @@ O.PAGES = {
 	{ id = "badge", group = MODULE, column = 2, name = "Party badge", rows = { "badgeStyle", "colorBadge", "partyStyle" } },
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
+		{ news = "New: quests from other zones", line = "Listed in your zone. You can turn this off", part = "alsoHere" },
 		{ news = "New: zone maps", line = "Behind zone names and quests", part = "headMap" },
 		CARD, { "enabled", "hideBlizzard" }, CARD, "zoneLanguage", "animSpeed", CARD, "reset" } },
 	{ id = "size", group = TRACKER, column = 1, name = "Size & position", rows = {
@@ -556,7 +561,7 @@ O.PAGES = {
 		{ side = "Title bar", line = "Beside the title", "questCount", "countShade" }, { side = "Buttons", line = "In the title bar", "alwaysShowIcons", "superFocus" },
 		{ side = "Search", line = "The magnifying glass", "searchZones", "colorSearch" } } },
 	{ id = "sorting", group = TRACKER, column = 2, name = "Sorting", rows = {
-		{ block = "Quests" }, "questSort", "completeOrder", { block = "Zones" }, "currentFirst" } },
+		{ block = "Quests" }, "questSort", "completeOrder", { block = "Zones" }, "currentFirst", "alsoHere" } },
 	{ id = "list", group = TRACKER, column = 2, name = "Quest list", rows = {
 		{ block = "Zones" }, "grouping", { block = "Quests" }, "levels", "foldComplete", { block = "Untracked quests" }, "showUntracked" } },
 	{ id = "share", group = TRACKER, column = 2, name = "Party badge", rows = { "party", "partyShare" } },
@@ -595,4 +600,5 @@ O.PARTS = {
 	colorUntracked = { page = "icons", name = "Untracked quest", bring = true },
 	colorBadge = { page = "badge", name = "Party badge" },
 	poiStyle = { page = "icons", name = "Quest icon" },
+	alsoHere = { page = "sorting", name = "Quests from other zones", bring = true },
 }

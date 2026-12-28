@@ -1,5 +1,17 @@
 # Decisions: the settings window
 
+## Quests from other zones on Sorting (28 Dec 2026)
+Asked for: "where would this go in settings if people wanted to turn this off? ... I think this should be a part of the main tracker settings. But how would we adequately show this to the user". What
+it is: `also-here.md`.
+
+- **Tracker settings, Sorting page, under Current zone first:** the same in every module, and the two are about the zone you're in. **On for everybody,** also who had the tracker before (28 Dec 2026: "I would actually like this to be defaulted on for people ... but yeah, still keep the new notification there for them. So ... they can turn it off"); it was built to start off.
+- **The window's own tracker shows it:** one of Winterspring's two quests, finished, is under "Also here" in the zone you're in; switched off, it goes back. Winterspring stays either way: Zone spacing shows only between two folded zones.
+- **Three ways to it:** a card on General tells of it once, also that it can be turned off, until it is followed or closed (not who has switched it off already); the mouse on "Also here" in the tracker says what it is, and a click opens the setting; a click on it in the window's own tracker does too.
+- **The card of what is new is lit** (28 Dec 2026: "can we make that box more noticeable? Maybe like a very, very subtle pulse with ... a golden ring around it or something like that ... maybe a different background"). Picked: **C**, a warm
+  ground, a thin gold line, a soft light outside it and Show me in gold. Line and light breathe together, three seconds for one breath; without animations they stay lit. For every such card, and gone with it. Shown and not
+  picked: A, only the gold line; B, the line and the ground.
+- **News one at a time:** the newest that isn't told yet, the next one when the window is opened again. Zone maps' card is otherwise as it was.
+
 ## Undo and Redo in the bar at the foot (26 Dec 2026)
 Asked for: "Whenever we undo a change, which might be by accident, like, is there a redo? ... we probably should remove the undo and any logic it has there on the top right ... The undo should
 probably be within the footer tray that comes out if they make a change there. And that's only for up until they save or use the frame with those changes." Three ways as pictures; picked: **A, two arrows** ("Build A").

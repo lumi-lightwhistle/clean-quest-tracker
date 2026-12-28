@@ -296,7 +296,7 @@ local function Release()
 end
 
 -- What the cursor skips (the parts that need a mouse or a keyboard; in each row the title when the quest has a map
--- icon, the party badge and the Spoken button) and the D-pad jumps, as Blizzard's UpdateSmartNavigationOverrides sets
+-- icon, the party badge, the Spoken button and "Also here") and the D-pad jumps, as Blizzard's UpdateSmartNavigationOverrides sets
 -- them for its tracker: the icon's Right goes to the quest's item and the item's Left back; Up and Down go row to row
 -- (an item to the next row's item, or its anchor); the first row's Up goes to the Quests bar and the bar's Down to the
 -- first row. Blizzard leaves a quest icon's Up and Down to its own search; here they are set too, since zone headings
@@ -306,6 +306,7 @@ local function SetUpRows()
 	for _, frame in ipairs(MouseOnly()) do
 		SetIgnored(frame, true)
 	end
+	SetIgnored(Q.Tracker.alsoButton, true)
 	for index, row in ipairs(rows) do
 		local block = row.block
 		if block.qcWatched then

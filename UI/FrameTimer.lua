@@ -411,7 +411,7 @@ function F.ReachQuest()
 	end
 	local block = T.module:GetExistingBlock(goal)
 	if not block then
-		local zone = Q.db.zoneOf[goal]
+		local zone = T.ShownUnder(goal) or Q.db.zoneOf[goal]
 		if T.SearchActive() then
 			F.CloseSearch()
 		elseif zone and Q.db.grouping and Q.db.collapsed[zone] then

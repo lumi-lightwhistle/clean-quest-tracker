@@ -948,8 +948,26 @@ function O.Toggle()
 		if not panel then
 			Create()
 		end
+		O.NewsAgain()
 		Show(HOME)
 		panel:Show()
+	end)
+end
+
+-- The window at one setting, from the tracker itself (TrackerHere.lua).
+function O.ShowSetting(id)
+	if not Q.db then
+		return
+	end
+	if not (panel and panel:IsShown()) then
+		O.Toggle()
+	end
+	Q.InDraft(function()
+		if card.on then -- it asks whether to save
+			return
+		end
+		LetBe()
+		O.GoTo(id)
 	end)
 end
 

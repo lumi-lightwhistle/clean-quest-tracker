@@ -4,6 +4,9 @@
 -- while the Quests title fades. Typing filters the list (TrackerSearch.lua). Clicking away or Enter keeps the filter
 -- and gives the box a quieter resting look; clicking it again carries on typing. Esc, the X, or leaving the box empty
 -- clears the search and closes the box. Motion follows the Animations setting.
+--
+-- With something round the tracker (a border, a background, a theme) the box is a well in the bar, right of the zone tools. With nothing
+-- round it the box takes the whole bar, in place of the title and its buttons, whatever the title's style (`wide`; FrameSearchBox.lua draws it).
 
 local _, Q = ...
 local F = Q.Frame
@@ -16,7 +19,11 @@ local CLOSED_WIDTH = ICON_SIZE + 4
 -- The text field's room inside the box: it starts after the glass (4 in, 13 wide, 3 gap) and stops short of the count
 -- (24 from the right) and the X (18 wide, 2 in), with room for a count like "12/25".
 local EDIT_LEFT, EDIT_RIGHT = 20, 58
-local WIDTH_TWEEN = "qc-search-width"
+-- The box that takes the whole bar: how far it goes past the bar's sides, and from its left end the middle of the glass and the text, from
+-- its right one the count, the middle of the X, and the text's end. `font`: the text's size; `count`: the count's, as the number of quests in the title.
+local WIDE = { past = 1, glass = 16, text = 30.5, countRight = 46, clear = 33.5, textEnd = 86, font = 13.5, count = 11.5 }
+local WIDE_COUNT, WIDE_HINT = { 0.929, 0.902, 0.839 }, 0.45
+local GROW_TWEEN = "qc-search-grow"
 -- Forever palette, as in the settings window.
 local ACCENT = { 0.863, 0.655, 0.498 }
 local TEAL = { 0.247, 0.663, 0.788 }
@@ -34,12 +41,25 @@ local LINE_HEIGHT = 2
 local LINE_STOPS = { { 0, 0 }, { 0.14, 0.38 }, { 0.32, 0.9 }, { 0.68, 0.9 }, { 0.86, 0.38 }, { 1, 0 } }
 local WELL_REST_ALPHA = 0.42 -- how much of the well stays while a filter is kept and the box isn't being typed in
 
-local header, box, edit, icon, placeholder, count, clear, noMatch
+-- Its X, by whether the box is wide: at rest and under the mouse, and its strokes.
+local CROSS = {
+	[false] = { rest = RED, over = { 1, 0.5, 0.45 }, long = 13, thick = 2.5 },
+	[true] = { rest = { 0.93, 0.76, 0.42 }, over = { 1, 0.42, 0.36 }, long = 10, thick = 1.8 },
+}
+
+local header, box, front, edit, icon, placeholder, count, clear, noMatch
+local wide -- whether the box takes the whole bar, as it was last painted
+local grown = 0 -- how far the box has opened, from 0 to 1
 local lineState -- "typing" or "resting", and whose colour (the theme's or not): how the lit line is painted
 local open = false
 
 function F.SearchOpen()
 	return open
+end
+
+-- Whether the box lies over the whole bar, the title's buttons too.
+function F.SearchCovers()
+	return open and wide or false
 end
 
 local function Duration()
@@ -59,6 +79,9 @@ local function LeftOffset()
 end
 
 local function FullWidth()
+	if wide then
+		return header:GetWidth() + 2 * WIDE.past
+	end
 	-- With focus mode's target button in the bar, the box stops one icon sooner.
 	return math.max(60, header:GetWidth() - (LeftOffset() - 2) - BOX_RIGHT - F.ExtraRight())
 end
@@ -70,15 +93,32 @@ local function FadeTitle(alpha)
 	end)
 end
 
-local function SetWidth(width, done)
-	Q.Motion.Tween(WIDTH_TWEEN, box:GetWidth(), width, Duration(), function(value)
-		box:SetWidth(value)
+-- Places the box as far open as it is: from just round the glass to its full width. The wide one opens to both sides, and the glass goes with it.
+local function PlaceBox()
+	local left, width = LeftOffset() - 2, CLOSED_WIDTH
+	local full = left
+	if wide then
+		left, width, full = LeftOffset() + ICON_SIZE / 2 - WIDE.glass, 2 * WIDE.glass, -WIDE.past
+	end
+	left, width = left + (full - left) * grown, width + (FullWidth() - width) * grown
+	-- As tall as the bar, so its bottom edge is the bar's own rule, or the line from edge to edge just under it.
+	box:SetPoint("TOPLEFT", header, "TOPLEFT", left, 0)
+	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", left, -F.ThemeLineDrop())
+	box:SetWidth(width)
+	if wide then
+		box.bar:Fit(width, math.min(1, grown * 3))
+	end
+end
+
+local function Grow(share, done)
+	Q.Motion.Tween(GROW_TWEEN, grown, share, Duration(), function(value)
+		grown = value
+		PlaceBox()
 	end, done)
 end
 
--- The dark band behind the whole Quests bar while a search is open: it carries the bar's bronze rule, so the box reads
--- as part of the bar and not a separate widget. FrameBorder.lua draws it, fitted inside the background and border when
--- either shows.
+-- The dark band behind the whole Quests bar while a search is open, inside the background and border: the box reads as part of the bar and
+-- not a separate widget. FrameBorder.lua draws it. With nothing round the tracker there is none, and the title only steps back for the box.
 local function ShowBand(show)
 	Q.Motion.Tween(BAND_TWEEN, F.SearchStripAlpha(), show and 1 or 0, Duration(), F.SetSearchStrip)
 end
@@ -108,12 +148,89 @@ local function LayoutLine(width)
 	end
 end
 
+local function PaintClear()
+	local look = CROSS[wide]
+	local color = clear.over and look.over or look.rest
+	for index, stroke in ipairs(clear.strokes) do
+		stroke:SetColorTexture(color[1], color[2], color[3], 1)
+		stroke:SetSize(look.long, look.thick)
+		clear.shades[index]:SetSize(look.long, look.thick)
+		clear.shades[index]:SetShown(wide)
+	end
+	clear.hover:SetShown(clear.over and not wide or false)
+end
+
+-- Dresses the box as the well in the bar, or as the one that takes the whole bar.
+local function Dress()
+	for _, piece in ipairs(box.well) do
+		piece:SetShown(not wide)
+	end
+	box.bar:SetShown(wide)
+	icon:ClearAllPoints()
+	edit:ClearAllPoints()
+	count:ClearAllPoints()
+	clear:ClearAllPoints()
+	if wide then
+		icon:SetSize(F.TITLE_ART_SIZE, F.TITLE_ART_SIZE)
+		icon:SetPoint("CENTER", box, "LEFT", WIDE.glass, 0)
+		icon:SetVertexColor(1, 1, 1)
+		edit:SetPoint("LEFT", WIDE.text, 0)
+		-- A family, for searches in every alphabet; without one the text keeps its size.
+		edit:SetFontObject(Q.FontFamily("CleanQuestTrackerSearchFont", GameFontHighlight, WIDE.font, "", "MIDDLE") or GameFontHighlight)
+		count:SetFontObject("ObjectiveTrackerHeaderFont")
+		count:SetPoint("RIGHT", -WIDE.countRight, 0)
+		count:SetTextColor(WIDE_COUNT[1], WIDE_COUNT[2], WIDE_COUNT[3])
+		clear:SetPoint("CENTER", box, "RIGHT", -WIDE.clear, 0)
+	else
+		icon:SetTexture(MEDIA .. "Search")
+		icon:SetTexCoord(0, 1, 0, 1)
+		icon:SetSize(13, 13)
+		icon:SetPoint("LEFT", 4, 0)
+		edit:SetPoint("LEFT", EDIT_LEFT, 0)
+		-- Keep the entire font family for searches in the selected zone language.
+		edit:SetFontObject(GameFontHighlight)
+		count:SetFontObject(GameFontDisableSmall)
+		count:SetPoint("RIGHT", -24, 0)
+		count:SetTextColor(1, 1, 1, 0.5)
+		clear:SetPoint("RIGHT", -2, 0)
+	end
+	count.qcSize = nil -- not the size Q.Font last gave it
+	if wide then
+		Q.Font(count, WIDE.count)
+	end
+	Q.Font(placeholder, wide and WIDE.font or 12)
+	placeholder:SetTextColor(1, 1, 1, wide and WIDE_HINT or 0.34)
+	PaintClear()
+end
+
 -- The box is a well sitting on the bar's rule, with no underline of its own. Typing: the well is at full depth and the
 -- lit line is teal. Resting (filter kept, not typing): the well is faded, the line turns bronze and the text
--- turns bronze; the band stays.
+-- turns bronze; the band stays. The wide one has its own light, and once kept the text is in the title's colour.
 local Paint = Q.InDrawnLook(function()
 	local focused = edit:HasFocus()
 	local text = edit:GetText() or ""
+	placeholder:SetShown(focused and text == "")
+	clear:SetShown(text ~= "")
+	count:SetShown(text ~= "")
+	local whole = F.TitleStyle() ~= nil
+	if wide ~= whole then
+		wide = whole
+		Dress()
+		PlaceBox()
+	end
+	if wide then
+		F.DrawTitleIcon(icon, "search", false)
+		if open then -- closing, it keeps the light it has
+			box.bar:SetTyping(focused)
+		end
+		local color = Q.Color("colorHead")
+		if focused then
+			edit:SetTextColor(unpack(INK))
+		else
+			edit:SetTextColor(color.r, color.g, color.b)
+		end
+		return
+	end
 	local accent, typing = Tones()
 	icon:SetVertexColor(unpack(accent))
 	box.fill:SetAlpha(focused and 1 or WELL_REST_ALPHA)
@@ -128,9 +245,6 @@ local Paint = Q.InDrawnLook(function()
 	end
 	local color = focused and INK or accent
 	edit:SetTextColor(unpack(color))
-	placeholder:SetShown(focused and text == "")
-	clear:SetShown(text ~= "")
-	count:SetShown(text ~= "")
 end)
 
 function F.CloseSearch()
@@ -140,14 +254,16 @@ function F.CloseSearch()
 	open = false
 	edit:SetText("")
 	edit:ClearFocus()
+	placeholder:Hide()
 	Q.Tracker.SetSearch("")
 	FadeTitle(1)
 	ShowBand(false)
-	SetWidth(CLOSED_WIDTH, function()
+	Grow(0, function()
 		if not open then
 			box:Hide()
 		end
 		F.ShowControls(header:IsMouseOver())
+		F.GamepadRefresh() -- the wide box had hidden the bar's icons, and a controller goes by what is shown
 	end)
 	-- With no quests tracked the frame hides again once the box is gone.
 	F.Layout()
@@ -160,14 +276,14 @@ function F.OpenSearch()
 	end
 	open = true
 	F.PlaceSearch()
-	if not box:IsShown() then
-		box:SetWidth(CLOSED_WIDTH)
-		box:Show()
+	if grown <= 0 then
+		box.bar:Shine(1)
 	end
+	box:Show()
 	F.ShowControls(header:IsMouseOver())
 	FadeTitle(0)
 	ShowBand(true)
-	SetWidth(FullWidth())
+	Grow(1)
 	edit:SetFocus()
 	Paint()
 end
@@ -180,17 +296,11 @@ function F.PlaceSearch()
 	local find = header.find
 	find:ClearAllPoints()
 	find:SetPoint("LEFT", LeftOffset(), 0)
-	-- The box is as tall as the bar, so its bottom edge is the bar's own rule, or the line from edge to edge just under it.
-	box:ClearAllPoints()
-	box:SetPoint("TOPLEFT", header, "TOPLEFT", LeftOffset() - 2, 0)
-	box:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", LeftOffset() - 2, -F.ThemeLineDrop())
 	-- The text field keeps its full width while the box grows open around it (the box clips it). If it grew with the
 	-- box, letters typed straight after the click would scroll the text sideways, and the game doesn't scroll it back,
 	-- so "or" could show as "r".
-	edit:SetWidth(math.max(1, FullWidth() - EDIT_LEFT - EDIT_RIGHT))
-	if open and not Q.Motion.Target(WIDTH_TWEEN) then
-		box:SetWidth(FullWidth())
-	end
+	edit:SetWidth(math.max(1, FullWidth() - (wide and WIDE.text + WIDE.textEnd or EDIT_LEFT + EDIT_RIGHT)))
+	PlaceBox()
 end
 
 -- Repaints the box when the theme changes (FrameBorder.lua's F.PaintBackdrop does the band behind it).
@@ -268,34 +378,29 @@ local function HeaderLeave()
 end
 
 local function CreateClear()
-	clear = CreateFrame("Button", nil, box)
+	clear = CreateFrame("Button", nil, front)
 	clear:SetSize(18, 18)
-	clear:SetPoint("RIGHT", -2, 0)
-	local hover = Solid(clear, "BACKGROUND", RED, 0.22)
-	hover:SetAllPoints()
-	hover:Hide()
-	local strokes = {}
-	for _, angle in ipairs({ 45, -45 }) do
-		local stroke = Solid(clear, "ARTWORK", RED, 1)
-		stroke:SetSize(13, 2.5)
+	clear.hover = Solid(clear, "BACKGROUND", RED, 0.22)
+	clear.hover:SetAllPoints()
+	clear.strokes, clear.shades = {}, {}
+	for index, angle in ipairs({ 45, -45 }) do
+		local stroke, shade = Solid(clear, "ARTWORK", RED, 1, 1), Solid(clear, "ARTWORK", { 0, 0, 0 }, 0.55)
 		stroke:SetPoint("CENTER")
+		shade:SetPoint("CENTER", 0.6, -0.8)
 		stroke:SetRotation(math.rad(angle))
-		strokes[#strokes + 1] = stroke
+		shade:SetRotation(math.rad(angle))
+		clear.strokes[index], clear.shades[index] = stroke, shade
 	end
 	clear:SetScript("OnEnter", function(self)
-		hover:Show()
-		for _, stroke in ipairs(strokes) do
-			stroke:SetColorTexture(1, 0.5, 0.45, 1)
-		end
+		self.over = true
+		PaintClear()
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(Q.Text("CLOSE", "Clear search"))
 		GameTooltip:Show()
 	end)
-	clear:SetScript("OnLeave", function()
-		hover:Hide()
-		for _, stroke in ipairs(strokes) do
-			stroke:SetColorTexture(RED[1], RED[2], RED[3], 1)
-		end
+	clear:SetScript("OnLeave", function(self)
+		self.over = false
+		PaintClear()
 		GameTooltip:Hide()
 		HeaderLeave()
 	end)
@@ -303,24 +408,18 @@ local function CreateClear()
 end
 
 local function CreateEdit()
-	edit = CreateFrame("EditBox", nil, box)
-	edit:SetPoint("LEFT", EDIT_LEFT, 0) -- its width is set in PlaceSearch
-	edit:SetHeight(EDIT_HEIGHT)
+	edit = CreateFrame("EditBox", nil, front)
+	edit:SetHeight(EDIT_HEIGHT) -- its place and font: Dress; its width: PlaceSearch
 	edit:SetAutoFocus(false)
 	edit:SetMaxLetters(40)
-	-- Keep the entire font family for searches in the selected zone language.
 	edit:SetFontObject(GameFontHighlight)
 	edit:SetTextInsets(0, 0, 0, 0)
 
 	placeholder = edit:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	Q.Font(placeholder, 12)
 	placeholder:SetPoint("LEFT")
 	placeholder:SetText(Q.Text("SEARCH", "Search quests"))
-	placeholder:SetTextColor(1, 1, 1, 0.34)
 
-	count = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	count:SetPoint("RIGHT", -24, 0)
-	count:SetTextColor(1, 1, 1, 0.5)
+	count = front:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 
 	edit:SetScript("OnTextChanged", function()
 		Paint()
@@ -365,8 +464,8 @@ function F.CreateSearch(parent)
 
 	box = CreateFrame("Frame", nil, header)
 	header.box = box
-	box:SetWidth(CLOSED_WIDTH) -- its height comes from PlaceSearch: as tall as the bar
 	box:SetFrameLevel(header:GetFrameLevel() + 5)
+	header.minimize:SetFrameLevel(header:GetFrameLevel() + 11) -- it folds the list from in the wide one too
 	box:SetClipsChildren(true)
 	box:EnableMouse(true)
 	box:Hide()
@@ -401,19 +500,35 @@ function F.CreateSearch(parent)
 		LayoutLine(width)
 	end)
 	LayoutLine(CLOSED_WIDTH)
+	box.well = { box.fill, unpack(box.edges) }
+	for _, piece in ipairs(box.line) do
+		box.well[#box.well + 1] = piece
+	end
+	box.bar = F.NewSearchBox(box)
 	-- The band behind the whole bar (FrameBorder.lua), drawn on the header itself so every icon and the box sit above it.
 	F.CreateSearchStrip(header)
-	icon = box:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture(MEDIA .. "Search")
-	icon:SetSize(13, 13)
-	icon:SetPoint("LEFT", 4, 0)
-	icon:SetVertexColor(unpack(ACCENT))
-	box:SetScript("OnMouseDown", F.OpenSearch)
+	front = CreateFrame("Frame", nil, box) -- what is in the box, over what it is drawn with
+	front:SetAllPoints()
+	front:SetFrameLevel(box:GetFrameLevel() + 3)
+	icon = front:CreateTexture(nil, "ARTWORK")
+	box:SetScript("OnMouseDown", function(_, button)
+		if not (wide and button == "RightButton") then
+			F.OpenSearch()
+		end
+	end)
 	box:SetScript("OnLeave", HeaderLeave)
 
 	CreateEdit()
 	CreateClear()
+	-- Over the whole bar it takes the bar's right-clicks, so it opens its menu.
+	for _, part in ipairs({ box, edit }) do
+		part:HookScript("OnMouseUp", function(_, button)
+			if wide and button == "RightButton" then
+				F.OpenHeaderMenu(header)
+			end
+		end)
+	end
 	header:HookScript("OnSizeChanged", F.PlaceSearch)
-	F.PlaceSearch()
 	Paint()
+	F.PlaceSearch()
 end

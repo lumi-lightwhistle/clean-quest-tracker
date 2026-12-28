@@ -206,24 +206,19 @@ local function ZoneText(get)
 	end
 end
 
--- The name of the zone-level map you're on, climbing out of dungeon, building and sub-area maps.
-local function ZoneMapName()
-	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then
-		return nil
-	end
+-- The zone-level map that the map `mapID` is or is in, climbing out of dungeon, building and sub-area maps: its ID and its name.
+function T.ZoneMap(mapID)
 	local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
-	local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
 	for _ = 1, 8 do
-		if not ok or not Q.Readable(mapID) or not mapID then
+		if not Q.Readable(mapID) or not mapID then
 			return nil
 		end
-		local info
-		ok, info = pcall(C_Map.GetMapInfo, mapID)
+		local ok, info = pcall(C_Map.GetMapInfo, mapID)
 		if not ok or not Q.Readable(info) or not info or not Q.Readable(info.mapType) or not info.mapType then
 			return nil
 		end
 		if info.mapType == zoneType then
-			return Q.ReadText(info.name)
+			return mapID, Q.ReadText(info.name)
 		elseif info.mapType < zoneType then
 			return nil -- climbed past the zone to a continent
 		end
@@ -232,7 +227,18 @@ local function ZoneMapName()
 	return nil
 end
 
--- Reads where you are again. Returns true when any of the names changed. During a loading screen the game has no zone
+-- That of the map you're on.
+local function YourMap()
+	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then
+		return nil
+	end
+	local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+	if ok then
+		return T.ZoneMap(mapID)
+	end
+end
+
+-- Reads where you are again. Returns true when any of the names changed, or the map that quests from other zones are looked for on. During a loading screen the game has no zone
 -- yet; the last place is kept.
 function T.ReadWhere()
 	local real = ZoneText(GetRealZoneText)
@@ -240,12 +246,14 @@ function T.ReadWhere()
 		return false
 	end
 	local fresh = { real }
-	for _, extra in ipairs({ ZoneMapName() or false, ZoneText(GetZoneText) or false }) do
+	local mapID, mapName = YourMap()
+	local moved = T.SetHere(mapID, mapName)
+	for _, extra in ipairs({ mapName or false, ZoneText(GetZoneText) or false }) do
 		if extra and extra ~= real then
 			fresh[#fresh + 1] = extra
 		end
 	end
-	local changed = #fresh ~= #places
+	local changed = moved or #fresh ~= #places
 	for index, name in ipairs(fresh) do
 		changed = changed or places[index] ~= name
 	end
@@ -467,6 +475,11 @@ end
 -- changes nothing, so walking around a zone doesn't redraw the list.
 function T.OnZoneChanged(minor)
 	local changed = T.ReadWhere()
+	if Q.db.alsoHere and not minor then -- the map can follow a moment after the zone's name
+		Q.Debounce("where-late", 1, function()
+			T.OnZoneChanged(true)
+		end)
+	end
 	if minor and not changed then
 		return
 	end

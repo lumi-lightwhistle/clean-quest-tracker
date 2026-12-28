@@ -191,7 +191,7 @@ do
 	while inside and inside ~= W.Row("questSort").frame do
 		inside = inside:GetParent()
 	end
-	local last = W.Row("currentFirst").frame
+	local last = W.Row("alsoHere").frame
 	Take(last)
 	W.Pad("PADDDOWN")
 	local stays = pad:State() == last

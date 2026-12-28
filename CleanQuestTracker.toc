@@ -22,6 +22,7 @@ Tracker\Progress.lua
 Tracker\Party.lua
 Tracker\Tracker.lua
 Tracker\TrackerZones.lua
+Tracker\TrackerHere.lua
 Tracker\TrackerPools.lua
 Tracker\TrackerIcons.lua
 Tracker\TrackerItems.lua
@@ -46,6 +47,7 @@ UI\FrameTitle.lua
 UI\FrameEffects.lua
 UI\FrameFocus.lua
 UI\FrameSky.lua
+UI\FrameSearchBox.lua
 UI\FrameSearch.lua
 UI\FrameGamepad.lua
 UI\OptionsMotion.lua

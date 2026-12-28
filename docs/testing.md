@@ -146,6 +146,11 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Sort order** (Tracker settings, Sorting page): compare unfinished quests by the colour of their names (Quest titles on By
       difficulty) and then level. Try both directions with grouping on and off. Recently tracked restores tracked order. Finished quests
       still go to the top or bottom when set to. Level up: the order follows the new colours.
+- [ ] **Quests from other zones** (Tracker settings, Sorting page; on at first): have a quest listed under another zone that is done or
+      handed in where you are. It moves to your zone, after the zone's own, under "Also here", and the counts of both zones follow. Finish its goal
+      there: it stays until you leave the zone, and is back under its own then. A dungeon's quests stay under the dungeon until they are finished;
+      inside a dungeon nothing moves. In Darnassus or Thunder Bluff a quest handed in at the city's edge comes too. Fold your zone: the line goes with it. Hand one in with another below it: the line stays where it is. The mouse on "Also here" says what it is, and a click opens the
+      setting. Look at it in Original, Framed and a theme. General tells of it once ("New: quests from other zones") though it is on, on a card with a gold line and a light that breathe slowly.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Level before names
       (Quest text page) without the type drops the letter, and on its first choice the level too; hovering the setting shades the titles.
@@ -243,6 +248,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Original's title** (Title bar page). Go through the five styles, and a few colours with Band, Scroll and Pressed: the colours open by themselves, and each style keeps its own. In each
       style: the mouse on the title and off again, scroll the list, search, minimise, make it narrow and wide, unlock. The word stays in the middle, the short line runs out smoothly, and Line
       is one sharp line wherever the tracker stands, at any scale. The count is right after taking and handing in a quest, goes for the buttons and comes back, and shows in every module. As Alliance and as Horde, look at Faction.
+- [ ] **Original's search box.** In each Title style: click the glass. The game's bronze box grows out of it over the whole bar, blue along its foot; the title and the buttons are gone,
+      and the button at the right still folds the list. Type, press Enter: gold. Click it: blue again. Right-click it: the bar's menu. The X, Esc and an empty box close it and all is
+      back. The same unlocked, with Always show buttons on, on a narrow tracker, on snow, in a fight, with animations off, and with another module chosen while it is open.
 - [ ] **Border and background, on Framed.** Turn a border on, then a background, then each off again, also by only pointing at one: with either on, the line under each heading goes
       from edge to edge, a folded zone at the end sits on the bottom, and nothing is behind "Quests"; with both off it is the plain tracker again. Both trackers
       agree. Then with both on: search, minimise, scroll a long list, fold zones, unlock and resize: nothing goes past the border.

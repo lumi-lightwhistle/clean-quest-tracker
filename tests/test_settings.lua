@@ -106,7 +106,8 @@ do
 
 	wrong = {}
 	for key, part in pairs(O.PARTS) do
-		wrong[#wrong + 1] = (O.PAGE[part.page].group ~= "module" or part.bring == true and O.HOME[key].id ~= part.page) and key .. " isn't on " .. part.page or nil
+		-- "Also here" is no part of a look: only that one is the same in every module, and leads to Tracker settings.
+		wrong[#wrong + 1] = (O.PAGE[part.page].group ~= (key == "alsoHere" and "tracker" or "module") or part.bring == true and O.HOME[key].id ~= part.page) and key .. " isn't on " .. part.page or nil
 	end
 	check("S1d a part of the tracker leads to a page of the module, one of a colour to that", #wrong == 0, table.concat(wrong, ", "))
 end
@@ -1023,8 +1024,11 @@ do
 end
 do
 	local function News(W)
-		local item = W.O.Showing().items[2]
-		return item.show and item.frame and item.frame:IsVisible() and item or nil
+		for _, item in ipairs(W.O.Showing().items) do
+			if item.show and item.frame and item.frame:IsVisible() then
+				return item
+			end
+		end
 	end
 	local function Opened(saved)
 		local W = Window(saved)
@@ -1032,7 +1036,7 @@ do
 		W.Settle()
 		return W, News(W)
 	end
-	local W, news = Opened({ schema = Q.SCHEMA, theme = "thunder" })
+	local W, news = Opened({ schema = Q.SCHEMA, theme = "thunder", toldAlso = true })
 	check("S30 the zone maps are told of on the page the window opens on", select(2, W.O.Showing()) == "general" and news and W.Text("New: zone maps"))
 	W.Click(news.close)
 	local row = W.Row("hideBlizzard")
@@ -1044,15 +1048,49 @@ do
 	W.O.Refresh()
 	W.Settle()
 	check("S30c also once all settings were reset", not News(W) and W.real.db.toldMaps)
-	W, news = Opened({ schema = Q.SCHEMA, theme = "framed" })
+	W, news = Opened({ schema = Q.SCHEMA, theme = "framed", toldAlso = true })
 	W.Click(news.show)
 	check("S30d Show me opens them in the module in use", select(2, W.O.Showing()) == "background" and W.client.ThemeKey() == "framed" and W.O.Showing().rows.headMap.picture:IsVisible()
 		and W.real.db.toldMaps)
 	W.Tracker()
 	W.Page("general")
 	check("S30e and is gone after it", not News(W) and W.Text("Enable the tracker"))
-	check("S30f who has one on isn't told", select(2, Opened({ schema = Q.SCHEMA, showQuestMap = true })) == nil)
-	check("S30g a new player is", select(2, Opened({})) ~= nil)
+	check("S30f who has one on isn't told", select(2, Opened({ schema = Q.SCHEMA, showQuestMap = true, toldAlso = true })) == nil)
+	check("S30g a new player is", select(2, Opened({ toldAlso = true })) ~= nil)
+	-- What is newer comes first, and never two at a time.
+	W, news = Opened({ schema = Q.SCHEMA })
+	check("S30i quests from other zones are told of first, and alone", news and W.Text("New: quests from other zones") and not W.Text("New: zone maps"))
+	-- Its card stands out, and breathes slowly; without animations it is lit and still.
+	local card = W.O.Showing().items[1]
+	local least, most, least2, most2 = 1, 0, 1, 0
+	for _ = 1, 33 do
+		W.Settle(0.1)
+		local line, glow = card.line:GetAlpha(), card.glow:GetAlpha()
+		least, most, least2, most2 = math.min(least, line), math.max(most, line), math.min(least2, glow), math.max(most2, glow)
+	end
+	check("S30n the card of what is new breathes between half and all of its light", card.glow:IsVisible() and least < 0.55 and least >= 0.49 and most > 0.95 and least2 < 0.4 and most2 > 0.95,
+		("%.2f to %.2f, %.2f to %.2f"):format(least, most, least2, most2))
+	W.client.Set("animSpeed", "off")
+	W.Settle(1.3)
+	check("S30o without animations it is lit and stays so", card.line:GetAlpha() == 1 and card.glow:GetAlpha() == 1, card.line:GetAlpha())
+	W.client.Set("animSpeed", Q.defaults.animSpeed)
+	local others = 0
+	for _, item in ipairs(W.O.Showing().items) do
+		others = others + (item.card and item ~= card and item.glow and 1 or 0)
+	end
+	check("S30p no other card does", others == 0)
+	W.Click(news.show)
+	check("S30j Show me opens the page it is on, with nothing changed yet", select(2, W.O.Showing()) == "sorting" and W.Row("alsoHere").frame:IsVisible()
+		and W.real.db.toldAlso and W.client.db.alsoHere and not W.O.AnyUnsaved())
+	W.Page("general")
+	check("S30q once told of, nothing of it is left to see or to move", not card.glow:IsVisible())
+	check("S30k the maps wait until the window is opened again", not News(W) and not W.Text("New: zone maps"))
+	W.O.Toggle()
+	W.Settle()
+	W.O.Toggle()
+	W.Settle()
+	check("S30l and are told of then", W.Text("New: zone maps"))
+	check("S30m who switched it off has found it already", not select(1, Opened({ schema = Q.SCHEMA, alsoHere = false })).Text("New: quests from other zones"))
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -1060,7 +1098,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 local IDLE = "A preview. Click a part to change it"
 do
-	local W = Window({ schema = Q.SCHEMA, theme = "thunder", showUntracked = true })
+	local W = Window({ schema = Q.SCHEMA, theme = "thunder", showUntracked = true, alsoHere = true })
 	local O, client, db = W.O, W.client, W.client.db
 	client.SetAll({ effect = "grass" })
 	W.Show()
@@ -1100,6 +1138,7 @@ do
 	check("S8a a part with a page of its own leads there", #leads == 0, table.concat(leads, " "))
 	check("S8 every part of the tracker says what a click is for, and goes to its page, where nothing opens by itself", #wrong == 0 and #missing == 0,
 		table.concat(wrong, "; ") .. " / " .. table.concat(missing, " "))
+	W.Page("title") -- "Also here" can be the last of them, which leads to Tracker settings
 	W.Off()
 	W.Settle(0.5)
 	check("S8b with the mouse on nothing it says that they can be clicked", W.Hint() == IDLE, W.Hint())
@@ -1443,7 +1482,7 @@ do
 	check("S11c a theme with all of it off", Is(Why("adventurer", { showUntracked = true, showFocusIcons = false, bars = false, grouping = false, questCount = false,
 		party = false, animSpeed = "off" }, { zoneEdge = "outline" }), { poiStyle = ICONS, poiSize = ICONS, focusEffect = ICONS, colorBar = BARS,
 		barHeight = BARS, barStyle = BARS, barGap = BARS, colorZone = ZONES, colorCount = ZONES, zoneStyle = ZONES, zonePad = ZONES, zoneSize = ZONES, zoneLanguage = ZONES, zoneGap = ZONES,
-		searchZones = ZONES, currentFirst = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, zoneEdge = ZONES, effect = MOVES, colorBadge = PARTY,
+		searchZones = ZONES, currentFirst = ZONES, alsoHere = ZONES, headMap = ZONES, questMap = ZONES, boldZones = ZONES, zoneEdge = ZONES, effect = MOVES, colorBadge = PARTY,
 		partyShare = PARTY, partyStyle = PARTY, badgeStyle = PARTY, countShade = "Requires Quest count (Tracker settings)" }))
 	check("S11d bold letters with an outline", Why("adventurer", {}, {}).boldZones
 		== "Not available with outlined text (Text shadow)", tostring(Why("adventurer", {}, {}).boldZones))

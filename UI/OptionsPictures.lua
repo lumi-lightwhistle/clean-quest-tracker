@@ -217,13 +217,14 @@ function PICTURES.zoneMap(tile, choice, width, height, scale)
 end
 
 -- Quests of the list, in look(choice), the first of them `top` units from the picture's top edge: the title and the zone's heading are over it.
--- How far down the list a quest stands goes by the module, so it is put there once it is drawn.
+-- How far down the list a quest stands goes by the module, so it is put there once it is drawn. `scale`: at another size than the tracker's.
 local OVER = 90 -- more than there is over a quest in any of them
-local function Quests(tile, choice, lines, top, margin, width, height, look)
+local function Quests(tile, choice, lines, top, margin, width, height, look, scale)
+	scale = scale or 1
 	local small
-	small = Small(tile, choice, 1, margin, function()
-		At(small.window, tile.face, 0, 0, width, height + OVER)
-		small.room = height + OVER
+	small = Small(tile, choice, scale, margin, function()
+		At(small.window, tile.face, 0, 0, width, height + OVER * scale)
+		small.room = height / scale + OVER
 		local values = look and look(choice) or {}
 		values.border, values.zoneStyle, values.showHeadMap, values.showQuestMap = false, "flat", false, false
 		return O.UsualLook(values)
@@ -231,7 +232,7 @@ local function Quests(tile, choice, lines, top, margin, width, height, look)
 	local Draw = tile.paint
 	function tile.paint()
 		Draw()
-		small.window:SetPoint("TOPLEFT", 0, T.SnapToPixels(tile.face, small.lines[2].y - top, true))
+		small.window:SetPoint("TOPLEFT", 0, T.SnapToPixels(tile.face, (small.lines[2].y - top) * scale, true))
 	end
 	return small
 end
@@ -257,6 +258,12 @@ function PICTURES.marker(tile, choice, width, height)
 	local other = Q.CopyValue(small.other)
 	other.showUntracked = true
 	small.other = other
+end
+
+-- The line over the quests from other zones, with one of the zone's own over it and one of them under it.
+local ALSO = { { "zone", 28, here = true, unseen = true }, { "quest", 97986, 57, rate = 2, complete = true }, { "also" }, { "quest", 6028, 52, rate = 1, complete = true, visitor = true } }
+function PICTURES.alsoHere(tile, choice, width, height, scale)
+	Quests(tile, choice, ALSO, 15, -5, width, height, nil, scale)
 end
 
 -- Icons stand on a plain dark ground, with nothing else to look at.

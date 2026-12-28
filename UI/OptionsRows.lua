@@ -1280,6 +1280,30 @@ local function MakeHeading(page, heading)
 end
 
 -- The ground of a card, as tall as what stands on it (page.moves). Its corners lie over that too: a line is lit as far as the card goes.
+-- The one with what is new stands out: a gold line and a soft light outside it, which slowly breathe together. They are brightest first, and
+-- stay so without animations. The light is one line round the next, each fainter: it reaches less far than the gap between two cards.
+local LIGHT = { reach = 7, strength = 0.32, falls = 1.6, seconds = 3, line = 0.5, glow = 0.31 } -- the last two: how much of each is left at its faintest
+local function LightUp(ground, rim)
+	local glow, line = CreateFrame("Frame", nil, ground), CreateFrame("Frame", nil, rim)
+	glow:SetAllPoints()
+	line:SetAllPoints()
+	D.Ring(line, CARD.round, 1):Color(C.gold)
+	for out = 1, LIGHT.reach do
+		local around = CreateFrame("Frame", nil, glow)
+		around:SetPoint("TOPLEFT", -out, out)
+		around:SetPoint("BOTTOMRIGHT", out, -out)
+		D.Ring(around, CARD.round + out, 1):Color(C.gold, LIGHT.strength * (1 - out / (LIGHT.reach + 1)) ^ LIGHT.falls)
+	end
+	local at = 0
+	glow:SetScript("OnUpdate", function(_, elapsed)
+		at = Q.Motion.On() and (at + elapsed / LIGHT.seconds) % 1 or 0
+		local share = 0.5 + 0.5 * math.cos(2 * math.pi * at)
+		line:SetAlpha(LIGHT.line + (1 - LIGHT.line) * share)
+		glow:SetAlpha(LIGHT.glow + (1 - LIGHT.glow) * share)
+	end)
+	return line, glow
+end
+
 local function MakeCard(card, inner)
 	local ground = CreateFrame("Frame", nil, inner)
 	ground:SetFrameLevel(inner:GetFrameLevel())
@@ -1288,7 +1312,11 @@ local function MakeCard(card, inner)
 	rim:SetAllPoints()
 	rim:SetFrameLevel(inner:GetFrameLevel() + 2) -- the lines are one over the page
 	D.RoundOff(rim, CARD.round, card.under)
-	D.Ring(rim, CARD.round, 1):Color(C.line)
+	if card.news then
+		card.line, card.glow = LightUp(ground, rim)
+	else
+		D.Ring(rim, CARD.round, 1):Color(C.line)
+	end
 	card.frame = ground
 	function card:Refresh() end
 end
@@ -1410,16 +1438,20 @@ local function MakeNews(page, news)
 	news.frame = frame
 	local picture = NewPicture("Frame", frame, X, middle - NEWS.tall / 2, NEWS.wide, NEWS.tall, ROUND, news.ground)
 	picture.edge:Color(C.black)
-	O.PICTURES.zoneMap(picture, "both", NEWS.wide, NEWS.tall, NEWS.scale)
+	if entry.part == "headMap" then
+		O.PICTURES.zoneMap(picture, "both", NEWS.wide, NEWS.tall, NEWS.scale)
+	else
+		O.PICTURES[entry.part](picture, nil, NEWS.wide, NEWS.tall, NEWS.scale)
+	end
 	Say(frame, 14.5, X + NEWS.wide + 18, middle + NAME - 7.2, 1, entry.news, C.ink)
 	Say(frame, 13, X + NEWS.wide + 18, middle + UNDER - 6.5, 1, entry.line, C.soft)
 	news.show = D.Button(frame, R - 132, middle - 16, 92, 32, "Show me", function()
-		O.Told()
+		O.Told(entry)
 		O.OpenPart(entry.part)
-	end)
+	end, nil, nil, C.gold)
 	news.close = D.Closer(frame, R - CATCH, middle - CATCH / 2, CATCH, 13, function()
 		M.Wait() -- the cards under it come up to where the mouse is
-		O.Told()
+		O.Told(entry)
 	end)
 	function news:Refresh()
 		picture.paint()
@@ -1829,7 +1861,9 @@ function O.NewPage(parent, info, x, y, room, head, sub)
 	end
 
 	function page:News(entry)
-		return { entry = entry, full = NEWS.full, ground = CardColor(), Wanted = O.IsNews, Make = function(news)
+		return { entry = entry, full = NEWS.full, ground = C.newCard, Wanted = function()
+			return O.IsNews(entry)
+		end, Make = function(news)
 			MakeNews(page, news)
 		end }
 	end
@@ -1940,6 +1974,7 @@ function O.NewSettingsPage(parent, info, x, y, room, head)
 	for _, entry in ipairs(info.rows) do
 		if type(entry) == "table" and entry.news then
 			Add(page:News(entry))
+			card.news, card.color = true, C.newCard
 		elseif type(entry) == "table" and not entry[1] then
 			NewCard(entry)
 		elseif type(entry) == "table" then

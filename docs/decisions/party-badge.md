@@ -1,5 +1,13 @@
 # Decisions: the party badge and the untracked tag
 
+## The number closer to the word (28 Dec 2026)
+Asked for: "a good bit of space" between "Party" and the number, to be tidied up. Two causes: the gap itself was wide, and every digit of the game's
+font has the same room, in which a thin "1" leaves a quarter of its size clear, so it looked further off still.
+
+Done: a gap about half as wide (beside the person too), a "1" as close as the other numbers, and what it leaves over shared between both ends of
+the badge (`SHARES` and `THIN` in `Tracker/Party.lua`). Split's gold part ends closer to its word. Every count still gives a badge of the same
+width, so the badges line up from quest to quest.
+
 ## The quest icons' finish (27 Dec 2026)
 Asked for: the untracked tag didn't match the blue of the quest icon at the left. The hue was the same; the tag's word was some 40% brighter than the
 icon's dots, its line flat and its middle see-through, where the icon has a shaded ring and a nearly black centre.

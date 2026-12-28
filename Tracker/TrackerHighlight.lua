@@ -158,6 +158,10 @@ end
 function SHADERS.first(block, index)
 	return (block.qcZone and T.zoneNames and block.qcZone == T.zoneNames[1]) and Around(index, block, 1) or 0
 end
+-- Quests from other zones, under the one you're in.
+function SHADERS.also(block, index)
+	return (not block.qcZone and block.qcVisitor) and Around(index, block, 1) or 0
+end
 function SHADERS.party(block, index)
 	return (block.qcBadge and block.qcBadge:IsShown()) and Around(index, block.qcBadge, 1) or 0
 end

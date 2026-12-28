@@ -165,6 +165,7 @@ local function Snapshot()
 		questSort = db.questSort,
 		showUntracked = db.showUntracked,
 		grouping = db.grouping,
+		alsoHere = db.alsoHere,
 	}
 	for _, questID in ipairs(snapshot.watches) do
 		snapshot.watchTypes[questID] = C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(questID)
@@ -181,6 +182,9 @@ local function RestoreSettings(snapshot)
 	end
 	if snapshot.grouping ~= nil then
 		db.grouping = snapshot.grouping
+	end
+	if snapshot.alsoHere ~= nil then
+		db.alsoHere = snapshot.alsoHere
 	end
 	db.focusZone = snapshot.focusZone
 	db.collapsedBeforeFocus = snapshot.collapsedBeforeFocus and Copy(snapshot.collapsedBeforeFocus) or nil
@@ -262,7 +266,7 @@ local function AddSortCheck(mode, grouped, position)
 	Add(function()
 		local db = Q.db
 		db.grouping, db.questSort, db.completeOrder = grouped, mode, position
-		db.showUntracked, db.focusZone = true, false
+		db.showUntracked, db.focusZone, db.alsoHere = true, false, false -- each quest under its own zone
 		wipe(db.collapsed)
 		T.MarkDirty(true)
 		Next()
@@ -300,7 +304,7 @@ local function AddZoneCheck()
 	local name, ids, before, changed
 	Add(function()
 		local db = Q.db
-		db.grouping, db.showUntracked, db.questSort, db.completeOrder = true, false, "none", "none"
+		db.grouping, db.showUntracked, db.questSort, db.completeOrder, db.alsoHere = true, false, "none", "none", false
 		before = WatchSet()
 		for _, group in ipairs((I.Group(I.Collect()))) do
 			local tracked, other = T.ZoneQuests(group.name)

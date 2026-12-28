@@ -76,6 +76,7 @@ InputUtil
 IsAltKeyDown
 IsControlKeyDown
 IsInGroup
+IsInInstance
 IsKeyDown
 IsModifiedClick
 IsMouseButtonDown

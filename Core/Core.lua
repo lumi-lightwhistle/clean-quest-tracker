@@ -22,6 +22,7 @@ Q.defaults = {
 	-- quests
 	grouping = true,
 	currentFirst = true,
+	alsoHere = true, -- the zone you're in also lists the quests of other zones that can be done or handed in there (TrackerHere.lua)
 	focusZone = false, -- keep only the current zone open, following you as you travel
 	levels = true,
 	questType = true, -- while levels is on: D, R or + after the level for dungeon, raid and group quests ([60D])

@@ -426,13 +426,11 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The search strip: the dark band behind the Quests bar while a search is open (FrameSearch.lua fades it in and out).
 -- With the panel or the border showing, it fills the top of the panel inside the line and its rounded corners, tinted
--- from the panel's colour, so it reads as part of the frame. With neither, it is the plain band players have always
--- had, as wide as the bar's own artwork. It is drawn on the header, so the bar's icons and the search box sit above it. A theme has
--- its title picture there, which is dimmed instead (FrameTheme.lua).
+-- from the panel's colour, so it reads as part of the frame. It is drawn on the header, so the bar's icons and the search box sit above it.
+-- A theme has its title picture there, which is dimmed instead (FrameTheme.lua). With nothing round the tracker the search box is the whole
+-- bar (FrameSearchBox.lua), and the title steps back for it.
 ------------------------------------------------------------------------------------------------------------------------
-local STRIP_PLAIN = { 0.071, 0.059, 0.047, 0.93 }
-local STRIP_RULE = { 0.863, 0.655, 0.498, 0.6 }
-local strip -- { header, middle, left, right, corners = { top-left, top-right, and the lower two }, rule, all }
+local strip -- { header, middle, left, right, corners = { top-left, top-right, and the lower two }, all }
 local stripAlpha = 0
 
 -- The strip's colour inside a frame: the panel's top colour lifted a little, and more opaque than the panel, so the bar stays
@@ -455,9 +453,9 @@ function F.CreateSearchStrip(header)
 		Hide(texture)
 		return texture
 	end
-	strip = { header = header, middle = Piece(3), left = Piece(3), right = Piece(3), rule = Piece(4) }
+	strip = { header = header, middle = Piece(3), left = Piece(3), right = Piece(3) }
 	strip.corners = { Piece(3, true), Piece(3, true), Piece(3, true), Piece(3, true) }
-	strip.all = { strip.middle, strip.left, strip.right, strip.rule, unpack(strip.corners) }
+	strip.all = { strip.middle, strip.left, strip.right, unpack(strip.corners) }
 end
 
 -- Lays the strip out for the current look and frame size, at its current opacity (hidden at 0).
@@ -466,55 +464,37 @@ local LayoutStrip = Q.InDrawnLook(function()
 		return
 	end
 	F.DimTheme(stripAlpha)
-	if stripAlpha <= 0 or Q.Look() or own.look.title then -- those keep what they have, and only the box is dark
+	if stripAlpha <= 0 or Q.Look() or own.look.title or not F.ThemeArt() then -- those keep what they have, and only the box is dark
 		HideAll(strip.all)
 		return
 	end
-	local header, middle, rule, look = strip.header, strip.middle, strip.rule, own.look
+	local header, middle, look = strip.header, strip.middle, own.look
 	local width, height = header:GetWidth(), header:GetHeight()
 	local frameHeight = own.owner:GetHeight()
 	if not width or width <= 0 or not frameHeight or frameHeight <= 0 then
 		return -- the frame has no size yet; it is laid out again as it gets one
 	end
-	Paint.Flat(rule, STRIP_RULE[1], STRIP_RULE[2], STRIP_RULE[3], STRIP_RULE[4])
-	if not (look.darkness > 0 or look.border) then
-		local overhang = 10 -- as far as the shade behind the title goes
-		Paint.Flat(middle, STRIP_PLAIN[1], STRIP_PLAIN[2], STRIP_PLAIN[3], STRIP_PLAIN[4])
-		Place(middle, -overhang, 0, width + 2 * overhang, height, header)
-		Place(rule, -overhang, height - 1, width + 2 * overhang, 1, header)
-		Hide(strip.left)
-		Hide(strip.right)
-		HideAll(strip.corners)
-	else
-		-- Inside the border, from the panel's top down to the bar's line. With a border or a background of its own the bar starts at that top
-		-- and has its line (FrameTheme.lua); the panel shown only while unlocked goes `pad` over it.
-		local pad = look.pad
-		local inset = look.border and look.inside or 0
-		local framed = F.ThemeArt() ~= nil
-		local x0, y0 = inset - pad, framed and 0 or inset - pad
-		local w, h = width + 2 * (pad - inset), height - y0
-		local radius = math.min(look.radius, width / 2 + pad, frameHeight / 2 + pad)
-		local alone = framed and F.BarAlone() -- it is all there is of the frame, and rounded below as well
-		local r = math.max(0, math.min(radius - inset, alone and h / 2 or h, w / 2))
-		local foot = alone and r or 0
-		local red, green, blue, alpha = StripColor(look.colors, look.darkness)
-		for _, texture in ipairs({ middle, strip.left, strip.right }) do
-			Paint.Flat(texture, red, green, blue, alpha)
-		end
-		Place(middle, x0 + r, y0, w - 2 * r, h, header)
-		Place(strip.left, x0, y0 + r, r, h - r - foot, header)
-		Place(strip.right, x0 + w - r, y0 + r, r, h - r - foot, header)
-		for corner, texture in ipairs(strip.corners) do
-			SetRing(texture, corner, 0)
-			Paint.Tint(texture, red, green, blue, alpha)
-			local size = corner <= 2 and r or foot
-			Place(texture, corner % 2 == 1 and x0 or x0 + w - r, corner <= 2 and y0 or y0 + h - size, size, size, header)
-		end
-		if framed then
-			Hide(rule)
-		else
-			Place(rule, x0, height - 1, w, 1, header)
-		end
+	-- Inside the border, from the bar's top down to its line (FrameTheme.lua).
+	local pad = look.pad
+	local inset = look.border and look.inside or 0
+	local x0 = inset - pad
+	local w = width + 2 * (pad - inset)
+	local radius = math.min(look.radius, width / 2 + pad, frameHeight / 2 + pad)
+	local alone = F.BarAlone() -- it is all there is of the frame, and rounded below as well
+	local r = math.max(0, math.min(radius - inset, alone and height / 2 or height, w / 2))
+	local foot = alone and r or 0
+	local red, green, blue, alpha = StripColor(look.colors, look.darkness)
+	for _, texture in ipairs({ middle, strip.left, strip.right }) do
+		Paint.Flat(texture, red, green, blue, alpha)
+	end
+	Place(middle, x0 + r, 0, w - 2 * r, height, header)
+	Place(strip.left, x0, r, r, height - r - foot, header)
+	Place(strip.right, x0 + w - r, r, r, height - r - foot, header)
+	for corner, texture in ipairs(strip.corners) do
+		SetRing(texture, corner, 0)
+		Paint.Tint(texture, red, green, blue, alpha)
+		local size = corner <= 2 and r or foot
+		Place(texture, corner % 2 == 1 and x0 or x0 + w - r, corner <= 2 and 0 or height - size, size, size, header)
 	end
 	for _, texture in ipairs(strip.all) do
 		texture:SetAlpha(stripAlpha)

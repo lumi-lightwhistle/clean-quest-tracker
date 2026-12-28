@@ -18,6 +18,11 @@ local function Tracker(saved, quests, most)
 	W.env.ObjectiveTrackerHeaderFont = { GetFont = function()
 		return "Fonts\\FRIZQT__.TTF", 14, ""
 	end }
+	-- The game knows the parts of its search box by these names, and not by the ones its files list, with "-c60" (asked in game, 28 Dec 2026).
+	local known = { ["common-search-border-left"] = true, ["common-search-border-middle"] = true, ["common-search-border-right"] = true }
+	W.env.C_Texture = { GetAtlasInfo = function(name)
+		return known[name] and { file = 8086476 } or nil
+	end }
 	local client = W.real
 	client.Frame.Create()
 	client.ready = true
@@ -110,6 +115,159 @@ do
 	W.Settle(1)
 	check("TB7 a list that is scrolled gets a shade from the title, a folded one none", down == 1 and folded == 0 and at.scrolled == 0,
 		down .. " " .. folded .. " " .. at.scrolled)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The search box over the whole bar
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W, client, header = Tracker({ alwaysShowIcons = true, superFocus = true })
+	local F, box = client.Frame, header.box
+	local edit
+	for _, made in ipairs(W.made) do
+		edit = made.kind == "EditBox" and made.parent and made.parent.parent == box and made or edit
+	end
+	F.host:Show()
+	local rim, others = 0, 0
+	for _, made in ipairs(W.made) do
+		if made.parent == box.bar.art then
+			local own = tostring(made.file):find("^common%-search%-border%-%a+$")
+			rim, others = rim + (own and 1 or 0), others + (own and 0 or 1)
+		end
+	end
+	check("TB48 its rim and the dark ground behind it are the game's one picture, by names the game knows, so that the ground ends where the rim does",
+		rim == 12 and others == #box.bar.divider, rim .. " " .. others)
+	local buttons = { header.focus, header.expand, header.find, header.target, header.cog, header.lock }
+	local function Up()
+		local up = 0
+		for _, button in ipairs(buttons) do
+			up = up + (button:IsShown() and button:GetAlpha() == 1 and 1 or 0)
+		end
+		return up
+	end
+	local function Place()
+		return ("%g %g"):format(box.points.TOPLEFT[4], box.wide)
+	end
+	local function Lights()
+		return ("%g %g"):format(box.bar.lit:GetAlpha(), box.bar.kept:GetAlpha())
+	end
+	local wrong = {}
+	for _, style in ipairs(F.TITLE_STYLES) do
+		client.Set("titleStyle", style.key)
+		W.Draw()
+		local before, usual = Up(), header.minimize.at[2]
+		F.OpenSearch()
+		W.Settle(1)
+		local there = F.SearchCovers() and Place() == "-1 322" and Up() == 0 and not header.cog:IsShown() and header.plate.dim == 1 and header.title:GetAlpha() == 0
+			and header.minimize.at[2] == -2 and box.bar.art:IsShown() and not box.fill:IsShown()
+		F.CloseSearch()
+		W.Settle(1)
+		local gone = not F.SearchCovers() and not box:IsShown() and Up() == before and before == 6 and header.plate.dim == 0 and header.title:GetAlpha() == 1
+			and header.minimize.at[2] == usual and usual == -2 - (style.inset or 0)
+		if not (there and gone) then
+			wrong[#wrong + 1] = style.key .. (there and "" or " open") .. (gone and "" or " closed")
+		end
+	end
+	check("TB40 it takes the whole bar in every style, title and buttons too, and gives it all back", #wrong == 0, table.concat(wrong, ", "))
+
+	F.OpenSearch()
+	W.Settle(1)
+	-- The light is on the rim's foot: as thick, its two halves on each other, its three pieces side by side, and short of the corners.
+	local off = {}
+	for index, line in ipairs(box.bar.lines) do
+		local size, at = {}, {}
+		line.layer.GetHeight = function() return 26 end
+		for row = 1, 2 do
+			size[row], at[row] = {}, {}
+			for part = 1, 3 do
+				local piece = line[row][part]
+				piece.SetSize = function(_, wide, high) size[row][part] = { wide, high } end
+				piece.SetPoint = function(_, _, _, _, across, up) at[row][part] = { across, up } end
+			end
+		end
+		box.bar:Fit(322, 1)
+		local low, top = size[1][2][2], size[2][2][2]
+		if at[1][2][2] ~= 0 or at[2][2][2] ~= low or math.abs(low + top - 2.6) > 0.51 then
+			off[#off + 1] = index .. " high " .. low .. " " .. top
+		end
+		for row = 1, 2 do
+			local ends = -161 + 8
+			for part = 1, 3 do
+				if math.abs(at[row][part][1] - size[row][part][1] / 2 - ends) > 0.001 then
+					off[#off + 1] = index .. " " .. row .. " " .. part
+				end
+				ends = ends + size[row][part][1]
+			end
+			if math.abs(ends - 153) > 0.001 then
+				off[#off + 1] = index .. " ends " .. ends
+			end
+			for part = 1, 3 do
+				line[row][part].SetSize, line[row][part].SetPoint = nil, nil
+			end
+		end
+		line.layer.GetHeight = nil
+	end
+	check("TB49 the light is on the whole foot of the rim, in one piece, and stops short of its corners", #off == 0 and #box.bar.lines == 2, table.concat(off, ", "))
+	local typing = Lights()
+	edit:SetText("wolf")
+	W.Settle(1)
+	edit:ClearFocus()
+	W.Settle(1)
+	local kept, gold, head = Lights(), edit.color, client.Color("colorHead")
+	check("TB41 blue while you type, the title's gold once it is kept", typing == "1 0" and kept == "0 1" and F.SearchOpen() and gold[1] == head.r and gold[2] == head.g,
+		typing .. ", " .. kept)
+	F.OpenSearch()
+	W.Settle(1)
+	check("TB42 and blue again when you type on", Lights() == "1 0" and edit.text == "wolf")
+	check("TB43 the button that folds the list is over it", header.minimize:GetFrameLevel() > edit:GetFrameLevel())
+
+	local menus, Menu = 0, F.OpenMenu
+	F.OpenMenu = function() menus = menus + 1 end
+	edit:ClearFocus()
+	for _, part in ipairs({ box, edit }) do
+		for _, name in ipairs({ "OnMouseDown", "OnMouseUp" }) do
+			local Run = part:GetScript(name)
+			if Run then
+				Run(part, "RightButton")
+			end
+		end
+	end
+	F.OpenMenu = Menu
+	check("TB44 a right-click on it opens the bar's menu, and doesn't start typing", menus == 2 and not edit:HasFocus(), menus)
+
+	-- A controller goes by the buttons that are shown, so it is told once the wide box has given them back.
+	local Refresh, shown = F.GamepadRefresh, nil
+	F.GamepadRefresh = function()
+		shown = 0
+		for _, button in ipairs(buttons) do
+			shown = shown + (button:IsShown() and 1 or 0)
+		end
+	end
+	F.CloseSearch()
+	shown = nil -- what the list asked for as it was drawn again
+	W.Settle(1)
+	F.GamepadRefresh = Refresh
+	check("TB50 a controller can go to the buttons again after a search", shown == 6, shown)
+	F.OpenSearch()
+	W.Settle(1)
+	edit:SetText("wolf")
+	W.Settle(1)
+	edit:ClearFocus()
+
+	-- Another module while it is open.
+	client.SetTheme("framed")
+	W.Draw()
+	local framed = not F.SearchCovers() and box.fill:IsShown() and not box.bar.art:IsShown() and Up() == 5 and Place() ~= "-1 322" and box:IsShown()
+	client.SetAll({ border = false, backdrop = false })
+	W.Draw()
+	check("TB45 with something round the tracker it is the well in the bar; without, it takes the bar", framed and F.SearchCovers() and Place() == "-1 322" and Up() == 0,
+		tostring(framed) .. " " .. Place() .. " " .. Up())
+	header.wide = 400
+	F.PlaceSearch()
+	check("TB46 it follows the tracker's width", Place() == "-1 402", Place())
+	client.db.animSpeed = "off"
+	F.CloseSearch()
+	check("TB47 with animations off it is gone at once", not box:IsShown() and header.plate.dim == 0)
 end
 
 ------------------------------------------------------------------------------------------------------------------------

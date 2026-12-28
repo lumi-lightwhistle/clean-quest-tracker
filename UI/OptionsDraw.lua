@@ -36,6 +36,7 @@ local C = {
 	tracker = Hex("141b21"), -- in place of the panel under what is the same in every module, and on the button that leads there
 	card = Hex("1e1b16"), -- what a part of a page stands on; one of those that are the same in every module has the colour of `tracker`
 	trackerCard = Hex("1d252b"), -- and on the pages of Tracker settings this one
+	newCard = Hex("2f2717"), -- and under what is new
 	line = Hex("2a251e"), -- between two settings, and round a card
 	gold = Hex("f2c14e"),
 	white = { 1, 1, 1 },
@@ -1030,7 +1031,7 @@ end
 -- The quests and items in the samples, by their names in English. In another language the game has them, once it has
 -- loaded them (asked for as the window is made).
 local SAMPLE_QUESTS = { [211] = "Alas, Andorhal", [969] = "Luck Be With You",
-	[5537] = "Skeletal Fragments", [5846] = "Of Love and Family", [6026] = "That's Asking A Lot", [97986] = "Argent Arbiter" }
+	[5537] = "Skeletal Fragments", [5846] = "Of Love and Family", [6026] = "That's Asking A Lot", [6028] = "The Everlook Report", [97986] = "Argent Arbiter" }
 local SAMPLE_ITEMS = { [8170] = "Rugged Leather", [12334] = "Frostmaul Shards", [14047] = "Runecloth",
 	[14619] = "Skeletal Fragments", [17114] = "Araj's Phylactery Shard" }
 

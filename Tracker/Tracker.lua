@@ -418,7 +418,8 @@ local function Difficulty(quest)
 end
 
 -- Within a zone (or the whole list without zones), finished quests can sit above or below the rest. Each part is
--- sorted by difficulty when that is on, and otherwise (and between equals) keeps the tracked order (see Rank).
+-- sorted by difficulty when that is on, and otherwise (and between equals) keeps the tracked order (see Rank). Quests from
+-- other zones (TrackerHere.lua) come after the zone's own, sorted the same way.
 local function SortFinished(quests)
 	local where = Q.db.completeOrder
 	local moves = where == "top" or where == "bottom"
@@ -431,6 +432,9 @@ local function SortFinished(quests)
 		end
 	end
 	table.sort(quests, function(a, b)
+		if a.visitor ~= b.visitor then
+			return not a.visitor
+		end
 		if moves and a.complete ~= b.complete then
 			return a.complete == top
 		end
@@ -449,15 +453,25 @@ local sortKeys = {} -- [a zone's name] = where the client's alphabet puts it
 local function Group(list)
 	local db = Q.db
 	if not db.grouping then
+		T.MarkVisitors(list)
 		SortFinished(list)
 		return { { quests = list } }
 	end
+	local listed, zones = {}, {}
+	for _, quest in ipairs(list) do
+		if not listed[quest.zone] then
+			listed[quest.zone] = true
+			zones[#zones + 1] = quest.zone
+		end
+	end
+	local here = T.MarkVisitors(list, T.CurrentZone(zones))
 	local byZone, groups = {}, {}
 	for _, quest in ipairs(list) do
-		local group = byZone[quest.zone]
+		quest.heading = quest.visitor and here or quest.zone
+		local group = byZone[quest.heading]
 		if not group then
-			group = { name = quest.zone, label = Q.ZoneLabel(quest.zone), quests = {} }
-			byZone[quest.zone] = group
+			group = { name = quest.heading, label = Q.ZoneLabel(quest.heading), quests = {} }
+			byZone[quest.heading] = group
 			groups[#groups + 1] = group
 		end
 		group.quests[#group.quests + 1] = quest
@@ -465,11 +479,9 @@ local function Group(list)
 	for _, group in ipairs(groups) do
 		SortFinished(group.quests)
 	end
-	local names = {}
 	local strength = Enum and Enum.CollationStrength and Enum.CollationStrength.Tertiary
 	local collate = strength and C_Intl and C_Intl.GetSortKey
 	for _, group in ipairs(groups) do
-		names[#names + 1] = group.name
 		-- Use the client's alphabetical order for the displayed names, including accented letters.
 		-- If any lookup fails, compare plain labels for the entire sort.
 		if collate then
@@ -481,7 +493,6 @@ local function Group(list)
 			collate = group.sortKey and collate
 		end
 	end
-	local here = T.CurrentZone(names)
 	table.sort(groups, function(a, b)
 		if db.currentFirst then
 			local aHere, bHere = a.name == here, b.name == here
@@ -504,14 +515,14 @@ local function Group(list)
 	return groups, here
 end
 
--- Bulk actions only touch visible log entries, even if a hidden quest is already watched. Use the same zone fallback
+-- The quests under a heading, with those from other zones that are shown there. Bulk actions only touch visible log entries, even if a hidden quest is already watched. Use the same zone fallback
 -- as Collect and keep the log order for new watches.
 function T.ZoneQuests(zone)
 	zone = Q.ZoneKey(zone)
 	local zones, infos = ReadZones()
 	local tracked, untracked, seen = {}, {}, {}
 	T.EachLogQuest(function(questID)
-		if not seen[questID] and (zones[questID] or Q.db.zoneOf[questID] or OTHER_ZONE) == zone then
+		if not seen[questID] and (T.ShownUnder(questID) or zones[questID] or Q.db.zoneOf[questID] or OTHER_ZONE) == zone then
 			seen[questID] = true
 			local list = C_QuestLog.GetQuestWatchType(questID) ~= nil and tracked or untracked
 			list[#list + 1] = questID
@@ -954,12 +965,17 @@ end
 -- As Blizzard's, which anchors every block again on every layout, but leaves a block that is already in its place alone:
 -- anchoring it has the game work out the place of everything in it again.
 function M:AnchorBlock(block)
+	local usual = self.fromBlockOffsetY
+	if T.StartsVisitors(self.lastBlock, block) then -- here, so that a quest that was just handed in and still fades has the room only if it is that one
+		self.fromBlockOffsetY = usual - T.ALSO_ROOM
+	end
 	local anchor, offsetY = self:GetNextBlockAnchoring()
 	local offsetX = block.offsetX or self.blockOffsetX
 	if block.qcAnchor ~= anchor or block.qcAnchorY ~= offsetY or block.qcAnchorX ~= offsetX then
 		block.qcAnchor, block.qcAnchorY, block.qcAnchorX = anchor, offsetY, offsetX
 		ObjectiveTrackerModuleMixin.AnchorBlock(self, block)
 	end
+	self.fromBlockOffsetY = usual
 	return offsetY
 end
 
@@ -1184,9 +1200,10 @@ function M:OnFreeBlock(block)
 	end
 	block.qcItemIndex = nil
 	block.qcAnchor = nil -- the pool has cleared its anchors
-	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup = nil, nil, nil, nil
+	block.qcTitle, block.qcTitleHi, block.qcZone, block.qcGroup, block.qcVisitor = nil, nil, nil, nil, nil
 	block.qcUntracked, block.qcMarker, block.qcLinesKept = nil, nil, nil
 	T.PlaceMarker(block)
+	T.DropAlso(block)
 	T.HideSearchMarks(block)
 	T.DropHover(block)
 	T.StopMotion(block)
@@ -1319,7 +1336,7 @@ end
 
 -- Gives a row that is up to date its place in the new layout: what LayoutBlock does, less the drawing.
 function M:KeepQuest(block, quest, grouped)
-	block.qcGroup = grouped and quest.zone or nil
+	block.qcGroup, block.qcVisitor = grouped and quest.heading or nil, quest.visitor
 	block.qcItemIndex = block.qcItemIndex and quest.logIndex -- the quest's place in the log can change
 	for region, isManaged in pairs(block.addedRegions or {}) do
 		if isManaged then
@@ -1355,7 +1372,7 @@ function M:QCQuest(quest, grouped)
 	isExisting = isExisting and not block.qcFolded
 	block.qcFolded = folded
 	block.offsetX = T.QuestOffset(grouped)
-	block.qcGroup = grouped and quest.zone or nil
+	block.qcGroup, block.qcVisitor = grouped and quest.heading or nil, quest.visitor
 	self:AnchorBlock(block)
 	MarkBarsUnused(block)
 
@@ -1514,7 +1531,8 @@ function M:LayoutContents()
 			local zoneHit = group.label and db.searchZones and T.Matches(group.label)
 			local quests = {}
 			for _, quest in ipairs(group.quests) do
-				if zoneHit or T.QuestMatches(quest) then
+				-- One from another zone is also found by that one's name.
+				if zoneHit or T.QuestMatches(quest) or quest.visitor and db.searchZones and T.Matches(Q.ZoneLabel(quest.zone)) then
 					quests[#quests + 1] = quest
 				end
 			end
@@ -1567,7 +1585,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Public
 ------------------------------------------------------------------------------------------------------------------------
-T._internal.LayoutContents = M.LayoutContents
+T._internal.LayoutContents, T._internal.AnchorBlock = M.LayoutContents, M.AnchorBlock
 T._internal.QCQuest = M.QCQuest
 T._internal.HoverStart, T._internal.HoverEnd = M.OnBlockHeaderEnter, M.OnBlockHeaderLeave
 -- Where quest titles start. With quest icons off, the indent (indent) counts from the zone name, so 0 lines titles
@@ -1678,6 +1696,7 @@ function T.Update(size)
 	local total = module.qcTotal or count
 	Q.Frame.SetContent(height, total, T.EndsFolded(), instant)
 	T.LayoutTheme()
+	T.PlaceAlso(module.firstBlock)
 	local row = module.firstBlock
 	while row do
 		T.FitHover(row)
