@@ -652,7 +652,7 @@ do
 	local style, maps = W.Row("zoneStyle"), W.Row("headMap")
 	check("S28e Background has a zone's style and its maps on one card, by short names there and by their own elsewhere", style.label.text == "Style"
 		and O.SETTINGS.zoneStyle.name == "Zone style" and O.HOME.zoneStyle.id == "background" and O.HOME.headMap.id == "background" and maps.frame ~= nil)
-	W.Page("bars")
+	W.Page("border")
 	page = O.Showing()
 	check("S28b one that fits doesn't", not page.fades[1].texture:IsShown() and not page.fades[2].texture:IsShown())
 
@@ -1140,14 +1140,14 @@ do
 
 	-- What a line is for, and what its pieces say.
 	W.Page("bars")
-	local row = W.Row("barHeight")
+	local row = W.Row("colorBar")
 	W.On(row.frame)
 	W.Settle(0.3)
 	local line = W.Hint()
-	W.On(row.edit.parent)
+	W.On(W.Row("barHeight").edit.parent)
 	W.Settle(0.3)
 	check("S8c a line says under its name what it does, not over the tracker again, and the number that it can be typed",
-		row.under.text == "Height of each progress bar" and line == IDLE and W.Hint() == "Click to enter a value", line .. " / " .. W.Hint())
+		row.under.text == "The filled part of each bar" and line == IDLE and W.Hint() == "Click to enter a value", line .. " / " .. W.Hint())
 	W.On(W.Row("barStyle").frame)
 	W.Settle(0.3)
 	check("S8e the few that need more say it over the tracker", W.Hint() == O.SETTINGS.barStyle.more, W.Hint())
@@ -1426,7 +1426,7 @@ do
 		end
 		return #wrong == 0, table.concat(wrong, ", ")
 	end
-	local ICONS, BARS = "Requires Show quest icons (Quest icons page)", "Requires Show progress bars (Progress bars page)"
+	local ICONS, BARS = "Requires Show quest icons (Quest icons page)", "Requires Show progress bars (Bars page)"
 	local ZONES, MOVES = "Requires Group quests by zone (Tracker settings)", "Requires animations (Tracker settings)"
 	local PARTY = "Requires Show party badge (Tracker settings)"
 	W.Page("title")
@@ -2028,6 +2028,7 @@ do
 	Place(client.defaults.barHeight)
 	W.Click(O.bar.save)
 	Place(4)
+	hand.x = start + (usual - 1) * each -- on what is saved, or closing asks first
 	W.Down(slider)
 	O.Toggle()
 	W.Settle()

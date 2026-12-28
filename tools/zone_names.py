@@ -80,9 +80,11 @@ def names(table, field, build):
 
 
 def lua(values):
-    if any(not v.strip() or any(ord(char) < 32 for char in v) for v in values):
+    """All of them in one text, for size: a name that is the same as the one before it is left empty (Core/Locale.lua unpacks them)."""
+    if any(not v.strip() or any(ord(char) < 32 or char == "|" for char in v) for v in values):
         raise ValueError(f"Check DB2 name: {values}")
-    return "{ " + ", ".join(json.dumps(v, ensure_ascii=False) for v in values) + " }"
+    packed = ("" if index and v == values[index - 1] else v for index, v in enumerate(values))
+    return json.dumps("|".join(packed), ensure_ascii=False)
 
 
 def generate(build, baseline):
@@ -122,7 +124,7 @@ def generate(build, baseline):
         "",
         f"Q.ZoneLocales = {lua(LOCALES)}",
         "",
-        "-- Positive keys are AreaTable IDs. Negative keys are QuestSort IDs. Zero is the fallback group.",
+        "-- Positive keys are AreaTable IDs. Negative keys are QuestSort IDs. Zero is the fallback group. An empty name is the one before it.",
         "Q.ZoneNames = {",
         f"\t[0] = {lua(other)},",
     ]
@@ -134,7 +136,7 @@ def generate(build, baseline):
     lines.extend(["}", "", "-- UiMap names that differ from AreaTable, keyed by area ID.", "Q.ZoneMapNames = {"])
     for area in sorted(unique.values()):
         if area in links and maps[links[area]] != areas[area]:
-            lines.append(f"\t[{area}] = {lua(maps[links[area]])}, -- UiMap {links[area]}")
+            lines.append(f"\t[{area}] = {lua(maps[links[area]])},")
     lines.append("}")
     legacy = [col["OTHER"] + " " + col["QUESTS_LABEL"] for col in labels]
     lines.extend(["", "-- Previous versions saved the fallback group under this combined label.",

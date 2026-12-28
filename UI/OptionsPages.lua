@@ -1,47 +1,6 @@
 -- Clean Quest Tracker: every setting in the settings window, and the page it is on. Its texts are here and nowhere else: what a setting is
 -- called, what its choices are called, and the line under its name that says what it does. OptionsChanges.lua reads and saves them,
--- OptionsRows.lua draws them, and OptionsSearch.lua finds them.
---
--- O.SETTINGS has each by its id, which is also the saved setting unless it says otherwise:
---   kind      "slider", "switch", "steps" (a few words, one at a time), "pictures", "colour", "stone" (the colours of a title) or "button"
---   name      what it is called: the usual term for it, one to four words ("Opacity", "Corner radius"), never a sentence. `long`: in Undo and
---             in what is found, where the name says too little away from its page
---   line      what stands under the name, always: what it does, in one plain line of WIDTH (OptionsRows.lua). Can be a function
---   short     the same in a few words, for a switch or a colour that shares its line with another
---   more      what is said over the tracker while the mouse is on it, for the few that need more. Can be a function; `live`: as it changes
---             under the hand
---   asked     what another setting that waits for this one calls it, if not by its name
---   keys      the saved settings it is made of, when that isn't its id alone; get() is what is chosen now, and values(choice) the saved
---             settings for a choice. A few are two saved settings that are one choice to the player
---   key       a function, for one that is kept in two places: which of them counts now
---   options   of steps and pictures: { choice, name } each, or a function that returns them (they can go by the module)
---   min max step format   of a slider; min can be a function. `switch`: the saved setting that turns it on and off, at the slider itself
---   picture   which pictures (OptionsPictures.lua); `columns` how many in a row, `tall` how tall, `bare`: they have an edge of their own
---   shown     a function: whether it has a line at all. `theme`: only in a module that is a theme
---   needs     what has to be on first. The id of a switch, or a function that returns the words to say
---   blocks    of pictures: blocks(choice) says why one of them can't be taken now, what its link says and the setting that leads to (nil: the maps go on, and it is taken); nil when it can
---   follow    of a slider: what it changes goes with the hand, between two steps too
---   hl        what is shaded on the real tracker while the mouse is on it (TrackerHighlight.lua)
---   show      what the tracker in the window shows meanwhile: `buttons` of its title bar, a quest under the mouse (`hover`)
---   words     what else people may call it, for the search
---   leads     the search has it before others that fit as well
---
--- O.PAGES are the pages, in the order of the list. `group`: "module", for what each module keeps for itself, or "tracker", for what is the same
--- in all of them; `column`: which of the list's two. A page's rows are ids, or { block = "Words" }, a heading.
---
--- A module's page is about one part of the tracker, and has all that the module keeps for itself about it. So some settings are on two pages:
--- Colours and Sizes & spacing (`overview`) have those of all the parts once more. What is the same in every module is only on the pages of the
--- tracker. `pinned`: these stay in view at the foot, however far the page is rolled.
---
--- The pages and their order are the same in every module; only Original has no Border, so there the two under it stand one place higher, and of
--- Background only the zone maps. `called`: a shorter name for a setting on that page, under a heading that says the rest. What is on a page
--- stands in cards (`rows`):
---   "id"            a setting with a line to itself, or a block of pictures
---   { "id", "id" }  two side by side: switches, sliders and colours. Only the second can be missing in a module; { "id" } is one alone in the left half
---   CARD            the next card starts here; { block = words } the same with a heading
---   { side = words, line = words, "id", "id" }  two sliders at the right of what they are about; with side = true they go on with the one above
---   { maps = words, line = words, "id", "id" }  two sliders with a switch, a picture over each, and a name over both
---   { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS (O.IsNews)
+-- OptionsRows.lua draws them, and OptionsSearch.lua finds them. What each field of O.SETTINGS and O.PAGES means: docs/agents/settings-pages.md.
 
 local _, Q = ...
 local O, F, T = Q.Options, Q.Frame, Q.Tracker
@@ -415,7 +374,7 @@ O.SETTINGS = {
 		needs = "showFocusIcons", words = "quest icons focus poi bigger smaller" },
 
 	-- Progress bars
-	bars = { kind = "switch", name = "Show progress bars", hl = "bars", line = "Under objectives with a count, such as 9/15",
+	bars = { kind = "switch", name = "Show progress bars", short = "Under objectives with a count", hl = "bars", line = "Under objectives with a count, such as 9/15",
 		words = "goal objective" },
 	barHeight = { kind = "slider", name = "Bar thickness", long = "Progress bar thickness", hl = "bars", line = "Height of each progress bar",
 		min = 1, max = 6, needs = "bars", words = "progress bars thick thin height size" },
@@ -428,6 +387,9 @@ O.SETTINGS = {
 		values = function(on)
 			return { barStyle = on and "segmented" or "smooth" }
 		end, words = "progress segments pieces smooth style" },
+	scrollBar = { kind = "pictures", name = "Scroll bar style", line = "Beside your quests, when they don't all fit",
+		options = Listed(F.SCROLLBARS), picture = "scrollBar", columns = 4, tall = 104, show = { scroll = true },
+		words = "scrollbar slider handle thumb rail groove tube wisp trail glow" },
 
 	-- Party badge
 	party = { kind = "switch", name = "Show party badge", short = "How many others are on a quest", hl = "party",
@@ -581,7 +543,8 @@ O.PAGES = {
 		{ side = "Colours", line = "Title and objectives", "colorTitle", "colorObjective" }, { side = true, "colorDone" } } },
 	{ id = "icons", group = MODULE, column = 2, name = "Quest icons", rows = { { "showFocusIcons", "poiSize" }, "poiStyle", CARD, "focusEffect",
 		{ block = "Untracked quests" }, "colorUntracked", "untrackedMarker" } },
-	{ id = "bars", group = MODULE, column = 2, name = "Progress bars", rows = { "bars", "barStyle", CARD, "colorBar", "barHeight", "barGap" } },
+	{ id = "bars", group = MODULE, column = 2, name = "Bars", rows = { { block = "Progress bars" }, { "bars", "barStyle" }, "colorBar", { "barHeight", "barGap" },
+		{ block = "Scroll bar" }, "scrollBar" }, called = { scrollBar = "Style" } },
 	{ id = "badge", group = MODULE, column = 2, name = "Party badge", rows = { "badgeStyle", "colorBadge", "partyStyle" } },
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {

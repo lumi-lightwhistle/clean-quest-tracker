@@ -13,7 +13,7 @@ local ELSEWHERE = {
 	width = "the real tracker", maxHeight = "the real tracker", autoHeight = "the real tracker", enabled = "the real tracker",
 	hideBlizzard = "the game's own tracker", partyShare = "a click on a badge", searchZones = "the tracker's own search",
 	questHover = "a quest under the mouse", alwaysShowIcons = "the title bar under the mouse", superFocus = "the title bar under the mouse",
-	animSpeed = "how it all moves", effect = "a moving scene", effectPlace = "a moving scene", effectStrength = "a moving scene",
+	animSpeed = "how it all moves", scrollBar = "there with the mouse on its setting: tests/test_scrollbar.lua", effect = "a moving scene", effectPlace = "a moving scene", effectStrength = "a moving scene",
 	focusEffect = "it plays once", zoneLanguage = "the game's names, which are made up here",
 	headMap = "the game's maps, of which there are none here", questMap = "the game's maps, of which there are none here",
 }

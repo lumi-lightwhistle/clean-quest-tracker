@@ -24,6 +24,7 @@
   their title bars are the game's own files, not ours.
 - `title_bars.py`: what a theme's title bar can have in the place of its picture, frosted glass, silk and two colours (`python tools/title_bars.py Media`;
   needs numpy and Pillow).
+- `scroll_bar.py`: the parts of the scroll bar's styles (`python tools/scroll_bar.py Media`; needs numpy). `UI/FrameScrollbar.lua` has their places.
 - `title_styles.py`: the soft shapes of the titles Original can have (`python tools/title_styles.py Media`; needs numpy).
 - `title_icons.py`: the title bar's icons, one picture for each set and module (`python tools/title_icons.py Media`; needs numpy and Pillow),
   from the lossless sheets in `tools/art-src/title-icons`. Its docstring has their places; `F.DrawTitleIcon` in `UI/Frame.lua` counts on them.

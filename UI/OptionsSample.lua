@@ -71,6 +71,7 @@ O.LINES = {
 	{ "zone", 139, closed = true, count = 2 },
 	{ "zone", 618, closed = true, count = 1 },
 }
+local HEADER = 26 -- how tall the title bar is on the tracker (Frame.lua)
 local PAD = 6 -- between the list and the edge of the panel, at the usual padding
 local TOP = 23 -- how far down its place in the window its own list starts: always there, whatever is changed
 -- The Quests title, from the top of the list: its middle, and where the first line starts; on its own, and with a line from edge to edge.
@@ -389,7 +390,6 @@ function Make.zone(self, line, part)
 	local list, left, right = self.list, self.left, self.right
 	local name, count = self:Words(15, left + 18, 0, right - 20), self:Words(10, right - 20, 0, right - 2, "RIGHT")
 	count:ClearAllPoints()
-	count:SetPoint("RIGHT", name, "LEFT", right - left - 20, 0)
 	local arrow = list:CreateTexture(nil, "ARTWORK")
 	arrow:SetSize(10, 10)
 	if Q.HasAtlas("common-dropdown-icon-next") then
@@ -401,7 +401,7 @@ function Make.zone(self, line, part)
 	arrow:SetPoint("CENTER", name, "LEFT", -9, 0)
 	local zone = { qcHere = line.here, HeaderText = name, qcChevron = arrow } -- as T.PaintZone knows a heading
 	local rule = list:CreateTexture(nil, "ARTWORK")
-	rule:SetSize(right - left - 2, 1)
+	rule:SetHeight(1)
 	part.rule = rule
 	rule:SetPoint("TOPLEFT", name, "BOTTOMLEFT", -16, -4)
 	-- Behind it its map, and behind its quests theirs (Sample:PlaceMaps): under the places of what stands on them.
@@ -421,6 +421,8 @@ function Make.zone(self, line, part)
 		if spot then
 			spot:SetWidth(18 + math.ceil(name:GetStringWidth()) + 8)
 		end
+		count:SetPoint("RIGHT", name, "LEFT", self.last - left - 20, 0)
+		rule:SetWidth(self.last - left - 2)
 		count:SetText(part.count)
 		Tint(count, Q.Color("colorCount"), "zoneEdge")
 		rule:SetShown(not F.ThemeArt()) -- else a heading is a band (Sample:Dress)
@@ -452,7 +454,7 @@ function Make.quest(self, line, part)
 	end
 	local markerSpot = quest and self:Spot("colorUntracked", right, -2.5, 10, 17.5)
 	table.insert(self.paints, function(look)
-		local db, color = Q.db, nil
+		local db, color, right = Q.db, nil, self.last
 		title.size, title.x = self.sizes.quest, left + self.sizes.offset
 		At(title, list, title.x, 0)
 		if line.complete then
@@ -472,6 +474,7 @@ function Make.quest(self, line, part)
 			if style == "dim" then
 				color = T.DimTitle(color)
 			end
+			quest:SetWidth(right - left - 29)
 			T.PlaceMarker(quest, style and style ~= "dim" and 0 or nil, style)
 			local marker = quest.qcMarker
 			local width = marker and marker:GetWidth() or 0
@@ -543,7 +546,8 @@ function Make.goal(self, line, part)
 	local over = self.over
 	table.insert(self.paints, function(look)
 		local x = left + self.sizes.offset
-		text.size, text.x = self.sizes.goal, x + 10
+		local right = self.last
+		text.size, text.x, text.stop = self.sizes.goal, x + 10, right
 		At(text, list, text.x, 0)
 		if check then
 			At(check, list, x - 7, -1)
@@ -598,7 +602,7 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 	frame:SetScale(scale)
 	frame:SetAllPoints()
 	self.width, self.room = stage:GetWidth() / scale, stage:GetHeight() / scale
-	self.left, self.right = margin + PAD, self.width - margin - PAD
+	self.left, self.right = margin + PAD, self.width - margin - PAD -- `last`: where its lines end, which is sooner beside a scroll bar
 	self.window, self.frame = stage, frame
 	self.panel = NewPair(self, "Panel", open)
 	self.dress = NewPair(self, "Dress", open)
@@ -843,6 +847,9 @@ function Sample:Around()
 	end
 	self.box = self.box or CreateFrame("Frame", nil, self.list) -- where the tracker's frame would be
 	At(self.box, self.list, self.left, self.start, self.right - self.left, self.tall)
+	if self.scroll then
+		self:PlaceScroll()
+	end
 	if self.painting then
 		return
 	end
@@ -1211,6 +1218,34 @@ function Sample:PlayNow()
 	end
 end
 
+-- The scroll bar, though all of the list is there: as if there were twice as much of it. `shown`: while the mouse is on its setting, and in a picture of it.
+function Sample:PlaceScroll()
+	At(self.bar.owner, self.box, self.right - self.left - 8, HEADER + 4, 8, math.max(1, self.tall - HEADER - 8))
+end
+
+function Sample:PaintScroll(shown)
+	local bar, style = self.bar, Q.Get("scrollBar")
+	if shown and not bar then
+		local owner = CreateFrame("Frame", nil, self.box)
+		owner:SetFrameLevel(self.frame:GetFrameLevel() + OVER_WORDS)
+		bar = F.NewScrollbar(owner)
+		self.bar = bar
+	end
+	local new = shown and self.open and (not self.scroll or bar.style ~= style)
+	self.scroll = shown
+	if bar then
+		bar.owner:SetShown(shown or false)
+	end
+	if shown then
+		self:PlaceScroll()
+		bar:Set(self.tall * 0.3, self.tall)
+		bar:Paint()
+	end
+	if new then
+		bar:Play()
+	end
+end
+
 -- What a background and its border are drawn on.
 function Sample:NewPanel(index)
 	local owner = CreateFrame("Frame", nil, self.frame)
@@ -1310,7 +1345,9 @@ function Sample:Paint(look, more)
 		moves = moves or drawn.animSpeed ~= Q.db.animSpeed
 		art, drawn.animSpeed = art or moves, Q.db.animSpeed
 	end
+	lines = lines or self.scroll ~= more.scroll
 	local from = lines and self.open and self.look and self:Colors()
+	self.last = self.right - (more.scroll and 8 + F.LIST_GAP or 0)
 	self.look, self.searched, self.hover, self.buttons, self.stale, self.resting = look, more.searched, more.hover, more.buttons, nil, nil
 	-- A line that comes or goes, or takes another place among the others, is seen on its way. All else is there at once, as on the tracker.
 	if lines then
@@ -1342,6 +1379,9 @@ function Sample:Paint(look, more)
 		self:In(look, function()
 			self.dress:Go(look, DressKey(look))
 		end)
+	end
+	if self.bar or more.scroll then
+		self:In(look, self.PaintScroll, self, more.scroll)
 	end
 	if from then
 		self:Blend(from)

@@ -12,8 +12,6 @@ Q.Frame = F
 local HEADER_HEIGHT = 26
 local SCROLLBAR_WIDTH = 8
 F.LIST_GAP = 4 -- room between the quest list and the scrollbar; the light behind a hovered quest reaches into it
-local SCROLL_THUMB = { r = 0.85, g = 0.67, b = 0.3 }
-local SCROLL_RAIL = { r = 0.65, g = 0.5, b = 0.2 }
 local MIN_WIDTH, MAX_WIDTH = 220, 700
 local MIN_HEIGHT, MAX_HEIGHT = 120, 1200
 -- The frame's own colours: the Quests title, and the unlock controls. A theme has its own (Core/Themes.lua, by the name in brackets).
@@ -27,7 +25,7 @@ local ICON_GAP = 5 -- space between neighbouring header icons
 F.BUTTON_STEP = ICON_SIZE + ICON_GAP -- from one to the next
 local GUARD_MARGIN = 6 -- how far the click guards reach past the outer icons
 
-local host, header, view, wheel, scroll, sheet, content, slider, strip, grip -- view: where the list shows, wheel: where the mouse wheel turns it; scroll goes further out at times (PlaceView)
+local host, header, view, wheel, scroll, sheet, content, slider, scrollbar, strip, grip -- view: where the list shows, wheel: where the mouse wheel turns it; scroll goes further out at times (PlaceView)
 local unlockEdges = {} -- the outline shown while unlocked
 local controls = {}
 local contentHeight, questCount = 0, 0
@@ -203,6 +201,7 @@ local function ScrollTo(value, gliding)
 	PlaceView()
 	F.TitleScrolled(value)
 	F.LineMapsScrolled(ScrollRange() - value)
+	scrollbar:Set(value, ScrollRange())
 	if math.abs((slider:GetValue() or 0) - value) > 0.5 then
 		syncing = true
 		slider:SetValue(value)
@@ -311,10 +310,12 @@ local function UpdateScroll()
 	content:SetHeight(math.max(contentHeight, 1))
 	sheet:SetSize(content:GetWidth() + reach, content:GetHeight() + above)
 	local range = ScrollRange()
+	scrollbar:Set(math.min(scroll:GetVerticalScroll(), range), range) -- first: the slider places its thumb by how long it is
 	slider:SetMinMaxValues(0, range)
 	slider:SetShown(range > 1 and not Q.db.minimized)
 	wheel:EnableMouseWheel(range > 1)
 	ScrollTo(scroll:GetVerticalScroll())
+	scrollbar:Fit()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -1112,13 +1113,10 @@ end
 -- Paints the frame's own pieces for the theme that is on, or back as they were made: the Quests bar, the scrollbar and
 -- the unlock controls. The buttons get their icons from F.UpdateHeader after this.
 local function PaintLook()
-	local look = Q.Look()
 	local edge = Tone("icon", EDGE)
 	F.PaintTitle()
 	F.PaintTitlePlate()
-	local bar, rail = Tone("rule", SCROLL_THUMB), Tone("rule", SCROLL_RAIL)
-	slider:GetThumbTexture():SetVertexColor(bar.r, bar.g, bar.b, look and 0.75 or 0.9)
-	slider.rail:SetColorTexture(rail.r, rail.g, rail.b, look and 0.18 or 0.25)
+	scrollbar:Paint()
 	strip.line:SetColorTexture(edge.r, edge.g, edge.b, 0.8)
 	local label = Tone("fold", strip.labelColor)
 	strip.label:SetTextColor(label.r, label.g, label.b)
@@ -1442,13 +1440,17 @@ function F.Create()
 	slider:SetPoint("TOPRIGHT", 0, -HEADER_HEIGHT - 4)
 	slider:SetPoint("BOTTOMRIGHT", 0, 4)
 	slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-	local thumb = slider:GetThumbTexture()
-	thumb:SetSize(3, 34)
-	local rail = slider:CreateTexture(nil, "BACKGROUND")
-	rail:SetWidth(1)
-	rail:SetPoint("TOP")
-	rail:SetPoint("BOTTOM")
-	slider.rail = rail
+	scrollbar = F.NewScrollbar(slider)
+	scrollbar.thumb = slider:GetThumbTexture() -- only to take hold of: what is seen is drawn over it
+	scrollbar.thumb:SetVertexColor(1, 1, 1, 0)
+	for script, hot in pairs({ OnEnter = 1, OnLeave = 0, OnMouseDown = 2 }) do
+		slider:SetScript(script, function()
+			scrollbar:Heat(hot)
+		end)
+	end
+	slider:SetScript("OnMouseUp", function()
+		scrollbar:Heat(slider:IsMouseOver() and 1 or 0, true)
+	end)
 	slider:SetMinMaxValues(0, 0)
 	slider:SetValue(0)
 	slider:SetScript("OnValueChanged", function(_, value)

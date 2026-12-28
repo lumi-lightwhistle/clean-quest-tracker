@@ -185,6 +185,22 @@ function PICTURES.zoneStyle(tile, choice, width, height)
 	end, ZONES, 0, 0, width, height)
 end
 
+-- The right of a tracker, with its scroll bar: that goes down and up again under the mouse.
+function PICTURES.scrollBar(tile, choice, width, height)
+	local small
+	small = Small(tile, choice, 1, -2, function()
+		At(small.window, tile.face, 0, -ZONES_UP, width, height + ZONES_UP + ZONES_DOWN)
+		small.room = height + ZONES_UP + ZONES_DOWN
+		return O.UsualLook({ scrollBar = choice, border = false, showHeadMap = false, showQuestMap = false })
+	end, ZONES, 0, 0, width, height)
+	small.more = { scroll = true }
+	tile.art = { Hover = function(_, on)
+		if on then
+			small.bar:Play()
+		end
+	end }
+end
+
 -- A zone and a quest of it with its map: behind its name ("headMap"), behind the quest ("questMap"), or "both". As strong as that is set, also while
 -- it is switched off or waits: it is what a click gives.
 local MAPPED = { { "zone", 28, here = true, count = 1 }, { "quest", 5537, 57, rate = 2 }, { "goal", 14619, 9, 15 } }

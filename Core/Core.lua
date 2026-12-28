@@ -72,6 +72,7 @@ Q.defaults = {
 	framedTitle = "usual", -- Framed's title: "usual", or one of F.FRAMED_TITLES (UI/FramedTitle.lua)
 	framedFill = "stone", -- and what is behind it then: "stone", "slate" or "faction"
 	zoneStyle = "flat", -- how an open zone's quests are told from its heading: "flat" (a line under that) or "sunken" (they lie lower; F.Sunken)
+	scrollBar = "polished", -- the scroll bar beside the list: "polished", "groove", "tube" or "wisp" (F.SCROLLBARS)
 	alwaysShowIcons = false, -- keep the Quests bar's icons on screen; off, they fade in when the mouse is over the bar
 	-- Original's title (UI/FrameTitle.lua): what it stands on, and the colour of each style that has one (F.TITLE_COLORS)
 	titleStyle = "line", -- "line", "short", "band", "scroll" or "pressed"
