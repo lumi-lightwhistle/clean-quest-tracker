@@ -46,5 +46,5 @@ stands in cards (`rows`):
   CARD            the next card starts here; { block = words } the same with a heading
   { side = words, line = words, "id", "id" }  two sliders at the right of what they are about; with side = true they go on with the one above
   { maps = words, line = words, "id", "id" }  two sliders with a switch, a picture over each, and a name over both
-  { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS (O.IsNews)
+  { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS, or to that setting (O.IsNews)
 ```

@@ -805,6 +805,7 @@ local function Start()
 	Q.Frame.ReadStart(Q.isNew)
 	Q.ready = true
 	Q.Apply()
+	Q.Messenger.Start(Q.isNew)
 	-- With the gamepad interface on, the Shortcuts bar's D-pad Up reaches the tracker (UI/FrameGamepad.lua).
 	Q.Frame.SetUpGamepad()
 	if Q.pausedBy then

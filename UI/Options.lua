@@ -649,13 +649,14 @@ local function Fit()
 end
 
 -- How far right of the middle of the screen it leaves the tracker in view, if there is room for both: the real one follows what is chosen.
--- And whether it does.
-local function Aside()
+-- And whether it does. With `from` and `to` that much of the screen's width stays in view too.
+local function Aside(from, to)
 	local tracker, screen, width = _G.CleanQuestTrackerFrame, UIParent:GetWidth(), WIDTH * Fit()
 	local middle = (screen - width) / 2 -- clear at each side of the window
 	if tracker and tracker:IsShown() and tracker:GetLeft() then
 		local scale = tracker:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		local left, right = tracker:GetLeft() * scale - BESIDE - width, screen - tracker:GetRight() * scale - BESIDE - width
+		local first, last = tracker:GetLeft() * scale, tracker:GetRight() * scale
+		local left, right = math.min(first, from or first) - BESIDE - width, screen - math.max(last, to or last) - BESIDE - width
 		if left >= 0 then -- room for the window left of the tracker
 			return math.min(0, left - middle), true
 		elseif right >= 0 then
@@ -705,6 +706,25 @@ function O.Dragging(dragging)
 		if clear then
 			Stay()
 			glide:Go(aside)
+		end
+	end
+end
+
+-- The messenger is there (Messenger.lua): the window isn't put over it and its words, where the screen has room for all. `now`: it only just opened.
+local function MakeWay(now)
+	local left, right, bottom, high = Q.Messenger.Room()
+	if not left then
+		return
+	end
+	local scale = panel:GetScale()
+	if left < panel:GetRight() * scale and right > panel:GetLeft() * scale and bottom < panel:GetTop() * scale and high > panel:GetBottom() * scale then
+		local aside, clear = Aside(left, right)
+		if clear then
+			Stay()
+			glide:Go(aside, now)
+			if now then
+				glide.apply(aside)
+			end
 		end
 	end
 end
@@ -951,6 +971,7 @@ function O.Toggle()
 		O.NewsAgain()
 		Show(HOME)
 		panel:Show()
+		MakeWay(true)
 	end)
 end
 
@@ -968,6 +989,45 @@ function O.ShowSetting(id)
 		end
 		LetBe()
 		O.GoTo(id)
+	end)
+end
+
+function O.IsOpen()
+	return panel ~= nil and panel:IsShown()
+end
+
+-- To what a card of what is new is about (`part`), with the card that is on lit for a while; and that one is told.
+function O.FollowNews(part)
+	O.Told(part)
+	if O.PARTS[part] then
+		O.OpenPart(part)
+	else
+		O.GoTo(part)
+	end
+	showing:Point(part)
+end
+
+-- The window at what is new, all of it: the messenger's Show me (Messenger.lua). Or at the one of it that was clicked, `part`: the messenger stays,
+-- and the cards of the others are on General.
+function O.ShowNews(part)
+	if not Q.db then
+		return
+	end
+	if not O.IsOpen() then
+		O.Toggle()
+	end
+	Q.InDraft(function()
+		if card.on then -- it asks whether to save
+			card:Keep()
+		end
+		LetBe()
+		O.TellAll(part)
+		if part then
+			MakeWay()
+			O.FollowNews(part)
+		else
+			Open(HOME)
+		end
 	end)
 end
 
@@ -1055,10 +1115,12 @@ SlashCmdList.CLEANQUESTTRACKER = function(message)
 			Q.ApplyPreset(command)
 		end)
 		Q.Print("Layout preset: " .. (command == "compact" and "Compact." or "Comfortable."))
+	elseif command == "messenger" then
+		Q.Messenger.Again()
 	elseif command == "reset" then
 		AskReset()
 	elseif command == "help" then
-		Q.Print("/cqt opens settings (/sqt and /qc work too). /cqt lock, unlock, compact, comfortable, reset, preview, party, fakeparty 1-4.")
+		Q.Print("/cqt opens settings (/sqt and /qc work too). /cqt lock, unlock, compact, comfortable, reset, preview, messenger, party, fakeparty 1-4.")
 	else
 		O.Toggle()
 	end

@@ -130,12 +130,19 @@ local NEWS = {
 	headMap = { "toldMaps", function()
 		return Q.Get("showHeadMap") or Q.Get("showQuestMap")
 	end },
+	scrollBar = { "toldBars", function()
+		return Q.Get("scrollBar") ~= Q.defaults.scrollBar
+	end },
 }
 local told = false -- one of them, since the window was opened: the next one waits until it is again
+local asked -- [part] = true for each that shows, whatever was told before: the messenger has sent the player to all of them (Messenger.lua)
 
 -- Whether this one (O.PAGES, `news`) is still to be told of: not once it was followed or closed, for good, nor who has found it, and only
 -- one at a time, the first on the page.
 function O.IsNews(entry)
+	if asked then
+		return asked[entry.part] or false
+	end
 	if told then
 		return false
 	end
@@ -148,14 +155,28 @@ function O.IsNews(entry)
 	return false
 end
 
-function O.Told(entry)
-	Q.db[NEWS[entry.part][1]] = true -- no setting, so it is saved at once (Draft.lua)
+function O.Told(part)
+	Q.db[NEWS[part][1]] = true -- no setting, so it is saved at once (Draft.lua)
 	told = true
+	if asked then
+		asked[part] = nil
+	end
 	O.Refresh()
 end
 
 function O.NewsAgain()
-	told = false
+	told, asked = false, nil
+end
+
+-- `more`: those that were followed already since the window opened stay away.
+function O.TellAll(more)
+	if more and asked then
+		return
+	end
+	asked = {}
+	for part in pairs(NEWS) do
+		asked[part] = true
+	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------

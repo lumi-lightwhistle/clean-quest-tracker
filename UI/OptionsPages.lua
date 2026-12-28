@@ -554,6 +554,7 @@ O.PAGES = {
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
 		{ news = "New: quests from other zones", line = "Listed in your zone. You can turn this off", part = "alsoHere" },
 		{ news = "New: zone maps", line = "Behind zone names and quests", part = "headMap" },
+		{ news = "New: scroll bar styles", line = "Four looks for the bar beside a long list", part = "scrollBar" },
 		CARD, { "enabled", "hideBlizzard" }, CARD, "zoneLanguage", "animSpeed", CARD, "reset" } },
 	{ id = "size", group = TRACKER, column = 1, name = "Size & position", rows = {
 		"place", { block = "Size" }, { "scale", "width" }, { "maxHeight", "autoHeight" } } },

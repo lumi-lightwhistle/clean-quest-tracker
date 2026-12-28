@@ -467,3 +467,57 @@ do
 	check("TB36 and Original no border and no background, only the zone maps", #wrong == 0 and O.items.background.button:IsVisible() and not O.items.border.button:IsVisible(),
 		table.concat(wrong, " "))
 end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Where the messenger stands with no frame round the tracker (F.Perch): on the list's first row
+------------------------------------------------------------------------------------------------------------------------
+do
+	local W, client = Tracker({})
+	local F, T = client.Frame, client.Tracker
+	local function Up(of, name) -- a local of the frame's file, by a function that uses it
+		for index = 1, 60 do
+			local key, value = debug.getupvalue(of, index)
+			if key == name then
+				return value
+			end
+		end
+	end
+	local function At(frame, left, top, right)
+		frame.GetLeft, frame.GetTop, frame.GetRight = function() return left end, function() return top end, function() return right end
+	end
+	local view, rolled = Up(Up(F.Perch, "RowPerch"), "view"), 0
+	At(F.host, 1700, 700, 1940)
+	At(view, 1700, 674, 1928)
+	F.host.IsVisible = function() return true end
+	F.content.GetTop = function() return 674 + rolled end
+	local glides = 0 -- how far the first row still is over its place
+	local function Piece(left, below, words)
+		return { GetLeft = function() return left end, GetTop = function() return 674 + rolled + glides - below end, GetStringWidth = function() return words end,
+			GetStringHeight = function() return 16 end, GetFont = function() return "", 16, "" end, IsShown = function() return true end }
+	end
+	local row = { qcZone = "Blackmaw Hold", HeaderText = Piece(1715, 10, 110), qcRule = Piece(1705, 30, 0), IsVisible = function() return true end,
+		GetEffectiveScale = function() return 1 end, qcAnchorY = -10, GetTop = function() return 664 + rolled + glides end }
+	T.module = { IsVisible = function() return true end, firstBlock = row, ContentsFrame = F.content }
+	local function Where(left)
+		local x, y, from, to, edge = F.Perch(left)
+		return ("%.1f %.1f %d %d %s"):format(x, y, from, to, tostring(edge))
+	end
+	local rest = Where(true)
+	check("TB37 at the left it stands on the first zone's name", rest == "1753.0 660.1 1700 1940 false", rest)
+	check("TB38 at the right on the line under that", Where(false) == "1887.0 644.0 1700 1940 false", Where(false))
+	rolled = 180
+	check("TB39 and stays there while the list is scrolled", Where(true) == rest and Where(false) == "1887.0 644.0 1700 1940 false", Where(true))
+	rolled, glides = 0, -300
+	check("TB44 nor does it go along with a zone that glides to the top", Where(true) == rest and Where(false) == "1887.0 644.0 1700 1940 false", Where(true))
+	glides = 0
+	row.HeaderText = Piece(1715, 10, 32)
+	check("TB40 a short name has it on its middle", Where(true) == "1731.0 660.1 1700 1940 false", Where(true))
+	local word = "50.0" -- the stand-in's middle of the word Quests
+	row.HeaderText = Piece(1715, 10, 110)
+	row.qcRule.IsShown = function() return false end
+	check("TB41 without a line under it, at the right it stands on the end of the name", Where(false) == "1813.0 660.1 1700 1940 false", Where(false))
+	T.module.firstBlock = nil
+	check("TB42 without a list it is on the word Quests", Where(true):sub(1, 4) == word and Where(true):sub(-5) == "false", Where(true))
+	T.module.firstBlock, client.db.minimized = row, true
+	check("TB43 and with the list folded away", Where(true):sub(1, 4) == word, Where(true))
+end
