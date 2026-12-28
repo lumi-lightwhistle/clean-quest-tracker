@@ -1507,29 +1507,32 @@ end
 -- no edge, at the same end of the list's first row, or else on the word Quests. Then the tracker's own left and right side, and whether it has an edge.
 -- nil while it isn't on screen.
 local PERCH_IN = 53 -- from the end of the edge
+local LAST = 12 -- from the end of a name to the middle of its last letters
 local CAPITAL = 0.35 -- from the middle of a word to the top of its letters, for a size of 1
 
--- On the first row, as it is with the list not scrolled: the visitor stays where it is while the list goes by. On the letters of its name at the left, and
--- on the line under a zone's at the right.
+-- On the first row, as it is with the list not scrolled and none of it on its way to a new place (TrackerMotion.lua): the visitor stays where it is while the
+-- list goes by. On the letters of its name at the left; at the right on the line under a zone's, or on the end of the name where there is none.
 local function RowPerch(left, from, to)
 	local module = Q.Tracker.module
 	local row = module and not Q.db.minimized and module:IsVisible() and module.firstBlock
 	local name = row and row:IsVisible() and row.HeaderText
 	local start, high, begin = view:GetTop(), content:GetTop(), name and name:GetLeft()
-	if not (start and high and begin and name:GetTop()) then
+	local first, at = module and module.ContentsFrame and module.ContentsFrame:GetTop(), row and row:GetTop()
+	if not (start and high and begin and first and at and name:GetTop()) then
 		return nil
 	end
 	local scale = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	local gone = (high - start) * host:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	if left then
-		local _, size = name:GetFont()
-		local y = name:GetTop() - Q.Tracker.FirstLineHeight(name) / 2 + CAPITAL * size
-		return math.min(from + PERCH_IN, (begin + name:GetStringWidth() / 2) * scale), y * scale - gone - 1.5 -- a short name: on its middle
-	end
-	local line = row.qcZone and row.qcRule
+	local gone = (high - start) * host:GetEffectiveScale() / UIParent:GetEffectiveScale() + (at - first - (row.qcAnchorY or 0)) * scale
+	local line = not left and row.qcZone and row.qcRule
 	if line and line:IsShown() and line:GetTop() then
 		return to - PERCH_IN, line:GetTop() * scale - gone
 	end
+	local _, size = name:GetFont()
+	local y = (name:GetTop() - Q.Tracker.FirstLineHeight(name) / 2 + CAPITAL * size) * scale - gone - 1.5
+	if left then
+		return math.min(from + PERCH_IN, (begin + name:GetStringWidth() / 2) * scale), y -- a short name: on its middle
+	end
+	return math.min(to - PERCH_IN, (begin + name:GetStringWidth()) * scale - LAST), y
 end
 
 function F.Perch(left)

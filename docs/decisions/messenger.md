@@ -22,7 +22,7 @@ of them to be available"), the owl built first: "Build the owl, but allow us to 
 - **It stands** on the tracker's edge. Its words go beside the tracker where there is no room over it, or the minimap.
 - **Where there is no edge (Original) it stands on the first zone's name,** at the end of it beside its words, which always go down the side there, as they mostly do with a frame (28 Dec: "Why don't we do that for the original?").
   It was on the word "Quests", with the words over the tracker; that word is only for a list that is folded away or empty now. On a tracker at the left of the screen it is on the line under the first zone's name, at the right.
-  It stays put while the list is scrolled. Turned down: the gold line under "Quests" drawn out for it, and the owl left on the word, far from its own words.
+  It stays put while the list is scrolled or gets a new order. Turned down: the gold line under "Quests" drawn out for it, and the owl left on the word, far from its own words.
 
 ## The next update's news
 `V.NEWS` in `UI/Messenger.lua`: the next `number`, `who`, and what is new. A card for each: `news` in `UI/OptionsPages.lua` and `NEWS` in `UI/OptionsChanges.lua`. `/cqt messenger` has it come at once, to look at it.
