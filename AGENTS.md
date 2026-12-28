@@ -58,7 +58,7 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
   (springs, page turns, presses), and `UI/OptionsGamepad.lua` goes through it with a controller, over all that takes a press there. `UI/OptionsPages.lua` lists what each page holds, and `UI/OptionsSearch.lua` finds settings from
   that list. What is changed there is a draft (`Core/Draft.lua`): only the window's own tracker shows it until the bar at its foot saves it
   (`UI/OptionsSave.lua`). All the window runs is run in the draft, so make its frames with `O.CreateFrame` and wrap other callbacks in
-  `O.Own`. Add or move a setting in the pages file, with a name that reads on its own; a setting nothing reads fails `prereview.py`.
+  `O.Own`. Add or move a setting in the pages file (its fields: `docs/agents/settings-pages.md`), with a name that reads on its own; a setting nothing reads fails `prereview.py`.
 - Everything else (files, functions, line numbers): `python tools/repomap.py`.
 
 ## Open when needed

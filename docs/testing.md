@@ -372,5 +372,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       it down: `/run CleanQuestTracker.Motion.SPEEDS.snappy=3` (with Animation speed on Fast; `/reload` ends it). Fold and
       open a zone in the middle of the list, another while the first still moves, and one with the list scrolled: names,
       arrows, lines and icons stay together, no text shows through another, and the scrollbar doesn't flash.
+- [ ] **Scroll bar:** with more quests than fit, choose each Scroll bar style (the page Bars) in Original and in a theme. Turn the wheel a notch, spin it fast, and drag the bar: the handle, the tube's tip and the wisp are
+      where the list is at once, and the light behind the last two fades away from them, is longer the faster it went and is soon gone, both ways. It lights up under the mouse and while held, also when the hand leaves it.
+      With Animation speed Off no light follows. The bar is sharp and nothing of it lies over the quests.
 - [ ] **Edit Mode taint:** open and close Edit Mode, then use a quest item and the world map. No "blocked action" or
       taint errors (turn on Lua errors with `/console scriptErrors 1`).

@@ -19,7 +19,7 @@ local _, Q = ...
 ------------------------------------------------------------------------------------------------------------------------
 local COLORS = { "colorHead", "colorZone", "colorCount", "colorTitle", "colorObjective", "colorBar", "colorDone", "colorUntracked",
 	"colorBadge" }
-local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "titleEdge", "zoneEdge", "backdrop", "background",
+local OTHERS = { "titleStyle", "bandColor", "scrollColor", "pressedColor", "titlePicture", "titleIcons", "framedTitle", "framedFill", "scrollBar", "zoneStyle", "zonePad", "headMap", "showHeadMap", "questMap", "showQuestMap", "difficulty", "boldZones", "poiStyle", "untrackedMarker", "markerStyle", "textEdge", "titleEdge", "zoneEdge", "backdrop", "background",
 	"opacity", "pictureOpacity", "border", "borderFinish", "borderWeight", "cornerSize", "padding",
 	"effect", "effectStrength", "effectPlace", "focusEffect" }
 -- Until schema 13 these were the same in all of them (Q.MoveToModules).
@@ -37,7 +37,7 @@ Q.SIZE_KEYS = SIZES
 -- (Q.RowsChanged; tests/test_rows.lua has them all looked for). Any other counts as one the rows are drawn from.
 Q.NOT_ON_ROWS = {}
 for _, key in ipairs({ "colorHead", "colorZone", "colorCount", "titleEdge", "zoneEdge", "boldZones", "zoneSize", "zoneGap", "questHover", "titleStyle", "bandColor", "scrollColor", "pressedColor",
-	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "zoneStyle", "zonePad", "headMap",
+	"questCount", "titlePicture", "titleIcons", "framedTitle", "framedFill", "scrollBar", "zoneStyle", "zonePad", "headMap",
 	"showHeadMap", "questMap", "showQuestMap", "backdrop", "background", "opacity", "pictureOpacity", "border", "borderFinish",
 	"borderWeight", "cornerSize", "padding", "effect", "effectStrength", "effectPlace", "focusEffect", "alwaysShowIcons", "superFocus",
 	"searchZones", "partyShare", "scale", "maxHeight", "autoHeight", "locked", "minimized", "timerFolded", "animSpeed", "point", "x", "y" }) do

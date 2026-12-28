@@ -5,19 +5,8 @@
 -- which case the list holds its last layout and catches up when combat ends.
 --
 -- This file owns the list: what it shows, its layout, zone folding, clicks and the update cycle. The rest of the
--- tracker lives beside it, loaded after it, and shares state through the Q.Tracker table (T):
---   TrackerZones.lua      zone heading rows and the zone tools (fold, focus, expand all)
---   TrackerPools.lua      private frame and POI-button pools (keeps Blizzard's tracker untainted)
---   TrackerIcons.lua      the quest icon's styles
---   TrackerItems.lua      secure quest item buttons
---   TrackerTimers.lua     the time left on timed quests
---   TrackerSpoken.lua     Spoken's play button
---   TrackerTags.lua       the tags at the right of a name: their shape and place, and the untracked marker
---   TrackerMotion.lua     animations: glide, fade, fold, completion glow
---   TrackerHover.lua      the light behind the hovered quest, and clicks anywhere on it
---   TrackerHighlight.lua  gold shading for the setting hovered in the settings window
---   TrackerSearch.lua     quest search: matching, highlighted letters and marker strips
---   TrackerWatch.lua      progress safety nets: extra events and the once-a-second check
+-- tracker lives beside it, loaded after it, and shares state through the Q.Tracker table (T): what each file has is on its
+-- first line (all of them: python tools/repomap.py).
 
 local _, Q = ...
 local T = {}

@@ -57,7 +57,7 @@ check("M2 the plain tracker draws the player's own settings", Q.Look() == nil an
 check("M3 what belongs to a look, and nothing else", table.concat(LOOK, " ") == "backdrop background badgeStyle bandColor "
 	.. "barGap barHeight barStyle bars boldZones border borderFinish borderWeight colorBadge colorBar colorCount colorDone colorHead colorObjective colorTitle "
 	.. "colorUntracked colorZone cornerSize difficulty effect effectPlace effectStrength focusEffect fontSize framedFill framedTitle headMap "
-	.. "indent markerStyle opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle pressedColor questGap questHover questMap scrollColor showFocusIcons showHeadMap showQuestMap spacing "
+	.. "indent markerStyle opacity padding partyStyle pictureOpacity poiIndent poiSize poiStyle pressedColor questGap questHover questMap scrollBar scrollColor showFocusIcons showHeadMap showQuestMap spacing "
 	.. "textEdge titleEdge titleIcons titlePicture titleStyle untrackedMarker zoneEdge zoneGap zonePad zoneSize zoneStyle", table.concat(LOOK, " "))
 local wrong = {}
 for _, key in ipairs(LOOK) do

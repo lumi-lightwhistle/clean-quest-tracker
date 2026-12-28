@@ -97,7 +97,7 @@ function O.PaintSample()
 	local look = Q.Resolve(Q.ThemeKey(), values)
 	sample:Paint(look, { other = other,
 		searched = O.open == "colorSearch" or spec and spec.id == "colorSearch" or nil, hover = show and show.hover and Q.WithLook(look, T.HoverStyle) or nil,
-		buttons = show and show.buttons })
+		buttons = show and show.buttons, scroll = show and show.scroll })
 end
 
 -- Scale is seen on it too. Larger than usual, it starts at the same place and is cut off at the right.

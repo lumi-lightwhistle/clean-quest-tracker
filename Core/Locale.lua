@@ -37,6 +37,21 @@ function Q.Text(key, fallback)
 	return fallback
 end
 
+-- "a||b" is a, a and b (tools/zone_names.py).
+local function Unpack(words)
+	local names = {}
+	for name in (words .. "|"):gmatch("([^|]*)|") do
+		names[#names + 1] = name ~= "" and name or names[#names]
+	end
+	return names
+end
+for _, list in ipairs({ Q.ZoneNames, Q.ZoneMapNames }) do
+	for id, words in pairs(list) do
+		list[id] = Unpack(words)
+	end
+end
+Q.ZoneLocales, Q.LegacyOtherZones = Unpack(Q.ZoneLocales), Unpack(Q.LegacyOtherZones)
+
 local column = {}
 for index, locale in ipairs(Q.ZoneLocales) do
 	column[locale] = index
