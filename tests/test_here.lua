@@ -77,8 +77,11 @@ db.completeOrder, db.questSort = "bottom", "none"
 
 local TODAY = "Western Plaguelands:5225,5050 | Eastern Plaguelands:5168,6026 | Stratholme:5243 | Tanaris:5801 | Winterspring:969,6028,6030"
 Go(WPL, 1422)
-Is("H1 off, as it comes: every quest under its own zone", TODAY)
-check("H1b and the game isn't asked", asked == 0 and not Q.defaults.alsoHere, asked)
+check("H1 it is on as it comes", db.alsoHere and Q.defaults.alsoHere)
+db.alsoHere = false
+asked = 0
+Is("H1b off: every quest under its own zone", TODAY)
+check("H1c and the game isn't asked", asked == 0, asked)
 db.alsoHere = true
 Is("H2 on: those with a place here come after the zone's own, finished ones last; one over the border doesn't",
 	"Western Plaguelands:5225,5050+5168,5801,6028 | Eastern Plaguelands:6026 | Stratholme:5243 | Winterspring:969,6030")

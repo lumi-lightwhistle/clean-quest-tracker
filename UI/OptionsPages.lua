@@ -552,7 +552,7 @@ O.PAGES = {
 	{ id = "badge", group = MODULE, column = 2, name = "Party badge", rows = { "badgeStyle", "colorBadge", "partyStyle" } },
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
-		{ news = "New: quests from other zones", line = "Shown in the zone you can do them in", part = "alsoHere" },
+		{ news = "New: quests from other zones", line = "Listed in your zone. You can turn this off", part = "alsoHere" },
 		{ news = "New: zone maps", line = "Behind zone names and quests", part = "headMap" },
 		CARD, { "enabled", "hideBlizzard" }, CARD, "zoneLanguage", "animSpeed", CARD, "reset" } },
 	{ id = "size", group = TRACKER, column = 1, name = "Size & position", rows = {

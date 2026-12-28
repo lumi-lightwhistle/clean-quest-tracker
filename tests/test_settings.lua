@@ -1080,8 +1080,8 @@ do
 	end
 	check("S30p no other card does", others == 0)
 	W.Click(news.show)
-	check("S30j Show me opens the page it is on, with nothing switched on yet", select(2, W.O.Showing()) == "sorting" and W.Row("alsoHere").frame:IsVisible()
-		and W.real.db.toldAlso and not W.client.db.alsoHere and not W.O.AnyUnsaved())
+	check("S30j Show me opens the page it is on, with nothing changed yet", select(2, W.O.Showing()) == "sorting" and W.Row("alsoHere").frame:IsVisible()
+		and W.real.db.toldAlso and W.client.db.alsoHere and not W.O.AnyUnsaved())
 	W.Page("general")
 	check("S30q once told of, nothing of it is left to see or to move", not card.glow:IsVisible())
 	check("S30k the maps wait until the window is opened again", not News(W) and not W.Text("New: zone maps"))
@@ -1090,7 +1090,7 @@ do
 	W.O.Toggle()
 	W.Settle()
 	check("S30l and are told of then", W.Text("New: zone maps"))
-	check("S30m who has it on already isn't told", not select(1, Opened({ schema = Q.SCHEMA, alsoHere = true })).Text("New: quests from other zones"))
+	check("S30m who switched it off has found it already", not select(1, Opened({ schema = Q.SCHEMA, alsoHere = false })).Text("New: quests from other zones"))
 end
 
 ------------------------------------------------------------------------------------------------------------------------

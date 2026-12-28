@@ -71,7 +71,7 @@ O.LINES = {
 	{ "also" }, -- with Quests from other zones on, and then this one is no longer in its own (`visitor`)
 	{ "quest", 6028, 52, rate = 1, complete = true, visitor = 618 },
 	{ "zone", 139, closed = true, count = 2 },
-	{ "zone", 618, closed = true, count = 1 },
+	{ "zone", 618, closed = true, count = 2 }, -- two, so it stays when one of them is under "Also here": Zone spacing shows only between folded zones
 }
 local HEADER = 26 -- how tall the title bar is on the tracker (Frame.lua)
 local PAD = 6 -- between the list and the edge of the panel, at the usual padding

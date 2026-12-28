@@ -121,10 +121,11 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- What is new, until the player has seen it
 ------------------------------------------------------------------------------------------------------------------------
--- By the setting it leads to: the mark that it was told of, and whether that is on already.
+-- By the setting it leads to: the mark that it was told of, and whether the player has found it already: switched one that is on at first off, or
+-- one that is off on.
 local NEWS = {
 	alsoHere = { "toldAlso", function()
-		return Q.db.alsoHere
+		return not Q.db.alsoHere
 	end },
 	headMap = { "toldMaps", function()
 		return Q.Get("showHeadMap") or Q.Get("showQuestMap")
@@ -132,7 +133,7 @@ local NEWS = {
 }
 local told = false -- one of them, since the window was opened: the next one waits until it is again
 
--- Whether this one (O.PAGES, `news`) is still to be told of: not once it was followed or closed, for good, nor where it is on already, and only
+-- Whether this one (O.PAGES, `news`) is still to be told of: not once it was followed or closed, for good, nor who has found it, and only
 -- one at a time, the first on the page.
 function O.IsNews(entry)
 	if told then
