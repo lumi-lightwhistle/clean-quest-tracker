@@ -1,5 +1,34 @@
 # Decisions: the settings window
 
+## A calmer window (30 Dec 2026)
+Asked for: the window without another layout, "less visually overwhelming", less like "AI slop and something a bit more professional and understandable", "not overstimulating". Three versions as
+pictures; of the recommended one they liked nearly all, but not the game's own sliders ("I'd rather just keep kind of what we have currently with regards to sliders"), and very much the
+tinted group names. Then polished, reviewed by somebody else twice, and picked: "Build it".
+
+- **One thin quiet line** round the panel and the open tab, the same with every module, in place of a glowing rim in each one's colours. A tab's picture fills it and is dimmed until it is open.
+  Under its name stands only what is worth knowing: In use, 2 not saved, 3 found. "Your settings" on five tabs said nothing.
+- **Cards have no outline, corners are small, and the window's own words no shadow.** What the tracker draws, on it and in the pictures, is as it is in the game.
+- **What says what some settings are about is tan** (Text, Colours, Zone maps, and the names of the groups in the list), so it is told from the settings at a glance. Gold is still only for
+  what is chosen; a switch that is on is a duller gold, since there can be many of them.
+- **The list of pages is "Parts of the tracker" and "Whole tracker"** (it was Look and Quests): Title bar, Zone headings, Quest text, Quest icons, Bars, Party badge, from the tracker's top down;
+  and Background, Border, Colours, Sizes & spacing. Asked for: "making the bottom left like nav bar a bit more ... understandable". The open page has a gold edge, a whole row lights under
+  the mouse, and the blue dot is on every page that has what isn't saved, not only on the one it belongs to.
+- **The colours were gone over once more** ("an impeccable review on all of the colors", 30 Dec 2026; "Build and copy"): lines are white at 7% (`D.LINE`), so they show on the warm pages and on the
+  blue ones of Tracker settings, where brown ones nearly vanished; buttons, boxes and their edges are neutral; cards a step lighter; group names more bronze, away from the page names; names a
+  step under titles. **On a tab gold is only the open one:** In use and "3 found" are off-white.
+- **The backgrounds have three steps** ("make things stand out, and like the tracker settings area different, but ... still readable and distinct", 30 Dec 2026): the header, the preview's side and the list
+  are one lighter panel (`C.panel`), the page is darker (`C.page`), the cards lighter (`C.card`). Tracker settings has the same three in slate blue (`C.tracker`, `C.trackerPage`, `C.trackerCard`). All
+  text keeps 5:1 or more. A stronger blue was tried and left out.
+- **Four text sizes** ("every single font size, heading, card, spacing", 30 Dec 2026): 20 for what a page or a question is called, 16.5 for headings, 14.5 for names, values and larger buttons, 13 for the rest.
+  It was ten. **Every card begins the same:** the first name's middle 19.5 from the top (`CELL.name`, `ROW / 2 + NAME`), under its pictures as much room as under a line, and what is at the right of a name on the
+  middle of its two lines (`row.middle`). Built both: "do all that stuff, build it and copy in".
+- **Nothing is said over and over:** with the party badge off its page says so once at the top, with a button to the switch, and the settings keep their own lines. Pictures that are dimmed say why
+  in the line over them.
+- **The open colours fill the line,** and the module's own isn't among them a second time.
+- **A taller tracker in the window** goes up as far as there is room, and then fades at its foot; it was cut off.
+Not taken from the review: a quieter card for what is new (its gold was asked for on 28 Dec), and no lines under the group names.
+Shown and not picked: A, today's window with duller controls; C, no cards at all; and the game's sliders and check boxes.
+
 ## Quests from other zones on Sorting (28 Dec 2026)
 Asked for: "where would this go in settings if people wanted to turn this off? ... I think this should be a part of the main tracker settings. But how would we adequately show this to the user". What
 it is: `also-here.md`.
@@ -35,7 +64,7 @@ zones ... one section in that would be for style, and the other one for the maps
 
 - **Background has a card Zones with Style and Maps in it.** Zone style is no longer on Zone headings, which is one card now; the maps' sliders are on both, as before. In Original the card has only Maps. Away from the card
   (search, Undo) they are Zone style and Zone heading map: `called` on the page has the short name.
-- **Look goes Title bar, Background, Border, Colours, Sizes & spacing:** from the top of the tracker, then what is round and behind it, then the two pages that go over all of it. A module still opens on Title bar.
+- (The list is in other groups since 30 Dec 2026: A calmer window.) **Look goes Title bar, Background, Border, Colours, Sizes & spacing:** from the top of the tracker, then what is round and behind it, then the two pages that go over all of it. A module still opens on Title bar.
   Original has no Border, so there Colours and Sizes & spacing stand one place higher than in the others (Border was last before, so that nothing moved).
 Shown and not picked: Background first (a module would open on it, and in Original it is nearly empty); Colours and Sizes & spacing first.
 
@@ -81,7 +110,7 @@ Shown and not picked: one choice of four pictures, the maps inside Background pi
 Asked for: "reevaluate the settings ... compare every setting. And I mean every setting." All 75 were compared in every module. Three ways to order the pages as pictures (cards,
 sections, tabs); picked: **B, cards** ("I like B"), and then "Yes, go off and build that".
 
-- **The same pages in the same places in every module,** under two headings: Look (Title bar, Background, Border, Colours, Sizes & spacing) and Quests (Zone headings, Quest text, Quest icons,
+- **The same pages in the same places in every module,** under two headings (others since 30 Dec 2026: A calmer window): Look (Title bar, Background, Border, Colours, Sizes & spacing) and Quests (Zone headings, Quest text, Quest icons,
   Progress bars, Party badge). Only Original lacks one, Border (and of Background it has only the zone maps, above). Before, a page more or less moved the others as you went from module to module. Background effect is on Background now.
 - **Every module opens on Title bar.** (Tracker settings' pages: "Tracker settings comes first", below.)
 - **What belongs together stands on one card,** two short settings side by side in it; one that is left over keeps to the left half. What every module shares is the last card, in the blue of Tracker settings.
@@ -98,9 +127,9 @@ across other themes", drawn "as if the current UI didn't exist at all, except fo
 three judges, three finalists as pictures. Picked: **B, "Modules always in view"** ("Build B"). It takes the place of the window under "Fourteen pages"; its names,
 lines, Undo and "Requires ..." stand.
 
-- **The modules stand along the top, each in its own title art and rim.** A click puts one on and opens it, on the page that was open; Undo takes that back. Under the
+- **The modules stand along the top, each in its own title art and rim** (no rims since 30 Dec 2026: A calmer window). A click puts one on and opens it, on the page that was open; Undo takes that back. Under the
   name: "Default settings", or how many the player changed. (Since 26 Dec a click only shows it, until it is saved.)
-- **The open one opens into the panel under it:** one line in the module's colours goes round both.
+- **The open one opens into the panel under it:** one line in the module's colours goes round both (a quiet one since 30 Dec 2026).
 - **Everything about how the tracker looks belongs to the module,** text size, spacing, icons, bars and badge too (schema 13). Everyone's sizes were copied into each,
   so nobody's tracker changed. A theme that is first put on is as it comes: it takes nothing over from Original any more.
 - **What the tracker does and where it stands is behind Tracker settings,** at the top right: the same in every module. A second click goes back.
@@ -155,7 +184,7 @@ external tracker." Three ways as pictures; picked: **A, a bar that comes out at 
   Save to tracker. Saved, it says so for a moment and goes. Where the tracker is and how large (Tracker scale, width, height) is tried on the real one, since the window
   can't show it, and goes back if it isn't saved.
 - **Blue means "not saved" and nothing else:** on the module's tab, beside the page's name, and on the line an arrow with "was 15.7", which goes back to that. It took the
-  place of the grey arrow that reset a setting. Tabs say "Default settings" or "Your settings" otherwise.
+  place of the grey arrow that reset a setting. Tabs say "Default settings" or "Your settings" otherwise (nothing since 30 Dec 2026).
 - **Another module is only shown.** "In use" stays on the tracker's own; the bar's button says "Use Thunder Bluff". Each module keeps its unsaved changes while the window is open,
   and can be saved without being used: the next section.
 - **Reset to default** beside the module's name, a change like any other. Reset all settings and the chat commands are saved at once; the first asks.
@@ -324,7 +353,7 @@ https://claude.ai/artifact/KFhLzT2AuqjqJD6cxdruE3. The look is unchanged and no 
 Different from the Log: **the wheel never turns a slider,** since these pages scroll and its don't: over one it scrolls the page, as
 everywhere else. Until 26 Dec 2026 it turned one right under the mouse, and the user kept changing settings by accident while scrolling. **The real tracker changes at once,** without
 blending: it is drawn from Blizzard's own parts, and drawing all of it each frame costs too much. Animation speed None (and combat)
-makes every movement instant.
+makes every movement instant, but for the background and focus effects (30 Dec 2026, below).
 
 Changed with the fourteen pages (25 Dec 2026): **after a line opens or closes, or a page turns, nothing counts as clicked until the mouse has moved 6 units,**
 as something else may stand under it by then; only a second click on the same line closes it at once. The window's own tracker is always in view, and every
@@ -396,6 +425,10 @@ over B, a bar over the modules. This takes the place of the button at the top ri
 - **Six pages, one subject each:** General (on and off, Language, Animation, Defaults), Size & position, Title bar & search; Sorting, Quest list, Party badge. Language is near the top of General:
   "one of the first things at the top there". Animation is one setting, so a card and no page.
 - **Quest level is Tracker settings',** what the list says and not how it looks; **Untracked marker is each module's** (schema 22). Quest level is that of the module in use; each module has the marker there was.
+
+## Animation speed holds back no effect (30 Dec 2026)
+Background effect and Focus effect no longer require animations, and can be chosen and seen with Animation speed Off ("That should not be the case"). Under Animation speed it says that they
+play at any speed. The window's own tracker shows them in the same way; the hover and the window's own pages and buttons still go by Animation speed. Why: `themes.md`, The themes' effects.
 
 ## Opens on Tracker settings, and sorted from the start (26 Dec 2026)
 **The window opens on Tracker settings, General, every time** ("I want it that whenever you open up first time, or any time you open up the settings, it always

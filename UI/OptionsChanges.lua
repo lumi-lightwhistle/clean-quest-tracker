@@ -198,7 +198,7 @@ O.PAGE, O.HOME = PAGE, HOME
 
 -- "Requires Show quest icons", and where that is when it isn't on this page.
 function O.TurnOn(id)
-	local words, home, page = "Requires " .. (SETTINGS[id].asked or SETTINGS[id].name), HOME[id], PAGE[O.page]
+	local words, home, page = "Requires " .. SETTINGS[id].name, HOME[id], PAGE[O.page]
 	if page and page.has[id] then
 		return words
 	elseif home.group == "tracker" and not (page and page.group == "tracker") then
@@ -209,8 +209,7 @@ end
 
 -- The same while that switch is off, else nil.
 function O.WaitsFor(id)
-	local value = O.Get(SETTINGS[id])
-	return (not value or value == "off") and O.TurnOn(id) or nil
+	return not O.Get(SETTINGS[id]) and O.TurnOn(id) or nil
 end
 
 -- What a setting does, as it stands under its name.
@@ -224,6 +223,12 @@ function O.Why(spec)
 		return spec.needs()
 	end
 	return spec.needs and O.WaitsFor(spec.needs) or nil
+end
+
+-- Whether the open page says that at its top already, for all of it (O.PAGES, `off`).
+function O.SaidWhy(spec)
+	local page = PAGE[O.page]
+	return page ~= nil and page.off ~= nil and page.off == spec.needs
 end
 
 ------------------------------------------------------------------------------------------------------------------------

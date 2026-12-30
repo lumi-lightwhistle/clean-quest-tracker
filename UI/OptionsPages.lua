@@ -94,6 +94,23 @@ local function NoMaps(choice)
 	end
 end
 
+-- What stands under such effects: why the one that is chosen can't play, or `line`, and why some of them are dimmed.
+local function EffectLine(id, line)
+	return function()
+		local why = NoMaps(Q.Get(id))
+		if why then
+			return why
+		end
+		for _, option in ipairs(O.Options(O.SETTINGS[id])) do
+			local waits, _, home = NoMaps(option[1])
+			if waits then
+				return line .. (home and ". Dimmed ones need quests grouped by zone" or ". Dimmed ones need zone maps on")
+			end
+		end
+		return line
+	end
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The settings
 ------------------------------------------------------------------------------------------------------------------------
@@ -161,13 +178,10 @@ O.SETTINGS = {
 			end
 			return { [Q.OpacityKey()] = value }
 		end, follow = true, words = "how dark darkness background transparency transparent alpha see through brightness dim" },
-	effect = { kind = "pictures", name = "Background effect", shown = NotPlain, line = function()
-			return NoMaps(Q.Get("effect")) or "An animated scene behind your quests, hidden in combat"
-		end, blocks = NoMaps,
+	effect = { kind = "pictures", name = "Background effect", shown = NotPlain,
+		line = EffectLine("effect", "An animated scene behind your quests, hidden in combat"), blocks = NoMaps,
 		options = Named(Q.EFFECTS, { "none", "None" }, Q.HasEffect), picture = "effect",
-		needs = function()
-			return O.WaitsFor("animSpeed") or NoArt()
-		end, words = "moving scene effects animated animation motion behind combat" },
+		needs = NoArt, words = "moving scene effects animated animation motion behind combat performance" },
 	effectPlace = { kind = "switch", name = "Foreground effect",
 		line = "Draws the effect over your quests instead of behind them",
 		shown = function()
@@ -289,14 +303,14 @@ O.SETTINGS = {
 		get = function()
 			return F.TitleIcons().key
 		end, words = "top header buttons iconography style pin cog magnifying glass padlock" },
-	questCount = { kind = "switch", name = "Quest count", short = "How many are in your log", long = "Quest count in the title bar",
+	questCount = { kind = "switch", name = "Quest count", short = "Quests in your log", long = "Quest count in the title bar",
 		line = "How many quests are in your log, tracked or not", more = "Amber with two places left, red when your log is full",
 		words = "top header number log full limit maximum how many total" },
 	countShade = { kind = "switch", name = "Quest count shadow", theme = true, short = "Makes it easier to read",
 		line = "A soft shadow that makes the quest count easier to read", needs = function()
 			return O.WaitsFor("questCount") or Q.Get("titlePicture") == "none" and "Requires a title bar background" or nil
 		end, words = "top header number shade dark darken readable contrast" },
-	alwaysShowIcons = { kind = "switch", name = "Always show buttons", short = "Off: only on hover", long = "Always show title bar buttons",
+	alwaysShowIcons = { kind = "switch", name = "Always show buttons", short = "When off, only on hover", long = "Always show title bar buttons",
 		line = "When off, they appear as you hover over the title bar", show = { buttons = true },
 		words = "top header icons cog magnifying glass padlock fade mouseover" },
 	superFocus = { kind = "switch", name = "Focus mode button", short = "Folds the other quests", hl = "target", show = { buttons = true },
@@ -306,12 +320,12 @@ O.SETTINGS = {
 			-- It starts unlit each time, so that the list never folds before the button is clicked.
 			return on and { superFocus = true, focusQuest = false } or { superFocus = false }
 		end, words = "super fold the rest target single one hide others" },
-	searchZones = { kind = "switch", name = "Search zone names", short = "Also finds quests by zone", hl = "search",
+	searchZones = { kind = "switch", name = "Search zone names", short = "Not only quest titles", hl = "search",
 		line = "The tracker's search also finds quests by their zone", needs = "grouping", words = "find filter match" },
 
 	-- Zone headings
 	zoneEdge = Edge("colorZone", "Zone heading text shadow", "zone names headings", "grouping"),
-	boldZones = { kind = "switch", name = "Bold headings", short = "Heavier letters", long = "Bold zone headings", line = "Heavier letters, in place of a deep shadow",
+	boldZones = { kind = "switch", name = "Bold headings", short = "Replaces deep shadow", long = "Bold zone headings", line = "Heavier letters. Replaces deep shadow",
 		needs = function()
 			if not Q.db.grouping then
 				return O.TurnOn("grouping")
@@ -359,14 +373,10 @@ O.SETTINGS = {
 		line = "Design of the icon beside each quest", options = Named(T.POI_STYLES), picture = "icon",
 		get = T.PoiStyle, words = "quest icons focus poi" },
 	focusEffect = { kind = "pictures", name = "Focus effect",
-		line = function()
-			return NoMaps(Q.Get("focusEffect")) or "A short animation when you focus a quest"
-		end, blocks = NoMaps,
-		more = "You focus a quest by clicking its icon",
+		line = EffectLine("focusEffect", "A short animation when you focus a quest"), blocks = NoMaps,
+		more = "You focus a quest by clicking its icon", needs = "showFocusIcons",
 		options = Named(Q.FOCUS_EFFECTS, { "none", "None" }, Q.HasEffect), picture = "focusEffect",
-		needs = function()
-			return O.WaitsFor("showFocusIcons") or O.WaitsFor("animSpeed")
-		end, words = "quest effects animated animation supertrack click icon" },
+		words = "quest effects animated animation supertrack click icon" },
 	showFocusIcons = { kind = "switch", name = "Show quest icons", short = "Click one to focus that quest", hl = "poi",
 		line = "Click an icon to focus that quest", words = "focus supertrack poi" },
 	poiSize = { kind = "slider", name = "Icon size", long = "Quest icon size", hl = "poi", line = "Size of the icon beside each quest", min = 16,
@@ -495,7 +505,7 @@ O.SETTINGS = {
 		end, words = "mark tag label" },
 
 	-- General
-	enabled = { kind = "switch", name = "Enable the tracker", short = "Off goes back to Blizzard's", line = "Turn off to go back to Blizzard's tracker", words = "clean quest tracker disable show" },
+	enabled = { kind = "switch", name = "Enable the tracker", short = "When off, Blizzard's is shown", line = "Turn off to go back to Blizzard's tracker", words = "clean quest tracker disable show" },
 	hideBlizzard = { kind = "switch", name = "Show Blizzard's tracker", short = "Keeps both on screen", line = "Keeps both on screen, for scenarios or achievements",
 		get = function()
 			return not Q.db.hideBlizzard
@@ -503,10 +513,10 @@ O.SETTINGS = {
 		values = function(on)
 			return { hideBlizzard = not on }
 		end, words = "default original game's own hide" },
-	animSpeed = { kind = "steps", name = "Animation speed", asked = "animations", hl = "anim", options = { { "off", "Off" }, { "snappy", "Fast" },
+	animSpeed = { kind = "steps", name = "Animation speed", hl = "anim", options = { { "off", "Off" }, { "snappy", "Fast" },
 		{ "smooth", "Slow" } },
-		line = "How quickly the list folds and fades", more = "Off also stops background and focus effects",
-		words = "motion performance disable" },
+		line = "How quickly the list folds and fades", more = "Background and focus effects play at any speed, Off too",
+		words = "motion disable open close glide arrow chevron" },
 	reset = { kind = "button", name = "Reset all settings", keys = {}, line = "Restores the defaults of every module and of the tracker",
 		more = "Saved at once, and moves the tracker back too", words = "reset everything defaults put back" },
 }
@@ -522,34 +532,34 @@ local MODULE, TRACKER = "module", "tracker"
 O.PAGES = {
 	{ id = "title", group = MODULE, column = 1, name = "Title bar", rows = { "titleStyle", "titleColor", "titlePicture", "framedTitle", "framedFill",
 		"colorHead", "titleEdge", CARD, "titleIcons" } },
-	{ id = "background", group = MODULE, column = 1, name = "Background", rows = { "background",
+	{ id = "background", group = MODULE, column = 2, name = "Background", rows = { "background",
 		{ block = "Zones" }, "zoneStyle", { maps = "Maps", line = "Each zone's own map, behind its name and its quests", "headMap", "questMap" }, CARD, "effect", "effectPlace",
 		"opacity", "effectStrength" }, called = { zoneStyle = "Style" },
 		pinned = { "opacity", "effectStrength" } },
-	{ id = "border", group = MODULE, column = 1, name = "Border", rows = { "borderFinish", CARD, "borderWeight", "cornerSize", "padding" } },
-	{ id = "colours", group = MODULE, column = 1, name = "Colours", overview = true, rows = {
+	{ id = "border", group = MODULE, column = 2, name = "Border", rows = { "borderFinish", CARD, { "borderWeight", "cornerSize" }, { "padding" } } },
+	{ id = "colours", group = MODULE, column = 2, name = "Colours", overview = "colour", rows = {
 		{ side = "Title bar", line = "Above the list", "colorHead" },
 		{ side = "Zone headings", line = "The name of each zone", "colorZone", "colorCount" },
 		{ side = "Each quest", line = "Title and objectives", "colorTitle", "colorObjective" }, { side = true, "colorDone", "colorUntracked" },
 		{ side = "Bar and badge", line = "On a quest", "colorBar", "colorBadge" } } },
-	{ id = "spacing", group = MODULE, column = 1, name = "Sizes & spacing", overview = true, rows = {
+	{ id = "spacing", group = MODULE, column = 2, name = "Sizes & spacing", overview = "size", rows = {
 		"preset", CARD, -- from the outside in, and what goes round all of it
 		{ side = "Zone headings", line = "The name of each zone", "zoneSize", "zoneGap" },
 		{ side = "Quests in a zone", line = "The list under a heading", "zonePad", "questGap" },
 		{ side = "Each quest", line = "Icon, title and objectives", "fontSize", "poiSize" }, { side = true, "spacing", "indent" },
 		{ side = "Progress bars", line = "Under an objective", "barHeight", "barGap" },
 		{ side = "Border", line = "Round the whole tracker", "borderWeight", "padding" } } },
-	{ id = "zones", group = MODULE, column = 2, name = "Zone headings", rows = { "zoneEdge", { side = "Text", line = "The name of each zone", "zoneSize", "boldZones" },
+	{ id = "zones", group = MODULE, column = 1, name = "Zone headings", rows = { "zoneEdge", { side = "Text", line = "The name of each zone", "zoneSize", "boldZones" },
 		{ side = "Colours", line = "Name and number", "colorZone", "colorCount" }, { side = "Zone maps", line = "Behind name and quests", "headMap", "questMap" },
 		{ side = "Spacing", line = "Around the heading", "zoneGap", "zonePad" } } },
-	{ id = "text", group = MODULE, column = 2, name = "Quest text", rows = { "textEdge", CARD, "questHover",
+	{ id = "text", group = MODULE, column = 1, name = "Quest text", rows = { "textEdge", CARD, "questHover",
 		CARD, { side = "Text", line = "Letters and lines", "fontSize", "spacing" }, { side = "Spacing", line = "Around each quest", "questGap", "indent" },
 		{ side = "Colours", line = "Title and objectives", "colorTitle", "colorObjective" }, { side = true, "colorDone" } } },
-	{ id = "icons", group = MODULE, column = 2, name = "Quest icons", rows = { { "showFocusIcons", "poiSize" }, "poiStyle", CARD, "focusEffect",
+	{ id = "icons", group = MODULE, column = 1, name = "Quest icons", rows = { { "showFocusIcons", "poiSize" }, "poiStyle", CARD, "focusEffect",
 		{ block = "Untracked quests" }, "colorUntracked", "untrackedMarker" } },
-	{ id = "bars", group = MODULE, column = 2, name = "Bars", rows = { { block = "Progress bars" }, { "bars", "barStyle" }, "colorBar", { "barHeight", "barGap" },
+	{ id = "bars", group = MODULE, column = 1, name = "Bars", rows = { { block = "Progress bars" }, { "bars", "barStyle" }, "colorBar", { "barHeight", "barGap" },
 		{ block = "Scroll bar" }, "scrollBar" }, called = { scrollBar = "Style" } },
-	{ id = "badge", group = MODULE, column = 2, name = "Party badge", rows = { "badgeStyle", "colorBadge", "partyStyle" } },
+	{ id = "badge", group = MODULE, column = 1, name = "Party badge", rows = { { off = "party", name = "The party badge is off", line = "Turn it on in " .. O.TRACKER }, CARD, "badgeStyle", "colorBadge", "partyStyle" } },
 
 	{ id = "general", group = TRACKER, column = 1, name = "General", rows = {
 		{ news = "New: quests from other zones", line = "Listed in your zone. You can turn this off", part = "alsoHere" },
@@ -568,13 +578,14 @@ O.PAGES = {
 	{ id = "share", group = TRACKER, column = 2, name = "Party badge", rows = { "party", "partyShare" } },
 }
 -- What stands over the two columns of their names.
-O.COLUMNS = { [MODULE] = { "Look", "Quests" }, [TRACKER] = { "Tracker", "Quests" } }
+O.COLUMNS = { [MODULE] = { "Parts of the tracker", "Whole tracker" }, [TRACKER] = { "Tracker", "Quests" } }
 
--- page.ids: the settings on it, in their order. page.under[id]: the heading that one stands under, or "".
+-- page.ids: the settings on it, in their order. page.under[id]: the heading that one stands under, or "". page.off: the switch it says is off.
 for _, page in ipairs(O.PAGES) do
 	local block = ""
 	page.ids, page.under = {}, {}
 	for _, row in ipairs(page.rows) do
+		page.off = page.off or type(row) == "table" and row.off or nil
 		block = type(row) == "table" and (row.block or row.maps or row.side ~= true and row.side or row == CARD and "") or block
 		for _, id in ipairs(type(row) == "table" and row or { row }) do
 			page.ids[#page.ids + 1], page.under[id] = id, block

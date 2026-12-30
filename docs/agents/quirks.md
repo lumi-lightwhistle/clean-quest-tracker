@@ -204,7 +204,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Make that animation in XML, not Lua.** `CreateAnimation("TextureCoordTranslation")` gives a bare animation without
   `SetOffset` on this client (found in game by another add-on's author; Blizzard only makes them in XML too).
 - **The effects are drawn from a moment, not animated** (`UI/FrameEffects.lua`, `UI/FrameFocus.lua`): each is a function of the time that
-  says where its pictures are, so any moment can be drawn by itself (the settings' pictures, a still with animations off), and
+  says where its pictures are, so any moment can be drawn by itself (the settings' pictures), and
   a frame only sets what changed. What turns or bends is one picture with its corners moved (`SetVertexOffset`), whose anchor stays put.
 - **Two see-through pictures fading into each other flicker:** half of each is darker or lighter than either. A film's next frame comes in
   over the last one, which stays solid until it is covered (`Canvas:Film`).
@@ -265,8 +265,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - `tools/img.py` is a pure-Python TGA/PNG writer (no PIL), for the small pictures; `tools/pictures.py` writes the large ones.
 
 ## Look and settings window
-Modern WoW Forever: warm charcoal and bronze. The settings window is nearly neutral, with gold (#F2C14E) only for what is chosen and
-the colours of the module in use round it (`UI/OptionsShelf.lua`). Style reference: EllesmereUI's Forever theme (`STYLE` table in
+Modern WoW Forever: warm charcoal and bronze. The settings window is nearly neutral, with gold (`C.gold`) only for what is chosen, and
+one thin quiet line round the panel, the same with every module (`UI/OptionsShelf.lua`; `docs/decisions/settings.md`, A calmer window). Its own words have no
+shadow; those of the tracker, on it and in the pictures, have the game's (`D.TrackerText`). They come in four sizes only: 20, 16.5, 14.5 and 13
+(S33 in `tests/test_settings.lua` holds them to it). Style reference: EllesmereUI's Forever theme (`STYLE` table in
 `AddOns\EllesmereUI\EllesmereUI.lua`).
 - **A plain left click takes the keyboard from every edit box** but the one clicked, as the button goes down (Blizzard's
   `ClearCurrentKeyboardFocus`), before the `OnClick` of what was clicked. So a list that hides in `OnEditFocusLost`

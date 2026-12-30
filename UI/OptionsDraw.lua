@@ -24,43 +24,46 @@ local M = O.Motion
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local MEDIA = Q.MEDIA
 
--- Nearly neutral, so the module's own art and rim are the only colours. Gold is for what is chosen, and for nothing else.
+-- Nearly neutral, so the tracker and the modules' art are the only colours. Gold is only for what is chosen.
 local function Hex(hex)
 	return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
 local C = {
-	window = Hex("0f0d0b"),
-	rim = Hex("463d31"),
-	panel = Hex("171410"),
-	list = Hex("12100d"), -- under the names of the pages
-	tracker = Hex("141b21"), -- in place of the panel under what is the same in every module, and on the button that leads there
-	card = Hex("1e1b16"), -- what a part of a page stands on; one of those that are the same in every module has the colour of `tracker`
-	trackerCard = Hex("1d252b"), -- and on the pages of Tracker settings this one
+	window = Hex("0c0b09"),
+	rim = Hex("332d25"),
+	panel = Hex("1c1915"),
+	tracker = Hex("1a242e"), -- the same for what every module shares, and the button that leads there
+	page = Hex("100e0b"), -- under the cards, darker so they stand out
+	trackerPage = Hex("0d1318"),
+	card = Hex("26231c"), -- what a part of a page stands on; a setting that is the same in every module has `tracker`
+	trackerCard = Hex("222e3a"), -- and on the pages of Tracker settings this one
 	newCard = Hex("2f2717"), -- and under what is new
-	line = Hex("2a251e"), -- between two settings, and round a card
-	gold = Hex("f2c14e"),
+	edge = Hex("453d31"), -- round the panel and the tabs
+	group = Hex("cc9f70"), -- what stands over some settings, or beside them, and says what they are about
+	gold = Hex("ecc05a"),
+	on = Hex("b08f49"), -- a switch that is on: there can be many of them
 	white = { 1, 1, 1 },
 	black = { 0, 0, 0 },
 	title = Hex("f3ece0"),
-	ink = Hex("ece6da"), -- names
-	soft = Hex("aea698"), -- what stands under them
-	item = Hex("cfc7b9"), -- a page's name, a picture's
+	ink = Hex("dcd5c8"), -- names
+	soft = Hex("a39a88"), -- what stands under them
+	item = Hex("b9b4aa"), -- a page's name, a picture's
 	field = Hex("0a0908"),
-	fieldEdge = Hex("453e34"),
-	button = Hex("191714"),
-	buttonEdge = Hex("393734"),
+	button = Hex("161616"),
+	buttonEdge = Hex("363533"),
 	track = Hex("050403"),
-	trackEdge = Hex("3d372e"),
+	trackEdge = Hex("45413a"),
 	unsaved = Hex("6db9f5"), -- what isn't saved, and nothing else
 	inkOnGold = Hex("1c1405"),
 	filled = Hex("9d907a"),
 	knob = Hex("e8dfcc"),
-	thumb = Hex("776d5e"),
+	thumb = Hex("5c564c"),
 	switchOff = Hex("080706"),
-	switchEdge = Hex("51493d"),
+	switchEdge = Hex("665f54"),
 	switchKnob = Hex("9b9284"),
-	switchLit = Hex("1d1708"), -- the knob on gold
+	switchLit = Hex("1d1708"), -- the knob of one that is on
 }
+local LINE = 0.07 -- how white the lines are: they fit warm and cool grounds
 local DIM = 0.5 -- how much shows of a line that can do nothing now
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -110,7 +113,8 @@ local function Round(texture, owner, glides, half)
 	end)
 end
 
-local function Text(parent, template, size, alpha, color)
+-- Words. The window's own have no shadow; those of the tracker, on it and in the pictures, have the one the game's letters come with.
+local function TrackerText(parent, template, size, alpha, color)
 	local fontString = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
 	if size then
 		Q.Font(fontString, size)
@@ -118,6 +122,11 @@ local function Text(parent, template, size, alpha, color)
 	color = color or C.white
 	fontString:SetTextColor(color[1], color[2], color[3], alpha or 1)
 	fontString:SetJustifyH("LEFT")
+	return fontString
+end
+local function Text(...)
+	local fontString = TrackerText(...)
+	fontString:SetShadowColor(0, 0, 0, 0)
 	return fontString
 end
 
@@ -191,7 +200,7 @@ local function RoundOff(frame, radius, color)
 	end
 end
 
--- Some textures that fade in and out as one, hidden to start with: glow:Go(1) and glow:Go(0). They are solid colours, whose
+-- Some textures or frames that fade in and out as one, hidden to start with: glow:Go(1) and glow:Go(0). They are solid colours, whose
 -- own alpha stays.
 local function Glow(parts)
 	local glow = M.Spring(function(alpha)
@@ -270,6 +279,81 @@ local function Dot(parent, x, y)
 	local dot = At(Solid(parent, "OVERLAY", C.unsaved), parent, x, y, 7, 7)
 	Round(dot, parent)
 	return dot
+end
+
+-- A square of colour with round corners, in the colour of what it lies on (`ground`): square.Ground(r, g, b) says another. square:Paint(color)
+-- fills it, or with no colour shows the ones quests have by how hard they are.
+local function Square(parent, ground, x, y, width, height, kind)
+	local square = At(CreateFrame(kind or "Frame", nil, parent), parent, x, y, width, height)
+	local fill, stripes = Solid(square, "BACKGROUND", C.black), nil
+	fill:SetAllPoints()
+	square.Ground = RoundOff(square, 2, ground)
+	Ring(square, 2, 1):Color(C.black, 0.6)
+	function square:Paint(color)
+		if color then
+			fill:SetColorTexture(color.r, color.g, color.b, 1)
+		elseif not stripes then
+			stripes = {}
+			for index = 1, 4 do
+				stripes[index] = Solid(square, "BACKGROUND", C.white, 1, 1)
+			end
+		end
+		local wide = square:GetWidth() / 4
+		for index, stripe in ipairs(stripes or {}) do
+			At(stripe, square, (index - 1) * wide, 0, wide, height)
+			stripe:SetShown(not color)
+			local shade = O.Draw.DifficultyColor(4 - index)
+			stripe:SetColorTexture(shade.r, shade.g, shade.b, 1)
+		end
+	end
+	return square
+end
+
+-- Makes a card stand out, on two frames as large as it: a gold line with corners of `round`, and a soft light outside it, which slowly breathe
+-- together. They are brightest first, and stay so without animations. The light is lines round each other, each
+-- fainter: it reaches less far than the gap between two cards.
+-- glow:Point() shows it only for a while: `left` is for how long still, in seconds.
+local LIGHT = { reach = 7, strength = 0.32, falls = 1.6, seconds = 3, line = 0.5, glow = 0.31, -- those two: how much of each is left at its faintest
+	points = 9, fades = 0.6 } -- seconds: how long it points somebody to a card, and how long the end of that takes
+local function LightUp(ground, rim, round)
+	local glow, line = CreateFrame("Frame", nil, ground), CreateFrame("Frame", nil, rim)
+	glow:SetAllPoints()
+	line:SetAllPoints()
+	Ring(line, round, 1):Color(C.gold)
+	for out = 1, LIGHT.reach do
+		local around = CreateFrame("Frame", nil, glow)
+		around:SetPoint("TOPLEFT", -out, out)
+		around:SetPoint("BOTTOMRIGHT", out, -out)
+		Ring(around, round + out, 1):Color(C.gold, LIGHT.strength * (1 - out / (LIGHT.reach + 1)) ^ LIGHT.falls)
+	end
+	local at = 0
+	glow:SetScript("OnUpdate", function(_, elapsed)
+		at = Q.Motion.On() and (at + elapsed / LIGHT.seconds) % 1 or 0
+		local share, all = 0.5 + 0.5 * math.cos(2 * math.pi * at), 1
+		if glow.left then
+			glow.left = glow.left - elapsed
+			if glow.left <= 0 then
+				glow:Hide()
+				return
+			end
+			all = Q.Motion.On() and math.min(1, glow.left / LIGHT.fades) or 1
+		end
+		line:SetAlpha((LIGHT.line + (1 - LIGHT.line) * share) * all)
+		glow:SetAlpha((LIGHT.glow + (1 - LIGHT.glow) * share) * all)
+	end)
+	function glow:Point()
+		at, self.left = 0, LIGHT.points
+		line:Show()
+		self:Show()
+	end
+	glow:SetScript("OnHide", function() -- its time is over, or its page is left
+		if glow.left then
+			glow.left = nil
+			glow:Hide()
+			line:Hide()
+		end
+	end)
+	return line, glow
 end
 
 -- A button's X: two crossed strokes, recoloured together.
@@ -630,8 +714,8 @@ local function Pill(parent)
 	local function Paint()
 		local on, longer = at.x or 0, press.x * size / 3
 		for index = 1, 3 do
-			edge[index]:SetColorTexture(Mix(C.switchEdge, C.gold, on))
-			track[index]:SetColorTexture(Mix(C.switchOff, C.gold, on))
+			edge[index]:SetColorTexture(Mix(C.switchEdge, C.on, on))
+			track[index]:SetColorTexture(Mix(C.switchOff, C.on, on))
 			knob[index]:SetColorTexture(Mix(C.switchKnob, C.switchLit, on))
 		end
 		local left = INSET + on * (SWITCH - 2 * INSET - size - longer)
@@ -887,14 +971,14 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Pictures to pick from
 ------------------------------------------------------------------------------------------------------------------------
--- The mark round what is in use, on `parent`: a gold line two units thick, which goes from one picture to the next. marker:To(x, y, width,
+-- The mark round what is in use, on `parent`: a thin gold line, which goes from one picture to the next. marker:To(x, y, width,
 -- height) puts it round what is there, from the parent's top-left corner; with nothing, there is none. `radius` is of the corners of what it
--- is round, and MARK how far out it reaches, two units clear of that.
-local MARK = 4
+-- is round, and MARK how far out it reaches.
+local MARK = 2
 local function Marker(parent, radius)
 	local marker, frame = {}, CreateFrame("Frame", nil, parent)
 	frame:SetFrameLevel(parent:GetFrameLevel() + 43) -- over a small tracker
-	Ring(frame, radius + MARK, 2):Color(C.gold)
+	Ring(frame, radius + MARK, 1.5):Color(C.gold)
 	frame:Hide()
 	local inset, place = 0, nil
 	local function Paint(x, y, width, height)
@@ -982,16 +1066,13 @@ local function Button(parent, x, y, width, height, words, act, icon, lead, groun
 	local gold = ground == C.gold
 	local button = At(CreateFrame("Button", nil, parent), parent, x, y, width, height)
 	local box = Box(button, 4, ground, C.buttonEdge)
-	button.label = Text(button, "GameFontHighlight", 13, 1, C.ink)
+	button.label = Text(button, "GameFontHighlight", height < 30 and 13 or 14.5, 1, C.ink)
 	if icon then
 		button.label:SetPoint("LEFT", lead, 0)
 	else
 		button.label:SetPoint("CENTER")
 	end
 	button.label:SetText(words)
-	if gold then
-		button.label:SetShadowColor(0, 0, 0, 0)
-	end
 	local Ink = icon and icon(button) or function() end
 	local chosen = false
 	local lit, press
@@ -1050,8 +1131,8 @@ local function PreviewItem(id)
 	return SAMPLE_ITEMS[id]
 end
 
-O.Draw = { C = C, DIM = DIM, MEDIA = MEDIA, Hex = Hex, Ring = Ring, Box = Box, Corner = Corner, RoundOff = RoundOff,
-	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Text = Text, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
+O.Draw = { C = C, DIM = DIM, LINE = LINE, MEDIA = MEDIA, Hex = Hex, Ring = Ring, Box = Box, Corner = Corner, RoundOff = RoundOff, Square = Square, LightUp = LightUp,
+	Solid = Solid, Outline = Outline, Recolor = Recolor, Mix = Mix, Text = Text, TrackerText = TrackerText, Glow = Glow, At = At, Say = Say, SayRight = SayRight,
 	Pressable = Pressable, Chevron = Chevron, Back = Back, Cross = Cross, Closer = Closer, Pill = Pill, SliderBar = SliderBar, Marker = Marker,
 	Sinking = Sinking, Steps = Steps, Button = Button, Changed = Changed, Change = Change, Undo = Undo, Redo = Redo, LastChange = LastChange,
 	LastUndone = LastUndone, Discard = Discard, Unsaved = Unsaved, Save = Save, Command = Command, Forget = Forget, Lapse = Lapse, Dot = Dot,

@@ -33,7 +33,7 @@ STALE = {
                     "that page no longer exists (docs/decisions/settings.md lists the pages)"),
     **dict.fromkeys(("Reset colours", "Reset this theme", "Put it all back"), "Changed settings puts things back, one or all at once"),
     **dict.fromkeys(("OptionsTheme", "Show sections"), "it went with the old settings window"),
-    **dict.fromkeys(("Thin ring", "No ring", "Roomy", "Whole tracker", "All your changes", "First turn on"),
+    **dict.fromkeys(("Thin ring", "No ring", "Roomy", "All your changes", "First turn on"),
                     "settings go by their usual terms again (UI/OptionsPages.lua)"),
     "Also match zone names": "the setting is called Search zone names too",
     "Show quest focus icons": "the setting is called Show quest icons",

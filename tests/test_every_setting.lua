@@ -454,7 +454,7 @@ do
 			W.Settle(0.3)
 			local more = type(spec.more) == "function" and spec.more() or type(spec.more) == "string" and spec.more or nil
 			more = more and (row.cell and O.Line(spec) .. ". " or "") .. more
-			more = more or row.brief and O.Line(spec) or O.PAGE[select(2, O.Showing())].group == "tracker" and "A preview, shown with Thunder Bluff" or "A preview. Click a part to change it"
+			more = more or row.brief and O.Line(spec) or O.PAGE[select(2, O.Showing())].group == "tracker" and "Shown with Thunder Bluff" or "Click a part to change it"
 			if row.under and not row.cell and row.under.text ~= (row.half and spec.short or O.Line(spec)) or W.Hint() ~= more or #more > 60 then -- longer ones run into the page's own line
 				wrong[#wrong + 1] = spec.id .. " says " .. (row.under and row.under.text or "nothing") .. " and " .. W.Hint()
 			end
@@ -613,8 +613,9 @@ do -- a moving scene, and what plays on a quest
 	W.Click(O.bar.save)
 	W.Off()
 	W.Settle()
-	local stage, seen = O.sample.dress.top.stage, {}
+	local seen = {}
 	local function Moves()
+		local stage = O.sample.dress.top.stage
 		local from = stage.time
 		W.Settle(0.5)
 		return stage.time ~= from
@@ -628,9 +629,12 @@ do -- a moving scene, and what plays on a quest
 	seen[3] = Moves()
 	W.Page("general")
 	W.Click(W.Row("animSpeed").signs[1])
-	seen[4] = not Moves()
-	W.Undo()
-	seen[5] = Moves()
+	seen[4] = client.db.animSpeed == "off" and Moves() -- Off is for the tracker's own movement: this, and all below, plays on
+	W.Click(O.bar.save)
+	seen[5] = W.real.db.animSpeed == "off" and Moves()
+	W.Page("background")
+	W.Click(W.Choice("effect", "pond"))
+	seen[8] = client.Get("effect") == "pond" and Moves()
 	W.Page("icons")
 	local star = W.Choice("focusEffect", "star")
 	W.Off()
@@ -642,10 +646,10 @@ do -- a moving scene, and what plays on a quest
 	W.Settle(4)
 	seen[7] = not O.sample.focus:Playing()
 	local wrong = {}
-	for index = 1, 7 do
+	for index = 1, 8 do
 		wrong[#wrong + 1] = not seen[index] and index or nil
 	end
-	check("E6b so does a moving scene, and an effect on a quest plays once as it is chosen", #wrong == 0 and client.Get("focusEffect") == star.choice,
+	check("E6b so does a moving scene, and an effect on a quest plays once as it is chosen, both with animations off too", #wrong == 0 and client.Get("focusEffect") == star.choice,
 		table.concat(wrong, " "))
 end
 
@@ -728,6 +732,7 @@ do
 	W.Settle(0.5)
 	local says, tried = W.Hint(), W.In(client.Frame.EffectOn)
 	local dim, words, link = spyglass.face:GetAlpha() < 0.5, W.Text("Requires zone maps turned on"), W.Text("Turn them on")
+	check("E9h2 the line under the name says what the dimmed ones need", line.text:find("%. Dimmed ones need zone maps on$") ~= nil, line.text)
 	check("E9 it is dimmed and says why under the mouse, and isn't tried", dim and words and link and says == "Requires zone maps turned on"
 		and tried.key == "gryphon", says)
 	W.Click(spyglass.lock)
@@ -748,7 +753,7 @@ do
 	W.Settle()
 	local clear = spyglass.face:GetAlpha() == 1 and not spyglass.lock:IsShown()
 	W.Click(spyglass)
-	check("E9c with zone maps on it can be taken", before == "compass" and clear and client.Get("effect") == "spyglass" and W.In(client.Frame.EffectOn) ~= nil, before)
+	check("E9c with zone maps on it can be taken", before == "compass" and clear and line.text == "An animated scene behind your quests, hidden in combat" and client.Get("effect") == "spyglass" and W.In(client.Frame.EffectOn) ~= nil, before)
 	client.SetAll({ showQuestMap = false })
 	O.Refresh()
 	W.Settle()

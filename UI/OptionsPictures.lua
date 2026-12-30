@@ -137,7 +137,7 @@ function PICTURES.titleStyle(tile, choice, width, height)
 		style = one.key == choice and one or style
 	end
 	local plate = F.NewTitlePlate(face, bar)
-	local word = D.Text(face, "GameFontHighlight", 14, 1, C.gold)
+	local word = D.TrackerText(face, "GameFontHighlight", 14, 1, C.gold)
 	word:SetPoint("CENTER", bar)
 	word:SetText(Q.Text("TRACKER_HEADER_QUESTS", Q.Text("QUESTS_LABEL", "Quests")))
 	local minus = face:CreateTexture(nil, "ARTWORK")
@@ -363,12 +363,12 @@ local WORDS = {
 }
 
 -- Text shadow: only the words, on a ground a dark edge shows on.
-local PALE = { 0.345, 0.335, 0.315 }
+local PALE = { 0.235, 0.222, 0.2 }
 for id, size in pairs({ colorHead = 17, colorZone = 17, colorTitle = 15 }) do
 	local quest = id == "colorTitle"
 	PICTURES[id] = function(tile, choice)
 		Solid(tile.face, "BACKGROUND", PALE):SetAllPoints()
-		local text = D.Text(tile.face, "GameFontHighlight", size)
+		local text = D.TrackerText(tile.face, "GameFontHighlight", size)
 		text:SetPoint("CENTER")
 		function tile.paint()
 			Q.Font(text, size, Q.WithLook({ textEdge = choice }, Q.TextEdge))
@@ -428,7 +428,7 @@ function O.ColorSample(parent, spec, width, height, on)
 	D.Ring(front, 4, 1):Color(C.black)
 	local text, Draw
 	if WORDS[spec.id] then
-		text = D.Text(front, "GameFontHighlight", SIZE)
+		text = D.TrackerText(front, "GameFontHighlight", SIZE)
 		text:SetPoint("LEFT", LEFT, 0)
 		text:SetWidth(width - 2 * LEFT)
 		text:SetWordWrap(false)

@@ -208,8 +208,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       leave. Keep each in turn and look at the tracker itself, with a long list, one quest, all zones folded, the smallest and largest
       width, a border and none, scrolled, minimised and back: nothing sticks out past the border, and the words read. Compass turns as you do,
       and sways in a dungeon. Undiscovered, Spyglass and Gryphon follow you into another zone. Foreground effect (Prairie grass, Peace pipe) puts them plainly in front, the words still read, and
-      quests can still be clicked. Effect intensity follows the hand. Get into a fight: it fades out, and comes back after. Animation speed Off: it stands
-      still. Frame rate with each, against None.
+      quests can still be clicked. Effect intensity follows the hand. Get into a fight: it fades out, and comes back after. Animation speed Off: it can be
+      chosen, and plays all the same. Frame rate with each, against None.
       Darnassus: the Wisp and the Violet boughs are the game's own files, so they show at all. The Wisp keeps off the words but in its
       sprint, leaves and comes back without a blink at the edge, and settles again after a zone folds or the list gets longer.
 - [ ] **Spyglass, Undiscovered and Pin drop without zone maps** (Background and Quest icons pages, Adventurer or Framed). With Quest map off they are grey and say "Requires zone maps
@@ -217,7 +217,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Spirit wolf and White stag.** On a quest of one line, one with a goal and one with several: they are no taller than the quest, and only the stag's leap goes a little over it.
 - [ ] **Focusing a quest** (Focus effect, Quest icons page; Framed and Original have those of all three themes). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
       plays once, where the quest is, and the icon, title and words are as they were after it. Focus another while it plays, scroll, fold the zone,
-      minimise. Put another module on, save, and click a quest at once: it plays. Nothing plays in the first 3 seconds after /reload or a loading screen, in combat, or with Animation speed Off. In the window it plays on the tracker's first quest.
+      minimise. Put another module on, save, and click a quest at once: it plays. Nothing plays in the first 3 seconds after /reload or a loading screen, or in combat. With Animation speed Off it can be chosen, and plays all the same. In the window it plays on the tracker's first quest.
 - [ ] **The settings' pages.** Go from module to module: the names in the list stay where they are (Original has no Border), and each opens on Title bar the first time. On each page the cards have round corners
       without a seam at any UI scale, also while the page rolls, a colour opens under its line, or a choice makes a line come or go. The light under the mouse goes from edge to edge of its card, or of its half. A module's
       pages have only what is its own; what is the same in every module is behind the first, blue tab. Beside each other: what each does is said over the tracker. Change both of two side by side: each has its own blue "was ..." and arrow, clear of its control.
@@ -298,10 +298,12 @@ Walk the lines that match the change. Note in the PR which ones you did.
       whether their tooltip still shows.
 - [ ] **Settings window:** after a `/reload`, opening it doesn't hold the game up, nor does the first look at each page and each line that opens. Open every page,
       also out of order: nothing is cut off (the frame round a picked picture too), no line sits on another, and the last one can be scrolled
-      into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the coloured line round the panel goes over into the next
-      one's without a gap at its corners, sharp at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
+      into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the thin line round the panel opens under the
+      next one without a gap at its corners, sharp and nowhere missing at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
       click counts until the mouse has moved. Turn Show progress bars off: the lines that need it are dimmed, and each says
-      under its name which switch it requires. Pointing at a setting shades its places on the real tracker, and puts no line on the one in the window. A quest with an item button on the tracker: Position (Size & position page) says what waits
+      under its name which switch it requires. Party badge off: its page says so once at the top, and Open goes to the switch. With large spacing the tracker in the window goes up a little, then its foot fades
+      into the list under it; dragging the slider there and back, it glides without a jump.
+      Pointing at a setting shades its places on the real tracker, and puts no line on the one in the window. A quest with an item button on the tracker: Position (Size & position page) says what waits
       for the end of a fight. Reset all settings (Tracker settings, General): it asks, and then all of it is as new, for good. `/cqt reset` opens the window at the same question.
 - [ ] **Tracker settings** (also covered by the offline settings suite): the first tab, set apart from the modules. The window opens on it, General, every time. It opens into the panel as a module does, without a gap
       in its line; clicked to and fro with a module, nothing blinks. A press that slides off it changes nothing. With something of it unsaved it says so in blue. A long page fades at the end that has more, softly, and not at its very end. On Background roll through the pictures: Opacity

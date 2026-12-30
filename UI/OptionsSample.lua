@@ -12,7 +12,7 @@ local O, F, T = Q.Options, Q.Frame, Q.Tracker
 local CreateFrame = O.CreateFrame
 local D, M = O.Draw, O.Motion
 local C, At = D.C, D.At
-local Solid, Text = D.Solid, D.Text
+local Solid, Text = D.Solid, D.TrackerText
 local MEDIA = D.MEDIA
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -75,7 +75,9 @@ O.LINES = {
 }
 local HEADER = 26 -- how tall the title bar is on the tracker (Frame.lua)
 local PAD = 6 -- between the list and the edge of the panel, at the usual padding
-local TOP = 23 -- how far down its place in the window its own list starts: always there, whatever is changed
+local TOP = 23 -- how far down its place in the window its own list starts: always there, whatever is changed, but for one that is taller
+local LIFT = 8 -- than usual: that goes up by as much as this, to stay in the middle
+local EDGE = 3 -- how much room its border needs outside the panel
 -- The Quests title, from the top of the list: its middle, and where the first line starts; on its own, and with a line from edge to edge.
 local HEAD = { 13, 32 }
 local THEME_HEAD = { 10.2, 26 }
@@ -93,7 +95,7 @@ for _, key in ipairs({ "backdrop", "background", "opacity", "pictureOpacity", "b
 end
 -- Of those, what the lines stand by: they go to the border, and the last heading ends at it; and a heading with a map has more room over it.
 local SHAPE = { backdrop = true, border = true, borderWeight = true, cornerSize = true, padding = true, framedTitle = true, showHeadMap = true }
--- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed is for what moves.)
+-- The other settings that the lines are drawn from. (Scale is how large all of it is, and Animation speed shows nothing on it.)
 local LINE_KEYS = { "grouping", "currentFirst", "alsoHere", "questSort", "completeOrder", "foldComplete", "showUntracked", "levels", "questType",
 	"party", "zoneLanguage", "searchStyle", "colorSearch", "questCount", "countShade", "alwaysShowIcons", "superFocus" }
 -- The small pictures are of the usual tracker: they show a look, and not the sizes and gaps the player gave theirs.
@@ -619,7 +621,8 @@ function O.NewSample(stage, lines, scale, margin, point, open)
 		point = point, open = open, scale = scale, other = not open and USUAL or nil }, Sample)
 	local frame = CreateFrame("Frame", nil, stage)
 	frame:SetScale(scale)
-	frame:SetAllPoints()
+	frame:SetPoint("TOPLEFT") -- where Sample:Lift moves it
+	frame:SetPoint("BOTTOMRIGHT")
 	self.width, self.room = stage:GetWidth() / scale, stage:GetHeight() / scale
 	self.left, self.right = margin + PAD, self.width - margin - PAD -- `last`: where its lines end, which is sooner beside a scroll bar
 	self.window, self.frame = stage, frame
@@ -877,6 +880,14 @@ function Sample:Stand(part, y, alpha)
 	if part.row then
 		At(part.row, self.list, self.left, part.y + (part.top or 0), self.right - self.left, part.tall or 1)
 	end
+end
+
+-- Moves all of it up when its panel, `y` down and `height` tall, needs the room. self.Fits(fits) is told whether the foot of that is in view.
+function Sample:Lift(y, height)
+	local up = math.max(0, math.min(LIFT / self.scale, y - EDGE, y + (height - self.room) / 2))
+	self.frame:SetPoint("TOPLEFT", 0, up)
+	self.frame:SetPoint("BOTTOMRIGHT", 0, up)
+	self.Fits(y + height - up <= self.room - EDGE)
 end
 
 -- What goes round several of them, and then the panel, the theme's art and the light of the mouse.
@@ -1138,18 +1149,14 @@ function Sample:DrawEffect(one)
 	self:HoldEffect(one)
 end
 
--- Runs it, or draws its one picture.
+-- Runs it, or draws the one moment of it that a picture shows.
 function Sample:HoldEffect(one)
 	local stage = one.stage
-	local moves = stage.kind and Q.db.animSpeed ~= "off" and (self.open or self.hot or self.back) or false
+	local moves = stage.kind and (self.open or self.hot or self.back) or false
 	one.clock:SetShown(moves)
 	if stage.kind and not moves then
 		one.share = 1
-		if self.open then
-			stage:Rest()
-		else
-			stage:Show(stage.kind.still)
-		end
+		stage:Show(stage.kind.still)
 	end
 end
 
@@ -1225,7 +1232,7 @@ end
 
 function Sample:PlayNow()
 	local effect, focus = Q.FocusEffect(), self.focus
-	if not effect or self.open and Q.db.animSpeed == "off" then
+	if not effect then
 		if focus then
 			focus:Stop()
 		end
@@ -1316,6 +1323,7 @@ function Sample:PlacePanel(one)
 	local drop = one.backdrop.look.drop
 	one.backdrop:Layout(x, y + drop, width, height - drop)
 	if self.open and one == self.panel.top then
+		self:Lift(y, height)
 		local reach = math.min(PAD, x - 1, y - 1)
 		At(self.borderSpot, self.over, x - reach, y - reach, width + 2 * reach, height + 2 * reach)
 		At(self.panelSpot, self.over, x + 4, y + 4, width - 8, height - 8)
@@ -1367,8 +1375,8 @@ function Sample:Paint(look, more)
 	more = more or NONE
 	local last = not self.stale and self.look or nil
 	local other = not last or last.theme ~= look.theme
-	local panel, moves = other, self.resting
-	local art, lines = false, panel or self.searched ~= more.searched or self.hover ~= more.hover or self.buttons ~= more.buttons
+	local panel = other
+	local art, lines = self.resting or false, panel or self.searched ~= more.searched or self.hover ~= more.hover or self.buttons ~= more.buttons
 	for key, value in pairs(look) do
 		if last and last[key] ~= value and key ~= "colors" then -- the colours are made from the settings beside them
 			panel, art, lines = panel or PANEL[key], art or ART[key], lines or SHAPE[key] or not PANEL[key] and not ART[key]
@@ -1387,8 +1395,6 @@ function Sample:Paint(look, more)
 			lines = lines or drawn[key] ~= value
 			drawn[key] = value
 		end
-		moves = moves or drawn.animSpeed ~= Q.db.animSpeed
-		art, drawn.animSpeed = art or moves, Q.db.animSpeed
 	end
 	lines = lines or self.scroll ~= more.scroll
 	local from = lines and self.open and self.look and self:Colors()
