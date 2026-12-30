@@ -12,7 +12,6 @@ O.SETTINGS has each by its id, which is also the saved setting unless it says ot
   short     the same in a few words, for a switch or a colour that shares its line with another
   more      what is said over the tracker while the mouse is on it, for the few that need more. Can be a function; `live`: as it changes
             under the hand
-  asked     what another setting that waits for this one calls it, if not by its name
   keys      the saved settings it is made of, when that isn't its id alone; get() is what is chosen now, and values(choice) the saved
             settings for a choice. A few are two saved settings that are one choice to the player
   key       a function, for one that is kept in two places: which of them counts now
@@ -33,11 +32,11 @@ O.PAGES are the pages, in the order of the list. `group`: "module", for what eac
 in all of them; `column`: which of the list's two. A page's rows are ids, or { block = "Words" }, a heading.
 
 A module's page is about one part of the tracker, and has all that the module keeps for itself about it. So some settings are on two pages:
-Colours and Sizes & spacing (`overview`) have those of all the parts once more. What is the same in every module is only on the pages of the
+Colours and Sizes & spacing (`overview`: what they have, "colour" or "size") have those of all the parts once more. What is the same in every module is only on the pages of the
 tracker. `pinned`: these stay in view at the foot, however far the page is rolled.
 
 The pages and their order are the same in every module; only Original has no Border, so there the two under it stand one place higher, and of
-Background only the zone maps. `called`: a shorter name for a setting on that page, under a heading that says the rest. What is on a page
+Background only the zone maps. The first column has the parts of the tracker, from its top down, and the second what is about all of it. `called`: a shorter name for a setting on that page, under a heading that says the rest. What is on a page
 stands in cards (`rows`):
 
 ```text
@@ -46,5 +45,7 @@ stands in cards (`rows`):
   CARD            the next card starts here; { block = words } the same with a heading
   { side = words, line = words, "id", "id" }  two sliders at the right of what they are about; with side = true they go on with the one above
   { maps = words, line = words, "id", "id" }  two sliders with a switch, a picture over each, and a name over both
+  { off = id, name = words, line = words }  while that switch is off: says so once at the top of the page, with a button that goes there. Those of
+                  the page that wait for it keep their own lines (O.SaidWhy)
   { news = words, line = words, part = key }  what is new, until it was seen: it leads to that one of O.PARTS, or to that setting (O.IsNews)
 ```

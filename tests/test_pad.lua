@@ -136,7 +136,7 @@ do
 	-- Held, the D-pad goes on, and the page with it.
 	W.Page("icons")
 	local page = O.Showing()
-	Take(O.items.icons.button)
+	Take(O.items.spacing.button) -- of the column beside it
 	W.Pad("PADDRIGHT")
 	W.Pad("PADDDOWN", 3)
 	check("PAD9 the D-pad goes on while it is held, and the page follows", page.to > 0 and page.offset == page.to, page.to)

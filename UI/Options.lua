@@ -14,10 +14,10 @@ local D, M = O.Draw, O.Motion
 local C, At, Solid, Say = D.C, D.At, D.Solid, D.Say
 
 local WIDTH, HEIGHT = 1080, 720
-local LEFT, TOP, RIGHT, FOOT = 10, O.SHELF.PANEL.top + 1, 1070, 710 -- the inside of the panel
+local LEFT, TOP, RIGHT, FOOT = 10, O.SHELF.PANEL.top, 1070, 710 -- the inside of the panel
 local COLUMN = 380 -- its left side
 local HEAD = O.PAGE_HEAD -- how tall the names over both sides are
-local ITEM, LIST = 30, 204 -- a page in the list, and how tall the list is
+local ITEM, LIST = 28, 204 -- a page in the list, and how tall the list is
 local STAGE = FOOT - LIST - TOP - HEAD -- how tall the place of the tracker is
 local SAMPLE = 348 -- the tracker on it, with room for its border
 local PAGE_X = LEFT + COLUMN
@@ -44,9 +44,9 @@ local function Idle()
 	elseif not Q.db.enabled then
 		return "The tracker is disabled: enable it in " .. O.TRACKER
 	elseif group == "tracker" then
-		return "A preview, shown with " .. O.ModuleName()
+		return "Shown with " .. O.ModuleName()
 	end
-	return "A preview. Click a part to change it"
+	return "Click a part to change it"
 end
 
 -- `fighting`: a fight is about to start, which the game doesn't say yet when asked.
@@ -250,8 +250,9 @@ local HOME = "general"
 
 local mark, marked -- where the mark of the open page is in the list, and how much of it shows
 local lines -- the names in the list (M.Rows)
+local FadeInto -- (r, g, b) the colour that the foot of a tall tracker fades into: the panel's
 local columns = {} -- what stands over them, by whose pages those are: a spring each
-local OVER = 36 -- how far down the first of them is
+local OVER = 32 -- how far down the first of them is
 
 -- The list has the pages of the module or those of the tracker, in two columns, and the mark is on the open one.
 local function Arrange()
@@ -276,11 +277,13 @@ end
 
 -- Whose settings these are: over the tracker, in the search box, and on the shelf.
 local reset -- the button
-local function MarkPages() -- the pages with something on them that isn't saved
+local function MarkPages() -- all the pages with something on them that isn't saved
 	local marks = {}
 	for _, whose in ipairs({ Q.ThemeKey(), "tracker" }) do
 		for _, spec in ipairs(O.Unsaved(whose)) do
-			marks[O.HOME[spec.id].id] = true
+			for _, page in ipairs(O.PAGES) do
+				marks[page.id] = marks[page.id] or page.has[spec.id]
+			end
 		end
 	end
 	for id, item in pairs(items) do
@@ -734,8 +737,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The top: whose window it is, and the cross.
 local function CreateTop()
-	Say(panel, 14.5, 32, 12.7, 1, "Clean Quest Tracker", C.ink)
-	Say(panel, 13, 32, 31.5, 1, "Click a module to try it. Use puts it on your tracker", C.soft)
+	Say(panel, 16.5, 32, 11.5, 1, "Clean Quest Tracker", C.title)
+	Say(panel, 13, 32, 32.5, 1, "Each module is a look for your tracker. Click one to preview it", C.soft)
 	O.close = D.Closer(panel, 1024, 12, 32, 14, O.Close)
 end
 
@@ -745,11 +748,11 @@ local function CreateStage()
 	local inside = CreateFrame("Frame", nil, panel) -- of the panel: what is drawn on its ground
 	inside:SetAllPoints()
 	inside:SetFrameLevel(level)
-	name = Say(inside, 24, 32, TOP + 14, 1, nil, C.title)
+	name = Say(inside, 20, 32, TOP + 16, 1, nil, C.title)
 	hint = Say(inside, 13, 32, TOP + 41.5, 1, nil, C.soft)
 	hint:SetWidth(HINT)
 	O.name, O.hint = name, hint
-	reset = D.Button(inside, LEFT + COLUMN - 22 - 118, TOP + 8, 118, 28, "Reset to default", O.ResetModule)
+	reset = D.Button(inside, LEFT + COLUMN - 22 - 118, TOP + 16, 118, 24, "Reset to default", O.ResetModule)
 	reset.seen = M.Spring(function(alpha)
 		reset:SetAlpha(alpha)
 		reset:SetShown(alpha > 0)
@@ -759,31 +762,43 @@ local function CreateStage()
 	O.head = head
 	O.box = At(O.CreateSearch(inside, Searched), inside, RIGHT - 24 - O.SEARCH, TOP + 16, O.SEARCH, 32)
 	O.box:SetFrameLevel(level + 80) -- over the pages
-	At(Solid(inside, "BORDER", C.line), inside, PAGE_X, TOP, 1, FOOT - TOP)
+	At(Solid(inside, "BORDER", C.white, D.LINE), inside, PAGE_X, TOP, 1, FOOT - TOP)
 	local stage = At(CreateFrame("Frame", nil, inside), inside, LEFT, TOP + HEAD, COLUMN, STAGE)
 	stage:SetClipsChildren(true)
 	M.Area(stage)
 	O.Scene(stage, 0.367, 0.755, 0.41, 0.983)
+	Solid(stage, "BORDER", C.window, 0.5):SetAllPoints() -- the world steps back; the tracker is as it is
 	for _, y in ipairs({ 0, STAGE - 1 }) do
 		At(Solid(stage, "BORDER", C.black), stage, 0, y, COLUMN, 1)
 	end
 	box = At(CreateFrame("Frame", nil, stage), stage, (COLUMN - SAMPLE) / 2, 0, SAMPLE, STAGE)
 	sample = O.NewSample(box, O.LINES, 1, 8, PointPart, O.OpenPart)
 	O.sample = sample
+	-- Where it has no room for its foot, it fades into the list under it.
+	local fade = At(CreateFrame("Frame", nil, stage), stage, 0, STAGE - 30, COLUMN, 30)
+	fade:SetFrameLevel(stage:GetFrameLevel() + 55)
+	local shade = Solid(fade, "ARTWORK", C.white)
+	shade:SetAllPoints()
+	function FadeInto(r, g, b)
+		Q.Paint.Gradient(shade, "VERTICAL", r, g, b, 1, r, g, b, 0)
+	end
+	function sample.Fits(fits)
+		fade:SetShown(not fits)
+	end
 end
 
 -- The list of pages, in two columns. The mark of the open one glides from one to the next, and a name is as gold as the mark is near.
-local ROUND = 8 -- its corner, in the panel's
 local function CreateList()
 	local list = At(CreateFrame("Frame", nil, panel), panel, LEFT, FOOT - LIST, COLUMN, LIST)
 	list:SetFrameLevel(panel:GetFrameLevel() + 60) -- over the places on the tracker: with large text those reach further down than it shows
-	At(Solid(list, "BACKGROUND", C.list), list, 0, 0, COLUMN, LIST - ROUND)
-	At(Solid(list, "BACKGROUND", C.list), list, ROUND, LIST - ROUND, COLUMN - ROUND, ROUND)
-	local corner = At(list:CreateTexture(nil, "BACKGROUND"), list, 0, LIST - ROUND, ROUND, ROUND)
-	F.SetRingTexture(corner, 3, 0)
-	corner:SetVertexColor(C.list[1], C.list[2], C.list[3], 1)
 	local wide = COLUMN / 2
-	local ground = At(Solid(list, "BORDER", C.white, 0.07), list, 0, 0, wide, ITEM)
+	local ground = At(Solid(list, "BORDER", C.white, 0.06), list, 0, 0, wide, ITEM)
+	local edge = Solid(list, "ARTWORK", C.gold) -- at its left
+	edge:SetPoint("TOPLEFT", ground)
+	edge:SetPoint("BOTTOMLEFT", ground)
+	edge:SetWidth(2)
+	At(Solid(list, "BORDER", C.white, D.LINE), list, wide, 0, 1, LIST) -- between the two columns, and under what stands over them
+	At(Solid(list, "BORDER", C.white, D.LINE), list, 0, OVER - 5, COLUMN, 1)
 	local function PaintList()
 		if not (mark and mark.x) then
 			return
@@ -791,14 +806,19 @@ local function CreateList()
 		local x, y = unpack(mark.x)
 		At(ground, list, x, y)
 		ground:SetAlpha(marked.x)
+		edge:SetAlpha(marked.x)
 		for _, item in pairs(items) do
 			local near = math.max(0, 1 - math.abs(x - item.x) / wide - math.abs(y - item.y) / ITEM) * marked.x
-			item.label:SetTextColor(D.Mix({ D.Mix(C.item, C.white, math.max(item.hot.x, item.lit.x)) }, C.gold, near))
+			local hot = math.max(item.hot.x, item.lit.x)
+			item.wash:SetAlpha(0.035 * hot * (1 - near))
+			item.label:SetTextColor(D.Mix({ D.Mix(C.item, C.white, hot) }, C.gold, near))
 		end
 	end
 	for _, info in ipairs(O.PAGES) do
 		local button = At(CreateFrame("Button", nil, list), list, 0, 0, wide, ITEM)
-		local item = { button = button, x = (info.column - 1) * wide, y = 0, label = Say(button, 14.5, 22, ITEM / 2 - 7.2, 1, info.name, C.item) }
+		local wash = Solid(button, "BACKGROUND", C.white) -- under the mouse
+		wash:SetAllPoints()
+		local item = { button = button, wash = wash, x = (info.column - 1) * wide, y = 0, label = Say(button, 14.5, 22, ITEM / 2 - 7.2, 1, info.name, C.item) }
 		item.dot = D.Dot(button, 31 + math.ceil(item.label:GetStringWidth()), ITEM / 2 - 3)
 		item.hot, item.lit = M.Spring(PaintList, 0.01, 0), M.Spring(PaintList, 0.01, 0)
 		items[info.id] = item
@@ -817,9 +837,12 @@ local function CreateList()
 	for whose, names in pairs(O.COLUMNS) do
 		local texts = {}
 		for index, words in ipairs(names) do
-			texts[index] = Say(list, 13, (index - 1) * wide + 22, 15, 1, words, C.soft)
+			texts[index] = Say(list, 14.5, (index - 1) * wide + 22, 6.3, 1, words, C.group)
 		end
 		columns[whose] = M.Spring(function(share)
+			if whose == "tracker" then
+				FadeInto(D.Mix(C.panel, C.tracker, share))
+			end
 			for _, text in ipairs(texts) do
 				text:SetAlpha(M.Seen(share)) -- one is gone before the other comes
 				text:SetShown(share > 0)
@@ -885,7 +908,7 @@ local function Create()
 			O.Wheel(delta)
 		end
 	end)
-	D.Box(panel, 10, C.window, C.rim)
+	D.Box(panel, 4, C.window, C.rim)
 	tinsert(UISpecialFrames, "CleanQuestTrackerOptions")
 	shelf = O.NewShelf(panel, UseTab)
 	O.shelf = shelf

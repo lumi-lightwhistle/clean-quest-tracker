@@ -71,7 +71,7 @@ do
 		and real.Get("titleStyle") == "band" and real.Get("colorBadge") == "1f9eff" and real.db.animSpeed == "off", W.applied)
 	check("D2b it says so for a moment, without a button", W.Bar() == "Saved. Original is on your tracker / Your tracker is up to date"
 		and not O.bar.save:IsVisible() and not O.bar.discard:IsVisible() and not O.bar.dot:IsVisible(), W.Bar())
-	check("D2c and nothing is marked any more", W.Tab("original") == "Your settings" and not O.items.text.dot:IsVisible() and not O.shelf.tracker.dot:IsVisible(), W.Tab("original"))
+	check("D2c and nothing is marked any more", W.Tab("original") == "" and not O.items.text.dot:IsVisible() and not O.shelf.tracker.dot:IsVisible(), W.Tab("original"))
 	W.Settle(6)
 	check("D2d then it goes, and the window is as tall as it was", W.Bar() == "" and W.Panel():GetHeight() == tall and not O.Motion.Busy(), W.Panel():GetHeight())
 
@@ -320,7 +320,7 @@ do
 	check("D7 Reset to default is a change like any other", client.Get("fontSize") == 13 and real.Get("fontSize") == 12
 		and W.Bar() == "1 change is not on your tracker yet / Text size", W.Bar())
 	W.Click(O.bar.save)
-	check("D7b saved, the module has nothing of its own", real.db.themes.darnassus == nil and real.Get("fontSize") == 13 and W.Tab("darnassus") == "Default", W.Tab("darnassus"))
+	check("D7b saved, the module has nothing of its own", real.db.themes.darnassus == nil and real.Get("fontSize") == 13 and W.Tab("darnassus") == "", W.Tab("darnassus"))
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ do
 	W.applied = 0
 	W.Click(O.bar.keep)
 	Says("D18 one module saved, and the tracker is as it was", "Saved Adventurer", STILL .. ", as it was", "Use Adventurer")
-	check("D18b which it is", real.ThemeKey() == "darnassus" and real.Get("fontSize") == 15 and Changed("adventurer") == 15 and W.Tab("adventurer") == "Your settings")
+	check("D18b which it is", real.ThemeKey() == "darnassus" and real.Get("fontSize") == 15 and Changed("adventurer") == 15 and W.Tab("adventurer") == "")
 	W.Step("fontSize", 1)
 	Says("D18c a change ends that at once", "Preview of Adventurer, with 1 change", STILL .. STAYS, "Discard, Save Adventurer, Use Adventurer")
 	W.Click(O.bar.keep)

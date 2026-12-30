@@ -329,6 +329,36 @@ items, env.InCombatLockdown = 0, function() return false end
 Settle()
 check("C3 it goes on after", InPlace())
 
+-- Animation speed off: this is what it is for. A fold, the rows' new places and a zone's arrow are at once there.
+do
+	local speed, calls = Q.db.animSpeed, 0
+	local arrow, turns = env.CreateFrame("Frame"), 0
+	arrow.HeaderText, arrow.qcRule, arrow.qcCount, arrow.qcChevron = env.CreateFrame("Frame"), arrow, arrow, arrow
+	function arrow.HeaderText:GetHeight() return 12 end
+	function arrow:SetHeader() end
+	function arrow:GetEffectiveScale() return 1 end
+	function arrow:SetRotation(angle) turns, self.angle = turns + 1, angle end
+	local zone = { name = "Hyjal", label = "Mount Hyjal", quests = {} }
+	local function Fold(folded)
+		Q.db.collapsed.Hyjal = folded or nil
+		turns = 0
+		T.StyleZone(arrow, zone)
+		return turns == 1 and arrow.angle == (folded and 0 or -math.pi / 2) and not driver:IsShown()
+	end
+	Settle()
+	Fold(false)
+	local turned = not Fold(true) -- with animations it is on its way
+	Settle()
+	Q.db.animSpeed = "off"
+	Layout("A a1 a2 B b1 C", true)
+	T.FadeOutThen({ A = true }, function() calls = calls + 1 end)
+	Layout("A B b1 C")
+	check("O1 with animations off the arrow, the fold and the rows are there at once", turned and Fold(false) and Fold(true) and calls == 1 and not T.IsFolding()
+		and InPlace() and not driver:IsShown(), tostring(turned) .. " " .. calls)
+	Fold(false)
+	Q.db.animSpeed = speed
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- The driver
 ------------------------------------------------------------------------------------------------------------------------

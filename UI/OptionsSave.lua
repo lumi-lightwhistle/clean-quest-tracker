@@ -140,7 +140,7 @@ function O.NewBar(window, width, height, grow)
 	clip:SetFrameLevel(window:GetFrameLevel() + 5)
 	local frame = At(CreateFrame("Frame", nil, clip), clip, 0, 0, width, O.BAR)
 	local dot = D.Dot(frame, 32, 22)
-	local title, line = Say(frame, 16, 50, 15, 1, nil, C.title), Say(frame, 13, 50, 36, 1, nil, C.soft)
+	local title, line = Say(frame, 16.5, 50, 14.7, 1, nil, C.title), Say(frame, 13, 50, 36, 1, nil, C.soft)
 	local thanks -- what was just done with nothing left to save, in words. `turned`: it was undone or dropped, and that can be taken back
 	local pointed -- the arrow that the mouse is on
 
@@ -148,7 +148,7 @@ function O.NewBar(window, width, height, grow)
 	-- colour wheel, and with it the button can say something else or be on its way out, as after the first of a double click.
 	local function Offer(width, words, act, ground, icon)
 		local button
-		button = D.Button(frame, 0, 0, width, 38, words, function()
+		button = D.Button(frame, 0, 0, width, 36, words, function()
 			D.Settle()
 			local pressed = button.wentDown or GetTime()
 			button.wentDown = nil
@@ -164,8 +164,8 @@ function O.NewBar(window, width, height, grow)
 	end
 	-- Undo, and the same the other way round for Redo. While the mouse is on one, the bar says what that does.
 	local function Arrow(act, x, again)
-		local arrow = Offer(38, "", act, nil, function(button)
-			local sign = D.Back(button, x, 8.7, 18, C.ink, 1)
+		local arrow = Offer(36, "", act, nil, function(button)
+			local sign = D.Back(button, x - 1, 7.7, 18, C.ink, 1)
 			if again then
 				sign:SetTexCoord(1, 0, 0, 1)
 			end
@@ -249,7 +249,7 @@ function O.NewBar(window, width, height, grow)
 			button:Say(words)
 			button.fits = math.max(150, 44 + math.ceil(button.label:GetStringWidth()))
 		end
-		At(button, frame, right - button.fits, 14, button.fits, 38)
+		At(button, frame, right - button.fits, 15, button.fits, 36)
 		return right - button.fits - 10
 	end
 
@@ -404,8 +404,8 @@ function O.NewCard(window, width, leave)
 	over:SetScript("OnMouseWheel", function() end) -- the page under it stays
 	Solid(over, "BACKGROUND", C.black, 0.62):SetAllPoints()
 	local box = At(CreateFrame("Frame", nil, over), over, width / 2 - 224, 286, 440, 146)
-	D.Box(box, 8, C.panel, C.buttonEdge)
-	local title, line = Say(box, 19, 24, 20, 1, nil, C.title), Say(box, 13.5, 24, 50, 1, nil, C.soft)
+	D.Box(box, 4, C.panel, C.buttonEdge)
+	local title, line = Say(box, 20, 24, 19.5, 1, nil, C.title), Say(box, 13, 24, 50, 1, nil, C.soft)
 	local seen = M.Spring(function(share)
 		over:SetAlpha(share)
 		over:SetShown(share > 0)
@@ -432,8 +432,8 @@ function O.NewCard(window, width, leave)
 		end
 		card.save:Say(all.now < count and "Save " .. Whole(all, "all changes") or "Save to tracker")
 		local wide = math.max(124, 40 + math.ceil(card.save.label:GetStringWidth()))
-		At(card.save, box, 416 - wide, 92, wide, 34)
-		At(card.discard, box, 416 - wide - 94, 92)
+		At(card.save, box, 416 - wide, 90, wide, 36)
+		At(card.discard, box, 416 - wide - 94, 90)
 	end
 	function card:Ask()
 		card.on = true
@@ -444,9 +444,9 @@ function O.NewCard(window, width, leave)
 		card.on = false
 		seen:Go(0)
 	end
-	card.keep = D.Button(box, 24, 92, 104, 34, "Keep editing", card.Keep)
-	card.discard = D.Button(box, 198, 92, 86, 34, "Discard", leave)
-	card.save = D.Button(box, 292, 92, 124, 34, "Save to tracker", function()
+	card.keep = D.Button(box, 24, 90, 114, 36, "Keep editing", card.Keep)
+	card.discard = D.Button(box, 198, 90, 86, 36, "Discard", leave)
+	card.save = D.Button(box, 292, 90, 124, 36, "Save to tracker", function()
 		KeepAll()
 		O.bar:Refresh()
 		leave()
