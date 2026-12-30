@@ -416,7 +416,7 @@ do
 	block.id, block.HeaderText = 7, { GetStringHeight = function() return 26 end, GetNumLines = function() return 2 end }
 	function block:GetRight() return 300.2 end
 	function block:GetTop() return top end
-	P.Attach(block, { {} }, 2, -4)
+	P.Attach(block, { {} }, -4)
 	local x, y
 	function block.qcBadge:SetPoint(_, _, _, across, up)
 		x, y, places = across, up, places + 1
@@ -450,12 +450,12 @@ do
 			W.client.Set("fontSize", size)
 			local lead, number, wide = {}, {}, {}
 			for count = 1, 2 do
-				P.Attach(block, count == 1 and { {} } or { {}, {} }, 2, -4)
+				P.Attach(block, count == 1 and { {} } or { {}, {} }, -4)
 				local tag = block.qcBadge
 				local first = kind == "text" and tag.word or tag.icon
 				function first:SetPoint(_, across) lead[count] = across end
 				function tag.label:SetPoint(_, _, _, across) number[count] = across end
-				P.Attach(block, count == 1 and { {} } or { {}, {} }, 2, -4)
+				P.Attach(block, count == 1 and { {} } or { {}, {} }, -4)
 				wide[count] = tag:GetWidth()
 				first.SetPoint, tag.label.SetPoint = nil, nil
 			end
@@ -498,7 +498,7 @@ do
 			quest.id, quest.HeaderText = 8, block.HeaderText
 			quest.GetRight, quest.GetTop = block.GetRight, block.GetTop
 			if style == "badge" then
-				P.Attach(quest, { {} }, 2, 0)
+				P.Attach(quest, { {} }, 0)
 			else
 				T.PlaceMarker(quest, 0, style)
 			end

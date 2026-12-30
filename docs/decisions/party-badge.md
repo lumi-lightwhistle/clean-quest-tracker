@@ -20,6 +20,29 @@ fading out to its sides. The light on a badge under the mouse has the round ends
 
 Not picked for the untracked tag: 2 Deep blue, 3 See-through, 4 Solid; nor a, the badge as it was.
 
+## Who is on it, and how far they are (29 Dec 2026)
+Asked for: the tooltip was "a pretty complicated UI"; show "just ... the ones who are currently on the quest, not including myself, and what the
+objectives are below them". Gone: the quest's name, your own progress, "On quest: 1/4", "Not on this quest" and "Click to share" (the click still
+shares; Settings says so). The same list stands beside a quest whose title is hovered, where it was the game's own; with nobody else on the quest there is none.
+- First name and surname in the class's colour, under them their goals, white, green once done; all done: "Ready for turn-in" alone, as in Clean
+  Quest Log; nothing known: "Progress shows when they're nearby".
+- The look, asked for the same day ("more interesting ... more distinct in terms of like each player and their second name ... section each bit ... keep it
+  clean"). Picked from pictures: **D, Name on a band**: the name, with the class's icon, on a band of the class's colour that fades out to the right
+  (`Tracker/PartyTooltip.lua`). Not picked: A, class icon and a thin line between; B, a line of class colour down the side; C, a card each; E, faces.
+- Seen in the game, "too much space in between each section"; "more tidy and easy to read ... font sizes from what Questie's one by default does" (30 Dec 2026;
+  Questie: names 12, goals 10, 4 between quests). Picked: **1, Tighter**: names as large as the goals (12 each), slimmer and stronger bands, 3 between members; with
+  the count right after the goal ("Gnoll Paw 4/15"), "not at the far right". Not picked: 2, counts in a column at the right edge; 3, Questie's sizes; 4, no bands.
+- Redrawn the same day after two large rounds ("absolutely everything, redesign from the board"), then: "I want something simple like what we have today ... like 3
+  [faces], but without the avatars ... objective in like a soft off-white with the counts in like a white". Picked: **A, Thin line**, in place of the band: the
+  name (13) in the class's colour, the goals (12) under it, a thin line between members, no icon. Goals off-white with a white count, done ones one quieter green,
+  "Ready for turn-in" the only bright green. On the band the class's colour on itself was too faint to read for five classes of nine; shaman and warlock are
+  lighter here for the same reason. Not picked: only space between, the band with white names; counts in gold, goals in sand, grey, white or gold; done goals
+  grey with a tick. Turned down, not to be offered again: names left of a line with the goals at the right, nameplates, faces ("too much space"), a box each,
+  a table, the quest page's parchment.
+- The game's words and counts for members close by, Questie's counts at any distance (`P.People` in `Tracker/Party.lua`).
+- The number is asked for along with the tooltip, so the two always agree, and it follows during a fight too. A quest that nobody was on when
+  the fight began gets its badge after it: that moves the quest's name, which can't be done with a quest item button on screen.
+
 ## Level, and round ends (27 Dec 2026)
 Asked for: the party tag wasn't level with the untracked one, and its corners looked strange. The badge stood on the middle of the name, the others
 one unit under the quest's top, some 4 screen pixels lower; and the Pill's picture, cut for a taller badge, was squashed.

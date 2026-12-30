@@ -20,6 +20,7 @@ Core\Locale.lua
 Core\ZoneArt.lua
 Tracker\Progress.lua
 Tracker\Party.lua
+Tracker\PartyTooltip.lua
 Tracker\Tracker.lua
 Tracker\TrackerZones.lua
 Tracker\TrackerHere.lua

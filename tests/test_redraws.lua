@@ -261,6 +261,13 @@ check("R15b", not T.waitingForCombat)
 WOW.objectives[2][1][3] = true
 Expect("R16 in a fight, a goal done: not drawn yet", "0:-", T.CheckQuests)
 check("R16b it waits", T.waitingForCombat ~= nil)
+do
+	local recount, counts = Q.Party.Recount, 0
+	Q.Party.Recount = function() counts = counts + 1 end
+	Draws(T.CheckQuests)
+	check("R16c the party numbers follow meanwhile", counts == 1, counts)
+	Q.Party.Recount = recount
+end
 canDraw = true
 Expect("R17 and is drawn when the fight ends", "1:2", T.OnCombatEnded)
 check("R17b nothing is waiting any more", not T.waitingForCombat)

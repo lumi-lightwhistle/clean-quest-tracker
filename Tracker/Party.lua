@@ -5,8 +5,9 @@ local P = {}
 Q.Party = P
 
 local ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\PartyIcon"
-local FULL = { r = 1, g = 0.82, b = 0 }
-local GREY = { r = 0.55, g = 0.55, b = 0.55 }
+local GREY = { r = 0.59, g = 0.59, b = 0.61 }
+local SOFT = { r = 0.80, g = 0.78, b = 0.74 } -- a goal still to do; its count is white
+local LIGHTER = { SHAMAN = { r = 0.29, g = 0.60, b = 1 }, WARLOCK = { r = 0.62, g = 0.62, b = 0.97 } } -- too dark for words on a tooltip
 local measure
 
 local function Readable(value)
@@ -26,7 +27,7 @@ end
 local function Member(unit)
 	local name = Readable(UnitName(unit))
 	local _, class = UnitClass(unit)
-	-- `full` is "Name-Realm" for someone from another realm; Questie files its party data under it.
+	-- `name` is the first name alone; `full` has the surname too ("First Last"), and Questie files its party data under it.
 	return { unit = unit, name = name, full = Readable(GetUnitName(unit, true)), class = Readable(class) }
 end
 
@@ -119,8 +120,19 @@ local function Answer(ok, value)
 	return value and value ~= 0 and true or false
 end
 
--- GUIDs of the party members listed in the quest's party-progress data, or nil when it can't be read. The second result
--- is true when some member's line couldn't be read, so the set may be missing someone.
+-- One goal of a member, as the game's party-progress data says it: { text, done }, or nil when it can't be read.
+local function NearGoal(line)
+	local text = Readable(line.leftText)
+	if type(text) ~= "string" then
+		return nil
+	end
+	local have, need = text:match("(%d[%d.,]*)" .. Q.Tracker.COUNT_SLASH .. "(%d[%d.,]*)")
+	local full = have and tonumber((have:gsub("%D", ""))) >= tonumber((need:gsub("%D", ""))) -- "1,200/5,000"
+	return { text = Q.Trim((text:gsub("^[%s%-]+", ""))), done = Readable(line.completed) == true or full or false }
+end
+
+-- The members the quest's party-progress data lists (those close by), by GUID, each with their goals ({ text, done }; `unread` when one
+-- can't be read), or nil when there is nobody or it can't be read.
 local function ProgressGUIDs(questID)
 	local info = C_TooltipInfo and C_TooltipInfo.GetQuestPartyProgress
 	local lineTypes = Enum and Enum.TooltipDataLineType
@@ -128,32 +140,30 @@ local function ProgressGUIDs(questID)
 		return nil
 	end
 	-- The whole read is guarded: any field of tooltip data can come back restricted.
-	local ok, guids, partial = pcall(function()
-		local data = info(questID, true, true)
+	local ok, guids = pcall(function()
+		local data = info(questID, true, true) -- without the quest's name, and without you
 		if type(data) ~= "table" or not Q.Readable(data.lines) or type(data.lines) ~= "table" then
 			return nil
 		end
-		local found, missed = nil, false
+		local found, goals
 		for _, line in ipairs(data.lines) do
 			local lineType = type(line) == "table" and Readable(line.type)
-			if type(line) == "table" and not lineType then
-				missed = true
-			elseif lineType == lineTypes.QuestPlayer then
+			if lineType == lineTypes.QuestPlayer then
 				local guid = Readable(line.guid)
+				goals = nil -- those of someone who can't be told aren't the last one's
 				if type(guid) == "string" then
-					found = found or {}
-					found[guid] = true
-				else
-					missed = true
+					found, goals = found or {}, {}
+					found[guid] = goals
 				end
+			elseif goals and lineType == lineTypes.QuestObjective then
+				local goal = NearGoal(line)
+				goals[#goals + 1] = goal
+				goals.unread = goals.unread or not goal
 			end
 		end
-		return found, missed
+		return found
 	end)
-	if not ok then
-		return nil
-	end
-	return guids, partial
+	return ok and guids or nil
 end
 
 -- What each source says about one unit: whether they count, then each source's answer. `cache.guids` holds the
@@ -189,35 +199,30 @@ local function Check(unit, questID, logIndex, cache)
 	return legacy == true or modern == true or progress or questie, legacy, modern, progress, questie
 end
 
--- Other members of your party (your raid subgroup in a raid) who have the quest, and how many others are in it.
-function P.Members(questID)
+local FAKES = { { "Anna", "MAGE" }, { "Bram", "WARRIOR" }, { "Cora", "DRUID" }, { "Dain", "PRIEST" } }
+
+-- Other members of your party (your raid subgroup in a raid) who have the quest, never you, or nil. `always`: also while the badges are off.
+function P.Members(questID, always)
 	if P.fake then -- /cqt fakeparty
 		local fakes = {}
 		for index = 1, P.fake do
-			fakes[index] = { unit = "party" .. index, name = "Tester" .. index, class = "WARRIOR" }
+			fakes[index] = { unit = "party" .. index, name = FAKES[index][1], full = FAKES[index][1] .. " Tester", class = FAKES[index][2], fake = true }
 		end
-		return fakes, 4
+		return fakes
 	end
-	if not (Q.db.party and IsInGroup()) then
-		return nil
-	end
-	local size = GetNumSubgroupMembers()
-	if size == 0 then
+	if not ((Q.db.party or always) and IsInGroup()) then
 		return nil
 	end
 	local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
 	local cache = {}
 	local members = {}
-	for index = 1, size do
+	for index = 1, GetNumSubgroupMembers() do
 		local unit = "party" .. index
 		if UnitExists(unit) and Check(unit, questID, logIndex, cache) then
 			members[#members + 1] = Member(unit)
 		end
 	end
-	if #members == 0 then
-		return nil
-	end
-	return members, size
+	return #members > 0 and members or nil
 end
 
 -- A number that changes when a member takes or drops the quest, without building member records. It is read on every
@@ -304,22 +309,13 @@ function P.Report()
 	end
 end
 
-local function Missing(members)
-	local have = {}
-	for _, member in ipairs(members) do
-		have[member.unit] = true
-	end
-	local missing = {}
+-- Whether anyone else in the party is without the quest.
+local function SomeoneWithout(questID)
+	local others = 0
 	for index = 1, GetNumSubgroupMembers() do
-		local unit = "party" .. index
-		if UnitExists(unit) and not have[unit] then
-			local name = Readable(UnitName(unit))
-			if name then
-				missing[#missing + 1] = name
-			end
-		end
+		others = others + (UnitExists("party" .. index) and 1 or 0)
 	end
-	return missing
+	return others > #(P.Members(questID) or {})
 end
 
 -- The word that stands in the little person's place ("Party", in the game's language), or nil for the person.
@@ -468,59 +464,8 @@ function P.BadgeWidth()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Tooltip
+-- What the tooltip says: who else is on the quest, and how far they are. PartyTooltip.lua draws it.
 ------------------------------------------------------------------------------------------------------------------------
-
--- A line of the tooltip, and its text without colours when that can be read.
-local function TooltipLine(index)
-	local line = _G["GameTooltipTextLeft" .. index]
-	local text = line and Readable(line:GetText())
-	return line, text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or nil
-end
-
--- The game's own party-progress tooltip lists each member close by with their objectives. Their names are recoloured to
--- class colours afterwards so the list reads like the raid frames; members it leaves out are added after it.
-local function RecolorNames(members)
-	local classes = {}
-	for _, member in ipairs(members) do
-		if member.name then
-			classes[member.name] = member.class
-		end
-	end
-	for index = 1, GameTooltip:NumLines() do
-		local line, plain = TooltipLine(index)
-		if plain then
-			local class = classes[plain] or classes[plain:match("^([^%-]+)") or ""]
-			local color = ClassColor(class)
-			if color then
-				line:SetTextColor(color.r, color.g, color.b)
-			end
-		end
-	end
-end
-
--- Whether the game's own tooltip already lists this member (it only lists members close by). Read from the same
--- party-progress data the tooltip is built from (`guids`) when it can be; otherwise from the tooltip's text. If any line
--- can't be read, the member counts as listed, since a second copy of someone is worse than a missing one.
-local function Listed(member, guids)
-	local guid = guids and Readable(UnitGUID(member.unit))
-	if guid then
-		return guids[guid] and true or false
-	end
-	local unreadable = false
-	for index = 1, GameTooltip:NumLines() do
-		local line, plain = TooltipLine(index)
-		if plain then
-			if plain == member.name or plain == member.full or ShortName(plain) == member.name then
-				return true
-			end
-		elseif line then
-			unreadable = true
-		end
-	end
-	return unreadable
-end
-
 -- Questie sends counts, in log order. Substitute them in the game's own line. The count can go at the start
 -- (English), at the end (German), or in the middle (French kill objectives).
 function P.ProgressText(index, own, member)
@@ -531,13 +476,13 @@ function P.ProgressText(index, own, member)
 		-- Don't show your own count for a party member whose count is unknown.
 		-- French puts a non-breaking space before the colon. Strip complete characters only.
 		label = label:gsub("\194\160", " "):gsub("\226\128\175", " ")
-		label = Q.Trim(label:gsub("[ \t]*:?[ \t]*%d+[ \t]*/[ \t]*%d+[ \t]*", " ", 1))
+		label = Q.Trim(label:gsub("[ \t]*:?[ \t]*%d[%d.,]*[ \t]*/[ \t]*[%d.,]*%d[ \t]*", " ", 1))
 	end
 	if type(label) ~= "string" or label == "" then
 		label = ("%s %d"):format(Q.Text("OBJECTIVES_LABEL", "Objective"), index)
 	end
 	if have and need then
-		local text, replaced = label:gsub("%d+(" .. Q.Tracker.COUNT_SLASH .. ")%d+", function(separator)
+		local text, replaced = label:gsub("%d[%d.,]*(" .. Q.Tracker.COUNT_SLASH .. ")[%d.,]*%d", function(separator)
 			return have .. separator .. need
 		end, 1)
 		return replaced > 0 and text or ("%d/%d %s"):format(have, need, label), finished
@@ -545,95 +490,74 @@ function P.ProgressText(index, own, member)
 	return label .. (finished and "" or (" (" .. Q.Text("INCOMPLETE", "not done") .. ")")), finished
 end
 
--- A member's name in their class colour, then their progress on each objective as Questie reports it, laid out like
--- the game's own party-progress lines. Without Questie data the name stands alone, with a note when `nearbyNote` says
--- the game's own list would show them once they come close.
-local function AddMemberProgress(member, questID, own, nearbyNote)
-	local color = ClassColor(member.class) or HIGHLIGHT_FONT_COLOR
-	GameTooltip:AddLine(member.name or Q.Text("UNKNOWN", "Unknown"), color.r, color.g, color.b)
-	local objectives = QuestieObjectives(questID, member)
-	if not objectives then
-		if nearbyNote then
-			GameTooltip:AddLine("  Progress shows when they're nearby", GREY.r, GREY.g, GREY.b)
+-- How far one member is: { { text, done } ... }, {} for a quest with nothing to do but hand it in, or nil when nothing is known. The game
+-- knows members close by, in its own words (`near`, ProgressGUIDs); Questie any that have it, in counts for the words of your own goals.
+local function Goals(questID, member, own, near)
+	local goals = {}
+	if member.fake then
+		for index, goal in ipairs(own or {}) do
+			goals[index] = { text = Readable(goal.text) or "", done = Readable(goal.finished) }
 		end
-		return
+		return goals
 	end
-	local indexes = {}
-	for index in pairs(objectives) do
-		if type(index) == "number" then
+	local guid = near and Readable(UnitGUID(member.unit))
+	local close = guid and near[guid]
+	if close and #close > 0 and not close.unread then
+		return close
+	end
+	local sent, indexes = QuestieObjectives(questID, member) or {}, {}
+	for index, goal in pairs(sent) do
+		if type(index) == "number" and Q.Readable(goal) and type(goal) == "table" then
 			indexes[#indexes + 1] = index
 		end
 	end
 	table.sort(indexes)
-	local done = Q.CompleteColor()
 	for _, index in ipairs(indexes) do
-		local objective = objectives[index]
-		if Q.Readable(objective) and type(objective) == "table" then
-			local text, finished = P.ProgressText(index, own[index], objective)
-			local tint = finished and done or HIGHLIGHT_FONT_COLOR
-			GameTooltip:AddLine("  - " .. text, tint.r, tint.g, tint.b)
-		end
+		local text, done = P.ProgressText(index, own and own[index], sent[index])
+		goals[#goals + 1] = { text = text, done = done }
 	end
-	if #indexes == 0 then
-		GameTooltip:AddLine("  - " .. Q.Text("QUEST_WATCH_QUEST_READY", "Ready for turn-in"), done.r, done.g, done.b)
-	end
+	return (#goals > 0 or own and #own == 0) and goals or nil
 end
 
-local function CanShare(questID, missing)
-	return Q.db.partyShare and #missing > 0 and C_QuestLog.IsPushableQuest(questID)
+-- `color` with less of it, for what is done while other goals aren't.
+local function Quiet(color)
+	local r, g, b = Q.Paint.Mix({ color.r, color.g, color.b }, { 0.5, 0.55, 0.5 }, 0.45)
+	return { r = r, g = g, b = b }
 end
 
-local function ShowTooltip(badge)
-	local questID = badge.questID
-	-- Read again: the badge itself is only redrawn when someone takes or drops the quest.
-	local now, sizeNow = P.Members(questID)
-	if now then
-		badge.members, badge.size = now, sizeNow
-	end
-	local members, size = badge.members, badge.size
-	local missing = Missing(members)
-	local onQuest = Q.Text("QUEST_PROGRESS_TOOLTIP_QUEST_ON_QUEST")
-	local summary = onQuest and ("%s: %d/%d"):format(onQuest, #members, size)
-		or ("Shared with %d of %d party members"):format(#members, size)
-	GameTooltip:SetOwner(badge, Q.Frame.TooltipAnchor())
-	local native = false
-	if GameTooltip.SetQuestPartyProgress then
-		native = pcall(GameTooltip.SetQuestPartyProgress, GameTooltip, questID) and GameTooltip:NumLines() > 0
-	end
+-- "4/15 Gnoll Paw" as "Gnoll Paw 4/15": what it is first, then how far. One whose count isn't at its start stays as the game has it.
+local function CountLast(text)
+	local count, words = text:match("^(%d[%d.,]*" .. Q.Tracker.COUNT_SLASH .. "%d[%d.,]*)[ \t]+(.+)$")
+	return count and words .. " " .. count or text
+end
+
+-- The count at the end of a goal's words in white.
+local function WhiteCount(text)
+	return (text:gsub("%d[%d.,]*" .. Q.Tracker.COUNT_SLASH .. "%d[%d.,]*$", "|cffffffff%0|r"))
+end
+
+-- What the tooltip says of `members` (PartyTooltip.lua): { name, colour, lines = { { text, colour } ... } } each.
+function P.People(questID, members)
 	local ok, own = pcall(C_QuestLog.GetQuestObjectives, questID)
-	if not ok or not Q.Readable(own) or type(own) ~= "table" then
-		own = {}
-	end
-	if native then
-		RecolorNames(members)
-		-- The game lists only members close by; anyone else on the quest is added with Questie's copy of their progress.
-		-- A set with an unreadable line may be missing someone, so the text check (which errs towards "listed") decides.
-		local guids, partial = ProgressGUIDs(questID)
-		if partial then
-			guids = nil
+	own = ok and Q.Readable(own) and type(own) == "table" and own or nil
+	local near, done, people = ProgressGUIDs(questID), Q.CompleteColor(), {}
+	local quiet = Quiet(done)
+	for index, member in ipairs(members) do
+		local goals, lines, left = Goals(questID, member, own, near), {}, false
+		for place, goal in ipairs(goals or {}) do
+			left = left or not goal.done
+			local text = CountLast(goal.text)
+			lines[place] = goal.done and { text, quiet } or { WhiteCount(text), SOFT }
 		end
-		for _, member in ipairs(members) do
-			if not Listed(member, guids) then
-				AddMemberProgress(member, questID, own, true)
-			end
+		if not goals then
+			lines = { { "Progress shows when they're nearby", GREY } }
+		elseif #goals > 0 and not left then
+			lines = { { Q.Text("QUEST_WATCH_QUEST_READY", "Ready for turn-in"), done } }
 		end
-		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine(summary, FULL.r, FULL.g, FULL.b)
-	else
-		GameTooltip:SetText(Q.Tracker.QuestName(questID), FULL.r, FULL.g, FULL.b)
-		GameTooltip:AddLine(summary, 1, 1, 1)
-		for _, member in ipairs(members) do
-			AddMemberProgress(member, questID, own, false)
-		end
+		people[index] = { name = member.full or member.name or Q.Text("UNKNOWN", "Unknown"),
+			color = LIGHTER[member.class] or ClassColor(member.class) or HIGHLIGHT_FONT_COLOR, lines = lines }
 	end
-	if #missing > 0 then
-		local label = Q.Text("QUEST_PROGRESS_TOOLTIP_NOT_ON_QUEST", "Not on this quest")
-		GameTooltip:AddLine(label .. ": " .. table.concat(missing, ", "), GREY.r, GREY.g, GREY.b, true)
-	end
-	if CanShare(questID, missing) then
-		GameTooltip:AddLine(Q.Text("SHARE_QUEST", "Click to share this quest with them"), 0.1, 1, 0.1)
-	end
-	GameTooltip:Show()
+	return people
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -642,9 +566,10 @@ end
 local function OnClick(badge, mouseButton)
 	local block = badge:GetParent()
 	-- Shift-click passes through to the title, which links the quest in chat.
-	if mouseButton == "LeftButton" and not IsModifiedClick("CHATLINK") and CanShare(badge.questID, Missing(badge.members)) then
+	if mouseButton == "LeftButton" and not IsModifiedClick("CHATLINK") and Q.db.partyShare and C_QuestLog.IsPushableQuest(badge.questID)
+		and SomeoneWithout(badge.questID) then
 		Q.Tracker.ShareQuest(badge.questID)
-		GameTooltip:Hide()
+		P.HideTooltip()
 		return
 	end
 	if block and block.OnHeaderClick then
@@ -745,6 +670,7 @@ local function Paint(badge, count, style)
 end
 
 local hovered -- the badge under the mouse
+local badges = {} -- every one made; one without a questID is out of use
 local function Create(block)
 	local badge = CreateFrame("Button", nil, block)
 	badge:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -753,15 +679,16 @@ local function Create(block)
 	badge.light = Q.Tracker.NewLight(badge)
 	badge:SetScript("OnEnter", function(self)
 		hovered = self
-		ShowTooltip(self)
+		P.RefreshTooltip()
 	end)
 	badge:SetScript("OnLeave", function()
 		hovered = nil
-		GameTooltip:Hide()
+		P.HideTooltip()
 	end)
 	badge:SetScript("OnClick", OnClick)
 	Q.Tracker.WatchPart(badge)
 	block.qcBadge = badge
+	badges[#badges + 1] = badge
 	return badge
 end
 
@@ -788,46 +715,81 @@ function P.Place(block)
 	Q.Tracker.PlaceTag(badge, block, badge.qcOffset)
 end
 
-function P.Attach(block, members, size, offsetX)
+function P.Attach(block, members, offsetX)
 	if not members then
 		P.Detach(block)
 		return
 	end
 	local badge = block.qcBadge or Create(block)
-	badge.questID, badge.members, badge.size = block.id, members, size
+	badge.questID, badge.members = block.id, members
 	Paint(badge, #members, CurrentStyle())
 	badge:SetFrameLevel(block:GetFrameLevel() + 3)
 	badge:Show()
 	Q.Tracker.PlaceTag(badge, block, offsetX)
 end
 
--- A quest event that changes nothing on the list can still be a member's progress, which an open tooltip lists.
+-- Asks again who is on a badge's quest, and has its number say so. With nobody left it goes, but its quest's name keeps the room beside it until
+-- the quest is drawn again, so it can come back meanwhile. In the look the list was drawn in: a setting changed in a fight waits for its end.
+local Recount = Q.InDrawnLook(function(badge)
+	local members, before = P.Members(badge.questID) or {}, #badge.members
+	badge.members = members
+	if #members ~= before and #members > 0 then
+		Paint(badge, #members, CurrentStyle())
+	end
+	badge:SetShown(#members > 0)
+	P.Place(badge:GetParent())
+end)
+
+-- While a fight keeps the list from being drawn (T.Update): the numbers already on it still follow. This moves no quest.
+function P.Recount()
+	for _, badge in ipairs(badges) do
+		if badge.questID then
+			Recount(badge)
+		end
+	end
+end
+
+-- Shows the hovered badge's tooltip. Also after a quest event that changes nothing on the list: it can be a member's progress. The number is
+-- asked for along with it, so the two always agree. The same for the one beside a quest whose title is hovered.
 function P.RefreshTooltip()
-	if hovered and hovered:IsVisible() and GameTooltip:IsOwned(hovered) then
-		ShowTooltip(hovered)
+	if not (hovered and hovered.questID and hovered:IsVisible()) then
+		local title = P.TooltipOwner()
+		if title and title:IsVisible() then
+			P.HideTooltip()
+			Q.Tracker.TitleTooltip(title)
+		end
+		return
+	end
+	local badge = hovered
+	local before = #badge.members
+	Recount(badge)
+	if #badge.members ~= before then -- the list doesn't know of it, and would leave a badge that went away hidden
+		Q.Tracker.RowsStart(badge.questID)
+		Q.Tracker.CheckQuests()
+	end
+	if #badge.members > 0 then
+		P.ShowTooltip(badge, badge.questID, badge.members)
+	else
+		P.HideTooltip()
 	end
 end
 
 function P.Detach(block)
 	if block.qcBadge then
+		block.qcBadge.questID = nil
 		block.qcBadge:Hide()
 	end
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Redraw as soon as Questie receives or drops party quest data: the same hook points Kerzo's quest log uses. These
--- are post-hooks (hooksecurefunc), so Questie's own code runs exactly as before. Anything they miss, the tracker's
--- once-a-second check picks up.
+-- Redraw as soon as Questie receives or drops party quest data. These are post-hooks (hooksecurefunc), so Questie's own code runs exactly as
+-- before. Anything they miss, the tracker's once-a-second check picks up, but not in a fight.
 ------------------------------------------------------------------------------------------------------------------------
-local QUESTIE_METHODS = {
-	"InsertQuestDataPacket",
-	"InsertQuestDataPacketV2",
-	"InsertQuestDataPacketV2_noclass_RenameMe",
-	"RemoveRemotePlayer",
-	"ResetAll",
-}
+local QUESTIE_METHODS = { "InsertQuestDataPacket", "InsertQuestDataPacketV2", "ResetAll" }
+-- On its `data`: every way a member's quest goes ends here (handed in, dropped, or they left the party), after Questie has let go of it.
+local QUESTIE_DATA_METHODS = { "RemoveQuestFromPlayer" }
 
-local function HookQuestie()
+function P.HookQuestie()
 	local comms = QuestieComms()
 	if not comms or P.questieHooked then
 		return
@@ -836,10 +798,16 @@ local function HookQuestie()
 	local function Changed()
 		Q.Debounce("party", 0.25, Q.Tracker.CheckQuests)
 	end
-	for _, method in ipairs(QUESTIE_METHODS) do
-		if type(comms[method]) == "function" then
-			hooksecurefunc(comms, method, Changed)
+	local function Hook(object, methods)
+		for _, method in ipairs(methods) do
+			if type(object[method]) == "function" then
+				hooksecurefunc(object, method, Changed)
+			end
 		end
+	end
+	Hook(comms, QUESTIE_METHODS)
+	if type(comms.data) == "table" then
+		Hook(comms.data, QUESTIE_DATA_METHODS)
 	end
 end
 
@@ -847,5 +815,5 @@ end
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function()
-	C_Timer.After(2, HookQuestie)
+	C_Timer.After(2, P.HookQuestie)
 end)

@@ -25,3 +25,195 @@ check("B9 removing a count after a non-breaking space preserves UTF-8",
 check("B10 a character ending in byte A0 stays intact", progress(1, { text = "你: 1/5" }, { finished = true }) == "你")
 check("B11 preserve both kinds of non-breaking space around the slash",
 	progress(1, { text = "0\194\160/\226\128\1755 Smotts" }, member) == "3\194\160/\226\128\1755 Smotts")
+
+------------------------------------------------------------------------------------------------------------------------
+-- Who is counted, when the number follows, and what the tooltip says: a party of four, as this client names them (UnitName gives the
+-- first name and the surname apart; Questie files its data under "First Last")
+------------------------------------------------------------------------------------------------------------------------
+do
+	local Window = dofile((rawget(_G, "CQT_ROOT") or ".") .. "/tests/window.lua")
+	local W = Window({ schema = Q.SCHEMA })
+	local Q, env = W.client, W.env
+	local P, T, log = Q.Party, Q.Tracker, env.C_QuestLog
+	local PEOPLE = {
+		player = { "Lumi", "Lightwhistle", "PALADIN" },
+		party1 = { "Anna", "Oak", "MAGE" },
+		party2 = { "Bram", "Stone", "WARRIOR" },
+		party3 = { "Anna", "Reed", "ROGUE" },
+	}
+	local on, near = {}, {} -- whom the game says has quest 1, and the lines of its party-progress data
+	env.IsInGroup = function() return true end
+	env.GetNumSubgroupMembers = function() return 3 end
+	env.UnitExists = function(unit) return PEOPLE[unit] ~= nil end
+	env.UnitName = function(unit) return PEOPLE[unit][1], PEOPLE[unit][2] end
+	env.GetUnitName = function(unit) return PEOPLE[unit][1] .. " " .. PEOPLE[unit][2] end
+	env.UnitClass = function(unit) return PEOPLE[unit][3], PEOPLE[unit][3] end
+	env.UnitGUID = function(unit) return "guid-" .. unit end
+	env.IsUnitOnQuest = nil
+	log.IsUnitOnQuest = function(unit, questID) return questID == 1 and on[unit] or false end
+	log.GetLogIndexForQuestID = function() return 1 end
+	local own = { { text = "0/8 Boars slain", finished = false }, { text = "1/1 Tusk", finished = true } }
+	log.GetQuestObjectives = function() return own end
+	env.Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 }
+	env.C_TooltipInfo = { GetQuestPartyProgress = function(_, _, withoutMe)
+		assert(withoutMe, "you are in the list")
+		return { lines = near }
+	end }
+
+	-- Questie: a quest is let go of first, then its `data` is told (QuestieComms.lua, _RemoveRemoteGroupQuest).
+	local sent = {}
+	local comms = { data = { RemoveQuestFromPlayer = function() end }, InsertQuestDataPacket = function() end }
+	function comms:GetQuest(questID) return sent[questID] end
+	env.QuestieLoader = { ImportModule = function() return comms end }
+	env.C_AddOns = { IsAddOnLoaded = function() return true end }
+	env.HIGHLIGHT_FONT_COLOR = { r = 1, g = 1, b = 1 }
+
+	local function Count()
+		return #(P.Members(1) or {})
+	end
+	local function Said()
+		local text = {}
+		for _, person in ipairs(P.People(1, P.Members(1) or {})) do
+			text[#text + 1] = person.name
+			for _, line in ipairs(person.lines) do
+				text[#text + 1] = line[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+			end
+		end
+		return table.concat(text, "|")
+	end
+	check("C1 nobody", Count() == 0)
+	on.party1 = true
+	check("C2 one the game sees", Count() == 1)
+	sent[1] = { ["Anna Oak"] = {}, ["Bram Stone"] = { { fulfilled = 3, required = 8, finished = false }, { fulfilled = 1, required = 1, finished = true } } }
+	check("C3 one more that only Questie knows of, and nobody twice", Count() == 2)
+	check("C4 another member with the same first name isn't taken for them", P.Members(1)[2].name == "Bram" and Count() == 2)
+	sent[1]["Lumi Lightwhistle"] = { { fulfilled = 1, required = 8 } }
+	check("C5 never yourself", Count() == 2 and not Said():find("Lumi"), Said())
+
+	near = { { type = 18, guid = "guid-party1" }, { type = 8, leftText = "- 5/8 Boars slain", completed = false }, { type = 8, leftText = "- 1/1 Tusk", completed = true } }
+	check("C6 each with their goals: the game's for one close by, Questie's for one far away",
+		Said() == "Anna Oak|Boars slain 5/8|Tusk 1/1|Bram Stone|Boars slain 3/8|Tusk 1/1", Said())
+	do
+		local lines, done = P.People(1, P.Members(1))[1].lines, Q.CompleteColor()
+		check("C6b what is left has its count in white, what is done is one quieter green", lines[1][1] == "Boars slain |cffffffff5/8|r"
+			and lines[2][1] == "Tusk 1/1" and lines[1][2].r > lines[2][2].r and lines[2][2].g < done.g, lines[1][1])
+	end
+	near[2].leftText, near[2].completed = "- 8/8 Boars slain", true
+	check("C7 all done", Said():find("^Anna Oak|Ready for turn%-in|Bram Stone|Boars slain 3/8") ~= nil, Said())
+	near[2].leftText, near[2].completed = "- 1,200/5,000 Honor", false
+	check("C7b a large number is read whole", Said():find("^Anna Oak|Honor 1,200/5,000|Tusk 1/1") ~= nil, Said())
+	near[2].leftText = "- 15/1,000 Honor"
+	check("C7c on both sides", Said():find("^Anna Oak|Honor 15/1,000|") ~= nil, Said())
+	near[2].leftText = "- Eber getötet: 5/8"
+	check("C7d a count that is at the end already stays there", Said():find("^Anna Oak|Eber getötet: 5/8|") ~= nil, Said())
+	near, on.party3 = {}, true
+	check("C8 nothing known of two of them",
+		Said():find("^Anna Oak|Progress shows when they're nearby|Bram Stone|.*|Anna Reed|Progress shows") ~= nil, Said())
+	own = {}
+	sent[1]["Bram Stone"] = {}
+	check("C9 a quest with nothing to do but hand it in: the names alone", Said() == "Anna Oak|Bram Stone|Anna Reed", Said())
+	own = { { text = "0/8 Boars slain", finished = false } }
+	Q.db.party = false
+	check("C10 with the badges off a quest's own tooltip still lists them", Count() == 0 and #P.Members(1, true) == 3)
+	Q.db.party = true
+	near = { { type = 18, guid = "guid-party1" }, { type = 8, leftText = "restricted" }, { type = 18 }, { type = 8, leftText = "- 7/8 Boars slain" } }
+	env.WOW.secret.restricted = true
+	check("C11 what can't be read is nobody else's", not Said():find("7/8") and Said():find("^Anna Oak|Progress shows") ~= nil, Said())
+
+	-- Drawn: each under the last, with a line between.
+	do
+		near = { { type = 18, guid = "guid-party1" }, { type = 8, leftText = "- 5/8 Boars slain" }, { type = 8, leftText = "- 0/1 Tusk" } }
+		local owner, tip = env.CreateFrame("Frame", nil, env.UIParent), nil
+		P.ShowTooltip(owner, 1, P.Members(1))
+		tip = W.named.CleanQuestTrackerPartyTip
+		local tall, wide = tip:GetHeight(), tip:GetWidth()
+		check("C11b one part a member, a line between each two", #tip.parts == 3 and not tip.parts[1].rule:IsShown() and tip.parts[2].rule:IsShown()
+			and tip.parts[3].rule:IsShown()
+			and tip.parts[2].name.text == "Bram Stone" and tip:IsShown())
+		P.ShowTooltip(owner, 1, { P.Members(1)[1] })
+		check("C11c with fewer it is less tall, and the rest is out of sight", tip:GetHeight() < tall and not tip.parts[2].name:IsShown()
+			and not tip.parts[2].rule:IsShown()
+			and not tip.parts[3].lines[1]:IsShown() and tip.parts[1].lines[2]:IsShown())
+		local bare = tip:GetHeight()
+		P.ShowTooltip(owner, 1, { P.Members(1)[1] }, { { "Untracked", { r = 1, g = 1, b = 1 } }, { "Why", { r = 1, g = 1, b = 1 } } })
+		check("C11d a note stands under them", tip:GetHeight() > bare and tip:GetWidth() >= 240 and tip.note.lines[2]:IsShown() and tip.note.rule:IsShown(), wide)
+		P.ShowTooltip(owner, 1, { P.Members(1)[1] })
+		check("C11e and goes with them", tip:GetHeight() == bare and not tip.note.lines[1]:IsShown() and not tip.note.rule:IsShown())
+		P.HideTooltip()
+		check("C11f hidden", not tip:IsShown())
+	end
+
+	-- The number, while a fight keeps the list from being drawn.
+	local block = env.CreateFrame("Frame", nil, env.UIParent)
+	block.id, block.HeaderText = 1, { GetStringHeight = function() return 13 end, GetNumLines = function() return 1 end }
+	function block:GetRight() return 300 end
+	function block:GetTop() return 500 end
+	P.Attach(block, P.Members(1), -4)
+	local badge = block.qcBadge
+	check("C12 the number", badge.label.text == "3" or badge.label.text == 3, badge.label.text)
+	on.party3 = nil
+	P.Recount()
+	check("C13 one hands it in", tonumber(badge.label.text) == 2 and badge:IsShown(), badge.label.text)
+	on.party1, sent[1] = nil, nil
+	P.Recount()
+	check("C14 and the others: it goes", not badge:IsShown())
+	on.party2 = true
+	P.Recount()
+	check("C15 one takes it again", badge:IsShown() and tonumber(badge.label.text) == 1, badge.label.text)
+	P.Detach(block)
+	P.Recount()
+	check("C16 a row that is out of use keeps none", not badge:IsShown())
+
+	-- Large counts from Questie, in the words of your own goal.
+	check("C16b with thousands apart, before the words", P.ProgressText(1, { text = "1,200/5,000 Honor" }, { fulfilled = 15, required = 5000 }) == "15/5000 Honor")
+	check("C16c and after them", P.ProgressText(1, { text = "Honor: 0/5.000" }, { fulfilled = 15, required = 5000 }) == "Honor: 15/5000")
+
+	-- A hover that finds another number than the list was drawn with has that quest drawn again, once.
+	do
+		local rows, checks, start, look = {}, 0, T.RowsStart, T.CheckQuests
+		T.RowsStart = function(questID) rows[#rows + 1] = questID end
+		T.CheckQuests = function() checks = checks + 1 end
+		on.party2 = true
+		P.Attach(block, P.Members(1), 0)
+		on.party2 = nil
+		block.qcBadge:GetScript("OnEnter")(block.qcBadge)
+		check("C16d a hover that finds fewer has the quest drawn again", #rows == 1 and rows[1] == 1 and checks == 1, #rows .. " " .. checks)
+		P.RefreshTooltip()
+		check("C16e and only once", #rows == 1 and checks == 1, #rows .. " " .. checks)
+		block.qcBadge:GetScript("OnLeave")(block.qcBadge)
+		T.RowsStart, T.CheckQuests = start, look
+
+		-- Beside a quest's title it follows too.
+		local title, asked = T.TitleTooltip, nil
+		T.TitleTooltip = function(owner) asked = owner end
+		P.ShowTooltip(block, 1, P.Members(1, true) or {})
+		P.RefreshTooltip()
+		check("C16f the one beside a title is written again", asked == block, tostring(asked))
+		asked = nil
+		P.HideTooltip()
+		P.RefreshTooltip()
+		check("C16g and not once it is hidden", asked == nil)
+		T.TitleTooltip = title
+		P.Detach(block)
+	end
+
+	-- Questie's news.
+	local looks = 0
+	env.hooksecurefunc = function(object, name, after)
+		local before = object[name]
+		object[name] = function(...)
+			before(...)
+			after(...)
+		end
+	end
+	T.CheckQuests = function() looks = looks + 1 end
+	P.HookQuestie()
+	comms.data:RemoveQuestFromPlayer(1, "Bram Stone")
+	env.WOW.Advance(0.5)
+	env.WOW.RunTimers()
+	check("C17 a far-away member's quest that goes is looked at at once", looks == 1, looks)
+	comms:InsertQuestDataPacket()
+	env.WOW.Advance(0.5)
+	env.WOW.RunTimers()
+	check("C18 and one that comes", looks == 2, looks)
+end

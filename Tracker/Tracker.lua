@@ -1151,19 +1151,21 @@ end
 function T.TitleTooltip(block)
 	-- Blizzard also fires an EventRegistry event here. It is left out on purpose: firing it from add-on code would run
 	-- other listeners tainted.
-	if IsInGroup() and GameTooltip.SetQuestPartyProgress then
-		GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
-		GameTooltip:SetQuestPartyProgress(block.id)
-	end
-	-- Untracked quests say why they're here (below the party lines when in a group).
+	local members = Q.Party.Members(block.id, true)
+	-- Untracked quests say why they're here (below the party when in one).
+	local note
 	if block.qcUntracked then
-		local color = Q.Color("colorUntracked")
-		if not GameTooltip:IsOwned(block) then
-			GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
-			GameTooltip:SetText(T.QuestName(block.id))
+		note = { { "Untracked", Q.Color("colorUntracked") },
+			{ "The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", HIGHLIGHT_FONT_COLOR } }
+	end
+	if members then
+		Q.Party.ShowTooltip(block, block.id, members, note)
+	elseif note then
+		GameTooltip:SetOwner(block, Q.Frame.TooltipAnchor())
+		GameTooltip:SetText(T.QuestName(block.id))
+		for _, line in ipairs(note) do
+			GameTooltip:AddLine(line[1], line[2].r, line[2].g, line[2].b, true)
 		end
-		GameTooltip:AddLine("Untracked", color.r, color.g, color.b)
-		GameTooltip:AddLine("The game isn't tracking this quest. It shows because Show untracked quests is on. Right-click to track it.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end
 end
@@ -1181,6 +1183,7 @@ local Leave = Q.InDrawnLook(function(block)
 	T.HideHover(block)
 	if not block.qcOnGoals then
 		GameTooltip:Hide()
+		Q.Party.HideTooltip()
 	end
 end)
 function M:OnBlockHeaderLeave(block)
@@ -1387,7 +1390,7 @@ function M:QCQuest(quest, grouped)
 		right = right + ITEM_INSET + ITEM_SIZE + ITEM_GAP
 		spare = ITEM_GAP
 	end
-	local members, partySize = Q.Party.Members(questID)
+	local members = Q.Party.Members(questID)
 	local badgeX
 	if members then
 		badgeX = -right
@@ -1480,7 +1483,7 @@ function M:QCQuest(quest, grouped)
 	if not self:LayoutBlock(block) then
 		return false
 	end
-	Q.Party.Attach(block, members, partySize, badgeX)
+	Q.Party.Attach(block, members, badgeX)
 	T.PlaceMarker(block, chipX, markerStyle)
 	if spokenX then
 		T.DressSpoken(block, spokenX)
@@ -1668,12 +1671,17 @@ function T.Update(size)
 	queued = nil
 	local changed, readable = T.SignatureChanged()
 	if size == CHECK and readable and not changed then
+		if T.waitingForCombat then -- as it was when the fight began, but a number may have changed and changed back since
+			Q.Party.Recount()
+		end
 		Q.Party.RefreshTooltip()
 		return
 	end
 	if not module:CanUpdate() then
 		T.waitingForCombat = math.max(T.waitingForCombat or size, size)
 		T.DimItems(true)
+		Q.Party.Recount()
+		Q.Party.RefreshTooltip()
 		return
 	end
 	if size == ALL or not readable then
