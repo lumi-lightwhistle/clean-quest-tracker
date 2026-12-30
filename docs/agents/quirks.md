@@ -150,6 +150,10 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   `pcall`.
 - **Party detection only sees nearby members.** Order: legacy `IsUnitOnQuest(logIndex, unit)`, then
   `C_QuestLog.IsUnitOnQuest`, then tooltip party data, then Questie's comms. Debug with `/cqt party`.
+- **Characters have surnames.** `UnitName(unit)` gives the first name and the surname as two values (no realm); `GetUnitName(unit, true)` gives
+  "First Last", which is also how Questie files its party data. Two members can share a first name, so match on the full one.
+- **Questie takes a member's quest away inside itself** (`QuestieComms.lua`, 12.23): only `QuestieComms.data:RemoveQuestFromPlayer` can be hooked for
+  it, not the methods that receive its messages. Without that the party number stayed until the next look once a second, or the end of a fight.
 
 ## Loading and saved settings
 - **`/reload` loads new files too,** Lua named in the `.toc` and pictures alike (seen with `.tga` on 24 Dec 2026). If one is missing or a

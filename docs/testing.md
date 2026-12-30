@@ -371,7 +371,10 @@ Walk the lines that match the change. Note in the PR which ones you did.
       view when it begins, the list still scrolls in the fight; afterwards the items are back.
 - [ ] **Quest items while scrolling:** with a long list, by wheel and by the bar: an item comes and goes with its quest's name, never
       after it. One cut in half at the list's edge works where it shows; clicking or pointing just past the edge does nothing.
-- [ ] **Party:** in a group, the party badges show the right counts and update as members progress. A badge is level with
+- [ ] **Party:** in a group, the party badges show the right counts and update as members progress, also in a fight with a quest item button
+      on screen, and when a member far away with Questie hands a quest in. Hovering a badge or a quest's title lists only the others on the quest, each with
+      their goals, never you: names with surnames in their class's colour, a thin line between members, counts white, done goals a quieter green; `/cqt fakeparty 4` shows four
+      without a party. On an untracked quest's title the reason stands under them. A badge is level with
       the first line of its quest's name at text sizes 10, 13 and 20, its outline equally sharp on all sides, also after scrolling, and so are
       the untracked tag and Spoken's play button beside it, with even gaps. It keeps the
       same colour whether one member or the whole party has the quest, in every badge style. With Badge label on

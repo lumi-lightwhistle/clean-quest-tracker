@@ -175,6 +175,9 @@ function T.WatchPart(button)
 	button.qcWatchedPart = true
 	local on -- the quest it lit: the button can be another's by the time it is let go
 	button:HookScript("OnEnter", function(self)
+		if not self:IsShown() then -- a badge that found nobody left on its quest
+			return
+		end
 		on = self:GetParent()
 		Enter(on)
 	end)
