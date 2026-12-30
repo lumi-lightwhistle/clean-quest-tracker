@@ -13,9 +13,9 @@ local function Opened(saved, options)
 	local env, Q = W.env, W.real
 	W.rate = 20 -- pictures a second: enough for all but how it moves
 	W.at = { from = options.from or 1700, to = (options.from or 1700) + 240, y = options.y or 700, shown = true }
-	Q.Frame.Perch = function(left)
+	Q.Frame.Outer = function()
 		if W.at.shown then
-			return left and W.at.from + 53 or W.at.to - 53, W.at.y, W.at.from, W.at.to, not options.plain
+			return W.at.from, W.at.to, W.at.y
 		end
 	end
 	env.UIParent.GetWidth, env.UIParent.GetHeight = function() return WIDE end, function() return TALL end
@@ -24,7 +24,6 @@ local function Opened(saved, options)
 	env.IsInInstance = function() return W.inside or false end
 	env.UnitIsDeadOrGhost = function() return false end
 	env.Enum = setmetatable({ ModelBlendOperation = { None = 0, Anim = 1 } }, { __index = env.Enum })
-	env.Minimap = options.minimap
 	Q.db.locked, Q.db.animSpeed = true, options.still and "off" or "snappy"
 	local Make = env.CreateFrame
 	env.CreateFrame = function(kind, ...)
@@ -86,6 +85,13 @@ local function Opened(saved, options)
 		local text = W.Text(W.V.CAST[W.V.NEWS.who].hello)
 		return text and text.parent
 	end
+	function W.Shown() -- the same before its first word can be seen
+		for _, text in ipairs(W.made) do
+			if text.text == W.V.CAST[W.V.NEWS.who].hello and text.parent:IsVisible() then
+				return text.parent
+			end
+		end
+	end
 	function W.Until(done, most)
 		for _ = 1, (most or FAR) * 10 do
 			if done() then
@@ -95,7 +101,14 @@ local function Opened(saved, options)
 		end
 		return false
 	end
-	W.V.Start(false)
+	-- That long with the player at the game: the mouse moves now and then. W.Settle alone is an empty chair.
+	function W.Play(seconds)
+		for _ = 1, seconds do
+			W.hand.x = W.hand.x + 1
+			W.Settle(1)
+		end
+	end
+	W.V.Start(Q.isNew) -- as an older version was told (ME32)
 	return W
 end
 
@@ -106,8 +119,17 @@ do
 	check("ME1 it doesn't come as soon as you are in the world", not W.scene and not W.Bubble())
 	check("ME2 it comes once it has been quiet for a while", W.Until(W.Where, 10))
 	W.Settle(2)
-	check("ME3 its words wait until it lands", not W.Bubble())
-	check("ME4 then it speaks", W.Until(W.Bubble, 4))
+	check("ME3 its words wait until it is nearly there", not W.Bubble())
+	W.rate = 60
+	for _ = 1, 240 do
+		if not W.Bubble() then
+			W.Settle(1 / 60)
+		end
+	end
+	check("ME4 then it speaks", W.Bubble())
+	local _, over = W.Where()
+	check("ME78 and lands on that, there before its claws are", W.Bubble():GetAlpha() > 0.95 and over > 700.3 and W.scene:GetFrameLevel() > W.Bubble():GetFrameLevel(), over)
+	W.rate = 20
 	W.Settle(8)
 	local all = true
 	for _, one in ipairs(W.V.NEWS) do
@@ -115,13 +137,25 @@ do
 	end
 	check("ME5 each thing that is new is named, and explained", all and #W.V.NEWS == 3)
 	local x, y, unit = W.Where()
-	check("ME6 it stands on the tracker", x and math.abs(x - 1887) < 0.5 and math.abs(y - 700) < 0.5, x and x .. ", " .. y)
+	check("ME6 it stands on its words, at the end by the tracker", x and math.abs(x - 1642) < 0.5 and math.abs(y - 700) < 0.5, x and x .. ", " .. y)
 	check("ME7 as large as it was drawn", unit and math.abs(unit - 37) < 0.4, unit)
-	local left, bottom, wide = W.Rect(W.Bubble())
-	check("ME8 its words are over the tracker, beside it", math.abs(left + wide - (1887 - 43)) < 0.5 and math.abs(bottom - 713) < 0.5, left + wide .. ", " .. bottom)
+	local left, bottom, wide, tall = W.Rect(W.Bubble())
+	check("ME8 its words are beside the tracker, as high as that", left + wide == 1687 and bottom + tall == 702 and wide == 300, left + wide .. ", " .. bottom + tall)
+	local one, _, across = W.Rect(W.Button("Show me"))
+	local other, low, also, high = W.Rect(W.Button("Not now"))
+	check("ME79 two buttons as wide as each other, as far from every side as the letters", math.abs(across - also) < 0.01 and math.abs(one - left - (left + wide - other - also)) < 0.01
+		and math.abs(one + 2.2 - left - 18) < 0.01 and low - bottom == 17 and high == 24 and other > one + across, one .. " " .. other)
+	check("ME83 it says whose news it is, beside our icon", W.Text("From Clean Quest Tracker") and W.Bubble().icon:IsVisible())
 	check("ME9 nothing is told before it is answered", W.real.db.toldNews == nil)
-	W.Click(W.Button("Not now"))
-	check("ME10 Not now ends the words at once", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number and not W.O.IsOpen())
+	local bubble = W.Bubble()
+	W.Down(W.Button("Not now"))
+	W.Up()
+	W.Settle(0.2)
+	check("ME10 Not now ends the words at once", bubble:GetAlpha() < 0.7 and W.real.db.toldNews == W.V.NEWS.number and not W.O.IsOpen(), bubble:GetAlpha())
+	x, y = W.Where()
+	check("ME80 it stands on them until they are gone", math.abs(x - 1642) < 0.5 and math.abs(y - 700) < 0.5)
+	W.Settle(0.3)
+	check("ME81 which is when it lifts off", not bubble:IsVisible() and W.Where() ~= nil)
 	W.Settle(3)
 	check("ME11 and it flies off", not W.scene:IsVisible() and not W.actor.model)
 	W.scene.shown = false
@@ -159,7 +193,7 @@ for _, side in ipairs({ { "right", 1700 }, { "left", 60 } }) do
 		Watch()
 	end
 	local bubble = W.Rect(W.Bubble())
-	check("ME13 its words are on the side of the screen's middle, tracker at the " .. side[1], (bubble < W.at.from + 53) == (side[1] == "right"), bubble)
+	check("ME13 its words are on the side of the screen's middle, tracker at the " .. side[1], (bubble < W.at.from) == (side[1] == "right"), bubble)
 	W.Click(W.Button("Not now"))
 	last, lastStep = nil, nil
 	for _ = 1, 60 * 3 do
@@ -283,7 +317,7 @@ do
 	W.rate = 100
 	W.Until(W.Bubble)
 	local words, bubble = W.Bubble().words, W.Bubble()
-	local pieces, wrong, last, step = { words[1], words[2], words[4], words[6], bubble.show }, nil, {}, 0
+	local pieces, wrong, last, step = { words[1], words[3], words[5], words[7], bubble.show }, nil, {}, 0
 	for _ = 1, 200 do
 		W.Settle(0.01)
 		for index, piece in ipairs(pieces) do
@@ -294,7 +328,8 @@ do
 			end
 			last[index] = alpha
 		end
-		wrong = wrong or (words[2]:GetAlpha() ~= words[3]:GetAlpha() or bubble.links[1].arrow:GetAlpha() ~= words[2]:GetAlpha()) and "a name without what it means" or nil
+		wrong = wrong or (words[3]:GetAlpha() ~= words[4]:GetAlpha() or bubble.links[1].arrow:GetAlpha() ~= words[3]:GetAlpha()
+			or words[2]:GetAlpha() ~= words[1]:GetAlpha() or bubble.icon:GetAlpha() ~= words[1]:GetAlpha()) and "a name without what it means" or nil
 	end
 	check("ME60 each piece begins as the one before is halfway", not wrong, wrong)
 	check("ME61 softly, and all of it is there in the end", step < 0.06 and last[1] == 1 and last[5] == 1, step)
@@ -315,7 +350,7 @@ do
 	W.Tracker()
 	W.Page("general")
 	check("ME55 no card is left once all were followed", not W.Text("New: zone maps") and not W.Text("New: scroll bar styles"))
-	W.Settle(90)
+	W.Play(90)
 	check("ME56 it doesn't tire of waiting while the settings are open", W.Bubble() ~= nil)
 	W.Click(W.Button("Show me"))
 	W.Settle(3)
@@ -408,7 +443,75 @@ do
 	W.Settle(12)
 	W.fighting = true
 	W.Settle(4)
-	check("ME24 one that had said it all doesn't come twice", not W.scene:IsVisible() and W.real.db.toldNews == W.V.NEWS.number)
+	check("ME24 one that was cut short wasn't seen, however much it had said", not W.scene:IsVisible() and W.real.db.toldNews == nil)
+	W.fighting = false
+	check("ME68 it comes again as soon as things are calm", W.Until(W.Bubble, 16))
+	W.Play(70)
+	check("ME69 until it was seen", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number)
+
+	-- Whatever comes between, and however far it was.
+	for what, Cut in pairs({
+		fight = function(own, on) own.fighting = on end,
+		dungeon = function(own, on) own.inside = on end,
+		["hidden tracker"] = function(own, on) own.at.shown = not on end,
+		["unlocked tracker"] = function(own, on) own.real.db.locked = not on end,
+	}) do
+		for _, after in ipairs({ 0.5, 3, 50 }) do
+			W = Opened()
+			W.Until(W.Bubble)
+			W.Play(math.floor(after))
+			W.Settle(after % 1)
+			Cut(W, true)
+			W.Settle(3)
+			local gone = not W.Bubble() and W.real.db.toldNews == nil
+			Cut(W, false)
+			check(("ME70 a %s after %s seconds only puts it off"):format(what, after), gone and W.Until(W.Bubble, 16))
+		end
+	end
+
+	W = Opened()
+	W.Until(W.Bubble)
+	W.Settle(8)
+	W.Click(W.Bubble().links[1])
+	W.Close()
+	W.fighting = true
+	W.Settle(3)
+	W.fighting = false
+	W.Settle(FAR)
+	check("ME71 one that was clicked on has been seen, whatever comes between then", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number)
+
+	-- Read with the mouse on it: it doesn't go from under that, but a minute of it is a minute.
+	for seconds, seen in pairs({ [40] = false, [70] = true }) do
+		W = Opened()
+		W.Until(W.Bubble)
+		W.Settle(3)
+		W.On(W.Bubble())
+		W.Play(seconds)
+		local there = W.Bubble() ~= nil and W.real.db.toldNews == nil
+		W.fighting = true
+		W.Settle(3)
+		check(("ME76 %d seconds with the mouse on it, then a fight"):format(seconds), there and (W.real.db.toldNews == W.V.NEWS.number) == seen)
+	end
+
+	-- Nobody at the game.
+	W = Opened()
+	W.Until(W.Bubble)
+	W.Settle(600)
+	check("ME72 it waits for a player who is away", W.Bubble() ~= nil and W.real.db.toldNews == nil)
+	W.Play(50)
+	check("ME73 and has its whole minute once they are back", W.Bubble() ~= nil and W.real.db.toldNews == nil)
+	W.Play(20)
+	check("ME74 then that was seen", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number)
+	W = Opened()
+	W.hand.walks, W.hand.flies = true, true
+	W.Until(W.Bubble)
+	W.Settle(200)
+	check("ME77 a flight path flies by itself", W.Bubble() ~= nil and W.real.db.toldNews == nil)
+	W = Opened()
+	W.hand.walks = true
+	W.Until(W.Bubble)
+	W.Settle(70)
+	check("ME75 who walks is at the game, the mouse still", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number)
 
 	W = Opened()
 	W.inside = true
@@ -425,55 +528,66 @@ do
 	W.Settle(90)
 	check("ME27 it waits while the mouse is on its words", W.Bubble() ~= nil)
 	W.Off()
-	W.Settle(40)
+	W.Play(40)
 	check("ME28 and a while after", W.Bubble() ~= nil)
-	W.Settle(30)
+	W.Play(30)
 	check("ME29 who doesn't answer is left alone", not W.Bubble() and not W.scene:IsVisible() and W.real.db.toldNews == W.V.NEWS.number)
 
 	W = Opened({ schema = TEST.Q.SCHEMA, toldNews = 1 })
 	W.Settle(FAR)
 	check("ME30 who was told isn't told again", W.V.NEWS.number == 1 and not W.scene)
 	W.V.NEWS.number = 2
-	W.V.Start(false)
+	W.V.Start()
 	check("ME31 but of the next news", W.Until(W.Bubble))
 
-	W = Opened({ schema = TEST.Q.SCHEMA, toldNews = 1 })
-	W.real.db.toldNews = nil
-	W.V.Start(true)
-	W.Settle(FAR)
-	check("ME32 a new player isn't told: all of it is new to them", not W.scene and W.real.db.toldNews == W.V.NEWS.number)
+	W = Opened({})
+	check("ME32 a new player is told too", W.real.isNew and W.Until(W.Bubble))
 end
 
 -- Where there is no room, no model, no scene, no animation.
 do
-	local W = Opened(nil, { y = 1000 })
-	W.Until(W.Bubble)
-	W.Settle(6)
-	local left, bottom, wide, tall = W.Rect(W.Bubble())
-	local x = W.Where()
-	check("ME33 without room over the tracker its words are beside it", left + wide <= 1700 and bottom + tall <= TALL and math.abs(x - 1753) < 0.5, left + wide .. ", " .. bottom + tall)
+	-- The same on both sides of the screen, and on the screen however high or low the tracker is.
+	local W, left, bottom, wide, tall, x, y
 	for side, from in pairs({ right = 1700, left = 60 }) do
-		W = Opened(nil, { plain = true, from = from })
-		W.Until(W.Bubble)
-		W.Settle(6)
-		left, bottom, wide, tall = W.Rect(W.Bubble())
-		x = W.Where()
-		check("ME67 without an edge its words are always beside the tracker, down from where it stands: " .. side, math.abs(bottom + tall - 700) < 0.5
-			and (side == "right" and left + wide <= 1700 and math.abs(x - 1753) < 0.5 or side == "left" and left >= 300 and math.abs(x - 247) < 0.5), left .. ", " .. x)
+		for _, high in ipairs({ TALL, 700, 90 }) do
+			W = Opened(nil, { from = from, y = high })
+			W.Until(W.Bubble)
+			W.Settle(6)
+			left, bottom, wide, tall = W.Rect(W.Bubble())
+			x, y = W.Where()
+			local beside = side == "right" and left + wide == 1687 and math.abs(x - 1642) < 0.5 or side == "left" and left == 313 and math.abs(x - 358) < 0.5
+			check(("ME33 its words are beside the tracker and it is on them: %s, %d"):format(side, high), beside and math.abs(y - (bottom + tall - 2)) < 0.5, left .. ", " .. x)
+			check(("ME67 and the screen has all of both: %s, %d"):format(side, high), bottom >= 4 and y + 75 <= TALL and (high ~= 700 or bottom + tall == 702), bottom .. ", " .. y)
+		end
 	end
-	local map = { IsVisible = function() return true end, GetEffectiveScale = function() return 1 end, GetLeft = function() return 1760 end,
-		GetRight = function() return 1980 end, GetTop = function() return 1090 end, GetBottom = function() return 760 end }
-	W = Opened(nil, { minimap = map })
+	-- Leaving before it has landed, its words there already: it isn't put on them first.
+	W = Opened()
 	W.Until(W.Bubble)
-	left, _, wide = W.Rect(W.Bubble())
-	check("ME34 nor does it cover the minimap", left + wide <= 1700, left + wide)
+	local before = W.Where()
+	W.fighting = true
+	W.Settle(0.1)
+	check("ME34 cut short as it lands, it fades where it is", W.Where() == before and before ~= 1642, before)
+	W = Opened()
+	W.rate = 60
+	W.Until(W.Where)
+	W.Settle(2.4)
+	local words, shows, most = nil, 0, 0
+	for _ = 1, 60 do
+		words = words or W.Shown()
+		if words and words:GetAlpha() > 0.3 and not W.fighting then
+			W.fighting, shows = true, words:GetAlpha()
+		end
+		W.Settle(1 / 60)
+		most = W.fighting and words:IsVisible() and math.max(most, words:GetAlpha()) or most
+	end
+	check("ME82 nor do its words flash up when that comes as they fade in", shows > 0.3 and shows < 0.9 and most <= shows, shows .. " to " .. most)
 
 	W = Opened(nil, { lens = 1.6 })
 	W.Until(W.Bubble)
 	W.Settle(1)
 	local y, unit
 	x, y, unit = W.Where()
-	check("ME35 it is the same where the game's camera shows more than thought", math.abs(unit - 37) < 0.4 and math.abs(x - 1887) < 0.5 and math.abs(y - 700) < 0.5, unit)
+	check("ME35 it is the same where the game's camera shows more than thought", math.abs(unit - 37) < 0.4 and math.abs(x - 1642) < 0.5 and math.abs(y - 700) < 0.5, unit)
 	W = Opened(nil, { blind = true })
 	check("ME36 and comes where the game doesn't say what that shows", W.Until(W.Bubble) and W.Where() ~= nil)
 
@@ -493,8 +607,8 @@ do
 		local function Note()
 			local at, high, size = own.Where()
 			local words = own.Bubble() and own.Bubble().words
-			seen[#seen + 1] = ("%.2f %.2f %.2f %d %.2f %.2f"):format(at or 0, high or 0, size or 0, #own.actor.acts, words and words[1]:GetAlpha() or 0, words and words[7]:GetAlpha() or 0)
-			flown = math.max(flown, at and math.abs(at - 1887) or 0)
+			seen[#seen + 1] = ("%.2f %.2f %.2f %d %.2f %.2f"):format(at or 0, high or 0, size or 0, #own.actor.acts, words and words[1]:GetAlpha() or 0, words and words[8]:GetAlpha() or 0)
+			flown = math.max(flown, at and math.abs(at - 1642) or 0)
 		end
 		for _ = 1, 70 do
 			Note()

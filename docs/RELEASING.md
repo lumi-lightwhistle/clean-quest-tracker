@@ -11,7 +11,11 @@ How a change reaches players. The same way of working as Clean Quest Log.
    changelog if you released next, and has the add-on to download: extract it into
    `Interface\AddOns\CleanQuestTracker` to try the pull request in game.
 3. **Merge.** Squash only. Merging publishes nothing, so several pull requests can go out in one release.
-4. **Release.** GitHub > Actions > Release > Run workflow, or:
+4. **Ask about the messenger, every time.** Before a release, name what is new in it and ask the user in so many words whether the
+   messenger (the owl) should tell players of any of it. Never decide that for them, either way. With a yes, its news gets the
+   next number (`docs/decisions/messenger.md`, The next update's news) in a pull request before the release; without one nothing
+   changes, and it only comes to those who haven't seen the last news.
+5. **Release.** GitHub > Actions > Release > Run workflow, or:
 
    ```powershell
    gh workflow run release.yml

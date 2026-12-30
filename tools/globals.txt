@@ -80,13 +80,13 @@ IsInInstance
 IsKeyDown
 IsModifiedClick
 IsMouseButtonDown
+IsPlayerMoving
 IsQuestLogSpecialItemInRange
 IsQuestSequenced
 IsShiftKeyDown
 IsUnitOnQuest
 MAX_WATCHABLE_QUESTS
 MenuUtil
-Minimap
 Mixin
 OBJECTIVES_SHOW_QUEST_MAP
 OBJECTIVES_STOP_TRACKING
@@ -141,6 +141,7 @@ UnitFactionGroup
 UnitGUID
 UnitIsDeadOrGhost
 UnitName
+UnitOnTaxi
 UnregisterStateDriver
 WAYPOINT_OBJECTIVE_FORMAT_OPTIONAL
 _G

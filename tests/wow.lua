@@ -192,6 +192,12 @@ end
 function GetCursorPosition()
 	return WOW.hand.x, WOW.hand.y
 end
+function IsPlayerMoving()
+	return WOW.hand.walks or false
+end
+function UnitOnTaxi()
+	return WOW.hand.flies or false
+end
 function IsMouseButtonDown()
 	return WOW.hand.down or false
 end

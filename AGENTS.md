@@ -24,7 +24,8 @@ Read this whole file; it is short on purpose. Detail lives in `docs/agents/`, op
    new setting, migration, preset or release = full review.
 6. **Ship.** PR title is the changelog line: Conventional Commits, written for players (`changelog` skill). Fill in
    the PR checklist and say what was and wasn't tested in game. PRs are squash-merged once the checks pass. Merging
-   publishes nothing: a release is the Release workflow, run only when the user asks (`docs/RELEASING.md`).
+   publishes nothing: a release is the Release workflow, run only when the user asks, and only after asking them whether the
+   messenger should announce anything in it (`docs/RELEASING.md`).
 7. **Never commit, push or merge unless the user asks.** Ask before deleting anything.
 
 ## Never
