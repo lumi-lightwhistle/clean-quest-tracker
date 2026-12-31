@@ -84,7 +84,6 @@ IsPlayerMoving
 IsQuestLogSpecialItemInRange
 IsQuestSequenced
 IsShiftKeyDown
-IsUnitOnQuest
 MAX_WATCHABLE_QUESTS
 MenuUtil
 Mixin
@@ -140,6 +139,7 @@ UnitExists
 UnitFactionGroup
 UnitGUID
 UnitIsDeadOrGhost
+UnitIsVisible
 UnitName
 UnitOnTaxi
 UnregisterStateDriver

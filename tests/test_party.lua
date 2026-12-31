@@ -49,9 +49,18 @@ do
 	env.GetUnitName = function(unit) return PEOPLE[unit][1] .. " " .. PEOPLE[unit][2] end
 	env.UnitClass = function(unit) return PEOPLE[unit][3], PEOPLE[unit][3] end
 	env.UnitGUID = function(unit) return "guid-" .. unit end
-	env.IsUnitOnQuest = nil
-	log.IsUnitOnQuest = function(unit, questID) return questID == 1 and on[unit] or false end
+	local away = {} -- whom the game can't see; of them it says no whatever they have
+	env.UnitIsVisible = function(unit) return not away[unit] end
+	local function Stay(seconds) -- close by for a while, looked at once a second
+		for _ = 1, seconds or 4 do
+			P.Watch()
+			env.WOW.Advance(1)
+		end
+	end
+	log.IsUnitOnQuest = function(unit, questID) return questID == 1 and on[unit] and not away[unit] or false end
 	log.GetLogIndexForQuestID = function() return 1 end
+	log.GetNumQuestLogEntries = function() return 1 end
+	log.GetQuestIDForLogIndex = function() return 1 end
 	local own = { { text = "0/8 Boars slain", finished = false }, { text = "1/1 Tusk", finished = true } }
 	log.GetQuestObjectives = function() return own end
 	env.Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 }
@@ -82,9 +91,11 @@ do
 		end
 		return table.concat(text, "|")
 	end
+	Stay()
 	check("C1 nobody", Count() == 0)
 	on.party1 = true
 	check("C2 one the game sees", Count() == 1)
+	away.party2 = true
 	sent[1] = { ["Anna Oak"] = {}, ["Bram Stone"] = { { fulfilled = 3, required = 8, finished = false }, { fulfilled = 1, required = 1, finished = true } } }
 	check("C3 one more that only Questie knows of, and nobody twice", Count() == 2)
 	check("C4 another member with the same first name isn't taken for them", P.Members(1)[2].name == "Bram" and Count() == 2)
@@ -178,7 +189,8 @@ do
 	on.party1, sent[1] = nil, nil
 	P.Recount()
 	check("C14 and the others: it goes", not badge:IsShown())
-	on.party2 = true
+	on.party2, away.party2 = true, nil
+	Stay()
 	P.Recount()
 	check("C15 one takes it again", badge:IsShown() and tonumber(badge.label.text) == 1, badge.label.text)
 	P.Detach(block)
@@ -237,4 +249,119 @@ do
 	env.WOW.Advance(0.5)
 	env.WOW.RunTimers()
 	check("C18 and one that comes", looks == 2, looks)
+
+	-- The number holds still: being out of sight isn't news (docs/decisions/party-badge.md). Everybody anew, by a party left and joined.
+	local function Anew()
+		on, sent, away = {}, {}, {}
+		env.IsInGroup = function() return false end
+		P.Watch()
+		env.IsInGroup = function() return true end
+	end
+	local function Key()
+		return P.MemberKey(1)
+	end
+	Anew()
+	on = { party1 = true, party2 = true }
+	Stay()
+	check("D1 two close by", Count() == 2 and Key() == 6, Key())
+	away = { party1 = true, party2 = true, party3 = true }
+	check("D2 they go to another zone: nothing changed", Count() == 2 and Key() == 6, Key())
+	Stay(60)
+	check("D3 nor a minute later", Count() == 2 and Key() == 6, Key())
+	away = {}
+	local quests = log.IsUnitOnQuest
+	log.IsUnitOnQuest = function() return false end -- in sight again, their quests still to come
+	check("D4 just come back, before the game has their quests", Count() == 2)
+	Stay(2)
+	check("D5 nor a moment later", Count() == 2)
+	log.IsUnitOnQuest = quests
+	Stay()
+	on.party2 = nil
+	check("D6 one close by hands it in: at once", Count() == 1 and Key() == 2, Key())
+	away.party1, on.party1 = true, nil
+	Stay()
+	check("D7 one far away does, and nobody can know", Count() == 1)
+	away.party1 = nil
+	check("D8 known a moment after you meet", Count() == 1)
+	Stay()
+	check("D9 so then they go", Count() == 0)
+
+	Anew()
+	away.party1, on.party1 = true, true
+	Stay()
+	check("D10 far away from the start, without Questie: not known", Count() == 0)
+	sent[1] = { ["Anna Oak"] = {} }
+	check("D11 their Questie says so", Count() == 1)
+	sent[1] = nil
+	check("D12 and that they handed it in", Count() == 0)
+	sent[1] = { ["Anna Oak"] = {} }
+	check("D13 and took it again", Count() == 1)
+	away.party1, on.party1 = nil, nil
+	Stay()
+	check("D14 Questie missed that it went: the game knows better once they are close by", Count() == 0)
+	away.party1 = true
+	Stay()
+	check("D15 and that holds when they go", Count() == 0)
+
+	Anew()
+	on.party1 = true
+	Stay()
+	env.WOW.Fire("PLAYER_LEAVING_WORLD")
+	log.IsUnitOnQuest = function() return false end
+	Stay()
+	check("D16 your own loading screen", Count() == 1)
+	Stay()
+	check("D16b however long", Count() == 1)
+	env.WOW.Fire("PLAYER_ENTERING_WORLD")
+	check("D17 and just out of it", Count() == 1)
+	P.Watch()
+	env.WOW.Advance(1)
+	check("D18 before the game has caught up", Count() == 1)
+	log.IsUnitOnQuest = quests
+
+	Anew()
+	on.party1 = true
+	Stay()
+	local anna = PEOPLE.party1
+	PEOPLE.party1, on.party1 = PEOPLE.party3, nil
+	local guid = env.UnitGUID
+	env.UnitGUID = function(unit) return "guid-" .. PEOPLE[unit][2] end
+	P.Watch()
+	check("D19 another in their place in the party starts from nothing", Count() == 0)
+	PEOPLE.party1 = anna
+	on.party1 = true
+	Stay()
+	PEOPLE.party1 = PEOPLE.party3
+	P.Watch()
+	PEOPLE.party1, away.party1 = anna, true
+	P.Watch()
+	check("D19b and so does one who left the party and came back", Count() == 0)
+	env.UnitGUID = function() return "restricted" end
+	env.WOW.secret.restricted, on.party2 = true, true
+	check("D20 one the game won't name still counts while it says yes", Count() == 1)
+	env.WOW.secret.restricted, env.UnitGUID, PEOPLE.party1 = nil, guid, anna
+
+	Anew()
+	on.party2, away.party2 = true, nil
+	Stay()
+	away.party2 = true
+	log.GetQuestIDForLogIndex = function() return 2 end
+	P.Watch()
+	log.GetQuestIDForLogIndex = function() return 1 end
+	check("D21 a quest you dropped is forgotten with it", Count() == 0)
+
+	-- Questie's public way to ask, once it has one: that, and not its insides.
+	Anew()
+	away = { party1 = true, party2 = true }
+	sent[1] = { ["Bram Stone"] = {} }
+	local progress
+	env.Questie = { API = { GetPartyQuestProgress = function() return progress end } }
+	check("D22 not ready yet", Count() == 0)
+	progress = { ["Anna Oak"] = { { fulfilled = 1, required = 8 } } }
+	check("D23 its answer", Count() == 1 and P.Members(1)[1].name == "Anna")
+	progress = nil
+	check("D24 no answer isn't a no", Count() == 1)
+	progress = {}
+	check("D25 nobody is", Count() == 0)
+	env.Questie = nil
 end

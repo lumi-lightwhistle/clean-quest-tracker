@@ -1,5 +1,19 @@
 # Decisions: the party badge and the untracked tag
 
+## The number holds still (31 Dec 2026)
+Asked for: the number goes up and down when you change zones though nobody takes or hands in a quest; "I just want the best possible, most stable version of
+this", in both add-ons (Clean Quest Log: its `docs/decisions/party.md`). Not seen in the game, nor with a real party.
+- Cause: the game most likely knows only the quests of members near you, and says no of the others just as it does of somebody who isn't on it (`quirks.md`).
+  A member counted when any source said yes, and every no was believed: so three on a quest became none in the next zone, and three again on the way back.
+- What was last known of a member is kept, and only news changes it (`OnQuest`, `Tracker/Party.lua`): the game's yes; its no once they have been in sight for 3
+  seconds; Questie hearing of a quest it hadn't, or losing one it had. Somebody far away isn't news, nor is your loading screen.
+- The party is looked at once a second in a group (`P.Watch`), in a fight, with zones folded and with the list rolled up too: what a member has is learnt while
+  they are near. Nothing is kept over a `/reload`.
+- Two sources, not four: the old `IsUnitOnQuest(logIndex, unit)` doesn't exist on Forever, and the party-progress data knows the same members as the game's own
+  answer. The hover still reads goals from it.
+- No messages of our own between players: that is what Questie's are for.
+- Known limit: somebody far away without Questie who hands a quest in stays counted until you meet.
+
 ## You are in it too, and more room (30 Dec 2026)
 Asked for: "show your own progression", other colours for "the objective name and the count of the objective", and other padding "around the card and the
 names within it". Built and seen in the game 30 Dec 2026 ("Looks good"), with made-up members only.

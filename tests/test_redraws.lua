@@ -284,6 +284,8 @@ do
 		return look()
 	end
 	local timers, checkTimers, active = 0, Q.Frame.CheckTimers, Q.Active
+	local party, watch = 0, Q.Party.Watch
+	Q.Party.Watch = function() party = party + 1 end
 	Q.Frame.CheckTimers = function() timers = timers + 1 end
 	WOW.objectives[2][1][1] = 5
 	Q.db.minimized = true
@@ -295,6 +297,8 @@ do
 	WOW.combat = true
 	tick()
 	check("R17f timers are looked for each time, rolled up and in a fight too: one can start then", timers == 3, timers)
+	check("R17g and the party, who may go out of sight", party == 3, party)
+	Q.Party.Watch = watch
 	WOW.combat = false
 	Q.Active = function() return false end
 	tick()

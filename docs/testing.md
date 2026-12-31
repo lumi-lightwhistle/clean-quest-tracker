@@ -375,7 +375,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest items while scrolling:** with a long list, by wheel and by the bar: an item comes and goes with its quest's name, never
       after it. One cut in half at the list's edge works where it shows; clicking or pointing just past the edge does nothing.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress, also in a fight with a quest item button
-      on screen, and when a member far away with Questie hands a quest in. Hovering a badge or a quest's title lists you first, then the others on the quest, each with
+      on screen, and when a member far away with Questie hands a quest in. They hold still while you or a member change zones, go
+      through a loading screen or walk out of each other's sight, with nobody taking or handing in a quest. Hovering a badge or a quest's title lists you first, then the others on the quest, each with
       their goals: names with surnames in their class's colour, a thin line between, counts red to yellow to green by how far, done goals a quieter green; your
       own goals follow while it is open; with nobody else on the quest there is no card; `/cqt fakeparty 4` shows four
       without a party. On an untracked quest's title the reason stands under them. A badge is level with

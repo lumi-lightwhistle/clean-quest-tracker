@@ -33,20 +33,14 @@ local function Member(unit)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- Who is on a quest. Forever has more than one way to ask, and they don't always agree, so a member counts when any
--- source says yes:
---   1. IsUnitOnQuest(questLogIndex, unit), the older global. Forever's own quest log (and Kerzo's) uses this, and it
---      is the one that sees members wherever they are.
---   2. C_QuestLog.IsUnitOnQuest(unit, questID), the newer API, which Blizzard's retail code uses.
---   3. The quest's party-progress data, which the game's party tooltip is built from. Read only when neither call
---      above gave a readable answer (a restricted "secret" value), since it is the most expensive.
---   4. Questie's party sync, when Questie is installed. Questie members send each other their quest logs by add-on
---      message, so this works at any distance, where the game's own sources only see nearby members. Kerzo's quest
---      log reads the same data (QuestieComms:GetQuest), read-only.
+-- Who is on a quest (docs/decisions/party-badge.md, "The number holds still"). Two sources, and neither always knows:
+--   1. The game knows members close by. Of one far away it says no too, and that no means nothing.
+--   2. Questie's users tell each other what they take and hand in, at any distance; but a message sent in your loading screen is lost.
+-- So what was last known of a member is kept, and only news changes it: the game's yes, its no while they are close by, and Questie
+-- hearing of a quest it hadn't, or losing one it had. Being out of sight isn't news.
 ------------------------------------------------------------------------------------------------------------------------
 
--- Questie's comms module, or nil. Looked up through Questie's own loader, and only once Questie has loaded, so the
--- loader never creates an empty module on our behalf. A miss is retried next time; a hit is kept.
+-- Questie's comms module, or nil. Asked of its own loader only once Questie has loaded, or that would make an empty one. A hit is kept.
 local questieComms
 local function QuestieComms()
 	if questieComms then
@@ -70,53 +64,46 @@ local function ShortName(name)
 	return type(name) == "string" and (name:match("^[^%-]+") or name) or nil
 end
 
--- Who Questie says has the quest, by their names, or nil.
+-- Who Questie says has the quest, by their names: empty for nobody, nil when it can't say. Later versions close QuestieLoader to other
+-- add-ons and answer this through their public API (Questie pull request 8459), so that is asked first.
+local NOBODY = {}
 local function QuestiePlayers(questID)
+	local questie = rawget(_G, "Questie")
+	local api = type(questie) == "table" and questie.API
+	if type(api) == "table" and type(api.GetPartyQuestProgress) == "function" then
+		local ok, players = pcall(api.GetPartyQuestProgress, questID)
+		return ok and type(players) == "table" and players or nil
+	end
 	local comms = QuestieComms()
 	if comms then
 		local ok, players = pcall(comms.GetQuest, comms, questID)
-		return ok and type(players) == "table" and players or nil
+		return ok and (type(players) == "table" and players or NOBODY) or nil
 	end
 end
 
--- Their names, full and short, or nil when Questie has nothing for it.
-local function QuestieNames(questID)
-	local names
-	for name in pairs(QuestiePlayers(questID) or {}) do
-		if Readable(name) and type(name) == "string" then
-			names = names or {}
-			names[name] = true
-			names[ShortName(name)] = true
-		end
+-- What `players` has of a member, their goals ({ fulfilled, required, finished } each): false when they aren't among them, nil when that
+-- can't be said. The full name first: two members may share a first one.
+local function QuestieObjectives(players, unit)
+	local full, short = Readable(GetUnitName(unit, true)), Readable(UnitName(unit))
+	if not (players and (full or short)) then
+		return nil
 	end
-	return names
-end
-
--- One member's objectives on a quest as Questie last received them ({ [index] = { fulfilled, required, finished } }),
--- or nil when Questie has nothing from them. This is what lets the tooltip show progress for members too far away
--- for the game's own party-progress data.
-local function QuestieObjectives(questID, member)
-	local players = QuestiePlayers(questID) or {}
-	-- The full "Name-Realm" first, so two members who share a name on different realms can't be mixed up.
-	local exact = member.full and players[member.full]
-	if type(exact) == "table" then
-		return exact
+	if full and players[full] then
+		return players[full]
 	end
 	for name, objectives in pairs(players) do
-		if Readable(name) and type(name) == "string" and type(objectives) == "table" and ShortName(name) == member.name then
+		local first = Readable(name) and ShortName(name)
+		if first and (first == full or first == short) then
 			return objectives
 		end
 	end
-	return nil
+	return false
 end
 
--- A source's answer: true, false, or "secret" when the client won't let add-on code read it.
+-- The game's answer: true, false, or nil when it can't be read.
 local function Answer(ok, value)
-	if not ok then
-		return false
-	end
-	if issecretvalue and issecretvalue(value) then
-		return "secret"
+	if not ok or issecretvalue and issecretvalue(value) then
+		return nil
 	end
 	return value and value ~= 0 and true or false
 end
@@ -171,146 +158,172 @@ local function ProgressGUIDs(questID)
 	return ok and guids or nil
 end
 
--- What each source says about one unit: whether they count, then each source's answer. `cache.guids` holds the
--- quest's party-progress GUIDs once read ("none" when unreadable), so it is read at most once per quest per pass.
--- `cache.always` reads it even when the calls answered plainly (for /cqt party).
-local function Check(unit, questID, logIndex, cache)
-	local legacy, modern = false, false
-	if IsUnitOnQuest and logIndex then
-		legacy = Answer(pcall(IsUnitOnQuest, logIndex, unit))
+-- What is known of each member, by GUID: `near`, since when they are close by; `on[questID]`, whether they have it; `sent[questID]`, whether
+-- Questie said so when last asked.
+local SETTLE = 3 -- seconds: somebody just come close may be in sight before the game has their quests
+local people = {}
+local travelling = false -- in a loading screen
+
+-- Whether the game knows a member's quests: they are in sight, and have been for a moment.
+local function IsNear(unit, person)
+	if travelling or not Answer(pcall(UnitIsVisible, unit)) then
+		person.near = nil
+		return false
 	end
-	if C_QuestLog.IsUnitOnQuest then
-		modern = Answer(pcall(C_QuestLog.IsUnitOnQuest, unit, questID))
+	person.near = person.near or GetTime()
+	return GetTime() - person.near >= SETTLE
+end
+
+local function Person(unit)
+	local guid = Readable(UnitGUID(unit))
+	if guid and not people[guid] then
+		people[guid] = { on = {}, sent = {} }
 	end
-	local progress = false
-	if legacy ~= true and modern ~= true and (legacy == "secret" or modern == "secret" or cache.always) then
-		if cache.guids == nil then
-			cache.guids = ProgressGUIDs(questID) or "none"
+	return guid and people[guid], guid
+end
+
+-- Whether a member has a quest; `players`: QuestiePlayers(questID). The second and third results are what the game and Questie say now.
+local function OnQuest(unit, questID, players)
+	local game, sent = Answer(pcall(C_QuestLog.IsUnitOnQuest, unit, questID)), QuestieObjectives(players, unit)
+	sent = sent and true or sent -- (false or nil)
+	local person = C_QuestLog.GetLogIndexForQuestID(questID) and Person(unit)
+	if not person then -- nothing is kept of a quest you don't have, nor of somebody the game won't name
+		return game or sent or false, game, sent
+	end
+	local on = person.on
+	if sent ~= nil and sent ~= (person.sent[questID] or false) then
+		person.sent[questID], on[questID] = sent or nil, sent
+	end
+	if game then
+		on[questID] = true
+	elseif game == false and IsNear(unit, person) then
+		on[questID] = false
+	end
+	return on[questID] or false, game, sent
+end
+
+-- Once a second (TrackerWatch.lua): who is close by, and what they have of every quest in your log, so it is known by the time they go.
+-- Forgets who left the party, and the quests that left your log.
+local asked, here = {}, {}
+function P.Watch()
+	if travelling then
+		return
+	end
+	if not IsInGroup() then
+		wipe(people)
+		return
+	end
+	wipe(asked)
+	wipe(here)
+	local count, all = GetNumSubgroupMembers(), true
+	for index = 1, count do
+		local person, guid = Person("party" .. index)
+		if person then
+			here[guid] = true
+			IsNear("party" .. index, person)
+		else
+			all = false
 		end
-		local guid = cache.guids ~= "none" and Readable(UnitGUID(unit))
-		progress = guid and cache.guids[guid] and true or false
 	end
-	local questie = false
-	if (legacy ~= true and modern ~= true and not progress) or cache.always then
-		if cache.questie == nil then
-			cache.questie = QuestieNames(questID) or "none"
-		end
-		if cache.questie ~= "none" then
-			local full = Readable(GetUnitName(unit, true))
-			local short = Readable(UnitName(unit))
-			questie = (full and cache.questie[full]) or (short and cache.questie[short]) or false
+	for logIndex = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local questID = C_QuestLog.GetQuestIDForLogIndex(logIndex)
+		if Q.Readable(questID) and questID > 0 then
+			asked[questID] = true
+			local players = QuestiePlayers(questID)
+			for index = 1, count do
+				OnQuest("party" .. index, questID, players)
+			end
 		end
 	end
-	return legacy == true or modern == true or progress or questie, legacy, modern, progress, questie
+	for guid, person in pairs(people) do
+		if all and not here[guid] then
+			people[guid] = nil
+		else
+			for questID in pairs(person.on) do
+				if not asked[questID] then
+					person.on[questID], person.sent[questID] = nil, nil
+				end
+			end
+		end
+	end
 end
 
 local FAKES = { { "Anna", "MAGE" }, { "Bram", "WARRIOR" }, { "Cora", "DRUID" }, { "Dain", "PRIEST" } }
 
--- Other members of your party (your raid subgroup in a raid) who have the quest, never you, or nil. `always`: also while the badges are off.
-function P.Members(questID, always)
-	if P.fake then -- /cqt fakeparty
-		local fakes = {}
-		for index = 1, P.fake do
-			fakes[index] = { unit = "party" .. index, name = FAKES[index][1], full = FAKES[index][1] .. " Tester", class = FAKES[index][2], fake = true }
-		end
-		return fakes
-	end
-	if not ((Q.db.party or always) and IsInGroup()) then
-		return nil
-	end
-	local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-	local cache = {}
-	local members = {}
-	for index = 1, GetNumSubgroupMembers() do
-		local unit = "party" .. index
-		if UnitExists(unit) and Check(unit, questID, logIndex, cache) then
-			members[#members + 1] = Member(unit)
-		end
-	end
-	return #members > 0 and members or nil
-end
-
--- A number that changes when a member takes or drops the quest, without building member records. It is read on every
--- quest event and once a second (TrackerWatch.lua), so it reuses one cache table and the unit names rather than making
--- new ones for every quest. (Questie answers with a copy, but only for the quests it knows a member has.)
-local PARTY_UNITS = { "party1", "party2", "party3", "party4" }
-local keyCache = {}
-function P.MemberKey(questID)
+-- Which members of your party (your raid subgroup in a raid) have the quest, never you: the sum of 2 to the power of each one's place, 0 for
+-- nobody. TrackerWatch.lua asks it of every quest once a second, so nothing is made for the answer. `always`: also while the badges are off.
+function P.MemberKey(questID, always)
 	if P.fake then
 		return P.fake
 	end
-	if not (Q.db.party and IsInGroup()) then
-		return 0
-	end
-	local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
-	wipe(keyCache)
-	local cache, key = keyCache, 0
-	for index = 1, GetNumSubgroupMembers() do
-		local unit = PARTY_UNITS[index] or ("party" .. index)
-		if UnitExists(unit) and Check(unit, questID, logIndex, cache) then
-			key = key + 2 ^ index
+	local key = 0
+	if (Q.db.party or always) and IsInGroup() then
+		local players = QuestiePlayers(questID)
+		for index = 1, GetNumSubgroupMembers() do
+			local unit = "party" .. index
+			if UnitExists(unit) and OnQuest(unit, questID, players) then
+				key = key + 2 ^ index
+			end
 		end
 	end
 	return key
 end
 
--- /cqt party: what every source reports for each tracked quest and party member, to see which one the client answers.
+-- Who they are, or nil.
+function P.Members(questID, always)
+	local members = {}
+	if P.fake then -- /cqt fakeparty
+		for index = 1, P.fake do
+			members[index] = { unit = "party" .. index, name = FAKES[index][1], full = FAKES[index][1] .. " Tester", class = FAKES[index][2], fake = true }
+		end
+		return members
+	end
+	local key = P.MemberKey(questID, always)
+	for index = 1, key > 0 and GetNumSubgroupMembers() or 0 do
+		if math.floor(key / 2 ^ index) % 2 == 1 then
+			members[#members + 1] = Member("party" .. index)
+		end
+	end
+	return members[1] and members or nil
+end
+
+-- /cqt party: what is known of each member on each tracked quest.
 function P.Report()
 	if not IsInGroup() or GetNumSubgroupMembers() == 0 then
 		Q.Print(Q.Text("ERR_NOT_IN_GROUP", "You're not in a party."))
 		return
 	end
 	local function Show(value)
-		if value == "secret" then
-			return "|cffff8040hidden|r"
+		if value == nil then
+			return "|cffff8040unknown|r"
 		end
-		return value and ("|cff20ff20" .. Q.Text("YES", "yes") .. "|r")
-			or ("|cff808080" .. Q.Text("NO", "no") .. "|r")
+		return value and "|cff20ff20yes|r" or "|cff808080no|r"
 	end
-	Q.Print(("Party check (setting %s). Sources: old API / new API / tooltip data / Questie%s."):format(
-		Q.db.party and "on" or "OFF",
-		QuestieComms() and "" or " (not installed)"
-	))
+	Q.Print(("Party check (setting %s). The game / close by / Questie, then whether they are counted."):format(Q.db.party and "on" or "OFF"))
 	local any = false
 	for watchIndex = 1, C_QuestLog.GetNumQuestWatches() do
 		local questID = C_QuestLog.GetQuestIDForQuestWatchIndex(watchIndex)
-		local logIndex = questID and C_QuestLog.GetLogIndexForQuestID(questID)
-		if logIndex then
-			local cache = { always = true }
-			local parts = {}
+		if questID and C_QuestLog.GetLogIndexForQuestID(questID) then
+			local players, parts = QuestiePlayers(questID), {}
 			for index = 1, GetNumSubgroupMembers() do
 				local unit = "party" .. index
 				if UnitExists(unit) then
-					local has, legacy, modern, progress, questie = Check(unit, questID, logIndex, cache)
+					local has, game, sent = OnQuest(unit, questID, players)
 					any = any or has
-					parts[#parts + 1] = ("%s %s/%s/%s/%s"):format(
-						Readable(UnitName(unit)) or unit,
-						Show(legacy),
-						Show(modern),
-						Show(progress),
-						Show(questie)
-					)
+					parts[#parts + 1] = ("%s %s/%s/%s, counted: %s"):format(Readable(UnitName(unit)) or unit, Show(game),
+						Show(Answer(pcall(UnitIsVisible, unit))), Show(sent), Show(has))
 				end
 			end
-			-- Whether the tracker actually has a badge on screen for it, to tell a detection problem from a drawing one.
+			-- Whether its badge is on screen: a detection problem or a drawing one.
 			local module = Q.Tracker.module
 			local block = module and module:GetExistingBlock(questID)
-			local badge
-			if not block then
-				badge = "not drawn (zone folded?)"
-			else
-				badge = (block.qcBadge and block.qcBadge:IsVisible()) and "badge shown" or "no badge"
-			end
+			local badge = not block and "not drawn (zone folded?)" or block.qcBadge and block.qcBadge:IsVisible() and "badge shown" or "no badge"
 			local title = Q.Tracker.QuestName(questID)
-			print(("  %s [%s]: %s"):format(
-				title ~= "" and title or questID,
-				badge,
-				table.concat(parts, ", ")
-			))
+			print(("  %s [%s]: %s"):format(title ~= "" and title or questID, badge, table.concat(parts, ", ")))
 		end
 	end
 	if not any then
-		Q.Print("No source reports a party member on any tracked quest.")
+		Q.Print("No party member is counted on any tracked quest.")
 	end
 end
 
@@ -510,7 +523,7 @@ local function Goals(questID, member, own, near)
 	if close and #close > 0 and not close.unread then
 		return close
 	end
-	local sent, indexes = QuestieObjectives(questID, member) or {}, {}
+	local sent, indexes = QuestieObjectives(QuestiePlayers(questID), member.unit) or {}, {}
 	for index, goal in pairs(sent) do
 		if type(index) == "number" and Q.Readable(goal) and type(goal) == "table" then
 			indexes[#indexes + 1] = index
@@ -792,7 +805,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Redraw as soon as Questie receives or drops party quest data. These are post-hooks (hooksecurefunc), so Questie's own code runs exactly as
--- before. Anything they miss, the tracker's once-a-second check picks up, but not in a fight.
+-- before. What they miss is seen by the look once a second.
 ------------------------------------------------------------------------------------------------------------------------
 local QUESTIE_METHODS = { "InsertQuestDataPacket", "InsertQuestDataPacketV2", "ResetAll" }
 -- On its `data`: every way a member's quest goes ends here (handed in, dropped, or they left the party), after Questie has let go of it.
@@ -821,8 +834,18 @@ function P.HookQuestie()
 end
 
 -- Questie finishes setting up its modules after login, so the hooks go in a moment later.
+-- After a loading screen nobody is close by until they have been for a moment.
 local loader = CreateFrame("Frame")
-loader:RegisterEvent("PLAYER_LOGIN")
-loader:SetScript("OnEvent", function()
-	C_Timer.After(2, P.HookQuestie)
+for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD" }) do
+	loader:RegisterEvent(event)
+end
+loader:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_LOGIN" then
+		C_Timer.After(2, P.HookQuestie)
+		return
+	end
+	travelling = event == "PLAYER_LEAVING_WORLD"
+	for _, person in pairs(people) do
+		person.near = nil
+	end
 end)
