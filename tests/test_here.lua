@@ -335,11 +335,14 @@ local sides = line.sides
 check("H23 beside the words it is one screen pixel thicker", #sides == 4 and math.abs(sides[3].high * T.PixelsPerUnit(line) - 1) < 0.001 and sides[4].high == sides[3].high, tostring(sides[3] and sides[3].high))
 
 -- Under the mouse the words say what they are, and that is all: they are nothing to click.
-local scripts, clicks, said = {}, nil, {}
+local scripts, hears, clicks, said = {}, nil, nil, {}
 env.CreateFrame = function(kind, ...)
 	local frame = Create(kind, ...)
 	frame.SetScript = function(_, script, run)
 		scripts[script] = run
+	end
+	frame.EnableMouse = function(_, on)
+		hears, clicks = on, on
 	end
 	frame.SetMouseClickEnabled = function(_, on)
 		clicks = on
@@ -358,5 +361,5 @@ T.PixelsPerUnit = function() return 1 end -- the last test here
 T.PlaceAlso(above)
 scripts.OnEnter()
 env.GameTooltip = Tip
-check("H24 the mouse on it says what it is, and a click does nothing", #said == 2 and said[1] == "Also here" and not said[2]:lower():find("click") and clicks == false
+check("H24 the mouse on it says what it is, and a click does nothing", #said == 2 and said[1] == "Also here" and not said[2]:lower():find("click") and hears and clicks == false
 	and scripts.OnClick == nil and scripts.OnMouseUp == nil and scripts.OnMouseDown == nil, table.concat(said, " | "))

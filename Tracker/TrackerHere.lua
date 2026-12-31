@@ -185,6 +185,7 @@ local function Make(block)
 	spot:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	spot:EnableMouse(true)
 	if spot.SetMouseClickEnabled then
 		spot:SetMouseClickEnabled(false)
 	end

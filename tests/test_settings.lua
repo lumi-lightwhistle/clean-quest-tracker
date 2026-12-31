@@ -1887,6 +1887,14 @@ do
 	W.Click(W.Choice("colorTitle", "difficulty"))
 	check("S18g the theme's own colour, and quest names by how hard they are", hint == "Module default" and own
 		and client.Get("difficulty") == true, hint)
+	W.Click(W.Choice("colorTitle", "any"))
+	Pick(0, 0, 1)
+	W.Settle()
+	local mixed = client.Get("colorTitle")
+	W.On(W.Choice("colorTitle", "any"))
+	W.Settle(0.1)
+	W.Key("LEFT")
+	check("S18k the arrow keys go on from a colour that was mixed: to the last that has room beside it", mixed == "0000ff" and client.Get("colorTitle") == "2f7fe0", client.Get("colorTitle"))
 	env.InputUtil, env.GamepadMode = { IsGamepadUIEnabled = function() return true end }, { FrameControlsManager = {} }
 	check("S18h the gamepad interface can't have the wheel", not O.HasWheel())
 end

@@ -1002,6 +1002,7 @@ local MOST, SWATCH, APART = 18, 28, 8 -- how many in the line at most, how tall 
 FULL.colour = SWATCH + 20
 function BODIES.colour(row, body)
 	local spec, squares = row.spec, nil -- those that are there now
+	local wheel -- whether the last of them is any colour
 	local all, marker, own = {}, nil, nil -- all there are; and the module's own that they were placed for
 	local control = { spec = spec }
 	local function OwnHex()
@@ -1019,7 +1020,7 @@ function BODIES.colour(row, body)
 				return index
 			end
 		end
-		return squares.any and #squares or nil
+		return wheel and #squares or nil
 	end
 	local function Hex(square)
 		return square.choice == "own" and OwnHex() or square.choice
@@ -1035,8 +1036,8 @@ function BODIES.colour(row, body)
 		for _, hex in ipairs(PALETTE) do
 			choices[#choices + 1] = hex
 		end
-		squares.any = O.HasWheel()
-		choices[#choices + 1] = squares.any and "any" or nil
+		wheel = O.HasWheel()
+		choices[#choices + 1] = wheel and "any" or nil
 		At(Solid(body.frame, "BACKGROUND", C.white, LIT), body.frame, CARD.x, 0, CARD.wide, FULL.colour) -- lit like the line they opened from
 		local ground = { D.Mix(row.ground, C.white, LIT) }
 		for index, choice in ipairs(choices) do
@@ -1111,7 +1112,7 @@ function BODIES.colour(row, body)
 		own = OwnHex()
 		wipe(squares)
 		for _, square in ipairs(all) do
-			local there = square.choice == "any" or square.choice ~= own and #squares < MOST - (squares.any and 1 or 0)
+			local there = square.choice == "any" or square.choice ~= own and #squares < MOST - (wheel and 1 or 0)
 			square:SetShown(there)
 			squares[#squares + 1] = there and square or nil
 		end
