@@ -306,7 +306,7 @@ local function SetUpRows()
 	for _, frame in ipairs(MouseOnly()) do
 		SetIgnored(frame, true)
 	end
-	SetIgnored(Q.Tracker.alsoButton, true)
+	SetIgnored(Q.Tracker.alsoSpot, true)
 	for index, row in ipairs(rows) do
 		local block = row.block
 		if block.qcWatched then

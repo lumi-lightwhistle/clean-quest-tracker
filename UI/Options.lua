@@ -998,23 +998,6 @@ function O.Toggle()
 	end)
 end
 
--- The window at one setting, from the tracker itself (TrackerHere.lua).
-function O.ShowSetting(id)
-	if not Q.db then
-		return
-	end
-	if not (panel and panel:IsShown()) then
-		O.Toggle()
-	end
-	Q.InDraft(function()
-		if card.on then -- it asks whether to save
-			return
-		end
-		LetBe()
-		O.GoTo(id)
-	end)
-end
-
 function O.IsOpen()
 	return panel ~= nil and panel:IsShown()
 end

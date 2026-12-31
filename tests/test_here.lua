@@ -302,3 +302,61 @@ for _, screen in ipairs({ 768, 1080, 1440, 2160 }) do
 	end
 end
 check("H21 its line is whole screen pixels high, and not snapped", #wrong == 0, table.concat(wrong, ", "))
+
+-- The colours of its words and its line, by theme, and the pixel more beside the words.
+local Grade, line = Q.Paint.Grade, T.NewAlsoLine(env.UIParent)
+line.GetEffectiveScale = function()
+	return 0.64
+end
+local function Hex(r, g, b)
+	return ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+end
+wrong = {}
+for theme, wanted in pairs({ original = "ede6d6 d9b04a", framed = "ede6d6 d9b04a", adventurer = "ede6d6 d9b04a", thunder = "fffbe6 fffbe6", darnassus = "f6f0fe f6f0fe" }) do
+	local words, near
+	line.words.SetTextColor = function(_, ...)
+		words = Hex(...)
+	end
+	near = {}
+	Q.Paint.Grade = function(_, _, r, g, b, left, _, _, _, right)
+		near[#near + 1] = Hex(r, g, b) .. left .. right
+	end
+	Q.WithLook(Q.Resolve(theme), line.Draw, line)
+	local rule = wanted:sub(8)
+	local drawn = words .. " " .. table.concat(near, " ")
+	if drawn ~= wanted:sub(1, 7) .. ("%s01 %s10 %s01 %s10"):gsub("%%s", rule) then
+		wrong[#wrong + 1] = theme .. ": " .. drawn
+	end
+end
+Q.Paint.Grade = Grade
+check("H22 words in the numbers' white and a line in the zones' colour, strongest beside them; two themes have both in their title's colour", #wrong == 0, table.concat(wrong, ", "))
+line:Draw()
+local sides = line.sides
+check("H23 beside the words it is one screen pixel thicker", #sides == 4 and math.abs(sides[3].high * T.PixelsPerUnit(line) - 1) < 0.001 and sides[4].high == sides[3].high, tostring(sides[3] and sides[3].high))
+
+-- Under the mouse the words say what they are, and that is all: they are nothing to click.
+local scripts, clicks, said = {}, nil, {}
+env.CreateFrame = function(kind, ...)
+	local frame = Create(kind, ...)
+	frame.SetScript = function(_, script, run)
+		scripts[script] = run
+	end
+	frame.SetMouseClickEnabled = function(_, on)
+		clicks = on
+	end
+	return frame
+end
+local Tip = env.GameTooltip
+env.GameTooltip = setmetatable({ AddLine = function(_, words) said[#said + 1] = words end, SetText = function(_, words) said[#said + 1] = words end },
+	{ __index = function() return function() end end })
+local above, first = env.CreateFrame("Frame"), env.CreateFrame("Frame")
+above.nextBlock, first.qcVisitor = first, true
+for _, block in ipairs({ above, first }) do
+	block.GetFrameLevel = function() return 1 end
+end
+T.PixelsPerUnit = function() return 1 end -- the last test here
+T.PlaceAlso(above)
+scripts.OnEnter()
+env.GameTooltip = Tip
+check("H24 the mouse on it says what it is, and a click does nothing", #said == 2 and said[1] == "Also here" and not said[2]:lower():find("click") and clicks == false
+	and scripts.OnClick == nil and scripts.OnMouseUp == nil and scripts.OnMouseDown == nil, table.concat(said, " | "))

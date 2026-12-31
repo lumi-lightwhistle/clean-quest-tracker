@@ -276,8 +276,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Motion: one speed setting for every transition, and a small tween driver.
 --
--- That setting (Animation speed) is for how the tracker itself feels: folding, gliding, fading, the light of a quest under the mouse. An effect
--- behind the quests or on one is an animation the player has chosen, and plays whatever it says.
+-- That setting (Animation speed) is for the tracker's own feel: folding, gliding, fading, hover. A background or focus effect plays whatever it says.
 --
 -- Transitions only ever change how frames look on the way to their final state (alpha, rotation, a temporary
 -- translation, the host frame's height); the layout itself is always applied at once. They are skipped in combat, so
