@@ -1,6 +1,6 @@
 -- Clean Quest Tracker: quests from other zones ("Also here"). The quest log files a quest under one zone, often where it was given, though it is
--- done or handed in somewhere else. With the setting on (alsoHere), the zone you're in lists those too, after its own, under a line that says
--- "Also here". Which they are is known here, and what that line looks like; the list (Tracker.lua, Group) puts them there.
+-- done or handed in elsewhere. With the setting on (alsoHere), the zone you're in lists those too, after its own, under a line that says so.
+-- Which they are and how that line looks is known here; the list (Tracker.lua, Group) puts them there.
 --
 -- Where a quest can be done is asked of the game for the map of your zone, whichever map is open (C_QuestLog.GetQuestsOnMap): a goal's place, or
 -- the hand-in's once the quest is finished. Checked in the game (26 Dec 2026): it answers for any zone and with the map's Quest Objectives off, and
@@ -13,13 +13,13 @@ local T = Q.Tracker
 -- Which quests can be done where you are
 ------------------------------------------------------------------------------------------------------------------------
 local mapID, mapName -- the zone you're in; nil in a dungeon, raid or battleground, where the headings alone decide
-local here = {} -- [questID] = true for each quest with a place in it. One stays until you leave: a goal that is done here must not take its quest away under your eyes
+local here = {} -- [questID] = true for each quest with a place in it. One stays until you leave: a goal done here must not take its quest away
 local beyond = {} -- [questID] = the place it had, when that was over the border: asked again only once it has another
 local under = {} -- [questID] = the heading it was last put under, for those of other zones
 local stale = true -- the game may have something new to say
 local version = 0
 
--- Whether the setting is on, and has zones to work with.
+-- Whether it is on, with zones to work with.
 local function On()
 	return Q.db.alsoHere and Q.db.grouping
 end
@@ -50,7 +50,7 @@ local function Inside(x, y)
 	end
 	local ok, info = pcall(C_Map.GetMapInfoAtPosition, mapID, x, y)
 	if not ok or not Q.Readable(info) or not info or not Q.Readable(info.mapID) then
-		return true -- it won't say: the place is on this zone's map after all
+		return true -- it won't say: the place is on this zone's map
 	end
 	return info.mapID == mapID or T.ZoneMap(info.mapID) == mapID
 end
@@ -87,8 +87,7 @@ function T.HereVersion()
 	return version
 end
 
--- A quest done in a dungeon has its place at the door, for some dungeons and not for others: those stay under their own heading until they are
--- finished.
+-- A dungeon's quest has its place at the door, for some dungeons only: they stay under their own heading until finished.
 local function InDungeon(quest)
 	local letter = T.TypeLetter(quest.id)
 	if letter == "D" or letter == "R" then
@@ -124,70 +123,73 @@ end
 T.ALSO_ROOM = 24 -- how much further the first of them stands from the quest above
 T.ALSO_MIDDLE = 11 -- of the words, up from that quest
 local TALL, CLEAR = 18, 8 -- the place of the words for the mouse; from them to the line at each side
-local GREY = { r = 0.74, g = 0.71, b = 0.66 }
 
--- Draws it in the look in use: a theme's in its title's colour, else grey words and the line in the zones' colour. It is strongest beside the
--- words, and runs out to the list's two sides.
+-- Words in the quest numbers' white and the line in the zones' colour, or all in a theme's title colour (`white`, Themes.lua). The line fades to the list's sides.
 local function Draw(line)
-	local head = Q.Look() and Q.Color("colorHead")
-	local words, rule = head or GREY, head or Q.Color("colorZone")
+	local look = Q.Look()
+	local head = look and not look.white and Q.Color("colorHead")
+	local words, rule = head or Q.Color("colorCount"), head or Q.Color(look and "zoneShade" or "colorZone")
 	Q.Font(line.words, Q.Get("fontSize") - 1, Q.TextEdge())
 	line.words:SetTextColor(words.r, words.g, words.b)
 	local perUnit = T.PixelsPerUnit(line)
-	local thick = math.max(1, math.floor(perUnit + 0.01)) / perUnit -- at most one unit: it is brighter than a heading's line, and says less
-	for side, texture in ipairs(line.sides) do
-		local near, far = side == 1 and 0 or 1, side == 1 and 1 or 0
-		Q.Paint.Grade(texture, "HORIZONTAL", rule.r, rule.g, rule.b, near, rule.r, rule.g, rule.b, far)
-		texture:SetHeight(thick)
+	local thick = math.max(1, math.floor(perUnit + 0.01)) / perUnit -- at most one unit: it says less than a heading's
+	for index, texture in ipairs(line.sides) do
+		local right = index % 2
+		Q.Paint.Grade(texture, "HORIZONTAL", rule.r, rule.g, rule.b, 1 - right, rule.r, rule.g, rule.b, right)
+		texture:SetHeight(index > 2 and 1 / perUnit or thick)
 	end
 end
 
--- Makes one on `parent`, also for the settings window's tracker (OptionsSample.lua). It goes from the list's left side to its right.
+-- Makes one on `parent`, also for the settings window's tracker (OptionsSample.lua).
 function T.NewAlsoLine(parent)
 	local line = CreateFrame("Frame", nil, parent)
 	line:SetHeight(TALL)
 	line.words = line:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	line.words:SetPoint("CENTER")
 	line.words:SetText("Also here")
-	line.sides = {}
-	for side, point in ipairs({ "LEFT", "RIGHT" }) do
-		local texture = line:CreateTexture(nil, "ARTWORK")
+	line.sides = {} -- left and right, then a pixel more under the half of each beside the words, so the line tapers
+	for index = 1, 4 do
+		local texture, over = line:CreateTexture(nil, "ARTWORK"), line.sides[index - 2]
+		local left = index % 2 == 1
+		local out, by = left and "LEFT" or "RIGHT", left and "RIGHT" or "LEFT"
 		texture:SetTexture("Interface\\Buttons\\WHITE8X8")
-		texture:SetPoint(point)
-		texture:SetPoint(side == 1 and "RIGHT" or "LEFT", line.words, point, side == 1 and -CLEAR or CLEAR, 0)
-		if texture.SetSnapToPixelGrid then
-			texture:SetSnapToPixelGrid(false) -- snapped, so thin a line is left out where it falls between two pixels (docs/agents/quirks.md)
+		if over then
+			texture:SetPoint("TOP" .. out, over, "BOTTOM")
+			texture:SetPoint("TOP" .. by, over, "BOTTOM" .. by)
+		else
+			texture:SetPoint(out)
+			texture:SetPoint(by, line.words, out, left and -CLEAR or CLEAR, 0)
 		end
-		line.sides[side] = texture
+		if texture.SetSnapToPixelGrid then
+			texture:SetSnapToPixelGrid(false) -- snapped, so thin a line can go missing (docs/agents/quirks.md)
+		end
+		line.sides[index] = texture
 	end
 	line.Draw = Draw
 	return line
 end
 
--- The list's own. It is on the first of those quests, so it goes where that goes and fades as it does. The words say what they mean to the mouse,
--- and lead to the setting.
+-- The list's own. It is on the first of those quests, so it goes and fades with it. The words have a tooltip, and are nothing to click.
 local own
 local function Make(block)
 	own = T.NewAlsoLine(block)
-	local button = CreateFrame("Button", nil, own)
-	button:SetPoint("TOPLEFT", own.words, "LEFT", -CLEAR, TALL / 2)
-	button:SetPoint("BOTTOMRIGHT", own.words, "RIGHT", CLEAR, -TALL / 2)
-	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	button:SetScript("OnEnter", function(self)
+	local spot = CreateFrame("Frame", nil, own)
+	spot:SetPoint("TOPLEFT", own.words, "LEFT", -CLEAR, TALL / 2)
+	spot:SetPoint("BOTTOMRIGHT", own.words, "RIGHT", CLEAR, -TALL / 2)
+	spot:SetScript("OnEnter", function()
 		GameTooltip:SetOwner(own, Q.Frame.TooltipAnchor()) -- beside the list, not over it
 		GameTooltip:SetText("Also here")
 		GameTooltip:AddLine("Quests you can do or hand in here, though your quest log lists them under another zone.", 1, 1, 1, true)
-		GameTooltip:AddLine("Click to turn this on or off in the settings.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
-	button:SetScript("OnLeave", function()
+	spot:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
-	button:SetScript("OnClick", function()
-		GameTooltip:Hide()
-		Q.Options.ShowSetting("alsoHere")
-	end)
-	T.alsoButton = button -- for the mouse only (UI/FrameGamepad.lua)
+	spot:EnableMouse(true)
+	if spot.SetMouseClickEnabled then
+		spot:SetMouseClickEnabled(false)
+	end
+	T.alsoSpot = spot -- for the mouse only (UI/FrameGamepad.lua)
 end
 
 -- Whether `block` is the first of them, below `before`: only with one of the zone's own over it is there something to tell it from.
@@ -195,8 +197,8 @@ function T.StartsVisitors(before, block)
 	return block.qcVisitor and before and not before.qcZone and not before.qcVisitor
 end
 
--- Puts it in its place on the list that starts with the row `block`, or away. It hangs from the row above, so it stays where it is while the first
--- of them is handed in and the next takes its place.
+-- Puts it in its place on the list that starts with the row `block`, or away. It hangs from the row above, so it stays put while the first of them
+-- is handed in and the next takes its place.
 function T.PlaceAlso(block)
 	local before
 	while block and not T.StartsVisitors(before, block) do
@@ -235,7 +237,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- When to ask again
 ------------------------------------------------------------------------------------------------------------------------
--- The places come from the server, so they can be a moment late: the last two say that there is something new. As Blizzard's map does it.
+-- The places come from the server, so they can be a moment late: the last two say that there is something new.
 local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_POI_UPDATE" }) do
 	pcall(watcher.RegisterEvent, watcher, event)

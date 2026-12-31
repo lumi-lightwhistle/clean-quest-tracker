@@ -6,8 +6,8 @@
 -- glides. One moves the quest's own icon: a copy of it moves, and the real one is hidden until that is done. One writes the words again,
 -- and they are put back however it ends. None of them moves the words: a row that jumps looks like a fault.
 --
--- They play only for a quest that has just been focused: not at login, not in combat, not with Animations off, and the start of
--- combat ends them. Clicking a quest does what it always did, at once.
+-- They play only for a quest that has just been focused: not at login, not in combat, and the start of combat ends
+-- them. Animation speed has no say in it. Clicking a quest does what it always did, at once.
 
 local _, Q = ...
 local F, T = Q.Frame, Q.Tracker
@@ -920,7 +920,7 @@ function F.NoteFocus(host, field, list, id, row, loose, radius)
 	end
 	Stop()
 	local effect = Q.FocusEffect()
-	if not effect or effect.maps and not Q.db.grouping or not row or id == 0 or GetTime() < quiet or Q.db.animSpeed == "off" or InCombatLockdown() or not field:IsVisible() then
+	if not effect or effect.maps and not Q.db.grouping or not row or id == 0 or GetTime() < quiet or InCombatLockdown() or not field:IsVisible() then
 		return
 	end
 	local player = players[field]

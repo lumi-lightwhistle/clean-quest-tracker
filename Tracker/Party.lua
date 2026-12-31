@@ -6,7 +6,8 @@ Q.Party = P
 
 local ICON = "Interface\\AddOns\\CleanQuestTracker\\Media\\PartyIcon"
 local GREY = { r = 0.59, g = 0.59, b = 0.61 }
-local SOFT = { r = 0.80, g = 0.78, b = 0.74 } -- a goal still to do; its count is white
+local SOFT = { r = 0.92, g = 0.92, b = 0.92 } -- a goal still to do
+local HEAT = { { 255, 120, 90 }, { 255, 214, 80 }, { 150, 230, 90 } } -- its count: none yet, half, nearly all
 local LIGHTER = { SHAMAN = { r = 0.29, g = 0.60, b = 1 }, WARLOCK = { r = 0.62, g = 0.62, b = 0.97 } } -- too dark for words on a tooltip
 local measure
 
@@ -120,6 +121,10 @@ local function Answer(ok, value)
 	return value and value ~= 0 and true or false
 end
 
+local function Number(count) -- "1,200"
+	return tonumber((count:gsub("%D", "")))
+end
+
 -- One goal of a member, as the game's party-progress data says it: { text, done }, or nil when it can't be read.
 local function NearGoal(line)
 	local text = Readable(line.leftText)
@@ -127,7 +132,7 @@ local function NearGoal(line)
 		return nil
 	end
 	local have, need = text:match("(%d[%d.,]*)" .. Q.Tracker.COUNT_SLASH .. "(%d[%d.,]*)")
-	local full = have and tonumber((have:gsub("%D", ""))) >= tonumber((need:gsub("%D", ""))) -- "1,200/5,000"
+	local full = have and Number(have) >= Number(need)
 	return { text = Q.Trim((text:gsub("^[%s%-]+", ""))), done = Readable(line.completed) == true or full or false }
 end
 
@@ -464,7 +469,7 @@ function P.BadgeWidth()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
--- What the tooltip says: who else is on the quest, and how far they are. PartyTooltip.lua draws it.
+-- What the tooltip says: who is on the quest, you first, and how far each is. PartyTooltip.lua draws it.
 ------------------------------------------------------------------------------------------------------------------------
 -- Questie sends counts, in log order. Substitute them in the game's own line. The count can go at the start
 -- (English), at the end (German), or in the middle (French kill objectives).
@@ -494,9 +499,9 @@ end
 -- knows members close by, in its own words (`near`, ProgressGUIDs); Questie any that have it, in counts for the words of your own goals.
 local function Goals(questID, member, own, near)
 	local goals = {}
-	if member.fake then
+	if member.fake or member.unit == "player" then
 		for index, goal in ipairs(own or {}) do
-			goals[index] = { text = Readable(goal.text) or "", done = Readable(goal.finished) }
+			goals[index] = { text = Readable(goal.text) or P.ProgressText(index, nil, goal), done = Readable(goal.finished) }
 		end
 		return goals
 	end
@@ -521,7 +526,7 @@ end
 
 -- `color` with less of it, for what is done while other goals aren't.
 local function Quiet(color)
-	local r, g, b = Q.Paint.Mix({ color.r, color.g, color.b }, { 0.5, 0.55, 0.5 }, 0.45)
+	local r, g, b = Q.Paint.Mix({ color.r, color.g, color.b }, { 0.54, 0.57, 0.54 }, 0.7)
 	return { r = r, g = g, b = b }
 end
 
@@ -531,23 +536,27 @@ local function CountLast(text)
 	return count and words .. " " .. count or text
 end
 
--- The count at the end of a goal's words in white.
-local function WhiteCount(text)
-	return (text:gsub("%d[%d.,]*" .. Q.Tracker.COUNT_SLASH .. "%d[%d.,]*$", "|cffffffff%0|r"))
+-- The count in a goal's words coloured by how far it is.
+local function HeatCount(text)
+	return (text:gsub("((%d[%d.,]*)" .. Q.Tracker.COUNT_SLASH .. "(%d[%d.,]*))", function(count, have, need)
+		local far = math.min(1, Number(have) / math.max(1, Number(need)))
+		local from = far < 0.5 and 1 or 2
+		return ("|cff%02x%02x%02x"):format(Q.Paint.Mix(HEAT[from], HEAT[from + 1], far * 2 - from + 1)) .. count .. "|r"
+	end, 1))
 end
 
--- What the tooltip says of `members` (PartyTooltip.lua): { name, colour, lines = { { text, colour } ... } } each.
+-- What the tooltip says of you and `members`, if any (PartyTooltip.lua): { name, colour, lines = { { text, colour } ... } } each.
 function P.People(questID, members)
 	local ok, own = pcall(C_QuestLog.GetQuestObjectives, questID)
 	own = ok and Q.Readable(own) and type(own) == "table" and own or nil
 	local near, done, people = ProgressGUIDs(questID), Q.CompleteColor(), {}
 	local quiet = Quiet(done)
-	for index, member in ipairs(members) do
+	for index, member in ipairs(members[1] and { Member("player"), unpack(members) } or {}) do
 		local goals, lines, left = Goals(questID, member, own, near), {}, false
 		for place, goal in ipairs(goals or {}) do
 			left = left or not goal.done
 			local text = CountLast(goal.text)
-			lines[place] = goal.done and { text, quiet } or { WhiteCount(text), SOFT }
+			lines[place] = goal.done and { text, quiet } or { HeatCount(text), SOFT }
 		end
 		if not goals then
 			lines = { { "Progress shows when they're nearby", GREY } }

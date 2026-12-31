@@ -62,6 +62,7 @@ local LOOKS = {
 	},
 	-- An old map of the world: gold on near-black brown.
 	adventurer = {
+		white = true, -- "Also here" as in the plain tracker (TrackerHere.lua)
 		starts = {
 			titlePicture = "adventurer",
 			zoneStyle = "sunken",

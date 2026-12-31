@@ -106,6 +106,19 @@ local UPPER = 15 -- of the turned one, only its first rows: under them is the sh
 local SOFT = { file = "TitleSoft", falls = { 0, 0.5 }, line = { 0.5, 0.75 }, middle = { 0.75, 1 } }
 local SHADE = { tall = 21, alpha = 0.88 } -- under the title while the list is scrolled
 
+-- How far below the bar's top the first of it begins that has an edge to see: a line, or a ground.
+function F.TitleTop()
+	local style = F.TitleStyle()
+	if not style then
+		return Q.Look() and Q.Get("titlePicture") == "none" and 25 or 0 -- a theme's line alone (FrameTheme.lua, TITLE_LINE)
+	elseif style.key == "scroll" or style.key == "pressed" then
+		return 0
+	elseif style.key == "band" then
+		return F.TitleColor(style).shaded and FOOT or 0
+	end
+	return style.key == "short" and SHORT.foot or LINE.y
+end
+
 local Plate = {}
 Plate.__index = Plate
 

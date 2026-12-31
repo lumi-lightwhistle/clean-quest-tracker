@@ -71,9 +71,10 @@ do
 	local function Count()
 		return #(P.Members(1) or {})
 	end
-	local function Said()
-		local text = {}
-		for _, person in ipairs(P.People(1, P.Members(1) or {})) do
+	local function Said(mine) -- of the others, or of you
+		local text, people = {}, P.People(1, P.Members(1) or {})
+		for place = mine and 1 or 2, mine and 1 or #people do
+			local person = people[place]
 			text[#text + 1] = person.name
 			for _, line in ipairs(person.lines) do
 				text[#text + 1] = line[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -88,15 +89,35 @@ do
 	check("C3 one more that only Questie knows of, and nobody twice", Count() == 2)
 	check("C4 another member with the same first name isn't taken for them", P.Members(1)[2].name == "Bram" and Count() == 2)
 	sent[1]["Lumi Lightwhistle"] = { { fulfilled = 1, required = 8 } }
-	check("C5 never yourself", Count() == 2 and not Said():find("Lumi"), Said())
+	check("C5 you are never counted", Count() == 2 and not Said():find("Lumi"), Said())
+	check("C5b but stand first, by your name, with your own goals and not Questie's", Said(true) == "Lumi Lightwhistle|Boars slain 0/8|Tusk 1/1", Said(true))
+	check("C5c with nobody else there is nothing", #P.People(1, {}) == 0)
+	do
+		local before = own
+		own = { { text = "8/8 Boars slain", finished = true } }
+		check("C5d all of yours done", Said(true) == "Lumi Lightwhistle|Ready for turn-in", Said(true))
+		own = { { text = "restricted", finished = false } }
+		env.WOW.secret.restricted = true
+		check("C5e a goal of yours that can't be read", Said(true) == "Lumi Lightwhistle|Objective 1 (not done)", Said(true))
+		env.WOW.secret.restricted, own = nil, before
+	end
 
 	near = { { type = 18, guid = "guid-party1" }, { type = 8, leftText = "- 5/8 Boars slain", completed = false }, { type = 8, leftText = "- 1/1 Tusk", completed = true } }
 	check("C6 each with their goals: the game's for one close by, Questie's for one far away",
 		Said() == "Anna Oak|Boars slain 5/8|Tusk 1/1|Bram Stone|Boars slain 3/8|Tusk 1/1", Said())
 	do
-		local lines, done = P.People(1, P.Members(1))[1].lines, Q.CompleteColor()
-		check("C6b what is left has its count in white, what is done is one quieter green", lines[1][1] == "Boars slain |cffffffff5/8|r"
-			and lines[2][1] == "Tusk 1/1" and lines[1][2].r > lines[2][2].r and lines[2][2].g < done.g, lines[1][1])
+		local lines, done = P.People(1, P.Members(1))[2].lines, Q.CompleteColor()
+		check("C6b what is done is one quieter green, with no colour of its own for the count", lines[2][1] == "Tusk 1/1" and lines[1][2].r > lines[2][2].r
+			and lines[2][2].g < done.g, lines[2][1])
+		local function Count(text)
+			near[2].leftText = "- " .. text
+			return P.People(1, P.Members(1))[2].lines[1][1]
+		end
+		check("C6c a count is red with none", Count("0/8 Boars slain") == "Boars slain |cffff785a0/8|r", Count("0/8 Boars slain"))
+		check("C6d yellow at half", Count("4/8 Boars slain") == "Boars slain |cffffd6504/8|r", Count("4/8 Boars slain"))
+		local r, g, b = Count("4,999/5,000 Honor"):match("^Honor |cff(%x%x)(%x%x)(%x%x)4,999/5,000|r$")
+		check("C6e and green just before the end", r and tonumber(r, 16) < 155 and tonumber(g, 16) > 225 and tonumber(b, 16) < 95, Count("4,999/5,000 Honor"))
+		check("C6f wherever the game has it", Count("ABC : 2/4 tués") == "ABC : |cffffd6502/4|r tués", Count("ABC : 2/4 tués"))
 	end
 	near[2].leftText, near[2].completed = "- 8/8 Boars slain", true
 	check("C7 all done", Said():find("^Anna Oak|Ready for turn%-in|Bram Stone|Boars slain 3/8") ~= nil, Said())
@@ -127,13 +148,13 @@ do
 		P.ShowTooltip(owner, 1, P.Members(1))
 		tip = W.named.CleanQuestTrackerPartyTip
 		local tall, wide = tip:GetHeight(), tip:GetWidth()
-		check("C11b one part a member, a line between each two", #tip.parts == 3 and not tip.parts[1].rule:IsShown() and tip.parts[2].rule:IsShown()
-			and tip.parts[3].rule:IsShown()
-			and tip.parts[2].name.text == "Bram Stone" and tip:IsShown())
+		check("C11b one part each, you first, a line between each two", #tip.parts == 4 and not tip.parts[1].rule:IsShown() and tip.parts[2].rule:IsShown()
+			and tip.parts[4].rule:IsShown()
+			and tip.parts[1].name.text == "Lumi Lightwhistle" and tip.parts[3].name.text == "Bram Stone" and tip:IsShown())
 		P.ShowTooltip(owner, 1, { P.Members(1)[1] })
-		check("C11c with fewer it is less tall, and the rest is out of sight", tip:GetHeight() < tall and not tip.parts[2].name:IsShown()
-			and not tip.parts[2].rule:IsShown()
-			and not tip.parts[3].lines[1]:IsShown() and tip.parts[1].lines[2]:IsShown())
+		check("C11c with fewer it is less tall, and the rest is out of sight", tip:GetHeight() < tall and not tip.parts[3].name:IsShown()
+			and not tip.parts[3].rule:IsShown()
+			and not tip.parts[4].lines[1]:IsShown() and tip.parts[2].lines[2]:IsShown())
 		local bare = tip:GetHeight()
 		P.ShowTooltip(owner, 1, { P.Members(1)[1] }, { { "Untracked", { r = 1, g = 1, b = 1 } }, { "Why", { r = 1, g = 1, b = 1 } } })
 		check("C11d a note stands under them", tip:GetHeight() > bare and tip:GetWidth() >= 240 and tip.note.lines[2]:IsShown() and tip.note.rule:IsShown(), wide)

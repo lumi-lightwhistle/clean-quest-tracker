@@ -208,7 +208,6 @@ local methods = {
 	GetHeight = function(self) return self.tall or 100 end,
 	GetSize = function(self) return self:GetWidth(), self:GetHeight() end,
 	GetStringWidth = function(self) return #(self.text or "") * PER_LETTER end,
-	GetWrappedWidth = function(self) return #(self.text or "") * PER_LETTER end,
 	GetStringHeight = function() return 14 end,
 	GetNumLines = function() return 1 end,
 	SetScale = function(self, scale) self.scaled = scale end,

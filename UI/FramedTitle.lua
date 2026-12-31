@@ -26,7 +26,7 @@ F.FRAMED_TITLES = {
 -- The Collections window's stone, one pixel a unit. `start`: which of its pixels is at the list's corner. It is drawn this much lighter.
 local STONE = { file = 984835, size = 256, start = { 44, 164 }, lighter = 0.12 }
 -- The slate of the game's group finder: a part of a larger picture, laid over the whole bar. `mean`: in the point under that.
-local SLATE = { file = 5854942, size = { 2048, 1024 }, left = 1007, top = 1, width = 1026, height = 72, mean = { 0.16, 0.15, 0.134 } }
+F.SLATE = { file = 5854942, size = { 2048, 1024 }, left = 1007, top = 1, width = 1026, height = 72, mean = { 0.16, 0.15, 0.134 } }
 local FACTIONS = { Alliance = RGB("10233c"), Horde = RGB("35100d") }
 
 -- The style in use, or nil for the usual title. It stands on the border or a background; with neither there is nothing to make it of.
@@ -223,17 +223,17 @@ function Title:Fill(bar, x, y, x2, y2, mask, frame)
 			Paint.Tint(piece, 1, 1, 1, pass == 2 and STONE.lighter or 1)
 		end
 	elseif y >= bar.y2 - 0.01 then
-		local color = kind == "slate" and SLATE.mean or foot
+		local color = kind == "slate" and F.SLATE.mean or foot
 		Plain(Lay(-5), color[1], color[2], color[3], 1)
 	elseif kind == "slate" then
 		local function Across(at)
-			return (SLATE.left + (at - bar.x) / (bar.x2 - bar.x) * SLATE.width) / SLATE.size[1]
+			return (F.SLATE.left + (at - bar.x) / (bar.x2 - bar.x) * F.SLATE.width) / F.SLATE.size[1]
 		end
 		local function Down(at)
-			return (SLATE.top + (at - bar.y) / (bar.y2 - bar.y) * SLATE.height) / SLATE.size[2]
+			return (F.SLATE.top + (at - bar.y) / (bar.y2 - bar.y) * F.SLATE.height) / F.SLATE.size[2]
 		end
 		local piece = Lay(-5)
-		Picture(piece, SLATE.file, nil, Across(x), Across(x2), Down(y), Down(y2))
+		Picture(piece, F.SLATE.file, nil, Across(x), Across(x2), Down(y), Down(y2))
 		Paint.Tint(piece, 1, 1, 1, 1)
 	else
 		local r, g, b = Paint.Mix(top, foot, (y2 - bar.y) / (bar.y2 - bar.y))

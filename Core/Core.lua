@@ -276,6 +276,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Motion: one speed setting for every transition, and a small tween driver.
 --
+-- That setting (Animation speed) is for the tracker's own feel: folding, gliding, fading, hover. A background or focus effect plays whatever it says.
+--
 -- Transitions only ever change how frames look on the way to their final state (alpha, rotation, a temporary
 -- translation, the host frame's height); the layout itself is always applied at once. They are skipped in combat, so
 -- nothing moves while secure quest item buttons are locked in place. Scrolling is the exception: mouse-wheel scrolls
@@ -805,7 +807,7 @@ local function Start()
 	Q.Frame.ReadStart(Q.isNew)
 	Q.ready = true
 	Q.Apply()
-	Q.Messenger.Start(Q.isNew)
+	Q.Messenger.Start()
 	-- With the gamepad interface on, the Shortcuts bar's D-pad Up reaches the tracker (UI/FrameGamepad.lua).
 	Q.Frame.SetUpGamepad()
 	if Q.pausedBy then

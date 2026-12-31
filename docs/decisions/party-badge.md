@@ -1,5 +1,20 @@
 # Decisions: the party badge and the untracked tag
 
+## You are in it too, and more room (30 Dec 2026)
+Asked for: "show your own progression", other colours for "the objective name and the count of the objective", and other padding "around the card and the
+names within it". Built and seen in the game 30 Dec 2026 ("Looks good"), with made-up members only.
+
+Picked from pictures: **A, You first, by your own name (A2)**, **3, Count by how far**, **E, Even**.
+- You stand first, with your name in your class's colour and your own goals, only when somebody else is on the quest: with nobody there is still no card.
+  The badge's number stays the others' alone.
+- Goals are near white, and their count goes from red (none) over yellow (half) to green (`HEAT` in `Tracker/Party.lua`). Done goals are a softer green than before.
+  "Ready for turn-in" and "Progress shows when they're nearby" keep their colours.
+- The clear space is the same at the top, the foot and the left (20 pixels on a 4K screen, where it was 12, 15 and 18), and nearly the same on both sides of the
+  line between two people (`LOOK` in `Tracker/PartyTooltip.lua`).
+
+Not picked: yours last, yours beside each of theirs ("4/15  you 9"), the word "You", a card with only you; white with gold counts, grey with white counts; more
+room still (Roomy) or less (Snug).
+
 ## The number closer to the word (28 Dec 2026)
 Asked for: "a good bit of space" between "Party" and the number, to be tidied up. Two causes: the gap itself was wide, and every digit of the game's
 font has the same room, in which a thin "1" leaves a quarter of its size clear, so it looked further off still.

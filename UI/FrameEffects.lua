@@ -7,7 +7,8 @@
 -- client what changed.
 --
 -- One frame of the tracker's runs it, and only while there is something to see: not while the list is rolled up or hidden, and not in
--- combat, where it fades out. With Animations off it holds still. They are plain textures, never secure frames.
+-- combat, where it fades out. Whether it moves is the player's by choosing it: Animation speed is for the tracker's own movement. They are
+-- plain textures, never secure frames.
 
 local _, Q = ...
 local F = Q.Frame
@@ -416,8 +417,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The effects. Each: draw(stage, t, elapsed, share), and
 --   start   the moment it begins at
---   still   the moment its picture in the settings shows, and the list while nothing may move; rest: another one there, or false for
---           nothing, where it is only passing
+--   still   the moment its picture in the settings shows
 --   bed     it is on the ground of an open zone and needs that zone's map; map: it only adds to that
 --   ownMap  it draws that map itself, so the list's own is hidden
 --   build   makes what it needs besides the canvases, once, on `stage`; tie: draws its map copies for the zone it is on now
@@ -470,7 +470,7 @@ end }
 local GRYPHON = { file = "FxGryphon", across = 9, count = 36, w = 113 / 1024, h = 124 / 512, top = 0 }
 local WING, SUNLIT, WARMTH = RGB("0a0603"), RGB("f0cd96"), RGB("96683a")
 local SUNNY = { { 0, 0.5 }, { 0.62, 1 }, { 1, 1 } }
-EFFECTS.gryphon = { start = 0.4, still = 4.1, rest = false, map = true, build = function(stage)
+EFFECTS.gryphon = { start = 0.4, still = 4.1, map = true, build = function(stage)
 	stage.sunny = MapCopy(stage, { stops = SUNNY })
 end, tie = function(stage, art, heading)
 	stage.sunny:Draw(art, heading, 0.40, 0, SUNLIT, 0.52, stage.loose)
@@ -629,7 +629,7 @@ local KODO = { file = "FxKodo", across = 7, count = 30, w = 145 / 1024, h = 90 /
 local PACK = { file = "FxKodo", across = 7, count = 30, w = 145 / 1024, h = 108 / 1024, top = 450 / 1024 }
 local HERD = { { true, 0, 0.84 }, { false, 105.6, 0.74 }, { false, 187.8, 0.42 }, { false, 280.6, 0.80 }, { true, 388.9, 0.78 } }
 local HIDE, DUST, HAZE = RGB("23403f"), RGB("96c8b0"), RGB("608c7a")
-EFFECTS.kodo = { start = 2, still = 14, rest = false, draw = function(stage, t)
+EFFECTS.kodo = { start = 2, still = 14, draw = function(stage, t)
 	local w, h = stage.width, stage.height
 	local round = (w + 566) / 18.3
 	local since = t % round
@@ -780,7 +780,7 @@ end }
 
 -- A storm far off, behind the clouds.
 local CLOUD, DARK, LIT, FLASH, SKY, UNDER = RGB("8fb7bd"), RGB("05090b"), RGB("d8ecff"), RGB("96c4ff"), RGB("a9ccff"), RGB("081013")
-EFFECTS.thunder = { start = 0, still = 6, rest = 0, build = function(stage)
+EFFECTS.thunder = { start = 0, still = 6, build = function(stage)
 	stage.stormMask = NewMask(stage.top.frame, MEDIA .. "FxSoft")
 	stage.stormMask:SetSize(255.6, 166.7)
 end, draw = function(stage, t)
@@ -976,7 +976,7 @@ end
 
 -- Its tail is the last places it was at, one every GAP seconds: so there is one more to work out each time, and not all of them a frame.
 local GAP, PLACES = 0.05, 19
-EFFECTS.wisp = { start = 0.6, still = 7.4, rest = false, draw = function(stage, t)
+EFFECTS.wisp = { start = 0.6, still = 7.4, draw = function(stage, t)
 	local low, top, w, h, kept = stage.low, stage.top, stage.width, stage.height, stage.kept
 	local visit = floor(t / VISIT)
 	local since, route = t - visit * VISIT, kept.route
@@ -1101,7 +1101,7 @@ local function Flutter(fly, index, w, lx, ly, time)
 	local gone = time - (fly.sits and 12 or 7)
 	return lx - 24 * sin(gone * 1.4) - 13 * gone, ly - 12 * gone - 6.5 * gone * gone + 9 * sin(gone * 2.3)
 end
-EFFECTS.butterflies = { start = 0, still = 4.5, rest = false, draw = function(stage, t)
+EFFECTS.butterflies = { start = 0, still = 4.5, draw = function(stage, t)
 	local top, w, h = stage.top, stage.width, stage.height
 	for index, fly in ipairs(FLIES) do
 		local round, sits, size = floor((t - fly.late) / ROUND), fly.sits, fly.size
@@ -1429,19 +1429,6 @@ function Stage:Show(time)
 	self:Step(0, 1)
 end
 
--- What there is of it where nothing may move: one picture, or for some nothing.
-function Stage:Rest()
-	local moment = self.kind.rest
-	if moment == nil then
-		moment = self.kind.still
-	end
-	if moment then
-		self:Show(moment)
-	else
-		self:Clear()
-	end
-end
-
 ------------------------------------------------------------------------------------------------------------------------
 -- The tracker's own. FrameTheme.lua calls these: F.SetEffect after each change to the look or the frame, F.TieEffect after each layout of
 -- the list, F.FollowEffect as the list comes and goes.
@@ -1458,14 +1445,6 @@ local function Tie(tie)
 	nextTie = nil
 end
 
--- With no movement at all: one picture, or none.
-local function Still()
-	if nextTie then
-		Tie(nextTie)
-	end
-	stage:Rest()
-end
-
 local function Tick(_, elapsed)
 	local want = (fighting or nextTie) and 0 or 1
 	elapsed = min(elapsed, 0.1) -- after a loading screen it goes on from where it was
@@ -1479,17 +1458,9 @@ local function Tick(_, elapsed)
 	end
 end
 
--- Runs it, or draws the one picture. Nothing runs while the list is hidden: the clock is on its field.
+-- Runs it while there is one. Nothing runs while the list is hidden: the clock is on its field.
 local function Run()
-	if not stage then
-		return
-	end
-	local moves = Q.db.animSpeed ~= "off"
-	clock:SetShown(stage.kind ~= nil and moves and not (fighting and share == 0))
-	if stage.kind and not moves then
-		share = 1
-		Still()
-	end
+	clock:SetShown(stage.kind ~= nil and not (fighting and share == 0))
 end
 
 -- The effect that is on (Q.Effect), or nil where the list has nothing to have it on: Framed without a border and a background, or no map
@@ -1528,11 +1499,6 @@ function F.SetEffect(host, field, loose, radius)
 		clock:SetScript("OnEvent", function(_, event)
 			fighting = event == "PLAYER_REGEN_DISABLED"
 			Run()
-		end)
-		field:HookScript("OnSizeChanged", function()
-			if stage.kind and Q.db.animSpeed == "off" then
-				Still()
-			end
 		end)
 		F.FollowEffect(field)
 	end

@@ -1,5 +1,5 @@
 -- Clean Quest Tracker: the creatures that can bring news to the tracker (Messenger.lua), and the stage they move on: a scene of the game's own models,
--- see-through, over the tracker and the air round it. No pictures or films of ours.
+-- see-through, over its words and the air round them. No pictures or films of ours.
 --
 -- V.CAST has a creature by its name; V.NEWS (Messenger.lua) says which one comes. Another one is an entry here. Which ones are
 -- drawn already, with their words and numbers in the game, and what each needs of the stage: docs/decisions/messenger.md.
@@ -122,6 +122,7 @@ function V.SetStage(creature)
 		end
 		scene = made
 		scene:SetFrameStrata("HIGH")
+		scene:SetFrameLevel(30) -- over its words: it stands on their edge
 		scene:SetSize(LEFT + RIGHT, UP + DOWN)
 		scene:EnableMouse(false)
 		scene:Hide()
@@ -203,8 +204,9 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The owl: comes gliding, turns to its words, lands and folds its wings; and flies off to the same side.
 --   hello      its own first words, the same every time; bye: its last ones, if it has any
---   speaks     when its words come, in seconds from when it does; gone: how long it takes to leave
---   beside, over   from where it stands to the corner of its words
+--   speaks     when its words come, in seconds from when it does: they are what it lands on; lands: from when it can fly off again
+--   lifts      when it is off them as it leaves; gone: how long that takes
+--   tall       how far it goes up from where it stands
 --   Come, Go   where it is and what it does then
 ------------------------------------------------------------------------------------------------------------------------
 local FLY, LAND, REST, RISE = 135, 99, 100, 101 -- the numbers of its model's own movements
@@ -213,7 +215,7 @@ local owl = {
 	hello = "Hoo there! I bring news.",
 	model = 4225490, size = 37,
 	gray = 0.88, -- the game has it in emerald only, and no light changes that: with nearly all of its colour out it is a snowy owl with a hint of teal
-	speaks = 3.7, gone = 2.3, beside = 43, over = 13,
+	speaks = 2.5, lands = 3.2, lifts = 0.45, gone = 2.3, tall = 80,
 }
 local comes = V.Way({ { -573, 45 }, { -365, 5 }, { -184, 22 }, { -53, 42 }, { 11, 26 }, { 0, 0 } })
 local goes = V.Way({ { 0, 0 }, { -19, 25 }, { -126, 19 }, { -285, 33 }, { -466, 67 }, { -619, 94 } })

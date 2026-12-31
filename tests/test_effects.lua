@@ -303,6 +303,36 @@ for _, look in ipairs(looks) do
 end
 check("E4d any effect can follow any other", #report == 0, #report .. " " .. (report[1] or ""))
 
+-- The tracker's own runs whatever Animation speed is. Only a fight stops it.
+do
+	local host, field = CreateFrame("Frame"), CreateFrame("Frame")
+	db.animSpeed = "off"
+	Q.SetTheme("thunder")
+	Q.Set("effect", "kite")
+	F.SetEffect(host, field, false, 8)
+	local stage, clock = F.EffectStage()
+	local function Run(count)
+		local from = stage.time
+		for _ = 1, count do
+			if clock:IsShown() then
+				clock:GetScript("OnUpdate")(clock, 0.1)
+			end
+		end
+		return stage.time > from
+	end
+	local runs = clock:IsShown() and Run(10)
+	WOW.Fire("PLAYER_REGEN_DISABLED")
+	Run(10)
+	local rests = not clock:IsShown() and not Run(10)
+	WOW.Fire("PLAYER_REGEN_ENABLED")
+	check("E4e the tracker's own plays with animations off too, rests in a fight and comes back after it", runs and rests and clock:IsShown() and Run(10),
+		tostring(runs) .. " " .. tostring(rests))
+	Q.Set("effect", "none")
+	F.SetEffect(host, field, false, 8)
+	check("E4f and with None nothing runs", not clock:IsShown())
+	db.animSpeed = savedSpeed
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- On a quest you focus, on the tracker itself: rows with a title, a goal and an icon
 ------------------------------------------------------------------------------------------------------------------------
@@ -360,9 +390,11 @@ fighting = true
 local combat = Focus(2)
 fighting = false
 db.animSpeed = "off"
-local still = Focus(1)
+local off = Focus(1)
+local from = focus.time
+clock:GetScript("OnUpdate")(clock, 0.1)
+check("E5b not in combat, but with animations off as ever", not combat and off and clock:IsShown() and focus.time > from, tostring(focus.time))
 db.animSpeed = "smooth"
-check("E5b not in combat, and not with animations off", not combat and not still)
 Focus(2)
 WOW.Fire("PLAYER_REGEN_DISABLED")
 check("E5c and combat ends it", not focus:Playing() and not clock:IsShown())

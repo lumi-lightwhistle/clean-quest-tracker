@@ -190,8 +190,11 @@ in front of them; and a choice of what plays on a quest as it is focused, each w
 - **Spyglass stays on its own zone's map,** and its lens doesn't wait there once another effect is picked.
 - **The foot of the list is flush with the border** where it ends with a zone's heading, at every corner size, padding and thickness.
 - **With nothing round the list** the ground behind the quests and the headings' join: the world showed between them as a gap.
-- **Nothing moves in combat:** what is behind the quests fades out, what plays on a quest ends. With Animation speed on None what is behind them
-  stands still (Gryphon and Kodo caravan, which come and go, aren't there), and nothing plays on a quest.
+- **Nothing moves in combat:** what is behind the quests fades out, what plays on a quest ends.
+- **Effects play whatever Animation speed is, Off too** (30 Dec 2026, the user's word). Off held them still until then, and the settings wouldn't let one be chosen. "The animations setting is
+  only really for like the chevron and stuff like that there in terms of like opening and closing, really"; a background or focus effect is the player's "own prerogative". So that
+  setting rules how the tracker itself feels: arrows turning, zones and the list opening, closing, gliding and fading, and the light of a quest under the mouse, which is there and gone at once with Off
+  as before ("can still operate as it does today"). An effect is turned off by choosing None.
 - **It plays when the focus changes,** not on the quest that was in focus as you came, or twice for one click. For 3 seconds after a loading screen nothing plays, as the game gives the focus back
   then. Until 26 Dec 2026 that wait came after each change of module too, and the first clicks there did nothing.
 - **Where the pictures come from:** the gryphon, kodo, wolf, windmill, kite, feather, nightsaber, stag, butterflies, fish and lily are the game's own models drawn flat, the

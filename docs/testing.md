@@ -109,8 +109,9 @@ five seconds: paste it, then click a quest (at 60 frames a second a frame is 17 
 Walk the lines that match the change. Note in the PR which ones you did.
 
 - [ ] **Messenger** (`UI/Messenger.lua`, `UI/MessengerCast.lua`): `/cqt messenger` on Original and on a look with a frame. Seen in the game 28 Dec 2026 on Original, but for a fight, the tracker at the left, and looks with a frame. The owl is white with a hint of teal, and whole, about twice as tall as the title bar, and lands with its claws on the
-  edge (on Original on the first zone's name, its words down the side, and it stays put while the list is scrolled; on the word "Quests" with the list folded away), without a jump as it lands or takes off. Both buttons; Show me has three cards. Each
-  piece of news as a link: the settings open clear of the owl and its words, the right card is lit for a while, the owl stays, and Got it sends it away. A fight while it is there. The tracker at the left of the screen, and right under its top. Animation speed Off: it comes just the same.
+  top edge of its own box, at the end by the tracker (the same in every look: the box beside the tracker, its line level with the border, or on Original with the line under "Quests"; our icon and name beside its hello; new on 30 Dec 2026, looked at in the game by the user that day ("Looks good"); not known to be tried: every theme, and the tracker at the left), without a jump as it lands or takes off. Both buttons; Show me has three cards. Each
+  piece of news as a link: the settings open clear of the owl and its words, the right card is lit for a while, the owl stays, and Got it sends it away. A fight while its words are there: it comes again soon after, until it was answered or its words
+  stood there for a minute with you at the game; hands off the mouse, it waits. As a new player (no saved settings) it comes too. The tracker at the left of the screen, and right under its top. Animation speed Off: it comes just the same.
 - [ ] **Language** (also covered by the offline locale, search and party suites). On a non-English client, compare
       Automatic with the quest log. Fold a zone and switch Heading language (General page). Check a city, a dungeon,
       a class heading, the current-zone pin, the zone menu, a partial tracking message and the themes' pictures.
@@ -152,8 +153,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quests from other zones** (Tracker settings, Sorting page; on at first): have a quest listed under another zone that is done or
       handed in where you are. It moves to your zone, after the zone's own, under "Also here", and the counts of both zones follow. Finish its goal
       there: it stays until you leave the zone, and is back under its own then. A dungeon's quests stay under the dungeon until they are finished;
-      inside a dungeon nothing moves. In Darnassus or Thunder Bluff a quest handed in at the city's edge comes too. Fold your zone: the line goes with it. Hand one in with another below it: the line stays where it is. The mouse on "Also here" says what it is, and a click opens the
-      setting. Look at it in Original, Framed and a theme. General tells of it once ("New: quests from other zones") though it is on, on a card with a gold line and a light that breathe slowly.
+      inside a dungeon nothing moves. In Darnassus or Thunder Bluff a quest handed in at the city's edge comes too. Fold your zone: the line goes with it. Hand one in with another below it: the line stays where it is. The mouse on "Also here" says what it is, and a click does nothing.
+      Look at it in Original, Framed and a theme. General tells of it once ("New: quests from other zones") though it is on, on a card with a gold line and a light that breathe slowly.
 - [ ] **Quest type letters:** with a dungeon, a raid and a group (Elite) quest tracked, each shows its letter after
       the level ([60D], [60R], [60+]) in its title colour; other quests show just [60]. Level before names
       (Quest text page) without the type drops the letter, and on its first choice the level too; hovering the setting shades the titles.
@@ -208,8 +209,8 @@ Walk the lines that match the change. Note in the PR which ones you did.
       leave. Keep each in turn and look at the tracker itself, with a long list, one quest, all zones folded, the smallest and largest
       width, a border and none, scrolled, minimised and back: nothing sticks out past the border, and the words read. Compass turns as you do,
       and sways in a dungeon. Undiscovered, Spyglass and Gryphon follow you into another zone. Foreground effect (Prairie grass, Peace pipe) puts them plainly in front, the words still read, and
-      quests can still be clicked. Effect intensity follows the hand. Get into a fight: it fades out, and comes back after. Animation speed Off: it stands
-      still. Frame rate with each, against None.
+      quests can still be clicked. Effect intensity follows the hand. Get into a fight: it fades out, and comes back after. Animation speed Off: it can be
+      chosen, and plays all the same. Frame rate with each, against None.
       Darnassus: the Wisp and the Violet boughs are the game's own files, so they show at all. The Wisp keeps off the words but in its
       sprint, leaves and comes back without a blink at the edge, and settles again after a zone folds or the list gets longer.
 - [ ] **Spyglass, Undiscovered and Pin drop without zone maps** (Background and Quest icons pages, Adventurer or Framed). With Quest map off they are grey and say "Requires zone maps
@@ -217,7 +218,7 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Spirit wolf and White stag.** On a quest of one line, one with a goal and one with several: they are no taller than the quest, and only the stag's leap goes a little over it.
 - [ ] **Focusing a quest** (Focus effect, Quest icons page; Framed and Original have those of all three themes). With each effect click a quest's icon in the tracker, on the map and in the quest log, once with each icon style: it
       plays once, where the quest is, and the icon, title and words are as they were after it. Focus another while it plays, scroll, fold the zone,
-      minimise. Put another module on, save, and click a quest at once: it plays. Nothing plays in the first 3 seconds after /reload or a loading screen, in combat, or with Animation speed Off. In the window it plays on the tracker's first quest.
+      minimise. Put another module on, save, and click a quest at once: it plays. Nothing plays in the first 3 seconds after /reload or a loading screen, or in combat. With Animation speed Off it can be chosen, and plays all the same. In the window it plays on the tracker's first quest.
 - [ ] **The settings' pages.** Go from module to module: the names in the list stay where they are (Original has no Border), and each opens on Title bar the first time. On each page the cards have round corners
       without a seam at any UI scale, also while the page rolls, a colour opens under its line, or a choice makes a line come or go. The light under the mouse goes from edge to edge of its card, or of its half. A module's
       pages have only what is its own; what is the same in every module is behind the first, blue tab. Beside each other: what each does is said over the tracker. Change both of two side by side: each has its own blue "was ..." and arrow, clear of its control.
@@ -298,10 +299,12 @@ Walk the lines that match the change. Note in the PR which ones you did.
       whether their tooltip still shows.
 - [ ] **Settings window:** after a `/reload`, opening it doesn't hold the game up, nor does the first look at each page and each line that opens. Open every page,
       also out of order: nothing is cut off (the frame round a picked picture too), no line sits on another, and the last one can be scrolled
-      into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the coloured line round the panel goes over into the next
-      one's without a gap at its corners, sharp at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
+      into view. Coming from an older version, every module looks as it did. Click through the tabs, quickly too: the thin line round the panel opens under the
+      next one without a gap at its corners, sharp and nowhere missing at any UI scale, also on a screen narrower than the window, where all of it is smaller. Opening a colour closes the one that was open, and the page glides, without a jump under the mouse; a second click on the same line closes it, and no other
       click counts until the mouse has moved. Turn Show progress bars off: the lines that need it are dimmed, and each says
-      under its name which switch it requires. Pointing at a setting shades its places on the real tracker, and puts no line on the one in the window. A quest with an item button on the tracker: Position (Size & position page) says what waits
+      under its name which switch it requires. Party badge off: its page says so once at the top, and Open goes to the switch. With large spacing the tracker in the window goes up a little, then its foot fades
+      into the list under it; dragging the slider there and back, it glides without a jump.
+      Pointing at a setting shades its places on the real tracker, and puts no line on the one in the window. A quest with an item button on the tracker: Position (Size & position page) says what waits
       for the end of a fight. Reset all settings (Tracker settings, General): it asks, and then all of it is as new, for good. `/cqt reset` opens the window at the same question.
 - [ ] **Tracker settings** (also covered by the offline settings suite): the first tab, set apart from the modules. The window opens on it, General, every time. It opens into the panel as a module does, without a gap
       in its line; clicked to and fro with a module, nothing blinks. A press that slides off it changes nothing. With something of it unsaved it says so in blue. A long page fades at the end that has more, softly, and not at its very end. On Background roll through the pictures: Opacity
@@ -372,8 +375,9 @@ Walk the lines that match the change. Note in the PR which ones you did.
 - [ ] **Quest items while scrolling:** with a long list, by wheel and by the bar: an item comes and goes with its quest's name, never
       after it. One cut in half at the list's edge works where it shows; clicking or pointing just past the edge does nothing.
 - [ ] **Party:** in a group, the party badges show the right counts and update as members progress, also in a fight with a quest item button
-      on screen, and when a member far away with Questie hands a quest in. Hovering a badge or a quest's title lists only the others on the quest, each with
-      their goals, never you: names with surnames in their class's colour, a thin line between members, counts white, done goals a quieter green; `/cqt fakeparty 4` shows four
+      on screen, and when a member far away with Questie hands a quest in. Hovering a badge or a quest's title lists you first, then the others on the quest, each with
+      their goals: names with surnames in their class's colour, a thin line between, counts red to yellow to green by how far, done goals a quieter green; your
+      own goals follow while it is open; with nobody else on the quest there is no card; `/cqt fakeparty 4` shows four
       without a party. On an untracked quest's title the reason stands under them. A badge is level with
       the first line of its quest's name at text sizes 10, 13 and 20, its outline equally sharp on all sides, also after scrolling, and so are
       the untracked tag and Spoken's play button beside it, with even gaps. It keeps the
