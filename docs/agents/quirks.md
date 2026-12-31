@@ -148,8 +148,14 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 ## Secrets and party data
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in
   `pcall`.
-- **Party detection only sees nearby members.** Order: legacy `IsUnitOnQuest(logIndex, unit)`, then
-  `C_QuestLog.IsUnitOnQuest`, then tooltip party data, then Questie's comms. Debug with `/cqt party`.
+- **The game most likely knows only the quests of members near you.** `C_QuestLog.IsUnitOnQuest(unit, questID)` says no of one far away as it
+  does of one who isn't on it, so its no counts only once it has
+  held for 3 seconds with them in sight (`UnitIsVisible`); otherwise the last
+  known answer stays, or Questie's news (`OnQuest`, `Tracker/Party.lua`). Not proven on Forever: `/cqt party` with somebody in another zone tells.
+  The old `IsUnitOnQuest(logIndex, unit)` doesn't exist on Forever.
+- **Questie means to close its insides to other add-ons** (its pull request 8459, open on 31 Dec 2026) and answer who is on a quest through
+  `Questie.API.GetPartyQuestProgress(questID)`: nil before it is ready, else members' goals by name. We ask that first when it is there. The
+  hooks in `P.HookQuestie` go with its insides; then the look once a second finds the news.
 - **Characters have surnames.** `UnitName(unit)` gives the first name and the surname as two values (no realm); `GetUnitName(unit, true)` gives
   "First Last", which is also how Questie files its party data. Two members can share a first name, so match on the full one.
 - **Questie takes a member's quest away inside itself** (`QuestieComms.lua`, 12.23): only `QuestieComms.data:RemoveQuestFromPlayer` can be hooked for
