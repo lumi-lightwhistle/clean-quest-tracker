@@ -149,7 +149,8 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **Secret values exist on this client.** Guard reads with `Q.Readable` or `issecretvalue`; wrap risky API calls in
   `pcall`.
 - **The game most likely knows only the quests of members near you.** `C_QuestLog.IsUnitOnQuest(unit, questID)` says no of one far away as it
-  does of one who isn't on it, so its no counts only while they are in sight (`UnitIsVisible`) and have been for 3 seconds; otherwise the last
+  does of one who isn't on it, so its no counts only once it has
+  held for 3 seconds with them in sight (`UnitIsVisible`); otherwise the last
   known answer stays, or Questie's news (`OnQuest`, `Tracker/Party.lua`). Not proven on Forever: `/cqt party` with somebody in another zone tells.
   The old `IsUnitOnQuest(logIndex, unit)` doesn't exist on Forever.
 - **Questie means to close its insides to other add-ons** (its pull request 8459, open on 31 Dec 2026) and answer who is on a quest through

@@ -293,7 +293,7 @@ function T.StartWatching()
 		C_Timer.NewTicker(1, function()
 			if Q.Active() then
 				Q.Frame.CheckTimers() -- always: a timer also starts in a fight, in a closed zone, or on a quest that isn't on the list
-				Q.Party.Watch() -- always too: what a member has is learnt while they are close by
+				pcall(Q.Party.Watch) -- always too: what a member has is learnt while they are close by
 			end
 			-- Nothing to look after while the list is rolled up either: opening it draws what is new (F.SetMinimized).
 			if T.IsDirty() or InCombatLockdown() or not Q.Active() or Q.db.minimized then

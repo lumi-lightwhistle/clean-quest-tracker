@@ -84,8 +84,11 @@ end
 -- What `players` has of a member, their goals ({ fulfilled, required, finished } each): false when they aren't among them, nil when that
 -- can't be said. The full name first: two members may share a first one.
 local function QuestieObjectives(players, unit)
+	if not (players and next(players)) then
+		return players and false
+	end
 	local full, short = Readable(GetUnitName(unit, true)), Readable(UnitName(unit))
-	if not (players and (full or short)) then
+	if not (full or short) then
 		return nil
 	end
 	if full and players[full] then
@@ -158,26 +161,17 @@ local function ProgressGUIDs(questID)
 	return ok and guids or nil
 end
 
--- What is known of each member, by GUID: `near`, since when they are close by; `on[questID]`, whether they have it; `sent[questID]`, whether
--- Questie said so when last asked.
-local SETTLE = 3 -- seconds: somebody just come close may be in sight before the game has their quests
+-- What is known of each member, by GUID: `on[questID]`, whether they have that quest; `sent[questID]`, whether Questie said so when last asked;
+-- `no[questID]`, since when the game has said no with them in sight. That is believed once it has held: somebody coming or going may be in sight
+-- while the game hasn't got their quests.
+local HOLD = 3 -- seconds
 local people = {}
 local travelling = false -- in a loading screen
-
--- Whether the game knows a member's quests: they are in sight, and have been for a moment.
-local function IsNear(unit, person)
-	if travelling or not Answer(pcall(UnitIsVisible, unit)) then
-		person.near = nil
-		return false
-	end
-	person.near = person.near or GetTime()
-	return GetTime() - person.near >= SETTLE
-end
 
 local function Person(unit)
 	local guid = Readable(UnitGUID(unit))
 	if guid and not people[guid] then
-		people[guid] = { on = {}, sent = {} }
+		people[guid] = { on = {}, sent = {}, no = {} }
 	end
 	return guid and people[guid], guid
 end
@@ -190,19 +184,24 @@ local function OnQuest(unit, questID, players)
 	if not person then -- nothing is kept of a quest you don't have, nor of somebody the game won't name
 		return game or sent or false, game, sent
 	end
-	local on = person.on
+	local on, no = person.on, person.no
 	if sent ~= nil and sent ~= (person.sent[questID] or false) then
-		person.sent[questID], on[questID] = sent or nil, sent
+		person.sent[questID], on[questID], no[questID] = sent or nil, sent, nil
 	end
 	if game then
-		on[questID] = true
-	elseif game == false and IsNear(unit, person) then
-		on[questID] = false
+		on[questID], no[questID] = true, nil
+	elseif game == false and not travelling and Answer(pcall(UnitIsVisible, unit)) then
+		no[questID] = no[questID] or GetTime()
+		if GetTime() - no[questID] >= HOLD then
+			on[questID] = false
+		end
+	else
+		no[questID] = nil
 	end
 	return on[questID] or false, game, sent
 end
 
--- Once a second (TrackerWatch.lua): who is close by, and what they have of every quest in your log, so it is known by the time they go.
+-- Once a second (TrackerWatch.lua): what each has of every quest in your log, so it is known by the time they go.
 -- Forgets who left the party, and the quests that left your log.
 local asked, here = {}, {}
 function P.Watch()
@@ -220,7 +219,6 @@ function P.Watch()
 		local person, guid = Person("party" .. index)
 		if person then
 			here[guid] = true
-			IsNear("party" .. index, person)
 		else
 			all = false
 		end
@@ -240,8 +238,8 @@ function P.Watch()
 			people[guid] = nil
 		else
 			for questID in pairs(person.on) do
-				if not asked[questID] then
-					person.on[questID], person.sent[questID] = nil, nil
+				if not asked[questID] and not C_QuestLog.IsOnQuest(questID) then
+					person.on[questID], person.sent[questID], person.no[questID] = nil, nil, nil
 				end
 			end
 		end
@@ -834,7 +832,7 @@ function P.HookQuestie()
 end
 
 -- Questie finishes setting up its modules after login, so the hooks go in a moment later.
--- After a loading screen nobody is close by until they have been for a moment.
+-- After a loading screen a no has to hold anew.
 local loader = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD" }) do
 	loader:RegisterEvent(event)
@@ -846,6 +844,6 @@ loader:SetScript("OnEvent", function(_, event)
 	end
 	travelling = event == "PLAYER_LEAVING_WORLD"
 	for _, person in pairs(people) do
-		person.near = nil
+		wipe(person.no)
 	end
 end)

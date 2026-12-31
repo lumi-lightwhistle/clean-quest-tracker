@@ -184,9 +184,11 @@ do
 	local badge = block.qcBadge
 	check("C12 the number", badge.label.text == "3" or badge.label.text == 3, badge.label.text)
 	on.party3 = nil
+	Stay()
 	P.Recount()
 	check("C13 one hands it in", tonumber(badge.label.text) == 2 and badge:IsShown(), badge.label.text)
 	on.party1, sent[1] = nil, nil
+	Stay()
 	P.Recount()
 	check("C14 and the others: it goes", not badge:IsShown())
 	on.party2, away.party2 = true, nil
@@ -209,6 +211,7 @@ do
 		on.party2 = true
 		P.Attach(block, P.Members(1), 0)
 		on.party2 = nil
+		Stay()
 		block.qcBadge:GetScript("OnEnter")(block.qcBadge)
 		check("C16d a hover that finds fewer has the quest drawn again", #rows == 1 and rows[1] == 1 and checks == 1, #rows .. " " .. checks)
 		P.RefreshTooltip()
@@ -277,7 +280,15 @@ do
 	log.IsUnitOnQuest = quests
 	Stay()
 	on.party2 = nil
-	check("D6 one close by hands it in: at once", Count() == 1 and Key() == 2, Key())
+	check("D6 one close by hands it in: a no has to hold", Count() == 2)
+	Stay(1)
+	away.party2 = true
+	Stay()
+	check("D6b so one that came as they went out of sight is nothing", Count() == 2)
+	away.party2 = nil
+	check("D6b2 nor is it once they are back", Count() == 2)
+	Stay()
+	check("D6c but it does while they stay", Count() == 1 and Key() == 2, Key())
 	away.party1, on.party1 = true, nil
 	Stay()
 	check("D7 one far away does, and nobody can know", Count() == 1)
@@ -299,6 +310,13 @@ do
 	away.party1, on.party1 = nil, nil
 	Stay()
 	check("D14 Questie missed that it went: the game knows better once they are close by", Count() == 0)
+	away.party1 = nil
+	Stay()
+	sent[1] = nil
+	Count()
+	sent[1] = { ["Anna Oak"] = {} }
+	check("D14b taken close by, and Questie tells of it before the game does", Count() == 1)
+	Stay()
 	away.party1 = true
 	Stay()
 	check("D15 and that holds when they go", Count() == 0)
@@ -306,8 +324,13 @@ do
 	Anew()
 	on.party1 = true
 	Stay()
-	env.WOW.Fire("PLAYER_LEAVING_WORLD")
 	log.IsUnitOnQuest = function() return false end
+	Stay(1)
+	env.WOW.Fire("PLAYER_LEAVING_WORLD")
+	env.WOW.Advance(5)
+	env.WOW.Fire("PLAYER_ENTERING_WORLD")
+	check("D15b a no from just before a loading screen has to hold anew", Count() == 1)
+	env.WOW.Fire("PLAYER_LEAVING_WORLD")
 	Stay()
 	check("D16 your own loading screen", Count() == 1)
 	Stay()
@@ -331,7 +354,7 @@ do
 	PEOPLE.party1 = anna
 	on.party1 = true
 	Stay()
-	PEOPLE.party1 = PEOPLE.party3
+	PEOPLE.party1, on.party1 = PEOPLE.party3, nil
 	P.Watch()
 	PEOPLE.party1, away.party1 = anna, true
 	P.Watch()
@@ -346,6 +369,12 @@ do
 	Stay()
 	away.party2 = true
 	log.GetQuestIDForLogIndex = function() return 2 end
+	log.IsOnQuest = function() return true end
+	P.Watch()
+	log.GetQuestIDForLogIndex = function() return 1 end
+	check("D20b a quest the log leaves out once is kept", Count() == 1)
+	log.GetQuestIDForLogIndex = function() return 2 end
+	log.IsOnQuest = function() return false end
 	P.Watch()
 	log.GetQuestIDForLogIndex = function() return 1 end
 	check("D21 a quest you dropped is forgotten with it", Count() == 0)
