@@ -44,7 +44,8 @@ actually want to actively advertise".
 - **Seen** is: something on it was clicked, or its words stood there for a minute with the player at the game (the mouse moved, or they did, in the last ten seconds;
   a flight path flies by itself). Reading with the mouse on it counts too, and it never goes from under that. While they are away it stays and waits.
 - **Cut short** by a fight, a dungeon, a hidden or an unlocked tracker, it comes again after eight calm seconds, as often as it takes.
-- **Who was wrongly marked in 2.4.0 or 2.5.0** can't be told from who did see it, so they aren't told again: they get the next news.
+- **The same three pieces of news go out once more, as number 2** (31 Dec 2026): who was wrongly marked in 2.4.0 or 2.5.0 can't be told from who did see it. "It should be just the 3 that happened before ... it goes out, everyone sees it once,
+  and then they only see it again if I choose to show new news." New words for the calmer settings and the party hover were offered and turned down.
 - **The author is asked before every release** whether it has something to tell (`docs/RELEASING.md`). Nothing gets a new `number` without a yes.
 
 ## The next update's news

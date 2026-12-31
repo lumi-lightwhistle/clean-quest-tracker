@@ -16,7 +16,7 @@ local V, F, O = Q.Messenger, Q.Frame, Q.Options
 -- what each means for the player, in everyday words. Its cards are in O.PAGES (General) and O.IsNews (OptionsChanges.lua); `part` is that card's.
 ------------------------------------------------------------------------------------------------------------------------
 V.NEWS = {
-	number = 1,
+	number = 2, -- the same as 1, which 2.4.0 and 2.5.0 took for told when it hardly was
 	who = "owl", -- of V.CAST
 	{ "Zone maps", "A faint map of each zone, behind its quests.\nOff until you turn it on.", part = "headMap" },
 	{ "Quests from other zones", "Any you can do or hand in right here move to this zone's list, under \"Also here\".", part = "alsoHere" },

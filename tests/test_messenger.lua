@@ -271,7 +271,7 @@ for index, goes in ipairs({ { "headMap" }, { "alsoHere" }, { "scrollBar", "bars"
 	local page = select(2, W.O.Showing())
 	local wants = goes[2] or W.O.PARTS[goes[1]].page
 	check("ME46 a click opens the settings right there, " .. goes[1], W.O.IsOpen() and page == wants, tostring(page) .. " for " .. tostring(wants))
-	check("ME47 and counts as told, " .. goes[1], W.real.db.toldNews == 1)
+	check("ME47 and counts as told, " .. goes[1], W.real.db.toldNews == W.V.NEWS.number)
 	check("ME49 the owl and its words stay, " .. goes[1], W.Bubble() and W.Where() and not W.Button("Not now"))
 	local function Lit()
 		local lit = {}
@@ -533,12 +533,30 @@ do
 	W.Play(30)
 	check("ME29 who doesn't answer is left alone", not W.Bubble() and not W.scene:IsVisible() and W.real.db.toldNews == W.V.NEWS.number)
 
-	W = Opened({ schema = TEST.Q.SCHEMA, toldNews = 1 })
+	W = Opened({ schema = TEST.Q.SCHEMA, toldNews = 2 })
 	W.Settle(FAR)
-	check("ME30 who was told isn't told again", W.V.NEWS.number == 1 and not W.scene)
-	W.V.NEWS.number = 2
+	check("ME30 who was told isn't told again", W.V.NEWS.number == 2 and not W.scene)
+	W.V.NEWS.number = 3
 	W.V.Start()
 	check("ME31 but of the next news", W.Until(W.Bubble))
+
+	-- From 2.4.0 or 2.5.0, where a fight right after its first words was enough to count as told; also with the cards on General closed already.
+	for before, saved in pairs({ told = {}, ["told, its cards closed"] = { toldAlso = true, toldMaps = true, toldBars = true } }) do
+		saved.schema, saved.toldNews = TEST.Q.SCHEMA, 1
+		W = Opened(saved)
+		check("ME84 who has it from before sees it once: " .. before, W.Until(W.Bubble) and #W.V.NEWS == 3)
+		W.Settle(7)
+		W.Click(W.Button("Show me"))
+		W.Settle(1)
+		local cards = 0
+		for _, row in ipairs(W.O.PAGE.general.rows) do
+			cards = cards + (type(row) == "table" and row.news and W.O.IsNews(row) and 1 or 0)
+		end
+		check("ME85 with a card for each of it: " .. before, W.O.IsOpen() and cards == 3, cards)
+		W = Opened({ schema = TEST.Q.SCHEMA, toldNews = W.real.db.toldNews })
+		W.Settle(FAR)
+		check("ME86 and never again: " .. before, not W.scene and not W.Bubble())
+	end
 
 	W = Opened({})
 	check("ME32 a new player is told too", W.real.isNew and W.Until(W.Bubble))
@@ -598,7 +616,7 @@ do
 	W.Settle(2)
 	W.Click(W.Button("Not now"))
 	W.Settle(1)
-	check("ME39 and they can be answered", not W.Bubble() and W.real.db.toldNews == 1)
+	check("ME39 and they can be answered", not W.Bubble() and W.real.db.toldNews == W.V.NEWS.number)
 
 	-- Its whole visit with Animation speed Off, against that with it on: where it is, what it does, and how much of its words shows.
 	local function Visit(still)
