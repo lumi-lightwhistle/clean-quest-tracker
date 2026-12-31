@@ -1,17 +1,17 @@
--- The party tooltip: who else is on a quest, each with their name in their class's colour, their goals under it, and a thin line
--- before the next (docs/decisions/party-badge.md). Party.lua says who and how far (P.People); this draws it. The game's own tooltip only takes
+-- The party tooltip: who is on a quest, you first: names in their class's colour, goals under them, a thin line
+-- between (docs/decisions/party-badge.md). Party.lua says who and how far (P.People); this draws it. The game's own tooltip only takes
 -- lines of text.
 
 local _, Q = ...
 local P = Q.Party
 
--- In the tooltip's own units, from the outer edge of its frame.
+-- In the tooltip's own units, from the outer edge of its frame. It looks even: letters leave some of their line clear.
 local LOOK = {
-	top = 8.5, foot = 7, between = 7, -- over the first name, under the last goal, and from one member to the next
-	side = 11, -- the words' clear space at the sides
+	top = 12.7, foot = 9.6, between = 12.65, -- over the first name, under the last goal, and from one member to the next
+	side = 12.2, -- the words' clear space at the sides
 	name = 13, -- the names' text size; goals are as large as any tooltip's words, 12
-	under = 2, line = 2, -- between a name and the first goal, and between goals
-	rule = 2, -- the line between two members, this far under the last goal's space
+	under = 3.08, line = 2.34, -- between a name and the first goal, and between goals
+	rule = 3.09, -- the line between two members, this far under the last goal's space
 	noteWidth = 230, -- at least, to wrap a note's words in
 }
 local RULE = { 150 / 255, 142 / 255, 128 / 255, 0.36 }
