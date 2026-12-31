@@ -3,7 +3,7 @@
 Asked for on 24 Dec 2026: much faster, much smaller, faults fixed where they start, and as good as it is now. When goals
 clash, this order wins: the approved look unchanged; solid in the real game (fights, patches, Questie, Spoken); speed you
 can feel; the simplest code. One stage per session. Each ends with a working add-on, every check run, the pictures
-compared and the game looked at.
+compared and the game looked at. Stage 1, the sliders of stage 3 and the faster list are out since 2.0.0 (27 Dec 2026).
 
 **Is it worth building again? No, but three parts of it are.** What the add-on stands on is sound and stays: a redraw that looks before
 it draws, one queue for redraws, a look worked out once (`Core/Themes.lua`), the effects' canvas, pages
@@ -24,8 +24,8 @@ rebuilt: how a quest is read (stage 2), what a setting does (stage 3), and what 
 3. **The settings window.** (The Look and Theme pages this names were drawn anew on 25 and 26 Dec: modules along the top, one tracker at the
    left, `UI/OptionsShelf.lua` to `UI/OptionsSample.lua`. The times below are the old pages'; the new ones aren't timed in the game.) The Look page's samples share what they are painted with, and are made a few a frame. Aim: no first opening
    over 30 ms, and the 2.4 MB back. **The sliders are done** (25 Dec, in the game with Darnassus, not timed there). Of the 19, seven on the Look page already drew only
-   the frame while dragged; Maximum height, Zone heading size and Zone spacing now only lay the list out again (`light` in
-   `UI/OptionsPages.lua`); Quest icon size no longer makes every row anew first, left over from before icons took their size at each
+   the frame while dragged; Maximum height, Zone heading size and Zone spacing now only lay the list out again (`Q.NOT_ON_ROWS`,
+   `Core/Themes.lua`); Quest icon size no longer makes every row anew first, left over from before icons took their size at each
    redraw. The other eight (text size, width, scale, gaps between lines and quests, bars, indent) do change every quest, once a step: leave them.
 4. **A theme is one file,** `Q.AddTheme({ ... })`, and an effect one entry beside its drawing; a missing part is an error in the tests, not
    Adventurer's in its place. Then the settings window, and each theme's drawing, load when first asked for. Agree on it first with
@@ -56,7 +56,7 @@ Take a row out in the change that fixes it; add one when you find a cause you ca
 | One goal's count lays out the whole list | `T.Update`, `M:LayoutContents` | Rows that are up to date aren't drawn (#53) | The row alone, in place | 2 |
 | One quest event comes in by three routes, each with waits of its own (0.4 to 3 s): the order and the zone were once read too early (#38) | `TrackerWatch.lua`, `Tracker.lua`, `TrackerZones.lua` | A second look after 0.4 s, a look each second, 3 s of grace for a late zone | One place that hears events and says what they may have changed | 2 |
 | The right-hand column is worked out by each thing in it. Badge and item button overlapped, moved or were cut off five times (#27, #32, #47, #53, #55) | `M:QCQuest`, `Party.lua`, `TrackerItems.lua`, `TrackerSpoken.lua` | Each time in the one that showed it | One list of what stands there and its width, laid from the edge inward | 2 |
-| A setting draws every quest unless it says otherwise (`light`): right for a slider that is dragged, more than a single click needs | `Changed` (`Options.lua`), `Q.Apply` | At most once a frame | Nothing more: one click is one frame. Mark a new slider `light` when no row reads it (`tests/test_rows.lua`) | |
+| A setting draws every quest unless it says otherwise (`Q.NOT_ON_ROWS`, `Core/Themes.lua`): right for a slider that is dragged, more than a single click needs | `Changed` (`Options.lua`), `Q.Apply` | At most once a frame | Nothing more: one click is one frame. Name a new slider there when no row reads it (`tests/test_rows.lua`) | |
 | The settings window has its own copy of the tracker's rows, so a change to a row has to be made twice | `O.NewSample` (`OptionsSample.lua`) | Shares the border, bands, effects | Draws them with the tracker's own parts | 3 |
 | The frame's shape was known in several places (the search strip outside the border, #43; lines of different thickness, #72) | `FrameBorder.lua` (`F.ReadShape`), `FrameTheme.lua`, `Progress.lua`, `TrackerZones.lua` | One shape for the frame | Whole pixels from one helper, not `PixelsPerUnit` worked out again in each file | 3 |
 | Saved settings that went away stay in the player's file (moonMist, lookZones, themeOpacity and more) | `Core/Core.lua` | | A list of what is known; the rest goes at the next schema | 3 |
@@ -183,8 +183,8 @@ on one machine in turns, so compare the columns; the game's own times are others
 | The settings window, first time | 17 ms | 21 ms, 26 in Darnassus |
 
 Of the 2.0 MB the compiled Lua takes, the settings window is 0.6 and the themes and effects 0.4, for everybody: loading those when first asked
-for (stage 4) is the most there is to win. Once 1.1.1 players have a version with modules, the steps for schemas 9 to 20 in `Core/Core.lua` and
-`Core/Themes.lua`, which no release ever saved, can become one.
+for (stage 4) is the most there is to win. Players have the modules since 2.0.0 (schema 28; 1.1.1 had 8), so the steps for schemas 9 to 27 in `Core/Core.lua` and
+`Core/Themes.lua`, which no release ever saved, can become one now. Not done.
 
 **The mouse, scrolling and clicks, offline** (26 Dec, `perf/list-speed`: 13 quests, 6 with items, Original; calls to the game). A hover's art
 remembers what it drew, a glide asks where the list is once instead of per row, and quest items stay on their quests.
