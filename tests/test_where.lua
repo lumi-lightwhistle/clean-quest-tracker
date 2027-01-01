@@ -90,6 +90,41 @@ check("C18b secret zone name reports no change", T.ReadWhere() == false and T.Cu
 WOW.secret["Secret Place"] = nil
 
 ------------------------------------------------------------------------------------------------------------------------
+-- Inside a dungeon: it is your zone in every corner of it, whatever the ground there is called
+------------------------------------------------------------------------------------------------------------------------
+local TERRACE, CRATER = Q.ZoneKey("The Shaper's Terrace"), Q.ZoneKey("Un'Goro Crater")
+local DN = { CRATER, TERRACE, Q.ZoneKey("Westfall") }
+local function Inside(name, id, real, text)
+	At(real, text or real, nil)
+	WOW.zone.instance = { name = name, id = id }
+	return T.ReadWhere()
+end
+At("Un'Goro Crater", "Un'Goro Crater", nil)
+T.ReadWhere()
+check("C27 outside, the crater", T.CurrentZone(DN) == CRATER)
+check("C28 a part of the dungeon with no name of its own: no zone text at all", Inside("The Shaper's Terrace", 3001, "", "")
+	and T.CurrentZone(DN) == TERRACE, T.CurrentZone(DN))
+Inside("The Shaper's Terrace", 3001, "Excavation Site - Bael Modan")
+check("C29 a part the game counts to another place", T.CurrentZone(DN) == TERRACE, T.CurrentZone(DN))
+Inside("The Shaper's Terrace", 3001, "The Shaper's Terrace")
+check("C30 a part with the dungeon's name", T.CurrentZone(DN) == TERRACE, T.CurrentZone(DN))
+check("C31 on to the next part of the same name: no change", not Inside("The Shaper's Terrace", 3001, "The Shaper's Terrace"))
+Inside("The Shaper's Terrace", 3001, "Un'Goro Crater")
+check("C32 the dungeon goes before the zone round it", T.CurrentZone(DN) == TERRACE, T.CurrentZone(DN))
+check("C33 without quests for the dungeon, the zone round it", T.CurrentZone({ CRATER }) == CRATER)
+local mines = Q.ZoneKey("The Deadmines")
+Inside("Deadmines", 36, "Westfall")
+check("C34 a dungeon the quest log spells otherwise", T.CurrentZone({ Q.ZoneKey("Westfall"), mines }) == mines)
+WOW.secret["Secret Dungeon"] = true
+Inside("Secret Dungeon", 1, "Westfall")
+check("C35 a secret name is never read", T.CurrentZone(DN) == Q.ZoneKey("Westfall"), T.CurrentZone(DN))
+WOW.secret["Secret Dungeon"] = nil
+At("Un'Goro Crater", "Un'Goro Crater", nil)
+WOW.zone.instance = nil
+T.ReadWhere()
+check("C36 out again, the crater", T.CurrentZone(DN) == CRATER, T.CurrentZone(DN))
+
+------------------------------------------------------------------------------------------------------------------------
 -- Zone events: a sub-area only redraws when a name changed; focus mode refolds around your zone
 ------------------------------------------------------------------------------------------------------------------------
 At("Westfall", "Westfall", 52)

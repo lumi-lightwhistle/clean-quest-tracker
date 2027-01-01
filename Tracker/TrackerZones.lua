@@ -194,16 +194,15 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Where you are
 ------------------------------------------------------------------------------------------------------------------------
--- The names your current place goes by, best first: the zone the game reports, the zone-level map you're on (a cave,
--- mine or building can report its own name while its map still sits in Westfall), and the zone text. They are read on
--- zone events only, so a redraw for any other reason (a quest completing, an objective ticking) never re-sorts zones.
+-- The names your current place goes by, best first: the dungeon, raid or battleground you're in, the zone the game reports,
+-- the zone-level map you're on (a cave, mine or building can report its own name while its map still sits in Westfall), and
+-- the zone text. They are read on zone events only, so a redraw for any other reason (a quest completing, an objective
+-- ticking) never re-sorts zones.
 local places = {}
 
 local function ZoneText(get)
-	if get then
-		local ok, value = pcall(get)
-		return ok and Q.ReadText(value)
-	end
+	local ok, value = pcall(get)
+	return ok and Q.ReadText(value) or false
 end
 
 -- The zone-level map that the map `mapID` is or is in, climbing out of dungeon, building and sub-area maps: its ID and its name.
@@ -229,34 +228,48 @@ end
 
 -- That of the map you're on.
 local function YourMap()
-	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then
-		return nil
-	end
 	local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
 	if ok then
 		return T.ZoneMap(mapID)
 	end
 end
 
+-- Instances that the quest log spells otherwise, in at least one language: their map's ID and the log's area.
+local INSTANCE_AREAS = {
+	[34] = 717, [36] = 1581, [43] = 718, [47] = 491, [109] = 1477, [129] = 722, [189] = 796, [249] = 2159, [469] = 2677,
+	[529] = 3358, [531] = 3428, [2789] = 15531, [2804] = 15825, [2806] = 16362, [2807] = 15828, [2817] = 15938,
+	[2856] = 16236, [2999] = 16611,
+}
+
+-- The instance you're in: its zone key, for those above, and its name. All of it has these; the zone's name follows the ground
+-- you stand on (docs/agents/quirks.md).
+local function YourInstance()
+	local ok, name, kind, _, _, _, _, _, id = pcall(GetInstanceInfo)
+	if not ok or not Q.Readable(kind) or not kind or kind == "none" then
+		return false, false
+	end
+	local area = Q.Readable(id) and id and INSTANCE_AREAS[id]
+	return area and "zone:" .. area or false, Q.ReadText(name) or false
+end
+
 -- Reads where you are again. Returns true when any of the names changed, or the map that quests from other zones are looked for on. During a loading screen the game has no zone
 -- yet; the last place is kept.
 function T.ReadWhere()
 	local real = ZoneText(GetRealZoneText)
-	if not real then
+	local key, instance = YourInstance()
+	if not (real or key or instance) then
 		return false
 	end
-	local fresh = { real }
 	local mapID, mapName = YourMap()
 	local moved = T.SetHere(mapID, mapName)
-	for _, extra in ipairs({ mapName or false, ZoneText(GetZoneText) or false }) do
-		if extra and extra ~= real then
-			fresh[#fresh + 1] = extra
+	local fresh, known = {}, {}
+	for _, name in ipairs({ key, instance, real, mapName or false, ZoneText(GetZoneText) }) do
+		if name and not known[name] then
+			known[name] = true
+			fresh[#fresh + 1] = name
 		end
 	end
-	local changed = moved or #fresh ~= #places
-	for index, name in ipairs(fresh) do
-		changed = changed or places[index] ~= name
-	end
+	local changed = moved or table.concat(fresh, "|") ~= table.concat(places, "|")
 	places = fresh
 	return changed
 end
