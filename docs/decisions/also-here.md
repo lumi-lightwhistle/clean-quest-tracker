@@ -11,7 +11,11 @@ in the themes with "the words also here the same color as what the quest text is
 - **Dungeon quests stay under their dungeon until they are finished,** then come to the zone they are handed in. Inside a dungeon, raid or battleground nothing comes in.
 - **They count as your zone's while they are there:** they fold with it, and Track zone and Untrack zone in its right-click menu take them in.
 - **In a city, all on its map counts as in the city** ("Fix the cities", 28 Dec 2026): the game gives hand-ins at the edge of Thunder Bluff and Darnassus to Mulgore and Teldrassil. Elsewhere
-  the game's border decides: a band round it would find a few more and list far more in the wrong zone.
+  the game's border decides, but for the next line: counting a band round it as yours too would find a few more and list far more in the wrong zone.
+- **At a border the quest log decides** (1 Jan 2027; seen in Westfall: "you're showing me ... deliveries to Sven and the totem of affliction, but they're in Duskwood"). The game's border is off by up to 200 yards, so a
+  quest stays under its own heading when that zone is within 200 yards of its place. Measured on 5,519 hand-ins: 98 that the log has right were listed next door, now 1 (Thunder Bluff's edge, the cities' rule);
+  23 that are really over the border stay under their own heading instead (the Bulwark's, for one). Turned down: staying whenever its own zone's map shows the place too, which keeps 84 back.
+  Still open: a quest filed under no zone near (a class, a city, a dungeon) goes by the game's border, right or wrong.
 - **From the game alone,** no other add-on needed: `Tracker/TrackerHere.lua`; what the game answers is in `docs/agents/quirks.md`.
 - Where its setting is: `settings.md`.
 

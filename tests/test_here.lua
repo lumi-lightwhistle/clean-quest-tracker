@@ -144,6 +144,67 @@ Is("H13b all on a city's map is in the city, also what the game gives to the zon
 	"Thunder Bluff:+5801,6028 | Eastern Plaguelands:6026,5168 | Stratholme:5243 | Western Plaguelands:5225,5050 | Winterspring:969,6030")
 Go(TIRISFAL, 1420)
 
+-- The game's border is a little off: a quest stays under its own zone when that is within 200 yards of its place. Places and sizes as the game gave
+-- them on 1 Jan 2027, its border here a straight line at 0.72 of Westfall's map (3,500 by 2,333 yards).
+do
+	local DUSKWOOD, WESTFALL, OTHERS = "Duskwood", "Westfall", WOW.log
+	local SVEN, TOTEM, HERMIT, DEFIAS, MAIL, SNUCK, INNER = 164, 101, 165, 166, 6281, 9001, 9002
+	WOW.maps[1431] = { mapID = 1431, mapType = 3, name = DUSKWOOD, parentMapID = 13 }
+	WOW.maps[1436] = { mapID = 1436, mapType = 3, name = WESTFALL, parentMapID = 13 }
+	WOW.log = {
+		{ title = DUSKWOOD, isHeader = true }, { questID = SVEN }, { questID = TOTEM }, { questID = HERMIT }, { questID = SNUCK }, { questID = INNER },
+		{ title = TANARIS, isHeader = true }, { questID = DEFIAS }, { questID = MAIL },
+	}
+	WOW.watches = { SVEN, TOTEM, HERMIT, SNUCK, INNER, DEFIAS, MAIL }
+	local spot = { [SVEN] = { 0.684, 0.399 }, [TOTEM] = { 0.700, 0.664 }, [HERMIT] = { 0.841, 0.378 }, [DEFIAS] = { 0.563, 0.475 }, [MAIL] = { 0.69, 0.5 },
+		[SNUCK] = { 0.42, 0.82 }, [INNER] = { 0.64, 0.5 } } -- the last one 280 yards inside
+	local GetQuests, GetInfo = env.C_QuestLog.GetQuestsOnMap, env.C_Map.GetMapInfoAtPosition
+	env.C_QuestLog.GetQuestsOnMap = function(map)
+		local list = {}
+		for _, id in ipairs(map == 1436 and WOW.watches or {}) do
+			list[#list + 1] = { questID = id, x = spot[id][1], y = spot[id][2] }
+		end
+		return list
+	end
+	env.C_Map.GetMapInfoAtPosition = function(_, x)
+		return WOW.maps[x < 0.72 and 1436 or 1431]
+	end
+	env.C_Map.GetMapWorldSize = function()
+		return 3500, 2333
+	end
+	Go(WESTFALL, 1436)
+	Is("H13c at the border a quest stays in the zone the log has it in; one well inside yours comes, and so does one filed under neither",
+		"Westfall:+9001,9002,166,6281 | Duskwood:164,101,165")
+	local was = T.HereVersion()
+	spot[TOTEM] = { 0.5, 0.5 }
+	WOW.Fire("QUEST_POI_UPDATE")
+	check("H13d its next goal well inside: the list is drawn again", T.HereVersion() == was + 1)
+	Is("H13d2 and it comes", "Westfall:+101,9001,9002,166,6281 | Duskwood:164,165")
+	spot[TOTEM] = { 0.700, 0.664 }
+	WOW.Fire("QUEST_POI_UPDATE")
+	Is("H13e and stays until you leave", "Westfall:+101,9001,9002,166,6281 | Duskwood:164,165")
+	env.C_Map.GetMapWorldSize = function()
+		error("no answer")
+	end
+	Go(TIRISFAL, 1420)
+	Go(WESTFALL, 1436)
+	Is("H13f without the map's size the game's border alone decides", "Westfall:+164,101,9001,9002,166,6281 | Duskwood:165")
+	env.C_Map.GetMapWorldSize = function()
+		return 3500, 2333
+	end
+	env.C_Map.GetMapInfoAtPosition = function(_, _, y)
+		return WOW.maps[y < 0.5 and 1436 or 1431]
+	end
+	WOW.watches, spot[SVEN], spot[INNER] = { SVEN, INNER }, { 0.3, 0.436 }, { 0.3, 0.38 } -- 150 and 280 yards north of it
+	Go(TIRISFAL, 1420)
+	Go(WESTFALL, 1436)
+	Is("H13g a border that runs the other way is as far off in yards", "Westfall:+9002 | Duskwood:164")
+	env.C_Map.GetMapWorldSize, env.C_QuestLog.GetQuestsOnMap, env.C_Map.GetMapInfoAtPosition = nil, GetQuests, GetInfo
+	WOW.log = OTHERS
+	WOW.watches = { GAHRRON, LUCK, DARROWSHIRE, ASKING, FIRE, LUCKY, REPORT, DUKE, HOLY }
+	Go(TIRISFAL, 1420)
+end
+
 -- What the game won't say.
 WOW.complete[DARROWSHIRE] = nil
 places[1422] = { { DARROWSHIRE, 1422 } }

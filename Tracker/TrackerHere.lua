@@ -4,7 +4,8 @@
 --
 -- Where a quest can be done is asked of the game for the map of your zone, whichever map is open (C_QuestLog.GetQuestsOnMap): a goal's place, or
 -- the hand-in's once the quest is finished. Checked in the game (26 Dec 2026): it answers for any zone and with the map's Quest Objectives off, and
--- it also names places just over the border, which are left out here.
+-- it also names places just over the border, which are left out here. Its border is a little off, so a quest that the log files under the zone next
+-- door stays there when its place is close to that one: at Sven's camp in Duskwood the game says Westfall.
 
 local _, Q = ...
 local T = Q.Tracker
@@ -13,8 +14,9 @@ local T = Q.Tracker
 -- Which quests can be done where you are
 ------------------------------------------------------------------------------------------------------------------------
 local mapID, mapName -- the zone you're in; nil in a dungeon, raid or battleground, where the headings alone decide
-local here = {} -- [questID] = true for each quest with a place in it. One stays until you leave: a goal done here must not take its quest away
-local beyond = {} -- [questID] = the place it had, when that was over the border: asked again only once it has another
+local here = {} -- [questID] = the zones next door that are close to its place, for each quest with one in it. It stays until you leave: a goal done
+-- here must not take its quest away. Of more than one place, those close to all of them
+local asked = {} -- [questID] = the place it had: looked at again only once it has another
 local under = {} -- [questID] = the heading it was last put under, for those of other zones
 local stale = true -- the game may have something new to say
 local version = 0
@@ -37,22 +39,37 @@ function T.SetHere(id, name)
 	end
 	mapID, mapName, stale = id, name, true
 	wipe(here)
-	wipe(beyond)
+	wipe(asked)
 	return On() and true or false
 end
 
 -- All on a city's map counts as in the city: the game gives places at its edge to the zone round it (docs/agents/quirks.md).
 local CITIES = { [1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true }
 
-local function Inside(x, y)
-	if CITIES[mapID] or not C_Map.GetMapInfoAtPosition then
-		return true
-	end
+-- The zone that a place on your zone's map is in, and its name. Yours when the game won't say.
+local function Ground(x, y)
 	local ok, info = pcall(C_Map.GetMapInfoAtPosition, mapID, x, y)
-	if not ok or not Q.Readable(info) or not info or not Q.Readable(info.mapID) then
-		return true -- it won't say: the place is on this zone's map
+	if CITIES[mapID] or not ok or not Q.Readable(info) or not info or not Q.Readable(info.mapID) or info.mapID == mapID then
+		return mapID
 	end
-	return info.mapID == mapID or T.ZoneMap(info.mapID) == mapID
+	return T.ZoneMap(info.mapID)
+end
+
+-- The zones next door that are within 200 yards of a place, by their keys (Q.ZoneKey). Measured on 5,519 hand-ins: none that the log has right is then
+-- listed next door but for the cities' rule, at 120 yards 32 still are. It keeps 23 back that are really there.
+local function Near(x, y)
+	local near = {}
+	local ok, width, height = pcall(C_Map.GetMapWorldSize, mapID)
+	if ok and Q.Readable(width) and Q.Readable(height) and width > 0 and height > 0 then
+		for step = 1, 8 do
+			local angle = step * math.pi / 4
+			local zone, name = Ground(x + math.cos(angle) * 200 / width, y + math.sin(angle) * 200 / height)
+			if zone and zone ~= mapID and name then
+				near[Q.ZoneKey(name)] = true
+			end
+		end
+	end
+	return near
 end
 
 local function Look()
@@ -62,18 +79,24 @@ local function Look()
 	end
 	for _, quest in ipairs(quests) do
 		local id, x, y = quest.questID, quest.x, quest.y
-		if Q.Readable(id) and id and not here[id] and Q.Readable(x) and Q.Readable(y) and x and y and beyond[id] ~= x + y then
-			if Inside(x, y) then
-				here[id], beyond[id] = true, nil
-				version = version + 1
-			else
-				beyond[id] = x + y
+		if Q.Readable(id) and id and Q.Readable(x) and Q.Readable(y) and x and y and asked[id] ~= x + y then
+			asked[id] = x + y
+			if Ground(x, y) == mapID then
+				local near = Near(x, y)
+				if not here[id] then
+					here[id], version = near, version + 1
+				end
+				for zone in pairs(here[id]) do
+					if not near[zone] then
+						here[id][zone], version = nil, version + 1
+					end
+				end
 			end
 		end
 	end
 end
 
--- Goes up when there is another quest to do here. Read with all the list is drawn from (TrackerWatch.lua), so it asks the game only after an event
+-- Goes up when what is listed here may have changed. Read with all the list is drawn from (TrackerWatch.lua), so it asks the game only after an event
 -- that can change the answer: this runs every second.
 function T.HereVersion()
 	if not On() then
@@ -104,7 +127,8 @@ function T.MarkVisitors(list, heading)
 	local found = false
 	wipe(under)
 	for _, quest in ipairs(list) do
-		quest.visitor = own and here[quest.id] and quest.zone ~= heading and quest.zone ~= own and (quest.complete or not InDungeon(quest)) or nil
+		local near = own and here[quest.id]
+		quest.visitor = near and not near[quest.zone] and quest.zone ~= heading and quest.zone ~= own and (quest.complete or not InDungeon(quest)) or nil
 		if quest.visitor then
 			found, under[quest.id] = true, heading or own
 		end

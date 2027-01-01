@@ -22,6 +22,7 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
   hand-in's. The places come from the server, a moment late: `QUEST_POI_UPDATE` (`Tracker/TrackerHere.lua`).
   Its border is rough: of 5,519 hand-ins asked in the game (28 Dec 2026) it gave about 200 to the zone next door, most in Thunder Bluff and Darnassus, so all on
   a city's own map counts as in the city (of about 1,090 hand-ins there, 10 are really outside).
+  Sven's camp in Duskwood is in Westfall to the game, asked on either map (1 Jan 2027), so "Also here" leaves a quest under its own zone when that is within 200 yards of its place.
 - **Scale animations stretch on a moving row.** Blizzard's check-mark flash on an objective line scales the check and
   a glow; if the row moves while it plays, the game draws them stretched and oversized. So a quest that moves as it
   completes (finished quests sorted to the top or bottom) folds to its title at once and only glides (`moves` in
