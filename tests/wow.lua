@@ -383,6 +383,11 @@ end
 function GetZoneText()
 	return WOW.zone.text
 end
+-- Out in the world it gives the continent, of the kind "none".
+function GetInstanceInfo()
+	local at = WOW.zone.instance or { name = "Kalimdor", kind = "none", id = 1 }
+	return at.name, at.kind or "party", 1, "Normal", 5, 0, false, at.id
+end
 
 C_Map = {}
 function C_Map.GetBestMapForUnit()

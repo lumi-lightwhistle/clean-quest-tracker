@@ -60,6 +60,11 @@ Each entry says what, then why. The short "Never" list is in `AGENTS.md`; this i
 - **The current zone is read on zone events only** (`T.ReadWhere`), not on every redraw, so a redraw for any other
   reason can't re-sort zones. Caves and buildings can report their own zone name; the zone-level map (climbing
   `C_Map` parents) still names the outer zone.
+- **Inside a dungeon the zone's name follows the ground.** `GetRealZoneText` and `GetZoneText` come from the area you stand on, and a dungeon's
+  map can hold ground of another area or of none: The Shaper's Terrace (map 3001) has a leftover "Excavation Site - Bael Modan" with no
+  parent beside its own area, the likely reason the tracker lost it in parts of the dungeon (1 Jan 2027; the fix works in game). `GetInstanceInfo` says the same everywhere inside, so
+  `T.ReadWhere` asks it first. Its name is the Map table's, which differs from the quest log's (AreaTable) for 18 of 54 in some language:
+  those are in `INSTANCE_AREAS` (`Tracker/TrackerZones.lua`).
 - **Zone identity and translation.** In Forever, [GetLocale](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/LocaleDocumentation.lua)
   supplies the text locale. [QuestInfo](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/QuestLogDocumentation.lua)
   supplies a heading string. In Forever, area headers observed in game use `headerSortKey = 0x40000000 + areaID`

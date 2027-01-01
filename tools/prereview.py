@@ -51,7 +51,7 @@ STALE = {
 NOT_ADDON = ("tools/", "tests/", "Dev/")
 # How much there may be: MB of pictures, KB of Lua, lines of the longest file (26 Dec 2026; docs/rework.md, stage 6;
 # the Lua 28 Dec, for quests from other zones, and then for the messenger; 29 Dec, for the party tooltip;
-# 1 Jan 2027, for quests at a zone's border).
+# 1 Jan 2027, for quests at a zone's border and the dungeon you're in).
 LIMITS = {"pictures": 13.7, "code": 1200, "longest": 2100}
 LARGE = 128 * 128  # as in tools/pictures.py, which needs numpy and this doesn't
 # Settings read only through a loop over the defaults, or stored for the add-on's own bookkeeping.

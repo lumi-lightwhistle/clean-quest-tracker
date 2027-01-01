@@ -48,6 +48,7 @@ GamepadMode
 GetCurrentKeyBoardFocus
 GetCursorPosition
 GetDifficultyColor
+GetInstanceInfo
 GetLocale
 GetMoney
 GetMoneyString
